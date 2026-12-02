@@ -1,0 +1,80 @@
+{
+  "version": "POSTER01-v1",
+  "date": "2026-12-02 Asia/Shanghai",
+  "figma": {
+    "fileKey": "dQmc6uKRnOLxNp63wR7dil",
+    "url": "https://www.figma.com/design/dQmc6uKRnOLxNp63wR7dil",
+    "page": "0:1",
+    "componentArea": "4:37",
+    "statsComponent": "7:531",
+    "textNodes": 408,
+    "components": 32,
+    "instances": 196
+  },
+  "codeMerge": "8735835b34d76831d9acf47896dda240a930271b",
+  "sourceCommit": "8bf23f0caca38dc92d1aa2f4dde91f0f90cf398a",
+  "frames": [
+    {
+      "node": "4:180",
+      "name": "desktop-editor",
+      "width": 1440,
+      "height": 900,
+      "route": "/posters"
+    },
+    { "node": "4:464", "name": "mobile-editor", "width": 390, "height": 844, "route": "/posters" },
+    {
+      "node": "4:659",
+      "name": "desktop-tournament",
+      "width": 1440,
+      "height": 900,
+      "route": "/posters/tournament"
+    },
+    {
+      "node": "4:844",
+      "name": "mobile-tournament",
+      "width": 390,
+      "height": 844,
+      "route": "/posters/tournament"
+    },
+    { "node": "4:916", "name": "poster-preview", "width": 390, "height": 844, "route": "/posters" },
+    {
+      "node": "4:936",
+      "name": "draw-stage",
+      "width": 1440,
+      "height": 900,
+      "route": "/posters/tournament"
+    },
+    { "node": "4:956", "name": "state-specification", "width": 1440, "height": 1014 }
+  ],
+  "tokens": {
+    "primitiveCollection": "POSTER01 / 原色",
+    "semanticCollection": "POSTER01 / 页面",
+    "controlRadius": 8,
+    "panelRadius": 17,
+    "gap": 16
+  },
+  "font": {
+    "figma": "Noto Sans SC",
+    "codeStack": ["Arial", "PingFang SC", "Microsoft YaHei", "sans-serif"],
+    "browserObservedChinese": "Noto Sans CJK SC",
+    "exactMatch": false
+  },
+  "sources": [
+    "apps/admin/src/poster-studio/PosterStudioPage.tsx",
+    "apps/admin/src/poster-studio/PosterPage.tsx",
+    "apps/admin/src/poster-studio/tournament/page.tsx",
+    "apps/admin/src/poster-studio/tournament/draw-workspace.tsx",
+    "apps/admin/src/poster-studio/styles/studio.css",
+    "apps/admin/src/poster-studio/styles/tournament.css",
+    "apps/admin/src/poster-studio/styles/draw-workspace.css"
+  ],
+  "validation": {
+    "figmaScreensReviewed": 7,
+    "editableLayers": true,
+    "wholePageScreenshotFill": false,
+    "pixelIdentical": false,
+    "interactivePrototypeWired": false,
+    "realPaidImageRequest": false,
+    "productionDeployed": false
+  }
+}

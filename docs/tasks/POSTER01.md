@@ -17,7 +17,13 @@
 
 PR #58 已合并，main功能提交 `8735835b34d76831d9acf47896dda240a930271b`；CI274源 `ae13428c` 四作业全部SUCCESS，source/test-merge/actual-merge tree一致。工作区已切回main并快进。完整证据和限制见[最终验证](../evidence/poster01/CI_REVIEW.md)。无生产部署、真实密钥或付费调用。源码及验收任务完成，后续是独立生产部署与真实成图联调。
 
-## 合并前检查点（历史）
+## 设计与分支清理补充（2026-12-02 Asia/Shanghai）
+
+用户再次明确授权设计稿、代码、main合并及任务分支清理。代码已在main，本次从 `49b9b76717c87372c6db1e0a2291b8872d81d2a6` 补齐[可编辑 Figma v1](../design/poster01/README.md)和[部署交接](../handoffs/POSTER01_DEPLOY.md)，没有新增功能或改动运行代码。七个画面已实看，32组件/196实例/408文字，字体与局部布局差异已明示，不宣称逐像素还原。
+
+本地任务分支此前已删除；本次删除远端 `feat/admin-poster-studio`，`git ls-remote --heads origin main feat/admin-poster-studio` 仅返回main。文档范围由root独立整合；密钥、生产部署与生产Migration仍未执行。
+
+## 合并前检查点明细（历史）
 
 后端切片已同步远端 `d0bea2661afbb73dd71371096797d220d1a162de`（本地原提交520dd9e与远端tree一致，625559f7）。普通git push缺少HTTPS凭据，已用已连接GitHub接口逐blob验hash、tree一致后建立分支，未force。
 

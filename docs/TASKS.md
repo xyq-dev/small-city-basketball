@@ -2,6 +2,8 @@
 
 ## POSTER01（2026-12-02 Asia/Shanghai；DONE / MAIN；未部署）
 
+设计交接补充：[可编辑 Figma v1](design/poster01/README.md)已完成并核对七个画面，字形/局部布局差异已记录；任务本地及远端分支 `feat/admin-poster-studio` 均已删除。[部署步骤](handoffs/POSTER01_DEPLOY.md)已整理，密钥后续另配。本次补充仅文档，应用代码与下述已验证merge一致。
+
 [PR #58](https://github.com/xyq-dev/small-city-basketball/pull/58) 已正常 merge 至 main `8735835b34d76831d9acf47896dda240a930271b`。渔网杯海报生成器完整功能接入后台「海报制作」：12类模板、预览、图片/Remotion提示词、背景、按账号/机构隔离的本机草稿、排赛/抽签/备份/导出/打印及平台管理员受控AI接口；正式赛事数据和原站保持不变。
 
 [CI274](https://github.com/xyq-dev/small-city-basketball/actions/runs/46860324311) 同一源提交 `ae13428c8b0bb5fe5060d04e60a5255eaf6280a1` 的 admin、api、account-security、production 四作业全部SUCCESS，已读取完成日志。管理860/API1502单测、兼容浏览器1587、海报浏览器6、1572份原有布局PNG守卫；真实PG新专项9（含SELECT-only runtime权限）、旧组660、R6 147、会员26、真实API浏览器桌面12/手机12及隔离HTTPS/完整恢复通过。源提交、测试merge及实际merge tree均为 `8abb40c16a2badd7aa47da8309be22125e29786d`，已核对。
