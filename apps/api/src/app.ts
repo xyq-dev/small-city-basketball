@@ -125,6 +125,9 @@ import { TencentLocationProvider } from './location-provider.js';
 import type { LocationProvider } from './location-provider.js';
 import { RoutingLocationProvider } from './location-settings/runtime.js';
 import { LocationSettingsService } from './location-settings/service.js';
+import { PosterStudioService } from './poster-studio-service.js';
+import type { PosterStudioOptions } from './poster-studio-service.js';
+import { PosterStudioController, POSTER_STUDIO_SERVICE } from './poster-studio-controller.js';
 import type { LocationSettingsOptions } from './location-settings/service.js';
 import {
   PlatformLocationSettingsController,
@@ -435,6 +438,7 @@ export async function createApi(
       training?: TrainingOptions;
       storageSettings?: StorageSettingsOptions;
       locationSettings?: LocationSettingsOptions;
+      posterStudio?: PosterStudioOptions;
     },
 ): Promise<{ app: INestApplication; pool: Pool }> {
   let options = resolveApiOptions(input);
@@ -480,6 +484,7 @@ export async function createApi(
         dispatch: { enabled: false, autoDispatch: false },
         training: { enabled: false },
         sponsorCommerce: { enabled: false },
+        posterStudio: { config: () => ({}) },
       };
     } else {
       const remainingSix = readRemainingSixOptions();
@@ -589,6 +594,7 @@ export async function createApi(
       ...input.storageSettings,
       fallbackStore,
     });
+    const posterStudio = new PosterStudioService(pool, options, input.posterStudio);
     mediaStorage = MediaObjectStorage.forRuntime(
       pool,
       options.databaseUrl,
@@ -619,6 +625,7 @@ export async function createApi(
       controllers: [
         PlatformStorageSettingsController,
         PlatformLocationSettingsController,
+        PosterStudioController,
         FirstRunSetupController,
         ChangePasswordController,
         SponsorCommerceController,
@@ -698,6 +705,7 @@ export async function createApi(
       providers: [
         { provide: STORAGE_SETTINGS_SERVICE, useValue: storageSettings },
         { provide: LOCATION_SETTINGS_SERVICE, useValue: locationSettings },
+        { provide: POSTER_STUDIO_SERVICE, useValue: posterStudio },
         { provide: SCB_FIRST_RUN_SETUP, useValue: firstRunSetup },
         { provide: SCB_CHANGE_PASSWORD, useValue: changePassword },
         { provide: SCB_SPONSOR_COMMERCE_SERVICE, useValue: sponsorCommerce },

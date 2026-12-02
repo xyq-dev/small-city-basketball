@@ -1,0 +1,17 @@
+# Optional POSTER01 override. No key is required for local poster/schedule tools.
+# Prepare the private key file outside this repository before using this override.
+services:
+  api:
+    environment:
+      SCB_POSTER_OPENAI_API_KEY_FILE: /run/secrets/poster_openai_api_key
+      SCB_POSTER_IMAGE_MODEL: ${SCB_POSTER_IMAGE_MODEL:-gpt-image-2.5-flare}
+    secrets:
+      - poster_openai_api_key
+    networks: [frontend, backend, provider_egress]
+secrets:
+  poster_openai_api_key:
+    file: ${SCB_POSTER_SECRET_DIR:?Set an existing private poster secret directory}/poster_openai_api_key
+networks:
+  # Outbound HTTPS to the image provider; no new API or database host ports.
+  provider_egress:
+    internal: false
