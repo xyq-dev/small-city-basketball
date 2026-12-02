@@ -1,0 +1,75 @@
+{
+  "version": "YUWANG01-v1",
+  "date": "2026-12-02 Asia/Shanghai",
+  "codeMerge": "0c94844f8de41980dd30df29f5d30eec2fa960b8",
+  "reviewedSource": "ab11556a2433ce249619a90c1ce5a401fa061dc2",
+  "upstreamSource": "80d02c6fab67dd85c4ceccda97c3a88b7ee21a8d",
+  "scope": "First-batch organization court workspace; not full upstream migration",
+  "figma": {
+    "fileKey": "dQmc6uKRnOLxNp63wR7dil",
+    "pageId": "10:553",
+    "componentArea": "11:539",
+    "preservedPosterPageId": "0:1"
+  },
+  "frames": [
+    { "node": "13:541", "name": "desktop", "width": 1440, "height": 900 },
+    { "node": "13:699", "name": "mobile", "width": 390, "height": 844 },
+    { "node": "13:774", "name": "unknown", "width": 390, "height": 844 },
+    { "node": "13:855", "name": "close", "width": 640, "height": 377 },
+    { "node": "13:872", "name": "states", "width": 1400, "height": 725 }
+  ],
+  "components": {
+    "button": "11:541",
+    "field": "11:543",
+    "status": "11:547",
+    "slotRow": "11:550",
+    "bookingRow": "11:557",
+    "reusedBrand": "4:150",
+    "reusedSecondaryButton": "4:153",
+    "reusedNav": "4:175"
+  },
+  "tokens": {
+    "primitiveCollection": "VariableCollectionId:10:539",
+    "semanticCollection": "VariableCollectionId:10:545",
+    "paper": { "id": "VariableID:10:546", "value": "#f5f7fa" },
+    "text": { "id": "VariableID:10:547", "value": "#152c43" },
+    "line": { "id": "VariableID:10:548", "value": "#e8edf2", "css": "var(--border)" },
+    "action": { "id": "VariableID:10:549", "value": "#ff6b2d", "css": "var(--orange)" },
+    "muted": { "id": "VariableID:10:550", "value": "#8391a3", "css": "var(--muted)" },
+    "surface": { "id": "VariableID:10:551", "alias": "VariableID:4:8" },
+    "host": { "id": "VariableID:10:552", "alias": "VariableID:4:5" },
+    "panelRadius": 9,
+    "formControlRadius": 8,
+    "formControlMinHeight": 44,
+    "pageGap": 20,
+    "desktopGutter": 36,
+    "mobileGutter": 18
+  },
+  "font": {
+    "figma": "Noto Sans SC",
+    "codeStack": [
+      "Inter",
+      "PingFang SC",
+      "Microsoft YaHei",
+      "system-ui",
+      "-apple-system",
+      "sans-serif"
+    ],
+    "exactMatch": false
+  },
+  "sources": [
+    "apps/admin/src/yuwang/YuwangWorkspacePage.tsx",
+    "apps/admin/src/yuwang/yuwang.css",
+    "apps/admin/src/styles.css",
+    "apps/api/src/local-services-service.ts"
+  ],
+  "validation": {
+    "figmaScreensReviewed": 5,
+    "editableLayers": true,
+    "wholePageScreenshotFill": false,
+    "pixelIdentical": false,
+    "interactivePrototypeWired": false,
+    "impeccableDetectorRun": false,
+    "productionDeployed": false
+  }
+}

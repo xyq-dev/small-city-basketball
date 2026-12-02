@@ -1,8 +1,10 @@
 # 任务看板
 
-## YUWANG01（2026-12-02 Asia/Shanghai；首批REVIEW / BRANCH_ONLY；整体仍IN_PROGRESS）
+## YUWANG01（2026-12-02 Asia/Shanghai；首批DONE / MAIN；整体仍IN_PROGRESS；未部署）
 
-已从main49b9b76新建feat/yuwang-integration，固定完整私有源xyq-dev/yuwang@80d02c6供逐域适配。首批场馆预约后台、开放/关闭时段、组织COURT预约只读列表、稳定身份恢复及显式晚场参考已实现并在隔离环境验证；未合并main。admin900/API1502、真实PG18.6新7+旧27、最终前端定向48、桌面/手机浏览器6通过；typecheck/build/格式通过，独立审查P2已修。远端精确head CI待核验，不把本地通过当作CI成功。
+首批场馆预约后台、开放/关闭时段、组织COURT预约只读列表、稳定身份恢复及显式晚场参考已由[PR59](https://github.com/xyq-dev/small-city-basketball/pull/59)正常merge为 `0c94844f8de41980dd30df29f5d30eec2fa960b8`。精确head ab11556a的CI276四作业全部SUCCESS，完整结束日志已读取；admin900/API1502、场馆浏览器6、真实PG及隔离发布/恢复通过，独立复审无剩余P1/P2，head/测试merge/实际merge tree一致。任务远端分支和本次最终checkout本地分支已删除；[合并证据](evidence/YUWANG01/CI_REVIEW.md)。
+
+[可编辑Figma五画面](design/yuwang01/README.md)、组件/变量、PNG和交互说明已补齐，旧POSTER01设计保留；字体/局部布局差异已记录。只改docs的归档不改变已检应用代码。[部署交接](handoffs/YUWANG01_DEPLOY.md)待Hermes按固定SHA与实际生产基线执行，本轮没有生产操作。
 
 来源引用不等于全量业务迁移。球队经费、公益、夜市、成长及继续支付等差额仍待逐域设计和实现；不启用支付或募捐、不部署生产。见[任务](tasks/YUWANG01.md)、[领域映射](design/YUWANG_INTEGRATION.md)、[证据](evidence/YUWANG01/README.md)。
 

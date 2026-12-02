@@ -1,11 +1,11 @@
 # YUWANG01 — 渔网杯业务融合
 
-- 状态：REVIEW / BRANCH_ONLY（首批）；整体融合仍IN_PROGRESS；2026-12-02 Asia/Shanghai。
+- 状态：DONE / MAIN（首批场馆预约）；整体融合仍IN_PROGRESS；2026-12-02 Asia/Shanghai；未部署。
 - 负责人：本会话 Codex root；唯一集成人。
-- 目录：/workspace/scratch/7ac4ead1fd7e/scb-yuwang-integration；分支 `feat/yuwang-integration`。
+- 原实施目录：/workspace/scratch/7ac4ead1fd7e/scb-yuwang-integration。最终核验目录：/workspace/scratch/7ac4ead1fd7e/scb-yuwang-finalize；现为main。任务分支 `feat/yuwang-integration` 已在确认合并后删除，本轮未访问用户Windows工作区。
 - 基线：SCB `49b9b76717c87372c6db1e0a2291b8872d81d2a6`，开工时工作区干净。
 - 来源：用户明确指定 `xyq-dev/yuwang@80d02c6fab67dd85c4ceccda97c3a88b7ee21a8d`，完整三库平台，不是 POSTER01 海报站。
-- 授权：本轮新建分支并融入来源功能；允许实现、隔离测试、任务分支提交推送和 PR；本轮不合并 main、不删除来源仓库、不部署生产、不执行生产 Migration，不创建付费资源或新外部凭据。
+- 授权：用户最新明确要求完成设计、代码、合并main和删除分支，覆盖之前仅分支/草稿PR的限制；允许本批正常merge及设计/交接文档同步。不删除来源仓库、不部署生产、不执行生产Migration，不创建付费资源或新外部凭据。
 - 允许路径：`apps/admin/src/yuwang/**`、相应 API 客户端与后台壳定向接入、`apps/api/src/local-services-{controller,service}.ts` 和本任务测试、固定源引用与来源记录、本任务文档和必要 Docker/CI 过滤、playwright.yuwang.config.ts、tests/e2e/yuwang.spec.ts、根format命令。
 - 集成人负责 App/Runtime/共享文档/源引用；frontend agent 只写新前端目录与客户端；backend agent 只写组织预约只读端点与测试。源审计独立只读。
 
@@ -35,7 +35,9 @@
 - Chromium桌面1440×900、手机390×844共6项通过，验证20:15自定义、已提交但响应未知后刷新/查回执不重复POST、只读角色深链拒绝。截图均为合成API，并非生产订单或微信真机。root已实际查看最终两图。
 - 独立审查发现持久恢复键混入sessionEpoch的P2，已拆稳定recoveryScope与remount identityKey；最终复审无剩余P1/P2。
 - 本机系统Chromium包装缺失二进制，Playwright CDN下载403；改用仓库外临时安装的@sparticuz/chromium158执行浏览器测试，没有将浏览器依赖加入业务包。测试库首次单独命令网络隔离导致连接失败，最终同一执行环境启动PG/跑测试/停止，退出0。
-- 新CI浏览器步骤及现有全量集成命令覆盖本批；远端CI状态须以当前PR精确head为准，本地通过不等于远端CI已完成。
+- 精确head `ab11556a2433ce249619a90c1ce5a401fa061dc2` 的CI276四作业全部SUCCESS，集成人已读取结束日志。PR59正常merge为 `0c94844f8de41980dd30df29f5d30eec2fa960b8`；head、测试merge和实际merge tree一致。详见[合并证据](../evidence/YUWANG01/CI_REVIEW.md)。
+- 已补齐[可编辑Figma五画面](../design/yuwang01/README.md)、组件/变量、导出预览和交互说明，并实际查看五张PNG。旧POSTER01设计保留；字体、导航及标题排列差异已记录，不声称逐像素或原型动作验证。
+- 远端精确任务ref删除后404，PR显示可恢复分支；最终checkout本地分支也已删除。后续仅docs归档，应用代码保持已检merge；[部署交接](../handoffs/YUWANG01_DEPLOY.md)待Hermes执行。
 - 证据：[README](../evidence/YUWANG01/README.md)；完整源码sha256清单已归档。
 
 本轮没有将源三库/Vue/JWT或私有配置部署成第二套服务；完整source以固定gitlink保留阅读入口。球队经费、公益、夜市、成长、装修等差额能力仍待迁入，不标全量完成。生产/真实支付/捐赠/微信真机均未执行。
