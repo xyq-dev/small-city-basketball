@@ -1142,6 +1142,21 @@ export class LocalServicesService extends ApplicationService {
       return { items: rows.map((b) => this.bookingDto(b, actor)), limit: 200 };
     });
   }
+  /** Organization court operations are separate from the actor's personal bookings.
+   * The organization selector only filters after current membership authorization. */
+  async organizationCourtBookings(cookie: string | undefined, orgId: string) {
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const organization = await this.manager(c, actor, resourceId(orgId));
+      const rows = (
+        await c.query(
+          "SELECT b.*,clock_timestamp() AS db_now FROM local_bookings b JOIN organizations o ON o.id=b.org_id WHERE b.org_id=$1 AND o.status='ACTIVE' AND b.snapshot->>'kind'='COURT' ORDER BY b.created_at DESC,b.id LIMIT 200",
+          [organization.orgId],
+        )
+      ).rows;
+      return { items: rows.map((b) => this.bookingDto(b, actor)), limit: 200 };
+    });
+  }
   async bookingDetail(cookie: string | undefined, id: string) {
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);

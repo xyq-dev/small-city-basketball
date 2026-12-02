@@ -1,9 +1,10 @@
 # 任务看板
 
-## YUWANG01（2026-12-02 Asia/Shanghai；IN_PROGRESS / BRANCH_ONLY）
+## YUWANG01（2026-12-02 Asia/Shanghai；首批REVIEW / BRANCH_ONLY；整体仍IN_PROGRESS）
 
-用户要求将独立渔网杯平台融入本项目，已从main `49b9b76` 新建 `feat/yuwang-integration`。源固定 `xyq-dev/yuwang@80d02c6`。首批正在适配现有场地、时段和机构预约订单；源完整引用不等于全部业务已运行迁移。球队经费、公益、夜市等新增域仍待逐域设计和实现。此处为分支进度，不是main已交付事实；不部署生产、不启用支付或募捐。见[任务](tasks/YUWANG01.md)、[领域映射](design/YUWANG_INTEGRATION.md)。
+已从main49b9b76新建feat/yuwang-integration，固定完整私有源xyq-dev/yuwang@80d02c6供逐域适配。首批场馆预约后台、开放/关闭时段、组织COURT预约只读列表、稳定身份恢复及显式晚场参考已实现并在隔离环境验证；未合并main。admin900/API1502、真实PG18.6新7+旧27、最终前端定向48、桌面/手机浏览器6通过；typecheck/build/格式通过，独立审查P2已修。远端精确head CI待核验，不把本地通过当作CI成功。
 
+来源引用不等于全量业务迁移。球队经费、公益、夜市、成长及继续支付等差额仍待逐域设计和实现；不启用支付或募捐、不部署生产。见[任务](tasks/YUWANG01.md)、[领域映射](design/YUWANG_INTEGRATION.md)、[证据](evidence/YUWANG01/README.md)。
 
 ## POSTER01（2026-12-02 Asia/Shanghai；DONE / MAIN；未部署）
 

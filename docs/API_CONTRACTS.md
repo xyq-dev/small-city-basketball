@@ -523,3 +523,8 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 培训场地投影加入原同城资源只读查询：仅以服务端已授权court资源键读取active培训预约，保留已持久buffer和半开区间；忽略与048一致的到期HOLDING预约，但不调用任何清理/释放函数。暂停不释放，正式取消产生inactive历史后不阻塞。总集合统一10001读取/10000拒绝上限，输出仅COURT资源与时间，不包含班期、教练、学员或订单身份。该共享投影覆盖初稿优化/校验/发布、正式改期及逐轮发布调用路径；调用覆盖的源码审计不替代每条业务路径的真实PG执行。
 
 网页采用预演仅修改本地分配，再显式走原allocations/validate/publish。旧本地补缺与服务器预演分开标明，未保存输入不可暗中提交或被服务器旧稿覆盖。真实PG与浏览器结果在任务交接单列。
+
+
+## YUWANG01 — 机构场地预约只读工作台
+
+`GET /v1/orgs/:orgId/local-services/bookings` 要求有效会话和当前ACTIVE机构的ORG_OWNER或ORG_ADMIN；先服务端授权，再筛本机构COURT预约。响应 `{items: LocalBookingData[], limit: 200}`，按created_at降序、id稳定排序；不新增身份、联系方式或核销凭据字段。与个人 `/v1/local-bookings` 分开。到期状态仅投影、不写库；paymentStatus保持NOT_ENABLED。无新增数据库Migration。

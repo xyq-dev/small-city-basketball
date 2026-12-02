@@ -1,0 +1,162 @@
+.yuwang-workspace {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.yuwang-workspace .page-heading {
+  display: flex;
+  gap: 16px;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.yuwang-workspace .page-heading h1 {
+  margin: 0 0 8px;
+}
+.yuwang-workspace .page-heading p {
+  margin: 0;
+}
+.yuwang-workspace .panel {
+  padding: 24px;
+  min-width: 0;
+}
+.yuwang-workspace .yuwang-note {
+  margin: 0;
+}
+.yuwang-workspace .yuwang-section h2 {
+  margin-top: 0;
+}
+.yuwang-workspace select,
+.yuwang-workspace input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #d6dee8);
+  border-radius: 8px;
+  background: var(--surface, white);
+  color: inherit;
+  font: inherit;
+  box-sizing: border-box;
+}
+.yuwang-workspace label {
+  display: grid;
+  gap: 8px;
+}
+.yuwang-workspace .yuwang-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.yuwang-workspace .yuwang-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  border-top: 1px solid var(--border, #d6dee8);
+  padding-top: 16px;
+}
+.yuwang-workspace .yuwang-form h3,
+.yuwang-workspace .yuwang-form p {
+  margin: 0;
+}
+.yuwang-workspace .yuwang-form .button {
+  justify-self: start;
+}
+.yuwang-workspace .yuwang-slots {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.yuwang-workspace .yuwang-slots li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border, #d6dee8);
+  padding-top: 16px;
+}
+.yuwang-workspace .yuwang-slots li > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.yuwang-workspace strong,
+.yuwang-workspace p,
+.yuwang-workspace code,
+.yuwang-workspace span {
+  overflow-wrap: anywhere;
+}
+.yuwang-workspace .button {
+  min-height: 44px;
+  white-space: normal;
+}
+.yuwang-workspace .yuwang-close,
+.yuwang-workspace .yuwang-order {
+  border: 1px solid var(--border, #d6dee8);
+  padding: 20px;
+  border-radius: 12px;
+  margin-top: 16px;
+}
+.yuwang-workspace .yuwang-check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  margin: 16px 0;
+}
+.yuwang-workspace .yuwang-check input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.yuwang-workspace .yuwang-actions,
+.yuwang-workspace .yuwang-recovery {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.yuwang-workspace .yuwang-recovery h2,
+.yuwang-workspace .yuwang-recovery p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.yuwang-workspace .yuwang-terms {
+  white-space: pre-wrap;
+}
+@media (max-width: 600px) {
+  .yuwang-workspace .panel {
+    padding: 16px;
+  }
+  .yuwang-workspace .yuwang-fields {
+    grid-template-columns: 1fr;
+  }
+  .yuwang-workspace .yuwang-slots li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .yuwang-workspace .yuwang-close,
+  .yuwang-workspace .yuwang-order {
+    padding: 14px;
+  }
+}
+
+.yuwang-workspace h2 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+  margin: 0 0 12px;
+}
+.yuwang-workspace h3 {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 18px 0 8px;
+}
+.yuwang-workspace p {
+  margin-top: 8px;
+  margin-bottom: 8px;
+  line-height: 1.65;
+}

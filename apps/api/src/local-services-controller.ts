@@ -51,6 +51,9 @@ export class OrgLocalServicesController {
   @Get('options') async options(@Req() r: ApiRequest, @Param('orgId') org: string) {
     return envelope(r, await this.service.supplyOptions(r.headers.cookie, org));
   }
+  @Get('bookings') async bookings(@Req() r: ApiRequest, @Param('orgId') org: string) {
+    return envelope(r, await this.service.organizationCourtBookings(r.headers.cookie, org));
+  }
   @Post('listings') @HttpCode(200) async create(
     @Req() r: ApiRequest,
     @Param('orgId') org: string,

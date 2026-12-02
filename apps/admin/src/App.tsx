@@ -74,6 +74,10 @@ const PosterStudioPage = lazy(() =>
   import('./poster-studio/PosterStudioPage').then((m) => ({ default: m.PosterStudioPage })),
 );
 
+const YuwangWorkspacePage = lazy(() =>
+  import('./yuwang/YuwangWorkspacePage').then((m) => ({ default: m.YuwangWorkspacePage })),
+);
+
 const StorageSettingsPage = lazy(() =>
   import('./storage-settings/StorageSettingsPage').then((m) => ({
     default: m.StorageSettingsPage,
@@ -164,6 +168,12 @@ export interface WorkspaceConfiguration {
     scopeKey: string;
     canGenerateImages: boolean;
     onUnauthorized?: () => void;
+  };
+  yuwang?: {
+    client: ApiClient;
+    organizationId: string;
+    identityKey: string;
+    recoveryScope: string;
   };
   registration?: RegistrationWorkspace;
 }
@@ -1695,74 +1705,79 @@ function WorkspaceLayout() {
           ...baseNav.slice(4),
         ]
       : baseNav;
-  const nav = workspace.posterStudio
+  const posterNav = workspace.posterStudio
     ? [...mainNav, { label: '海报制作', to: '/posters', icon: FileText, planned: false }]
     : mainNav;
+  const nav = workspace.yuwang
+    ? [...posterNav, { label: '场馆预约', to: '/yuwang', icon: CalendarDays, planned: false }]
+    : posterNav;
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const currentLabel =
-    location.pathname === '/posters' || location.pathname.startsWith('/posters/')
-      ? '海报制作 / 赛程预演'
-      : location.pathname === '/system/storage'
-        ? '系统设置 / 对象存储'
-        : location.pathname === '/system/location'
-          ? '系统设置 / 定位与地图'
-          : location.pathname === '/commerce'
-            ? '套餐、订单与权益'
-            : location.pathname === '/membership'
-              ? '会员与权益'
-              : location.pathname === '/dispatch'
-                ? '跨城调度'
-                : location.pathname === '/training'
-                  ? '培训排课'
-                  : location.pathname === '/insurance'
-                    ? '保险运营'
-                    : location.pathname === '/sponsor-commerce'
-                      ? '广告结算'
-                      : location.pathname.endsWith('/groups')
-                        ? '分组积分与淘汰晋级'
-                        : location.pathname.endsWith('/lifecycle')
-                          ? '赛事生命周期'
-                          : location.pathname.endsWith('/knockout')
-                            ? '淘汰赛签位与晋级'
-                            : location.pathname.endsWith('/player-statistics')
-                              ? '球员基础数据榜'
-                              : location.pathname === '/broadcast' ||
-                                  location.pathname.endsWith('/overlay')
-                                ? '直播与 OBS'
-                                : location.pathname === '/standings' ||
-                                    location.pathname.endsWith('/standings')
-                                  ? '排名与观赛'
-                                  : location.pathname === '/scoring' ||
-                                      /\/scoring$/.test(location.pathname)
-                                    ? '记分与赛果'
-                                    : location.pathname === '/courts'
-                                      ? '机构场地'
-                                      : location.pathname === '/scheduling' ||
-                                          /\/scheduling(?:\/|$)/.test(location.pathname)
-                                        ? '抽签排赛'
-                                        : location.pathname.startsWith('/entries/')
-                                          ? '报名详情'
-                                          : location.pathname === '/my-team' || teamWorkspace
-                                            ? '我的球队'
-                                            : location.pathname.startsWith('/teams')
-                                              ? '球队与球员'
-                                              : location.pathname === '/registration' ||
-                                                  location.pathname.endsWith('/registration')
-                                                ? '报名审核'
-                                                : location.pathname === '/'
-                                                  ? '工作总览'
-                                                  : location.pathname === '/events/new'
-                                                    ? '创建赛事'
-                                                    : location.pathname.startsWith('/events/')
-                                                      ? '赛事详情'
-                                                      : location.pathname === '/events'
-                                                        ? '赛事管理'
-                                                        : (roadmap[
-                                                            location.pathname.split('/')[2] ?? ''
-                                                          ]?.title ?? '页面');
+    location.pathname === '/yuwang' || location.pathname.startsWith('/yuwang/')
+      ? '场馆预约'
+      : location.pathname === '/posters' || location.pathname.startsWith('/posters/')
+        ? '海报制作 / 赛程预演'
+        : location.pathname === '/system/storage'
+          ? '系统设置 / 对象存储'
+          : location.pathname === '/system/location'
+            ? '系统设置 / 定位与地图'
+            : location.pathname === '/commerce'
+              ? '套餐、订单与权益'
+              : location.pathname === '/membership'
+                ? '会员与权益'
+                : location.pathname === '/dispatch'
+                  ? '跨城调度'
+                  : location.pathname === '/training'
+                    ? '培训排课'
+                    : location.pathname === '/insurance'
+                      ? '保险运营'
+                      : location.pathname === '/sponsor-commerce'
+                        ? '广告结算'
+                        : location.pathname.endsWith('/groups')
+                          ? '分组积分与淘汰晋级'
+                          : location.pathname.endsWith('/lifecycle')
+                            ? '赛事生命周期'
+                            : location.pathname.endsWith('/knockout')
+                              ? '淘汰赛签位与晋级'
+                              : location.pathname.endsWith('/player-statistics')
+                                ? '球员基础数据榜'
+                                : location.pathname === '/broadcast' ||
+                                    location.pathname.endsWith('/overlay')
+                                  ? '直播与 OBS'
+                                  : location.pathname === '/standings' ||
+                                      location.pathname.endsWith('/standings')
+                                    ? '排名与观赛'
+                                    : location.pathname === '/scoring' ||
+                                        /\/scoring$/.test(location.pathname)
+                                      ? '记分与赛果'
+                                      : location.pathname === '/courts'
+                                        ? '机构场地'
+                                        : location.pathname === '/scheduling' ||
+                                            /\/scheduling(?:\/|$)/.test(location.pathname)
+                                          ? '抽签排赛'
+                                          : location.pathname.startsWith('/entries/')
+                                            ? '报名详情'
+                                            : location.pathname === '/my-team' || teamWorkspace
+                                              ? '我的球队'
+                                              : location.pathname.startsWith('/teams')
+                                                ? '球队与球员'
+                                                : location.pathname === '/registration' ||
+                                                    location.pathname.endsWith('/registration')
+                                                  ? '报名审核'
+                                                  : location.pathname === '/'
+                                                    ? '工作总览'
+                                                    : location.pathname === '/events/new'
+                                                      ? '创建赛事'
+                                                      : location.pathname.startsWith('/events/')
+                                                        ? '赛事详情'
+                                                        : location.pathname === '/events'
+                                                          ? '赛事管理'
+                                                          : (roadmap[
+                                                              location.pathname.split('/')[2] ?? ''
+                                                            ]?.title ?? '页面');
   useEffect(() => {
     setMenuOpen(false);
     document.title = `${currentLabel} · 小城市篮球`;
@@ -2027,6 +2042,22 @@ function WorkspaceLayout() {
         </div>
         <main className="main-content" id="main-content" tabIndex={-1}>
           <Routes>
+            <Route
+              path="/yuwang/*"
+              element={
+                workspace.yuwang ? (
+                  <Suspense fallback={<p role="status">正在读取场馆预约…</p>}>
+                    <YuwangWorkspacePage key={workspace.yuwang.identityKey} {...workspace.yuwang} />
+                  </Suspense>
+                ) : (
+                  <section className="panel empty-state">
+                    <ShieldCheck size={30} />
+                    <h1>当前身份无法管理场馆预约</h1>
+                    <p>请切换到有权限的机构负责人或机构管理员身份。</p>
+                  </section>
+                )
+              }
+            />
             <Route
               path="/posters/*"
               element={
