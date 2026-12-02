@@ -1,11 +1,12 @@
 # 任务看板
 
-## POSTER01（2026-12-02 Asia/Shanghai；REVIEW / BRANCH_ONLY）
+## POSTER01（2026-12-02 Asia/Shanghai；DONE / MAIN；未部署）
 
-将用户选定的渔网杯海报生成器全功能接入现有后台，基线 `f112eac7`，任务分支 `feat/admin-poster-studio`。前后端与登录/草稿隔离已迁移，定向单测与类型/格式检查通过，真实PG9/9、浏览器桌面/手机6/6通过，独立复审通过；后端已同步d0bea266，完整UI正归档待最终CI和合并。仅本地宣传草稿与排赛预演，不改变正式赛事数据；密钥配置、付费调用和生产部署不在本轮。用户已明确授权验证后合并main。
+[PR #58](https://github.com/xyq-dev/small-city-basketball/pull/58) 已正常 merge 至 main `8735835b34d76831d9acf47896dda240a930271b`。渔网杯海报生成器完整功能接入后台「海报制作」：12类模板、预览、图片/Remotion提示词、背景、按账号/机构隔离的本机草稿、排赛/抽签/备份/导出/打印及平台管理员受控AI接口；正式赛事数据和原站保持不变。
 
-[任务](tasks/POSTER01.md) · [交接](handoffs/POSTER01.md) · [功能与配置](POSTER_STUDIO.md)。下方历史任务状态保持。
+[CI274](https://github.com/xyq-dev/small-city-basketball/actions/runs/46860324311) 同一源提交 `ae13428c8b0bb5fe5060d04e60a5255eaf6280a1` 的 admin、api、account-security、production 四作业全部SUCCESS，已读取完成日志。管理860/API1502单测、兼容浏览器1587、海报浏览器6、1572份原有布局PNG守卫；真实PG新专项9（含SELECT-only runtime权限）、旧组660、R6 147、会员26、真实API浏览器桌面12/手机12及隔离HTTPS/完整恢复通过。源提交、测试merge及实际merge tree均为 `8abb40c16a2badd7aa47da8309be22125e29786d`，已核对。
 
+独立复审通过，自动审查线程已处理。无新增Migration；仅隔离数据库执行既有迁移链；未配置真实密钥、未调用付费生图、未部署生产。浏览器证据为合成API，两种视口均已实看；不等于微信/Safari真机或源站逐像素差分。详细见[交付记录](evidence/poster01/CI_REVIEW.md)、[功能/配置](POSTER_STUDIO.md)、[任务](tasks/POSTER01.md)、[交接](handoffs/POSTER01.md)。
 
 ## MEMBER03（2026-11-11 Asia/Shanghai；产品/设计文档已同步，业务TODO）
 

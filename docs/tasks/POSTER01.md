@@ -1,6 +1,6 @@
 # POSTER01 — 后台海报制作与赛程工具接入
 
-- 状态：REVIEW / BRANCH_ONLY；2026-12-02 Asia/Shanghai。
+- 状态：DONE / MAIN；2026-12-02 Asia/Shanghai。
 - 负责人：本会话 Codex root；唯一集成人。
 - 仓库：xyq-dev/small-city-basketball；目录 `/workspace/scratch/62df5b551299/scb-poster-integration`。
 - 分支：`feat/admin-poster-studio`；基线 `f112eac7ae508b952ffe83c1418a498cbd1ad9dc`；开工时干净。
@@ -13,7 +13,11 @@
 - 集成补充：Docker构建上下文仅放行并复制新增CSS构建脚本；根AGENTS记录用户对本来源的狭义迁入授权。原有项目边界继续适用于其他来源与正式数据。
 - 计划验证：后台类型/构建与核心功能测试；服务端鉴权/输入/错误/密钥隔离/无自动重试的合成测试；1440×900、390×844浏览器功能及视觉对照；最终独立审查与CI。真实付费成图、生产部署未执行。
 
-## 当前检查点
+## 最终结果
+
+PR #58 已合并，main功能提交 `8735835b34d76831d9acf47896dda240a930271b`；CI274源 `ae13428c` 四作业全部SUCCESS，source/test-merge/actual-merge tree一致。工作区已切回main并快进。完整证据和限制见[最终验证](../evidence/poster01/CI_REVIEW.md)。无生产部署、真实密钥或付费调用。源码及验收任务完成，后续是独立生产部署与真实成图联调。
+
+## 合并前检查点（历史）
 
 后端切片已同步远端 `d0bea2661afbb73dd71371096797d220d1a162de`（本地原提交520dd9e与远端tree一致，625559f7）。普通git push缺少HTTPS凭据，已用已连接GitHub接口逐blob验hash、tree一致后建立分支，未force。
 
