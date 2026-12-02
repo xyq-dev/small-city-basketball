@@ -25,6 +25,8 @@
 docs
 design
 scripts/*
+!scripts/poster-studio-css.mjs
+!scripts/poster-studio-css.d.mts
 !scripts/check-database-restart.mjs
 !scripts/c05-media-fixtures.mjs
 !scripts/cos-recovery-check.mjs

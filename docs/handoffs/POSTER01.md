@@ -9,3 +9,5 @@
 独立复审发现并关闭恢复隔离外呼、成图代理请求/超时限界、双向CSS污染问题；最终前后端复审无阻断。无新增Migration，既有迁移仅在本轮可丢弃PG库执行，临时库已停止。
 
 下一步：同步完整代码/截图/文档到任务分支，开PR并核验同head CI、最新main和审查意见；通过后按用户已授权限合并main。密钥暂不处理，无生产部署/迁移。
+
+完整代码已同步 `b9f943be54f571452cd6dc23a07583f692cf70ad`，PR #58。CI272 的 production 隔离打包在构建前端时发现 Docker 缺少 `scripts/poster-studio-css.mjs`，已补 `.dockerignore` 两个精确白名单与 build 阶段 COPY；不扩大运行镜像内容。旧CI账号安全通过，其他作业结果不替代修复后同head验证。本机无Docker，实际镜像构建与HTTPS/恢复验证由下一轮CI执行。

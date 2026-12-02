@@ -12,6 +12,7 @@ COPY packages/contracts ./packages/contracts
 COPY apps/wechat/utils/circle-pairing.js ./apps/wechat/utils/circle-pairing.js
 COPY ops/db ./ops/db
 COPY ops/recovery ./ops/recovery
+COPY scripts/poster-studio-css.mjs scripts/poster-studio-css.d.mts ./scripts/
 # The shipped static client always talks to the same-origin API.
 RUN npm run build --workspace @small-city-basketball/api \
     && VITE_DATA_MODE=api npm run build --workspace @small-city-basketball/admin
