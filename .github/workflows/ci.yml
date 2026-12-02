@@ -63,6 +63,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Verify integrated poster studio on desktop and mobile
+        run: npx playwright test --config=playwright.poster-studio.config.ts
       - name: Verify native compatibility evidence files
         run: node scripts/check-mini-layout-evidence.mjs
       - name: Preserve native template compatibility layouts

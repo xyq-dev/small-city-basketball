@@ -1,0 +1,216 @@
+import { expect, test } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
+
+test.skip(
+  process.env.SCB_POSTER_STUDIO_E2E !== '1',
+  'Uses the isolated API-mode poster UI config.',
+);
+
+async function syntheticSession(page: Page, operator = true, role = 'ORG_OWNER') {
+  const requests: { path: string; method: string }[] = [];
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          (window as Window & { copiedPoster?: string }).copiedPoster = value;
+        },
+      },
+    });
+  });
+  await page.route('**/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push({ path, method: route.request().method() });
+    if (path === '/v1/platform/poster-studio/images') {
+      await route.fulfill({ json: { configured: false, size: '1152x2048' } });
+      return;
+    }
+    let data: unknown = [];
+    if (path === '/v1/auth/session')
+      data = {
+        user: {
+          id: 'poster-ui-synthetic-user',
+          email: 'poster-ui@example.test',
+          displayName: '合成验收管理员',
+        },
+        organizations: [
+          { id: 'poster-ui-org-a', name: '合成机构甲', role },
+          { id: 'poster-ui-org-b', name: '合成机构乙', role: 'ORG_ADMIN' },
+        ],
+        teamContexts: [],
+        ...(operator ? { platformOperator: true } : {}),
+      };
+    if (path === '/v1/auth/capabilities')
+      data = { canRegisterOrganization: false, canRegisterParticipant: false };
+    await route.fulfill({ json: { data, meta: { requestId: 'poster-ui-synthetic' } } });
+  });
+  return requests;
+}
+
+async function noOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => innerWidth),
+  );
+}
+
+async function selectOrganization(page: Page, id: string) {
+  if (await page.getByRole('button', { name: '打开导航', exact: true }).isVisible()) {
+    await page.getByRole('button', { name: '打开导航', exact: true }).click();
+  }
+  await page.getByLabel('切换机构').selectOption(id);
+  if (await page.getByRole('button', { name: '关闭导航', exact: true }).isVisible()) {
+    await page.getByRole('button', { name: '关闭导航', exact: true }).click();
+  }
+}
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await page.screenshot({
+    path: testInfo.outputPath(`${name}.png`),
+    fullPage: false,
+    animations: 'disabled',
+  });
+}
+
+test('海报编辑、下拉弹层、预览与提示词；无密钥不生成图片', async ({ page }, testInfo) => {
+  const requests = await syntheticSession(page);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto('/posters');
+  await expect(page.getByRole('heading', { name: '渔网杯海报／视频提示词生成器' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '清空草稿', exact: true })).toBeEnabled();
+  await noOverflow(page);
+  const firstTemplate = page.getByRole('tab', { name: /01.*单场预告/ });
+  await expect(firstTemplate).toBeVisible();
+  const templateBounds = await firstTemplate.boundingBox();
+  expect(templateBounds!.x).toBeGreaterThanOrEqual(0);
+  await capture(page, testInfo, 'poster-entry');
+  await page.getByRole('combobox', { name: '场景氛围' }).click();
+  const custom = page.getByRole('option', { name: '自定义节日／假期' });
+  await expect(custom).toBeVisible();
+  expect(await custom.evaluate((element) => Boolean(element.closest('.scb-poster-studio')))).toBe(
+    true,
+  );
+  await custom.click();
+  await page.getByLabel('节日／假期名称').fill('社区篮球节');
+  await page.getByLabel('球队名称 *', { exact: true }).first().fill('合成青锋队');
+  await page.getByLabel('比赛日期 *', { exact: true }).fill('2027-10-20');
+  await page.getByRole('button', { name: '同时生成两套提示词' }).click();
+  await expect(page.getByLabel('生成的图片海报提示词')).toHaveValue(/合成青锋队/);
+  await expect(page.getByLabel('生成的 Remotion 视频提示词')).toHaveValue(/合成青锋队/);
+  await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
+  await expect(page.getByRole('button', { name: '图片已复制 ✓', exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as Window & { copiedPoster?: string }).copiedPoster),
+  ).toContain('合成青锋队');
+  await expect(page.getByRole('button', { name: '一键生成海报', exact: true })).toBeDisabled();
+  expect(
+    requests.filter(
+      (request) => request.path.includes('poster-studio') && request.method === 'POST',
+    ),
+  ).toHaveLength(0);
+  await page.locator('.scbp-preview-panel').scrollIntoViewIfNeeded();
+  await expect(page.locator('.scbp-preview-panel')).toContainText('合成青锋队');
+  await noOverflow(page);
+  await capture(page, testInfo, 'poster-preview');
+  await page.getByRole('button', { name: '清空草稿', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.getByRole('button', { name: '保留草稿', exact: true }).click();
+  await expect(page.getByLabel('球队名称 *', { exact: true }).first()).toHaveValue('合成青锋队');
+  expect(pageErrors).toEqual([]);
+});
+
+test('机构切换与刷新隔离草稿；机构负责人不检查付费服务', async ({ page }) => {
+  const requests = await syntheticSession(page, false);
+  await page.goto('/posters');
+  const team = page.getByLabel('球队名称 *', { exact: true }).first();
+  await expect(team).toHaveValue('青锋队');
+  await team.fill('甲机构专属队');
+  await expect(page.getByLabel('本机草稿')).toContainText('已自动保存');
+  await selectOrganization(page, 'poster-ui-org-b');
+  await expect(team).toHaveValue('青锋队');
+  await team.fill('乙机构专属队');
+  await expect(page.getByLabel('本机草稿')).toContainText('已自动保存');
+  await selectOrganization(page, 'poster-ui-org-a');
+  await expect(team).toHaveValue('甲机构专属队');
+  await page.reload();
+  await expect(team).toHaveValue('甲机构专属队');
+  expect(requests.filter((request) => request.path.includes('poster-studio'))).toHaveLength(0);
+  await noOverflow(page);
+});
+
+test('排赛随机分配、备份导出、抽签揭晓和返回海报', async ({ page }, testInfo) => {
+  const requests = await syntheticSession(page, false);
+  await page.goto('/posters');
+  await page.getByRole('link', { name: /赛事赛程.*排赛预演/ }).click();
+  await expect(page.getByRole('heading', { name: '渔网杯赛事工作台' })).toBeVisible();
+  await expect(page.getByLabel('参赛球队')).toBeEditable();
+  await page.getByLabel('赛事名称', { exact: true }).fill('合成篮球邀请赛');
+  await page.getByRole('button', { name: '生成完整赛程' }).click();
+  await noOverflow(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await capture(page, testInfo, 'tournament-entry');
+  await page.getByRole('button', { name: '随机分配场次', exact: true }).click();
+  await expect(page.getByText(/随机分配与隔日安排已一起完成/)).toBeVisible();
+  await page.evaluate(() => {
+    const original = window.open;
+    window.open = (...args: Parameters<typeof window.open>) => {
+      const popup = original.apply(window, args);
+      if (popup)
+        popup.print = () => {
+          popup.document.documentElement.dataset.posterPrintInvoked = 'true';
+        };
+      return popup;
+    };
+  });
+  const popupEvent = page.waitForEvent('popup');
+  await page.getByTitle('打印或另存为PDF').click();
+  const printPage = await popupEvent;
+  await expect(printPage.locator('html')).toHaveAttribute('data-poster-print-invoked', 'true');
+  await expect(
+    printPage.getByRole('heading', { name: '合成篮球邀请赛', exact: true }),
+  ).toBeVisible();
+  await expect(printPage.locator('table tbody tr')).toHaveCount(16);
+  await expect(printPage.locator('.sidebar')).toHaveCount(0);
+  expect(await printPage.evaluate(() => window.opener)).toBeNull();
+  await printPage.close();
+  await expect(page.getByRole('button', { name: '生成完整赛程' })).toBeVisible();
+  await noOverflow(page);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: '赛事备份', exact: true }).click();
+  expect((await download).suggestedFilename()).toContain('赛事备份.json');
+  await page.getByRole('button', { name: /球队抽签/ }).click();
+  await expect(page.getByRole('heading', { name: '抽签舞台', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '确认名单，开始抽签', exact: true }).click();
+  await page.getByRole('checkbox', { name: '名单及规则已公开确认，锁定后不临时换队' }).check();
+  await page.getByRole('button', { name: '确认锁定并开始', exact: true }).click();
+  await page.getByRole('button', { name: '抽下一队', exact: true }).click();
+  await noOverflow(page);
+  await expect(page.getByText('第 1 支揭晓', { exact: true })).toBeVisible();
+  await page
+    .getByLabel('抽签舞台')
+    .evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await capture(page, testInfo, 'draw-reveal');
+  await page.getByRole('button', { name: '一键揭晓', exact: true }).click();
+  const imageDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '下载结果图片', exact: true }).click();
+  const image = await imageDownload;
+  expect(image.suggestedFilename()).toMatch(/\.png$/);
+  const stream = await image.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  const png = Buffer.concat(chunks);
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  const decoded = await page.evaluate(async (base64) => {
+    const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+    const bitmap = await createImageBitmap(blob);
+    return { width: bitmap.width, height: bitmap.height };
+  }, png.toString('base64'));
+  expect(decoded.width).toBeGreaterThan(0);
+  expect(decoded.height).toBeGreaterThan(0);
+  await page
+    .getByRole('navigation', { name: '工作台导航' })
+    .getByRole('link', { name: '海报制作', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { name: '渔网杯海报／视频提示词生成器' })).toBeVisible();
+  expect(requests.some((request) => request.method !== 'GET')).toBe(false);
+});

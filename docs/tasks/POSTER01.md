@@ -1,6 +1,6 @@
 # POSTER01 — 后台海报制作与赛程工具接入
 
-- 状态：IN_PROGRESS / LOCAL_ONLY；2026-12-02 Asia/Shanghai。
+- 状态：REVIEW / BRANCH_ONLY；2026-12-02 Asia/Shanghai。
 - 负责人：本会话 Codex root；唯一集成人。
 - 仓库：xyq-dev/small-city-basketball；目录 `/workspace/scratch/62df5b551299/scb-poster-integration`。
 - 分支：`feat/admin-poster-studio`；基线 `f112eac7ae508b952ffe83c1418a498cbd1ad9dc`；开工时干净。
@@ -14,4 +14,10 @@
 
 ## 当前检查点
 
-已完成前后端迁移和后台入口：前端53项及路由8项通过，后端适配器/请求体38项通过，全仓typecheck与format通过。真实PostgreSQL专项及桌面/手机浏览器验收正在执行。独立审查发现恢复隔离外呼与代理限界问题，已修复待复验。所有功能代码在本任务分支，尚未提交；已有正式海报服务保持不变。
+后端切片已同步远端 `d0bea2661afbb73dd71371096797d220d1a162de`（本地原提交520dd9e与远端tree一致，625559f7）。普通git push缺少HTTPS凭据，已用已连接GitHub接口逐blob验hash、tree一致后建立分支，未force。
+
+完整前端迁移已定稿，修复宿主同名CSS冲突、移动模板起点及全局打印规则污染。最终前端专项55项、路由8项、后端适配器/请求体39项、真实PostgreSQL18.6 HTTP/权限/双实例并发8项、桌面/手机浏览器6项通过。管理端全量855项和API全量1501项在最后打印/解码补测前通过；完整CI将以最终提交重新验证，不拼接旧结果。
+
+全仓typecheck、format、build及diff检查通过；构建保留既有主chunk大于500KB提示，海报按路由懒加载。独立前后端复审通过，未发现剩余阻断。截图8张与摘要在[浏览器验收](../evidence/poster01/BROWSER_QA.md)，root已查看桌面入口/手机入口/手机预览；未执行源站同状态像素差分。
+
+无新增Migration；原迁移链已在新建隔离PG18.6数据库执行。所有外部图片响应为合成数据，无真实密钥/付费请求/生产部署。当前准备同步完整UI与证据、开PR并等待同head CI后合并main。

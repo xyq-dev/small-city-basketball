@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import type { FormEvent } from 'react';
+import { BrowserRouter } from 'react-router-dom';
 import type { OrgRole } from '@small-city-basketball/contracts';
 import {
   ArrowRight,
@@ -43,6 +44,11 @@ const PlatformCommercePage = lazy(() =>
 const PlatformMembershipPage = lazy(() =>
   import('./membership/MembershipPages').then((m) => ({ default: m.PlatformMembershipPage })),
 );
+const PosterStudioPage = lazy(() =>
+  import('./poster-studio/PosterStudioPage').then((m) => ({ default: m.PosterStudioPage })),
+);
+const isPosterPath = (path: string) => path === '/posters' || path.startsWith('/posters/');
+
 const StorageSettingsPage = lazy(() =>
   import('./storage-settings/StorageSettingsPage').then((m) => ({
     default: m.StorageSettingsPage,
@@ -653,6 +659,7 @@ function IdentityPanel({
 
 export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
   const sessionEpoch = useRef(0);
+  const [posterPath, setPosterPath] = useState(() => isPosterPath(window.location.pathname));
   const [storagePath, setStoragePath] = useState(
     () => window.location.pathname === '/system/storage',
   );
@@ -674,6 +681,7 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
   );
   useEffect(() => {
     const sync = () => {
+      setPosterPath(isPosterPath(window.location.pathname));
       setStoragePath(window.location.pathname === '/system/storage');
       setLocationPath(window.location.pathname === '/system/location');
       setAccountView(
@@ -799,6 +807,12 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
       throw cause;
     }
   }, [auth, accept, unauthenticated]);
+  const onPosterUnauthorized = useMemo(() => {
+    const epoch = sessionEpoch.current;
+    return () => {
+      if (epoch === sessionEpoch.current) unauthenticated();
+    };
+  }, [session, unauthenticated]);
   const organization = session?.organizations.find((org) => org.id === organizationId);
   const team = session?.teamContexts?.find((context) => context.teamId === teamId);
   const repository = useMemo(
@@ -1014,6 +1028,20 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
               platformOperator: session.platformOperator === true,
               identityKey: `${session.user.id}:${sessionEpoch.current}:${contextMode}:${organizationId}:${teamId}`,
             },
+            posterStudio:
+              session.platformOperator === true ||
+              (contextMode === 'organization' &&
+                organization &&
+                ['ORG_OWNER', 'ORG_ADMIN', 'EVENT_MANAGER'].includes(organization.role))
+                ? {
+                    scopeKey: JSON.stringify([
+                      session.user.id,
+                      contextMode === 'organization' ? organizationId : 'platform',
+                    ]),
+                    canGenerateImages: session.platformOperator === true,
+                    onUnauthorized: onPosterUnauthorized,
+                  }
+                : undefined,
             registration: {
               client: guardedClient,
               organizationId: contextMode === 'organization' ? organizationId : undefined,
@@ -1023,6 +1051,32 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
             },
           }}
         />
+      ) : posterPath ? (
+        <main className="runtime-account-tools">
+          <div className="runtime-account-actions">
+            <a className="button button-secondary" href="/">
+              返回工作台
+            </a>
+            {logoutButton}
+          </div>
+          {session.platformOperator === true ? (
+            <BrowserRouter>
+              <Suspense fallback={<p role="status">正在读取海报工作台…</p>}>
+                <PosterStudioPage
+                  key={`${session.user.id}:${sessionEpoch.current}:platform`}
+                  scopeKey={JSON.stringify([session.user.id, 'platform'])}
+                  canGenerateImages
+                  onUnauthorized={onPosterUnauthorized}
+                />
+              </Suspense>
+            </BrowserRouter>
+          ) : (
+            <section className="panel empty-state">
+              <h1>当前身份无法使用海报工作台</h1>
+              <p>请使用平台管理员或具有机构管理授权的账号。</p>
+            </section>
+          )}
+        </main>
       ) : locationPath ? (
         <main className="runtime-account-tools">
           <div className="runtime-account-actions">
@@ -1086,6 +1140,9 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
             {headerActions}
             {session.platformOperator === true && (
               <>
+                <a className="button button-secondary" href="/posters">
+                  海报制作
+                </a>
                 <a className="button button-secondary" href="/system/storage">
                   对象存储设置
                 </a>
