@@ -2,6 +2,8 @@ import { json } from 'express';
 import type { RequestHandler } from 'express';
 import type { ApiRequest } from './errors.js';
 
+const posterStudioPath = '/v1/platform/poster-studio/images';
+
 export const WECHAT_PAYMENT_NOTIFICATION_PATH = '/v1/payments/wechat/notifications';
 const tradeNotificationPath = /^\/v1\/trade-notifications\/[A-Za-z0-9_-]{1,80}$/;
 const uploadPath = /^\/v1\/orgs\/[0-9a-f-]{36}\/(?:entries|matches)\/[0-9a-f-]{36}\/media-files$/i;
@@ -56,6 +58,11 @@ export function requestBodyMiddleware(): RequestHandler {
   const governance: Lane = { active: 0, max: 2, parser: json({ limit: '6mb', inflate: false }) };
   const guardian: Lane = { active: 0, max: 2, parser: json({ limit: '12mb', inflate: false }) };
   const chunk: Lane = { active: 0, max: 8, parser: json({ limit: '1mb', inflate: false }) };
+  const posterStudio: Lane = {
+    active: 0,
+    max: 2,
+    parser: json({ limit: 1_100_000, inflate: false }),
+  };
   const notification = json({
     limit: '100kb',
     inflate: false,
@@ -66,15 +73,18 @@ export function requestBodyMiddleware(): RequestHandler {
   return (incoming, response, next) => {
     const request = incoming as ApiRequest;
     if (isPaymentNotificationRequest(request)) return notification(request, response, next);
-    const lane = isGuardianProofRequest(request)
-      ? guardian
-      : isGovernanceAttachmentRequest(request)
-        ? governance
-        : isMediaUploadRequest(request)
-          ? upload
-          : isMediaChunkRequest(request)
-            ? chunk
-            : null;
+    const lane =
+      request.method === 'POST' && request.path === posterStudioPath
+        ? posterStudio
+        : isGuardianProofRequest(request)
+          ? guardian
+          : isGovernanceAttachmentRequest(request)
+            ? governance
+            : isMediaUploadRequest(request)
+              ? upload
+              : isMediaChunkRequest(request)
+                ? chunk
+                : null;
     if (!lane) return ordinary(request, response, next);
     if (lane.active >= lane.max) {
       response.setHeader('Retry-After', '1');

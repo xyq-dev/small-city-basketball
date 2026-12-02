@@ -1,5 +1,11 @@
 # 任务看板
 
+## POSTER01（2026-12-02 Asia/Shanghai；IN_PROGRESS / LOCAL_ONLY）
+
+将用户选定的渔网杯海报生成器全功能接入现有后台，基线 `f112eac7`，任务分支 `feat/admin-poster-studio`。前后端与登录/草稿隔离已迁移，定向单测与类型/格式检查通过，真实PG和浏览器验收进行中。仅本地宣传草稿与排赛预演，不改变正式赛事数据；密钥配置、付费调用和生产部署不在本轮。用户已明确授权验证后合并main。
+
+[任务](tasks/POSTER01.md) · [交接](handoffs/POSTER01.md) · [功能与配置](POSTER_STUDIO.md)。下方历史任务状态保持。
+
 
 ## MEMBER03（2026-11-11 Asia/Shanghai；产品/设计文档已同步，业务TODO）
 

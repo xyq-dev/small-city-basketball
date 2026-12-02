@@ -24,6 +24,28 @@ function fixture() {
 }
 
 describe('bounded request ingestion', () => {
+  it('only poster studio POST accepts the bounded JPEG payload; adjacent routes stay at 100KiB', async () => {
+    const app = express();
+    app.use(requestBodyMiddleware());
+    app.all(/.*/, (_req, res) => res.sendStatus(200));
+    app.use(failure);
+    const path = '/v1/platform/poster-studio/images';
+    const body = { backgroundImage: 'A'.repeat(900_000) };
+    expect((await request(app).post(path).send(body)).status).toBe(200);
+    expect(
+      (
+        await request(app)
+          .post(path)
+          .send({ backgroundImage: 'A'.repeat(1_100_000) })
+      ).status,
+    ).toBe(413);
+    for (const [method, url] of [
+      ['put', path],
+      ['post', path + '/extra'],
+      ['post', '/v1/platform/poster-studio'],
+    ] as const)
+      expect((await request(app)[method](url).send(body)).status).toBe(413);
+  });
   it('governance evidence alone accepts up to 6MiB and neighbouring or wrong-method routes remain small', async () => {
     const path =
       '/v1/me/governance/cases/00000000-0000-4000-8000-000000000001/attachments/00000000-0000-4000-8000-000000000002';
