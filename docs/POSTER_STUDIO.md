@@ -21,7 +21,7 @@
 | `components/poster-image-generator.tsx`                | `poster-studio/components/`                   | 顺序批次、快照、失败后只恢复余张、下载、切换账号/卸载中断                        |
 | `app/api/poster-images`、`lib/poster-image-service.ts` | `apps/api/src/poster-studio-*`                | 现有后台登录鉴权后的文生图与背景图编辑、错误处理和图片响应                       |
 
-只迁移实际使用的8个UI组件及必要样式。Next/Vinext/Cloudflare脚手架、原站部署配置、未使用组件和占位图标不进入本项目；没有另建站点或把原站私有凭据带进来。原站环境专用测试改为本项目领域、交互、HTTP与浏览器专项。
+只迁移实际使用的8个UI组件及必要样式。Next/Vinext/Cloudflare脚手架、原站部署配置、未使用组件和占位图标不进入本项目；没有另建站点或把原站私有凭据带进来。原站环境专用测试改为本项目领域、交互、HTTP与浏览器专项。已修正原提示词中的固定球队/胜者要求，普通比赛模板以当前输入为准，实时比分不宣告终场胜者；来源品牌和公益专属示例模板保留。
 
 ## AI 成图
 

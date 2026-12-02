@@ -34,7 +34,7 @@ export class PosterStudioService extends ApplicationService {
     return this.transaction(async (client) => {
       const actor = await this.lockActor(client, cookie);
       const operator = await client.query(
-        "SELECT user_id FROM platform_operators WHERE user_id=$1 AND status='ACTIVE' FOR SHARE",
+        "SELECT user_id FROM platform_operators WHERE user_id=$1 AND status='ACTIVE'",
         [actor.user.id],
       );
       if (!operator.rowCount) throw forbidden();

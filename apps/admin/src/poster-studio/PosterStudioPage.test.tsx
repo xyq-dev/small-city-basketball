@@ -62,6 +62,95 @@ describe('后台海报工作室', () => {
     expect(copy.mock.calls.at(-1)?.[0]).toContain('小城市测试队');
   });
 
+  it.each([
+    {
+      title: '终场客队获胜',
+      template: /终场战报/,
+      homeScore: '70',
+      awayScore: '82',
+      result: '海港队获胜',
+    },
+    {
+      title: '终场平局',
+      template: /终场战报/,
+      homeScore: '78',
+      awayScore: '78',
+      result: '双方战平',
+    },
+    {
+      title: '进行中客队领先',
+      template: /实时赛况/,
+      homeScore: '31',
+      awayScore: '40',
+      result: null,
+    },
+  ])(
+    '$title 的图片与视频提示词只使用实际参赛队和比赛结果',
+    async ({ template, homeScore, awayScore, result }) => {
+      const user = userEvent.setup();
+      const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      render(studio());
+      await user.click(screen.getByRole('tab', { name: template }));
+      fireEvent.change(screen.getAllByLabelText('球队名称 *')[0], { target: { value: '山城队' } });
+      fireEvent.change(screen.getAllByLabelText('球队名称 *')[1], { target: { value: '海港队' } });
+      fireEvent.change(screen.getAllByLabelText('球服／队名字色 *')[0], {
+        target: { value: '红色' },
+      });
+      fireEvent.change(screen.getAllByLabelText('球服／队名字色 *')[1], {
+        target: { value: '蓝色' },
+      });
+      fireEvent.change(screen.getByLabelText('山城队比分'), { target: { value: homeScore } });
+      fireEvent.change(screen.getByLabelText('海港队比分'), { target: { value: awayScore } });
+      await user.click(screen.getByRole('button', { name: '复制图片提示词' }));
+      const poster = copy.mock.calls.at(-1)?.[0] ?? '';
+      expect(poster).toContain('山城队球员穿红色球服、海港队球员穿蓝色球服');
+      expect(poster).toContain('优先表现山城队球员');
+      expect(poster).not.toContain('整体必须贴近用户提供的渔网杯／青锋队系列参考图');
+      await user.click(screen.getByRole('button', { name: '复制视频提示词' }));
+      const video = copy.mock.calls.at(-1)?.[0] ?? '';
+      expect(video).toContain('small-city-basketball-video 创建项目');
+      expect(video).not.toContain('yuwang-basketball-video 创建项目');
+      for (const prompt of [poster, video]) {
+        expect(prompt).toContain(`山城队 ${homeScore} : ${awayScore} 海港队`);
+        expect(prompt).not.toContain('青锋队球员');
+        expect(prompt).not.toContain('强调青锋获胜');
+        expect(prompt).not.toContain('山城队获胜');
+        if (result === '海港队获胜') {
+          expect(prompt).toContain('结果：海港队获胜');
+          expect(prompt).toContain('胜利效果仅用于实际获胜球队海港队');
+        } else if (result === '双方战平') {
+          expect(prompt).toContain('结果：双方战平');
+          expect(prompt).toContain('平局不得出现任一队获胜、奖杯或胜利横幅');
+          expect(prompt).not.toContain('海港队获胜');
+        } else {
+          expect(prompt).toContain(
+            '比赛尚未结束，只展示当前比分或领先关系，不得宣告胜者或使用终场胜利效果',
+          );
+          expect(prompt).not.toContain('海港队获胜');
+          expect(prompt).not.toContain('比赛结果：');
+        }
+      }
+      if (result === '双方战平') {
+        const materialField = screen.getByText('人物素材').parentElement!;
+        await user.click(within(materialField).getByRole('combobox'));
+        await user.click(screen.getByRole('option', { name: '不使用人物照片' }));
+        await user.click(screen.getByRole('button', { name: '复制图片提示词' }));
+        const noPeoplePoster = copy.mock.calls.at(-1)?.[0] ?? '';
+        expect(noPeoplePoster).toContain('用 Logo、篮球、球场和抽象能量效果完成主视觉');
+        expect(noPeoplePoster).not.toContain('用 Logo、篮球、球场、奖杯');
+        await user.click(screen.getByRole('button', { name: '复制视频提示词' }));
+        const noPeopleVideo = copy.mock.calls.at(-1)?.[0] ?? '';
+        expect(noPeopleVideo).toContain('以官方 Logo、篮球、篮筐、球场与抽象能量效果完成画面');
+        expect(noPeopleVideo).not.toContain('以官方 Logo、篮球、篮筐、球场、奖杯');
+        for (const prompt of [noPeoplePoster, noPeopleVideo]) {
+          expect(prompt).toContain('平局不得出现任一队获胜、奖杯或胜利横幅');
+          expect(prompt).not.toContain('山城队获胜');
+          expect(prompt).not.toContain('海港队获胜');
+        }
+      }
+    },
+  );
+
   it('模板切换更新所需字段，保留独立多场日期与时间', async () => {
     const user = userEvent.setup();
     render(studio());

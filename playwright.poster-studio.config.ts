@@ -6,6 +6,8 @@ process.env.SCB_POSTER_STUDIO_E2E = '1';
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: 'poster-studio.spec.ts',
+  // Preserve the native compatibility screenshots from the preceding CI suite.
+  outputDir: './test-results/poster-studio',
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,

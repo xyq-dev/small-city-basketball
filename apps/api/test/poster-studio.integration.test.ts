@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { functionSql, loadManifest } from '../../../ops/db/privileges.mjs';
 import { createApi } from '../src/app.js';
 import { migrate } from '../src/database/migrate.js';
 import { call, error, ORIGIN, testDatabaseUrl } from './support.js';
@@ -156,6 +157,87 @@ describe(
       error(denied, 503);
       expect(denied.body.error.code).toBe('NOT_CONFIGURED');
       expect(transport).not.toHaveBeenCalled();
+    });
+
+    it('works through a real least-privilege runtime connection without UPDATE on platform operators', async () => {
+      const role = `scb_poster_runtime_${randomUUID().replaceAll('-', '')}`;
+      const password = randomBytes(32).toString('hex'); // Synthetic, isolated test login only.
+      const manifest = await loadManifest();
+      let runtime: Awaited<ReturnType<typeof createApi>> | undefined;
+      await pool.query(
+        `CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD '${password}'`,
+      );
+      try {
+        await pool.query(`GRANT USAGE ON SCHEMA "${schema}" TO "${role}"`);
+        for (const [table, rule] of Object.entries(manifest.tables)) {
+          const name = `"${schema}"."${table}"`;
+          if (rule.privileges.length)
+            await pool.query(`GRANT ${rule.privileges.join(',')} ON TABLE ${name} TO "${role}"`);
+          if (rule.selectColumns?.length)
+            await pool.query(
+              `GRANT SELECT (${rule.selectColumns.map((column) => `"${column}"`).join(',')}) ON TABLE ${name} TO "${role}"`,
+            );
+          if (rule.updateColumns.length)
+            await pool.query(
+              `GRANT UPDATE (${rule.updateColumns.map((column) => `"${column}"`).join(',')}) ON TABLE ${name} TO "${role}"`,
+            );
+        }
+        await pool.query(
+          `REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA "${schema}" FROM PUBLIC`,
+        );
+        for (const [signature, privileges] of Object.entries(manifest.functions)) {
+          if (privileges.includes('EXECUTE'))
+            await pool.query(
+              `GRANT EXECUTE ON FUNCTION ${functionSql(signature).replace(/^public\./, `"${schema}".`)} TO "${role}"`,
+            );
+        }
+        const url = new URL(pool.options.connectionString!);
+        url.username = role;
+        url.password = password;
+        runtime = await createApi({
+          databaseUrl: url.toString(),
+          appOrigin: ORIGIN,
+          backgroundWorkersEnabled: false,
+          posterStudio: { config: () => ({ apiKey: syntheticKey }), transport },
+        });
+        expect(
+          (await runtime.pool.query('SELECT current_user AS role,session_user AS login')).rows[0],
+        ).toEqual({ role, login: role });
+        expect(
+          (
+            await runtime.pool.query(
+              "SELECT has_table_privilege(current_user,'platform_operators','UPDATE') AS table_update,has_any_column_privilege(current_user,'platform_operators','UPDATE') AS column_update",
+            )
+          ).rows[0],
+        ).toEqual({ table_update: false, column_update: false });
+        await expect(
+          runtime.pool.query(
+            "SELECT user_id FROM platform_operators WHERE status='ACTIVE' FOR SHARE",
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+        const status = await call(runtime, 'get', path, { cookie });
+        expect(status.status).toBe(200);
+        expect(status.body).toEqual({ configured: true, size: '1152x2048' });
+        const generated = await call(runtime, 'post', path, { cookie, body });
+        expect(generated.status).toBe(200);
+        expect(generated.body).toEqual(png);
+        for (const method of ['get', 'post'] as const)
+          error(
+            await call(runtime, method, path, {
+              cookie: ownerCookie,
+              body: method === 'post' ? body : undefined,
+            }),
+            403,
+          );
+        expect(transport).toHaveBeenCalledTimes(1);
+      } finally {
+        if (runtime) {
+          await runtime.app.close();
+          await runtime.pool.end();
+        }
+        await pool.query(`DROP OWNED BY "${role}"`);
+        await pool.query(`DROP ROLE "${role}"`);
+      }
     });
 
     it('uses the existing strict Origin guard including missing Origin with a valid Cookie', async () => {

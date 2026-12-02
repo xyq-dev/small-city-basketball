@@ -480,8 +480,10 @@ const prizeAccuracyRule =
 function prizeVisualStyle(style: string) {
   return style
     .replace('巨型比分', '奖品名称')
-    .replace('胜利横幅', '奖项色带')
-    .replace('强调青锋获胜的冲击力', '突出奖品与公平竞技，不预设胜者');
+    .replace(
+      '奖杯、胜利横幅与获胜标记仅在终场且存在实际胜者时使用，平局禁止胜利效果。',
+      '突出奖品与公平竞技，不预设胜者。',
+    );
 }
 
 const commercialDesignDirection =
@@ -617,7 +619,7 @@ const visualStyles: Record<string, string> = {
   '热血对决·黑金橙':
     '深黑与深海军蓝夜场为底，顶部两侧强聚光灯；橙金火花、红蓝或双方球队色能量从左右向中央碰撞；中央篮球、球场地板反光、速度斜线和颗粒飞溅；标题使用粗犷毛笔飞白字或金属立体字，整体像专业篮球赛事主视觉。',
   '青锋战报·荧光绿黑':
-    '黑色与深墨绿为底，青锋荧光绿作为绝对主色，搭配金属白和少量暖金；巨型比分使用厚重无衬线数字、描边、斜切和绿色外发光；加入奖杯、胜利横幅、篮球与场馆灯光，强调青锋获胜的冲击力。',
+    '黑色与深墨绿为底，青锋荧光绿作为绝对主色，搭配金属白和少量暖金；巨型比分使用厚重无衬线数字、描边、斜切和绿色外发光；加入篮球与场馆灯光，突出真实比分与球队对抗，不根据参考图预设胜者；奖杯、胜利横幅与获胜标记仅在终场且存在实际胜者时使用，平局禁止胜利效果。',
   '公益传递·暖金黑':
     '黑金或深蓝暖金配色，爱心轮廓、柔和光晕、篮球和公益手势作为辅助视觉；金额使用暖金或橙色巨型数字；信息卡采用金色描边、圆角矩形和清晰分隔线，兼具篮球力量感与温暖公益氛围。',
   '公益助学·清新绿白':
@@ -1105,23 +1107,18 @@ function buildPrompt(form: FormState, templateId: TemplateId) {
         : Math.ceil(form.matches.length / 2)
       : Math.ceil(prizes.length / 6);
   const content = [
-    `${posterCount > 1 ? `生成一组 ${posterCount} 张` : '生成一张'}手机竖版 9:16、高清 4K、缤纷多彩、可直接发布的专业商业体育广告风格的中文篮球海报。整体必须贴近用户提供的渔网杯／青锋队系列参考图：信息丰富但分区明确、主标题有力量、核心数字巨大、球队色和公益色准确。不要生成普通通用模板。`,
+    `${posterCount > 1 ? `生成一组 ${posterCount} 张` : '生成一张'}手机竖版 9:16、高清 4K、缤纷多彩、可直接发布的专业商业体育广告风格的中文篮球海报。以当前表单的赛事、队名、球服颜色、比分和结果为准；参考图只取构图、信息层级与材质，不得复制参考图的球队身份、赛事数据或胜负。信息丰富但分区明确、主标题有力量、核心数字巨大、球队色和公益色准确。赛前及进行中不得预设胜负；终场胜利效果仅用于真实胜者，平局不使用胜利效果。`,
     '',
     `【海报类型】${template.name}`,
     `【参考视觉预设】${selectedStyle}`,
     templateId === 'pre-prize'
       ? prizeVisualStyle(visualStyles[selectedStyle])
-      : isCharityReport
+      : isCancelledNotice
         ? visualStyles[selectedStyle].replace(
-            '强调青锋获胜的冲击力',
-            '突出真实比赛结果，胜利效果仅用于实际获胜球队',
+            '最新安排使用青色与橙金双重发光描边',
+            '唯一状态使用通知红高亮',
           )
-        : isCancelledNotice
-          ? visualStyles[selectedStyle].replace(
-              '最新安排使用青色与橙金双重发光描边',
-              '唯一状态使用通知红高亮',
-            )
-          : visualStyles[selectedStyle],
+        : visualStyles[selectedStyle],
     '',
     '【固定版式结构】',
     layoutBlueprint(templateId, form),
@@ -1212,12 +1209,16 @@ function buildPrompt(form: FormState, templateId: TemplateId) {
     content.push(
       `当前阶段：${form.stage}`,
       `当前比分：${form.homeTeam} ${form.homeScore} : ${form.awayScore} ${form.awayTeam}`,
+      '比赛尚未结束，只展示当前比分或领先关系，不得宣告胜者或使用终场胜利效果。',
     );
   }
   if (templateId === 'final' || templateId === 'charity') {
     content.push(
       `终场比分：${form.homeTeam} ${form.homeScore} : ${form.awayScore} ${form.awayTeam}`,
       `结果：${winner === '双方战平' ? winner : `${winner}获胜`}`,
+      winner === '双方战平'
+        ? '平局不得出现任一队获胜、奖杯或胜利横幅；仅呈现真实比分与双方战平。'
+        : `胜利效果仅用于实际获胜球队${winner}，不得将获胜标记、奖杯或胜利横幅放在另一队。`,
     );
   }
   if (templateId === 'charity' || templateId === 'charity-campaign') {
@@ -1336,7 +1337,7 @@ function buildPrompt(form: FormState, templateId: TemplateId) {
     content.push(
       templateId === 'pre-multi'
         ? '每张海报允许随机生成 1 至 2 名不对应真实人物的成年篮球球员，并明确归属该页某一场比赛，球衣严格使用该场对应球队颜色。不得跨场或遮挡任何比赛的日期、开赛时间、队名、比分和星级。球衣不得出现姓名、品牌、虚构队徽或无关文字，人物与篮球结构必须自然准确。'
-        : `允许随机生成 1 至 2 名不对应任何真实人物的成年篮球球员作为主视觉。每次随机选择突破、跳投、扣篮、持球或防守动作；若生成两名球员，青锋队球员穿${form.homeColor}球服、对方球员穿${form.awayColor}球服；若生成单人，优先表现青锋队球员。球衣不得出现姓名、品牌、虚构队徽或无关文字；人物不能遮挡${isCharityReport ? '队名、比分、胜负结果、赞助明细和公益金额' : '队名、比分、时间、地点和公益金额'}，并确保面部、手指、四肢与篮球结构自然准确。`,
+        : `允许随机生成 1 至 2 名不对应任何真实人物的成年篮球球员作为主视觉。每次随机选择突破、跳投、扣篮、持球或防守动作；若生成两名球员，${form.homeTeam}球员穿${form.homeColor}球服、${form.awayTeam}球员穿${form.awayColor}球服；若生成单人，优先表现${form.homeTeam}球员。球衣不得出现姓名、品牌、虚构队徽或无关文字；人物不能遮挡${isCharityReport ? '队名、比分、胜负结果、赞助明细和公益金额' : '队名、比分、时间、地点和公益金额'}，并确保面部、手指、四肢与篮球结构自然准确。`,
     );
   } else if (form.materialMode === '仅使用已提供的真实球员照片') {
     content.push(
@@ -1344,7 +1345,7 @@ function buildPrompt(form: FormState, templateId: TemplateId) {
     );
   } else {
     content.push(
-      '不使用球员头像、人物照片或虚构人物；用 Logo、篮球、球场、奖杯和抽象能量效果完成主视觉。',
+      '不使用球员头像、人物照片或虚构人物；用 Logo、篮球、球场和抽象能量效果完成主视觉。',
     );
   }
 
@@ -1547,15 +1548,25 @@ function buildRemotionPrompt(form: FormState, templateId: TemplateId) {
     );
   } else if (templateId === 'live' || templateId === 'final' || templateId === 'charity') {
     dataLines.push(`比分：${form.homeTeam} ${form.homeScore} : ${form.awayScore} ${form.awayTeam}`);
-    if (templateId === 'live') dataLines.push(`比赛阶段：${form.stage}`);
-    if (isCharityReport) {
+    if (templateId === 'live') {
+      dataLines.push(
+        `比赛阶段：${form.stage}`,
+        '比赛尚未结束，只展示当前比分或领先关系，不得宣告胜者或使用终场胜利效果。',
+      );
+    }
+    if (templateId === 'final' || isCharityReport) {
       const result =
         Number(form.homeScore) > Number(form.awayScore)
           ? `${form.homeTeam}获胜`
           : Number(form.homeScore) < Number(form.awayScore)
             ? `${form.awayTeam}获胜`
             : '双方战平';
-      dataLines.push(`比赛结果：${result}；胜负以此结果为准，不得预设青锋队获胜。`);
+      dataLines.push(
+        `比赛结果：${result}；胜负以此结果为准，不得沿用参考图的胜者。`,
+        result === '双方战平'
+          ? '平局不得出现任一队获胜、奖杯或胜利横幅；仅呈现真实比分与双方战平。'
+          : `胜利效果仅用于实际获胜球队${Number(form.homeScore) > Number(form.awayScore) ? form.homeTeam : form.awayTeam}，不得将获胜标记、奖杯或胜利横幅放在另一队。`,
+      );
     }
   } else if (templateId === 'lineup') {
     dataLines.push(`主队名单：${form.homeRoster}`, `客队名单：${form.awayRoster}`);
@@ -1612,7 +1623,7 @@ function buildRemotionPrompt(form: FormState, templateId: TemplateId) {
       ? '可使用 1 至 2 名不对应真实人物的成年篮球球员素材，动作可选突破、跳投、扣篮、持球或防守；球衣必须跟随所属球队颜色，不得遮挡文字。'
       : form.materialMode === '仅使用已提供的真实球员照片'
         ? '仅使用用户提供的真实球员照片，保持身份、面部、球衣与身体比例，不得生成替代人物。'
-        : '不使用人物素材，以官方 Logo、篮球、篮筐、球场、奖杯与抽象能量效果完成画面。';
+        : '不使用人物素材，以官方 Logo、篮球、篮筐、球场与抽象能量效果完成画面。';
 
   return [
     '@Remotion',
@@ -1625,7 +1636,7 @@ function buildRemotionPrompt(form: FormState, templateId: TemplateId) {
     '输出：H.264 MP4，画面锐利、文字清晰，适合微信视频号、朋友圈和竖屏短视频平台。',
     '',
     '【项目与代码要求】',
-    '若当前目录已有 Remotion 工程，直接在现有工程实现；若没有，使用 npx create-video@latest --yes --blank --no-tailwind yuwang-basketball-video 创建项目。',
+    '若当前目录已有 Remotion 工程，直接在现有工程实现；若没有，使用 npx create-video@latest --yes --blank --no-tailwind small-city-basketball-video 创建项目。',
     '每个场景单独放在 scenes/ 目录的 TSX 文件中，主合成使用 TransitionSeries 串联，并在 Root 中注册主 Composition；如缺少依赖，使用 npx remotion add @remotion/transitions 安装同版本依赖。',
     '所有动画必须由 useCurrentFrame()、interpolate()、spring() 或 Easing 驱动；禁止 CSS transition、CSS animation、Tailwind 动画类和不可复现的 Math.random()。',
     '图片、Logo、音乐和音效放在 public/ 目录，通过 staticFile() 引用；图片优先使用 CanvasImage。不得重绘或篡改官方 Logo。',
@@ -1642,20 +1653,16 @@ function buildRemotionPrompt(form: FormState, templateId: TemplateId) {
     ...(visible.showSlogan ? [sloganSingleLineRule] : []),
     '',
     '【视觉风格】',
+    '参考图只供构图、信息层级与材质参考，球队身份、球服颜色、赛事数据和比赛结果必须使用本次准确数据。赛前及进行中不得预设胜负；终场胜利效果仅用于真实胜者，平局不使用胜利效果。',
     `预设：${selectedStyle}`,
     templateId === 'pre-prize'
       ? prizeVisualStyle(visualStyles[selectedStyle])
-      : isCharityReport
+      : isCancelledNotice
         ? visualStyles[selectedStyle].replace(
-            '强调青锋获胜的冲击力',
-            '突出真实比赛结果，胜利效果仅用于实际获胜球队',
+            '最新安排使用青色与橙金双重发光描边',
+            '唯一状态使用通知红高亮',
           )
-        : isCancelledNotice
-          ? visualStyles[selectedStyle].replace(
-              '最新安排使用青色与橙金双重发光描边',
-              '唯一状态使用通知红高亮',
-            )
-          : visualStyles[selectedStyle],
+        : visualStyles[selectedStyle],
     '画面使用深蓝黑夜场、聚光灯、篮球、速度线、烟雾、颗粒与金属描边；重要内容每个场景只突出一个视觉中心，避免廉价电竞界面和无意义小字。',
     ...(templateId === 'change' ? [noticeTitleTypography] : []),
     ...(isCancelledNotice ? [cancelledStatusTypography] : []),

@@ -54,3 +54,9 @@ PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium npx playwright test --config=playwright
 | 抽签首队揭晓 | [PNG](draw-reveal-1440x900.png)      | [PNG](draw-reveal-390x844.png)      |
 
 本次依据源代码/样式映射及迁入后截图检查，没有运行源站同状态逐像素差分；默认文案和抽签结果仍有源站的随机行为，截图不是正式比赛数据。真实后端鉴权、多实例锁等另见集成人的服务端测试记录，不能由本页合成 UI 测试代替。
+
+## 提示词修复与证据目录隔离复验
+
+同日，在 HEAD `5b6cad334f3d4123cbc7e42c1f8d28bb7c516a31` 加本轮尚未提交的提示词修复及配置改动上，重新执行上述专项：**6 项通过，0 失败，27.0 秒**。本轮只修正生成文案对当前球队和真实比分状态的遵循，UI 结构与样式未变；未替换前述 8 张视觉截图。
+
+专项输出目录现为 `test-results/poster-studio`。运行前在父目录写入 `test-results/poster01-sibling-preservation.txt`，运行后文件仍存在且 SHA-256 不变（`1c38452506ae57086e9880dea0acd6053f39713aa95045dcf5bbbc65f5edfffb`），确认此次 Playwright 清理限定在专项子目录，没有清空父目录的兄弟证据。此检查验证目录边界，不冒称在本机重新生成了原有 1566 份原生兼容截图。
