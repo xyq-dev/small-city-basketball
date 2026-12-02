@@ -1019,6 +1019,17 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
                 ? (organization?.name ?? '')
                 : (team?.organizationName ?? '我的球队'),
             userDisplayName: session.user.displayName,
+            yuwang:
+              contextMode === 'organization' &&
+              organization &&
+              ['ORG_OWNER', 'ORG_ADMIN'].includes(organization.role)
+                ? {
+                    client: guardedClient,
+                    organizationId: organization.id,
+                    identityKey: `${session.user.id}:${sessionEpoch.current}:organization:${organization.id}`,
+                    recoveryScope: JSON.stringify([session.user.id, organization.id]),
+                  }
+                : undefined,
             role: contextMode === 'organization' ? organization?.role : undefined,
             organizationSwitcher: switcher,
             headerActions,

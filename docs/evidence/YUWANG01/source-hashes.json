@@ -1,0 +1,26 @@
+{
+  "source": "xyq-dev/yuwang",
+  "sourceSha": "80d02c6fab67dd85c4ceccda97c3a88b7ee21a8d",
+  "targetBase": "49b9b76717c87372c6db1e0a2291b8872d81d2a6",
+  "branch": "feat/yuwang-integration",
+  "files": {
+    "apps/admin/src/App.tsx": "8ac8d57be3cf77a56cbd79c029d7129a5c5e0b3b8e2fb988ab3db775a8c4177a",
+    "apps/admin/src/RuntimeApp.tsx": "db78279423ef240829dc8d52061d0397d7606b2aa1cefcb01a2a0cdf1c81a3db",
+    "apps/admin/src/YuwangRouting.test.tsx": "3f336427eda31ded6bda2a37e74d77bb3d681d7f57b418d17c2d8bdcfbf09734",
+    "apps/admin/src/api/yuwang.test.ts": "4f802abccd72223186f465688dd7d169c54381147fc114d8f6cb1b4f33ef94e9",
+    "apps/admin/src/api/yuwang.ts": "ba08caa80c9787bd341929f854bf9c0ec20eef3285c107b892c2321d572d4a1c",
+    "apps/admin/src/yuwang/YuwangWorkspacePage.test.tsx": "169227ed827f95389e55746178ef2c26bcfff8b50be0d1a9acc160ab27ef023e",
+    "apps/admin/src/yuwang/YuwangWorkspacePage.tsx": "d9af0b3f0f1fd213da03292927e332824d2aedb0709fa1f86648e0c1470f74c3",
+    "apps/admin/src/yuwang/evening-slots.test.ts": "3b45c24671f551cbb9161f47f3c937dce3ee693c22abf40ccf3eaf8581895c1d",
+    "apps/admin/src/yuwang/evening-slots.ts": "b3360393b9a770c07caf829e66f0b3b9833ab361ff7acfef357297f380373e53",
+    "apps/admin/src/yuwang/recovery.test.ts": "caed53f2652f0d435eb0e1ad03eed9542517356cf1ecb5386cceb66f40d4b271",
+    "apps/admin/src/yuwang/recovery.ts": "5d7b4a3ebf8db04d1623a8f03b9f451d43579c4a8b2707fead62dff10ad8caba",
+    "apps/admin/src/yuwang/test-fixtures.ts": "b9b5b37bab8b9091e6b6d76de3b50af8565e4ce34a7141a0bcb4799b01ff2346",
+    "apps/admin/src/yuwang/yuwang.css": "5bd88ca9ae0f09d34a7ff92b9a4bf72b1076fd7d73eea34a43d91d1bca10e5e3",
+    "apps/api/src/local-services-controller.ts": "b765f484571b3fa6dc436a024303b496a59f165e6d5b5c4145444d56f1394673",
+    "apps/api/src/local-services-service.ts": "6a2a4538b8526ca951ef83c9cd3b7b1c45945f05c5095babd4792cbb0a24cc11",
+    "apps/api/test/yuwang-court-bookings.integration.test.ts": "5c106b3040546fd7bfec09e33acd19465e8c32f23c11fda608e1912bdafeb2ca",
+    "playwright.yuwang.config.ts": "8308eebeee26be0ff59624f9294cb0c4dd82460485ec40f15d23c26c6b68ce5b",
+    "tests/e2e/yuwang.spec.ts": "37eec46794b83b51b35e53e180ae12a40894b82a13319100a42ff67a1f714e4b"
+  }
+}
