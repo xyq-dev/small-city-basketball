@@ -6,7 +6,11 @@
 
 来源引用不等于全量业务迁移。球队经费、公益、夜市、成长及继续支付等差额仍待逐域设计和实现；不启用支付或募捐、不部署生产。见[任务](tasks/YUWANG01.md)、[领域映射](design/YUWANG_INTEGRATION.md)、[证据](evidence/YUWANG01/README.md)。
 
+
+
 ## POSTER01（2026-12-02 Asia/Shanghai；DONE / MAIN；未部署）
+
+设计交接补充：[可编辑 Figma v1](design/poster01/README.md)已完成并核对七个画面，字形/局部布局差异已记录；任务本地及远端分支 `feat/admin-poster-studio` 均已删除。[部署步骤](handoffs/POSTER01_DEPLOY.md)已整理，密钥后续另配。本次补充仅文档，应用代码与下述已验证merge一致。
 
 [PR #58](https://github.com/xyq-dev/small-city-basketball/pull/58) 已正常 merge 至 main `8735835b34d76831d9acf47896dda240a930271b`。渔网杯海报生成器完整功能接入后台「海报制作」：12类模板、预览、图片/Remotion提示词、背景、按账号/机构隔离的本机草稿、排赛/抽签/备份/导出/打印及平台管理员受控AI接口；正式赛事数据和原站保持不变。
 
