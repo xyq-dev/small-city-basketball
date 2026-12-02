@@ -51,4 +51,5 @@ scripts/*
 !scripts/r6-recovery-training.mjs
 !scripts/r6-recovery-sponsor.mjs
 .github
+references
 .DS_Store

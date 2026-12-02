@@ -1,0 +1,3 @@
+[submodule "references/yuwang"]
+	path = references/yuwang
+	url = https://github.com/xyq-dev/yuwang.git

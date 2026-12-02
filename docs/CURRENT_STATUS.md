@@ -1,5 +1,10 @@
 # 当前状态
 
+## YUWANG01（2026-12-02 Asia/Shanghai；IN_PROGRESS / BRANCH_ONLY）
+
+用户要求将独立渔网杯平台融入本项目，已从main `49b9b76` 新建 `feat/yuwang-integration`。源固定 `xyq-dev/yuwang@80d02c6`。首批正在适配现有场地、时段和机构预约订单；源完整引用不等于全部业务已运行迁移。球队经费、公益、夜市等新增域仍待逐域设计和实现。此处为分支进度，不是main已交付事实；不部署生产、不启用支付或募捐。见[任务](tasks/YUWANG01.md)、[领域映射](design/YUWANG_INTEGRATION.md)。
+
+
 ## POSTER01（2026-12-02 Asia/Shanghai；DONE / MAIN；未部署）
 
 [PR #58](https://github.com/xyq-dev/small-city-basketball/pull/58) 已正常 merge 至 main `8735835b34d76831d9acf47896dda240a930271b`。渔网杯海报生成器完整功能接入后台「海报制作」：12类模板、预览、图片/Remotion提示词、背景、按账号/机构隔离的本机草稿、排赛/抽签/备份/导出/打印及平台管理员受控AI接口；正式赛事数据和原站保持不变。
