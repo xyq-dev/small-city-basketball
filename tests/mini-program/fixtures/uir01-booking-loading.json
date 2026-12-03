@@ -1,0 +1,13 @@
+{
+  "name": "uir01-booking-loading",
+  "route": "pages/local-bookings/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": "41:178",
+  "expectText": [
+    "同城服务订单"
+  ],
+  "data": {
+    "loading": true
+  }
+}

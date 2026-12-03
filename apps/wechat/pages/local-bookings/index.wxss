@@ -188,6 +188,9 @@
   background: #f28c28;
   color: #18283f;
 }
+.local-private .figma-action::after {
+  border: 0;
+}
 .local-private .figma-action--ghost {
   border: 1px solid #7c8ea5;
   background: #fff;
@@ -261,7 +264,13 @@
   justify-content: space-between;
   gap: 24rpx;
 }
+.section-heading > view {
+  min-width: 0;
+  flex: 1;
+}
 .section-link {
+  width: auto;
+  flex: none;
   min-width: 88rpx;
   min-height: 88rpx;
   margin: 0;
@@ -427,10 +436,23 @@
 
 /* Keep narrow-screen touch targets at 44px without replacing the base rpx geometry. */
 @media (max-width: 375px) {
-  .order-tab, .detail-tab, .section-link, .slot-choice {
+  .order-tab,
+  .detail-tab,
+  .section-link,
+  .slot-choice {
     min-height: 44px;
   }
   .section-link {
     min-width: 44px;
   }
+}
+
+.cancel-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.command-reference {
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }

@@ -173,6 +173,7 @@
         <view class="account-page-actions"><button class="account-pill is-ghost" data-page="account-recovery" bindtap="go" disabled="{{uiPreview || (busy)}}">找回账号</button><button class="account-pill is-orange" bindtap="openEmail" disabled="{{uiPreview || (busy)}}">邮箱登录</button></view>
       </block>
     </block>
+    <button wx:if="{{!figmaState && !loading && loginPhase!=='wechat' && !securityOpen}}" class="account-section account-list-row" data-page="all-services" bindtap="go" disabled="{{uiPreview || busy}}"><view><view class="account-row__title">全部服务</view><view class="account-row__subtitle">赛事、球队、球员与同城服务</view></view></button>
     </view>
   </scroll-view>
   <view wx:if="{{figmaState==='account-wechat'}}" class="account-state-actions"><button class="account-pill is-ghost" disabled="{{uiPreview}}">重新核对登录状态</button><button class="account-pill is-orange" disabled="{{uiPreview}}">使用邮箱登录</button></view>

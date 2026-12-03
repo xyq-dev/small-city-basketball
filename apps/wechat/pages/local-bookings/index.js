@@ -1,7 +1,11 @@
 const ui = require('../../utils/ui');
 const ls = require('../../utils/local-services');
+const invalidateConfirmation = (page) => {
+  page._confirmOp = (page._confirmOp || 0) + 1;
+};
 const bookingView = (selected, viewer) => ({
   ...selected,
+  canCancel: !!selected.actions?.some((action) => action.type === 'CANCEL'),
   canRespondChange:
     !!selected.change && selected.change.proposedBy !== viewer && selected.canActAs !== 'ADMIN',
 });
@@ -15,6 +19,10 @@ Page({
     changeSlots: [],
     newSlotId: '',
     reason: '',
+    cancelOpen: false,
+    cancelReason: '',
+    cancelAcknowledged: false,
+    cancelReady: false,
     checkinDisplay: null,
     checkinInput: '',
     loading: false,
@@ -41,7 +49,15 @@ Page({
   onHide() {
     this._visible = false;
     this._checkinGeneration = (this._checkinGeneration || 0) + 1;
-    this.setData({ checkinDisplay: null, checkinInput: '', busy: false });
+    this.setData({
+      checkinDisplay: null,
+      checkinInput: '',
+      busy: false,
+      cancelOpen: false,
+      cancelReason: '',
+      cancelAcknowledged: false,
+      cancelReady: false,
+    });
     ui.close(this);
   },
   onUnload() {
@@ -53,6 +69,7 @@ Page({
   },
   onSessionReset() {
     this._viewer = '';
+    this._cancelBooking = null;
     this.setData({
       items: [],
       orderFilter: 'ALL',
@@ -62,6 +79,10 @@ Page({
       changeSlots: [],
       newSlotId: '',
       reason: '',
+      cancelOpen: false,
+      cancelReason: '',
+      cancelAcknowledged: false,
+      cancelReady: false,
       checkinDisplay: null,
       checkinInput: '',
       pending: null,
@@ -69,18 +90,28 @@ Page({
       loading: false,
       busy: false,
       loginRequired: true,
+      message: '',
       error: '登录身份已变化，请重新读取。',
     });
   },
   login() {
     ui.login('/pages/local-bookings/index');
   },
-  async load() {
+  async load(selectedId, confirmedMessage = '') {
     if (this._routeError || this.data.busy) return;
+    const targetId =
+      typeof selectedId === 'string' ? selectedId : this.data.selected?.id || this._targetBookingId;
+    this._cancelBooking = null;
+    invalidateConfirmation(this);
     ui.begin(this);
     this.setData({
       loading: true,
       error: '',
+      message: confirmedMessage,
+      cancelOpen: false,
+      cancelReason: '',
+      cancelAcknowledged: false,
+      cancelReady: false,
       items: [],
       selected: null,
       changeSlots: [],
@@ -97,19 +128,14 @@ Page({
     try {
       const items = await ls.repository().bookings();
       if (ui.live(this, token)) {
-        const target = this._targetBookingId
-          ? items.find((item) => item.id === this._targetBookingId)
-          : null;
+        const target = targetId ? items.find((item) => item.id === targetId) : null;
         this.setData({
           items,
           selected: target ? bookingView(target, this._viewer) : null,
           serviceTab: 'overview',
           loading: false,
           loginRequired: false,
-          error:
-            this._targetBookingId && !target
-              ? '当前账号无法查看对应订单，请从订单列表重新核对。'
-              : '',
+          error: targetId && !target ? '当前账号无法查看对应订单，请从订单列表重新核对。' : '',
           filteredCount: items.filter(
             (x) => this.data.orderFilter === 'ALL' || x.canActAs === this.data.orderFilter,
           ).length,
@@ -123,6 +149,7 @@ Page({
     if (this.data.busy || this.data.loading) return;
     const key = e.currentTarget.dataset.key;
     if (!['ALL', 'BUYER', 'PROVIDER'].includes(key)) return;
+    invalidateConfirmation(this);
     this._checkinGeneration = (this._checkinGeneration || 0) + 1;
     this.setData({
       orderFilter: key,
@@ -139,6 +166,7 @@ Page({
   },
   closeBooking() {
     if (this.data.busy) return;
+    invalidateConfirmation(this);
     ui.begin(this);
     this._checkinGeneration = (this._checkinGeneration || 0) + 1;
     this.setData({
@@ -146,6 +174,10 @@ Page({
       changeSlots: [],
       newSlotId: '',
       reason: '',
+      cancelOpen: false,
+      cancelReason: '',
+      cancelAcknowledged: false,
+      cancelReady: false,
       checkinDisplay: null,
       checkinInput: '',
       serviceTab: 'overview',
@@ -160,6 +192,8 @@ Page({
   },
   select(e) {
     if (this.data.busy) return;
+    invalidateConfirmation(this);
+    ui.begin(this);
     const selected = this.data.items.find((r) => r.id === e.currentTarget.dataset.id);
     if (selected)
       this.setData({
@@ -168,6 +202,10 @@ Page({
         changeSlots: [],
         newSlotId: '',
         reason: '',
+        cancelOpen: false,
+        cancelReason: '',
+        cancelAcknowledged: false,
+        cancelReady: false,
         checkinDisplay: null,
         checkinInput: '',
       });
@@ -177,6 +215,56 @@ Page({
       const f = e.currentTarget.dataset.field === 'checkinInput' ? 'checkinInput' : 'reason';
       this.setData({ [f]: e.detail.value });
     }
+  },
+  startCancel() {
+    const row = this.data.selected;
+    if (!row?.canCancel || this.data.busy || this.data.pending || this.data.pendingError) return;
+    invalidateConfirmation(this);
+    ui.begin(this);
+    this._cancelBooking = { id: row.id, version: row.version };
+    this.setData({
+      cancelOpen: true,
+      cancelReason: '',
+      cancelAcknowledged: false,
+      cancelReady: false,
+      error: '',
+      message: '',
+    });
+  },
+  cancelInput(e) {
+    if (this.data.busy || this.data.pending || this.data.pendingError || !this.data.cancelOpen)
+      return;
+    invalidateConfirmation(this);
+    const cancelReason = String(e.detail.value || '');
+    const length = cancelReason.trim().length;
+    this.setData({
+      cancelReason,
+      cancelReady: length >= 4 && length <= 500 && this.data.cancelAcknowledged,
+    });
+  },
+  cancelConsent(e) {
+    if (this.data.busy || this.data.pending || this.data.pendingError || !this.data.cancelOpen)
+      return;
+    invalidateConfirmation(this);
+    const cancelAcknowledged = Array.isArray(e.detail.value) && e.detail.value.includes('cancel');
+    const length = this.data.cancelReason.trim().length;
+    this.setData({
+      cancelAcknowledged,
+      cancelReady: cancelAcknowledged && length >= 4 && length <= 500,
+    });
+  },
+  dismissCancel() {
+    if (this.data.busy || this.data.pending) return;
+    invalidateConfirmation(this);
+    ui.begin(this);
+    this._cancelBooking = null;
+    this.setData({
+      cancelOpen: false,
+      cancelReason: '',
+      cancelAcknowledged: false,
+      cancelReady: false,
+      error: '',
+    });
   },
   async choices() {
     const row = this.data.selected;
@@ -198,14 +286,30 @@ Page({
   },
   async command(e) {
     const row = this.data.selected;
-    if (!row) return;
+    if (!row || this.data.busy || this.data.pending || this.data.pendingError) return;
     try {
-      const type = e.currentTarget.dataset.type,
-        body = {
-          expectedVersion: row.version,
-          type,
-          reason: ls.text(this.data.reason, '履约或改期说明', 4, 500),
-        };
+      const type = e.currentTarget.dataset.type;
+      if (type === 'CANCEL') {
+        if (!this.data.cancelOpen) return this.startCancel();
+        if (
+          !row.canCancel ||
+          this._cancelBooking?.id !== row.id ||
+          this._cancelBooking?.version !== row.version
+        )
+          throw new Error('预约状态已变化，请重新读取后核对是否可取消。');
+        if (!this.data.cancelAcknowledged)
+          throw new Error('请先确认取消对场地占用与关联球队约赛的影响。');
+      }
+      const body = {
+        expectedVersion: row.version,
+        type,
+        reason: ls.text(
+          type === 'CANCEL' ? this.data.cancelReason : this.data.reason,
+          type === 'CANCEL' ? '取消原因' : '履约或改期说明',
+          4,
+          500,
+        ),
+      };
       if (type === 'REDEEM_CHECKIN') body.checkinCode = ls.checkinCode(this.data.checkinInput);
       if (type === 'PROPOSE_CHANGE') {
         if (!this.data.changeSlots.some((s) => s.id === this.data.newSlotId))
@@ -245,7 +349,7 @@ Page({
                 ? '取消会释放未履约占用，并取消关联球队约赛。'
                 : '请按真实履约事实操作。'),
       });
-      if (result) await this.load();
+      if (result) await this.load(row.id, this.data.message);
     } catch (e) {
       this.setData({ error: ui.message(e) });
     }
@@ -327,8 +431,14 @@ Page({
   matchups() {
     ls.open('local-matchups');
   },
-  recover() {
-    return ls.recover(this);
+  async recover() {
+    const value = await ls.recover(this);
+    if (value)
+      await this.load(
+        value.resourceType === 'BOOKING' ? value.resourceId : undefined,
+        this.data.message,
+      );
+    return value;
   },
   async retry() {
     const pending = this.data.pending,
@@ -356,7 +466,10 @@ Page({
       }
     } else if (value) {
       this.setData({ checkinInput: '' });
-      await this.load();
+      await this.load(
+        value.resourceType === 'BOOKING' ? value.resourceId : undefined,
+        this.data.message,
+      );
     }
     return value;
   },

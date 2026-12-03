@@ -220,6 +220,9 @@ test('closing requires an explicit reason and impact confirmation; unknown resul
   await page.screenshot({
     path: `test-results/uir01-previews/${info.project.name}-close-unconfirmed.png`,
   });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  );
   await page.getByLabel('我已核对关联预约及约赛的取消影响').check();
   await page.screenshot({
     path: `test-results/uir01-previews/${info.project.name}-close-confirmed.png`,

@@ -1,6 +1,6 @@
 # UIR01-IMPLEMENT · V2.1 既有能力实施
 
-- 状态：IN_PROGRESS；integration：BRANCH_ONLY；2026-12-03 Asia/Shanghai。
+- 状态：REVIEW；integration：BRANCH_ONLY；2026-12-03 Asia/Shanghai。
 - 负责人/集成人：本轮 Codex root；contract_audit 在独立 worktree 实施报名/排赛/菜单，wechat_audit 实施原生小程序，figma_implementation 仅设计与专属设计交接；root 负责关闭时段与集成。
 - 实际目录：`/workspace/scratch/62df5b551299/scb-uir01`，独立 clone，开工工作区干净。
 - origin：`https://github.com/xyq-dev/small-city-basketball.git`。
@@ -16,13 +16,18 @@
 
 ## 当前检查点
 
-- GitHub 普通分支已建立。云端 git CLI 推送缺少认证；使用已连接 GitHub 创建相同 tree 的提交并普通更新 ref，fetch 后核对 tree 一致。未强推，保留原设计 PR/分支。
-- 关闭时段不再默认选择原因；必须显式选择已有固定原因并勾选影响。保留既有原因白名单与恢复记录最小化，不扩展任意说明文本持久化。
-- 原操作核对仍使用原 commandId；浏览器模拟响应丢失后重载并查询回执，未产生第二次 POST。
-- 两项定向单测文件 19/19 通过；Chromium 158.0.8127.0 桌面1440×900/手机390×844 Mock API 浏览器8/8通过。系统 chromium wrapper 缺二进制，官方151下载403，改用已有 `/tmp/chromium`；早期启动失败不计应用用例通过。
-- 报名、排赛、菜单及小程序由独立 worktree 持续实施，尚未在集成分支验收。新可编辑实施页 `41:120`，最终映射另存 `docs/design/uir01-implementation/FIGMA.md`。
-- 全量微信测试、整仓类型检查、构建、CI及同尺寸完整对照未完成；尚无 Grok 验收证据或已核验自动接单通道。
-- Migration：不计划新增；未编写、未执行。无 API/数据库合同变更。
+- [实施 PR65](https://github.com/xyq-dev/small-city-basketball/pull/65) 已建立，目标main，等待独立验收；设计PR63及原分支不变。main复核仍为开工基线。
+- 全部服务保留八个独立目的地，新增原生第75路由及“我的”入口；首页/底栏无diff。球队无管理资料权限时只引导公开档案，不扩大私有接口。
+- 取消预约要求4–500字原因和影响确认；确认绑定当前预约id/version，会话/对象改变使旧确认失效。结果未知保留原commandId，恢复后重新读实际状态。
+- 独立复核发现HTTP408曾误清原编号，已归入未知并补回归；核对原回执前不能创建第二次请求。普通重读/换账号清除旧结果文案。
+- 报名单选进入真实明细，按服务端能力单条处理；排赛确认指明对象与版本；手机菜单关闭/跳转/resize释放滚动锁。小尺寸页头和44px单选触区已修正。
+- 关闭时段必须显式选择已有固定原因并勾选影响，保持恢复记录最小化；原编号核对已实测。原因下拉适配既有白名单，不扩大任意文本持久化。
+- 本地微信1664通过/1 Windows平台跳过；API1515、admin942、typecheck、build、format均通过。浏览器场馆16通过，报名/排赛/菜单15通过/1桌面菜单不适用跳过；Chromium158.0.8127.0、Mock API，不冒充真API。
+- 原生13场景×320/390/430共39尺寸、78张兼容截图，0横溢出；非微信运行时/真机。root已实看并修正按钮双框、标题挤压等偏差。
+- 可编辑实施页 `41:120`；静态设计与证据已补本轮状态，原型实播仍待验。云浏览器打开编辑器提示WebGL不支持，直达原型持续Loading，实际回放尚未通过。结构检查单列。
+- 独立Codex复核受检业务提交`7c19a9366b917c4f58a96541ad506ac27674cf62`，修复408后3项定向复测通过，未见剩余P1/P2；不替代Grok。
+- 最终HEAD必需CI和Grok独立验收待完成，缺证据不合并。尚未核验可自动调用Grok的入口。
+- Migration：无新增/修改，未执行；API/契约及001—054不变。仅必需CI按既有隔离测试流程验证旧迁移，不涉及生产。
 
 ## 验证计划
 

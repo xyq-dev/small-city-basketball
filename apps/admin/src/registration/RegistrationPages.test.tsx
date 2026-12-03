@@ -307,7 +307,7 @@ describe('球队与报名真实接口界面', () => {
     staffPage(workspace(fetcher));
     const user = userEvent.setup();
     expect(await screen.findByRole('button', { name: '审核所选报名' })).toBeDisabled();
-    await user.click(screen.getByRole('radio', { name: '选择青峰队的报名' }));
+    await user.click(screen.getByText('青峰队', { exact: true }));
     expect(screen.getByRole('link', { name: '审核所选报名' })).toHaveAttribute(
       'href',
       '/entries/entry-a',

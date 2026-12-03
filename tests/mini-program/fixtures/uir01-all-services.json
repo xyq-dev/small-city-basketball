@@ -1,0 +1,19 @@
+{
+  "name": "uir01-all-services",
+  "route": "pages/all-services/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": "41:121",
+  "expectText": [
+    "全部服务",
+    "看赛事",
+    "赛事招募",
+    "球队档案",
+    "我的球队",
+    "找球员",
+    "图片视频",
+    "找球场",
+    "同城服务"
+  ],
+  "data": {}
+}

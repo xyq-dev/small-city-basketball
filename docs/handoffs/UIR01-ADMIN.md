@@ -1,6 +1,6 @@
 # UIR01-ADMIN · 管理端实施切片
 
-2026-12-03 Asia/Shanghai；IN_PROGRESS / LOCAL_ONLY；负责人：Codex contract_audit，集成人：Codex root。
+2026-12-03 Asia/Shanghai；REVIEW / LOCAL_ONLY；负责人：Codex contract_audit，集成人：Codex root。
 
 - 工作目录：`/workspace/scratch/62df5b551299/scb-uir01-admin`；origin：`https://github.com/xyq-dev/small-city-basketball.git`。
 - 开工分支：`task/uir01-admin`；HEAD：`ec4a14239534e0f0a4169ab63d02d920d6fb118c`；开工工作区干净。
@@ -42,6 +42,23 @@
 - `npm run typecheck --workspace @small-city-basketball/admin`：通过。
 - 对本切片四个代码文件执行 Prettier：通过。
 
-尚未执行浏览器截图。截图对照和 Grok 独立验收由整合流程继续，本辅助工作不等同 Grok 验收。本地依赖软链是未跟踪文件，不纳入提交。root 已告知 `/tmp/chromium` 可运行且版本不同于 CI 官方浏览器，整合时应分列记录；本辅助代理尚未据此声称浏览器通过。
+本地提交 `27436b7363eac17bc3f22b719c1f2d0bfc821cbb`，未由本辅助代理推送。
+
+### 切片三：触控、四尺寸浏览器与截图
+
+新增 `playwright.uir01-admin.config.ts` 与 `tests/e2e/uir01-admin.spec.ts`，独立端口4285 / API模式 / 显式合成数据拦截，不连接真实后端。配置设置 `SCB_UIR01_ADMIN_E2E=1`；普通演示套件不执行这份专用测试。原建议路径 `tests/e2e/admin.spec.ts` 实际不存在，参考的是 `organizer-console.spec.ts` 与 `yuwang.spec.ts`。
+
+单选改为44px以上的可点击label，球队文字也能选中；明细链接位于label之外。实看截图发现旧通用输入样式的46px最小高度影响radio焦点外框，已将radio排除；断言原生圆点20×20且label≥44。320宽页头原本将导航标题挤成逐字竖排，已按root批准仅在API模式≤430宽隐藏重复“机构工作台”面包屑，当前页标题单行省略，完整页内标题保留。
+
+验证环境：Linux，Node 24.22.3 / npm11.19.1，`/tmp/chromium` 158.0.8127.0。此浏览器不同于仓库CI官方151，不能混称同环境验收。
+
+- `PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium ./node_modules/.bin/playwright test -c playwright.uir01-admin.config.ts`：1440×900、390×844、320×844、430×844，15项通过、1项桌面菜单不适用跳过。覆盖点击队名单选、独立明细/所选详情真实路由、退回取消零写入、拒绝原因及版本请求、无审核能力、冲突禁发/重新检查/发布确认对象与版本、菜单Escape/遮罩/路由和滚动恢复；均断言无页面横溢出，≤430页头标题保持单行。
+- 单选触区调整后重跑 RegistrationPages：11项通过；admin类型检查通过。
+- `./node_modules/.bin/tsc --project tsconfig.tests.json`：通过。
+- `git diff --check`：通过。没有后端或数据库测试执行。
+
+四尺寸31张当前视口PNG位于本worktree `test-results/uir01-admin/`，未纳入本地提交；root可用来归档和独立对照。列表截图已滚动到“球队报名”区域，详情和确认区截图分别展示，不冒称完整报名工作台已按V2重新布局。实看了手机选中、320详情、手机原因空白、1440发布确认及手机抽屉，修复上述两处可复现问题。Figma为独立可编辑设计稿，当前仍保留既有页壳、规则/冻结区域与文案密度，未完成逐像素对照验收。
+
+第一条整合操作：root cherry-pick本辅助代理最后提交，再在同一实施HEAD跑规定CI与独立验收；`package.json`、CI和总任务卡由root单写。本地只有依赖软链未跟踪，不纳入提交。Grok验收仍未执行，本辅助浏览器检查不等同Grok。
 
 没有后端合同或数据库结构变更，Migration 未编写、未执行；没有生产操作。

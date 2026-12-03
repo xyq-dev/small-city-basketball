@@ -476,17 +476,19 @@ function RegistrationContent({
                   key={entry.id}
                   className={`registration-entry-row ${selectedEntryId === entry.id ? 'is-selected' : ''}`}
                 >
-                  <input
-                    type="radio"
-                    name="review-entry"
-                    aria-label={`选择${entry.teamName}的报名`}
-                    checked={selectedEntryId === entry.id}
-                    onChange={() => setSelectedEntryId(entry.id)}
-                  />
-                  <div>
-                    <h3>{entry.teamName}</h3>
-                    <p>{entry.latestReviewReason || '尚无审核意见'}</p>
-                  </div>
+                  <label className="registration-entry-choice">
+                    <input
+                      type="radio"
+                      name="review-entry"
+                      aria-label={`选择${entry.teamName}的报名`}
+                      checked={selectedEntryId === entry.id}
+                      onChange={() => setSelectedEntryId(entry.id)}
+                    />
+                    <span>
+                      <strong>{entry.teamName}</strong>
+                      <span>{entry.latestReviewReason || '尚无审核意见'}</span>
+                    </span>
+                  </label>
                   <EntryBadge status={entry.status} />
                   <Link
                     to={`/entries/${entry.id}`}

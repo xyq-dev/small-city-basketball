@@ -607,6 +607,7 @@ function uncertain(error) {
   return (
     !error ||
     ['NETWORK_ERROR', 'INVALID_RESPONSE', 'SESSION_CHANGED'].includes(error.code) ||
+    error.status === 408 ||
     error.status >= 500
   );
 }
@@ -619,7 +620,7 @@ async function recover(page) {
   if (!state.record || state.error) return;
   page.setData({ busy: true, error: '' });
   try {
-    await repository().receipt(state.record.body.commandId);
+    const value = await repository().receipt(state.record.body.commandId);
     if (ui.held(page, guard) && page._viewer === actor) {
       const cleared = clearPending(wx, actor, state.record.body.commandId);
       page.setData({
@@ -627,6 +628,7 @@ async function recover(page) {
         pendingError: cleared ? '' : '服务器已确认，但本机回执尚未清除，请再次核对。',
         message: '上次操作已由服务器确认，请刷新查看当前结果。',
       });
+      return value;
     }
   } catch (e) {
     if (ui.held(page, guard) && page._viewer === actor)
