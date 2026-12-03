@@ -31,3 +31,11 @@ node scripts/check-mini-layout-evidence.mjs /workspace/scratch/62df5b551299/uir0
 - 证据守卫退出0：75路由、538状态，320/390/430各538套，共1614份layout JSON与1614张top PNG；另1272张bottom、236张中间分段PNG、424份长页manifest。
 - `npm run test:wechat`：1686通过、0失败、1 Windows环境跳过；`npm run format:check`与`npm run typecheck`最终轮退出0。
 - 本节之后的纯证据文档提交未改产品源码；远端CI必须另绑定实际PR HEAD。真实API/HTTPS/PG尚不由本地结果替代。
+
+## 首轮远端 CI 的窄修复
+
+PR #66 初始 HEAD `a032cd4ac15801f1c8f43bcb51359dac1e082804` 的 [Application checks #287](https://github.com/xyq-dev/small-city-basketball/actions/runs/47085487590) 中，admin 的首次改密专项2项失败：普通账号测试仍查找旧首页标题“我的赛事”。该轮不能记为完整通过。
+
+仅修改 `tests/e2e/first-password-change.spec.ts`：按实际项目的isMobile分别断言“今日工作”与“今天，把比赛安排好”，普通账号不显示强制改密、必须读取org资源、不得提交改密三项约束保留；读取断言等待实际异步请求，不增加重试或跳过测试。产品源码没有变动。
+
+修复后实际执行 `PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium npx playwright test --config=playwright.first-password.config.ts --output=/workspace/scratch/62df5b551299/uir01-first-password-final`：桌面5项、手机5项全部通过（10/10，11秒）。该文件Prettier、tests tsconfig类型检查和diff检查均通过，独立契约审查者已确认未弱化断言。最终完整远端门禁必须重新绑定修复后的HEAD，不能沿用 #287 失败结果。
