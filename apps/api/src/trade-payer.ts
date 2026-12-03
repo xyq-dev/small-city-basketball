@@ -34,6 +34,7 @@ export function createTradePayerResolver(
       await c.query(
         `SELECT password_hash,credential_reset_at::text AS reset FROM users
          WHERE id=$1 AND status='ACTIVE'
+         AND NOT COALESCE((to_jsonb(users)->>'password_change_required')::boolean,false)
          AND $2::timestamptz>COALESCE(credential_reset_at,'-infinity'::timestamptz) FOR SHARE`,
         [actorId, session.created_at],
       )

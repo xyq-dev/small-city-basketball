@@ -528,3 +528,8 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 ## YUWANG01 — 机构场地预约只读工作台
 
 `GET /v1/orgs/:orgId/local-services/bookings` 要求有效会话和当前ACTIVE机构的ORG_OWNER或ORG_ADMIN；先服务端授权，再筛本机构COURT预约。响应 `{items: LocalBookingData[], limit: 200}`，按created_at降序、id稳定排序；不新增身份、联系方式或核销凭据字段。与个人 `/v1/local-bookings` 分开。到期状态仅投影、不写库；paymentStatus保持NOT_ENABLED。无新增数据库Migration。
+
+
+## AUTH01 · 首次强制改密
+
+`SessionData.passwordChangeRequired?:boolean`：标记账号通过用户名/邮箱或绑定微信认证后仅获受限会话，user保留本人基本信息，organizations/teamContexts为空，省略platformOperator。现有普通会话响应不新增false字段。会话查询/本人改密/退出可用；其余私有业务认证403 `PASSWORD_CHANGE_REQUIRED`。服务端按账号持久状态判定，不信任客户端路由或字段。改密成功原子清除标记并撤销全部旧会话，必须重新登录；恢复不能复用原临时密码解除要求。没有新增公开重置/默认管理员入口。见[AUTH01](tasks/AUTH01.md)。

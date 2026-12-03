@@ -71,13 +71,26 @@ describe(
     async function snapshot(pool: Pool, names: string[]) {
       const result: Record<string, unknown[]> = {};
       for (const name of names) {
+        if (name === 'users') {
+          const hasNewColumn = await pool.query(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='password_change_required'",
+          );
+          if (hasNewColumn.rowCount)
+            expect(
+              (
+                await pool.query(
+                  'SELECT 1 FROM users WHERE password_change_required IS DISTINCT FROM false',
+                )
+              ).rowCount,
+            ).toBe(0);
+        }
         const projection =
           name === 'event_directory_listings'
             ? "to_jsonb(t)-ARRAY['region_catalog_version','region_id']"
             : name === 'event_rulesets'
               ? "to_jsonb(t)-'require_participant_materials'"
               : name === 'users'
-                ? "to_jsonb(t)-ARRAY['email_verified_at','credential_reset_at']"
+                ? "to_jsonb(t)-ARRAY['email_verified_at','credential_reset_at','password_change_required']"
                 : ['scoring_states', 'result_confirmations'].includes(name)
                   ? "to_jsonb(t)-ARRAY['technical_collection','professional_stats']"
                   : 'to_jsonb(t)';

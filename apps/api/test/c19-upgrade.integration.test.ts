@@ -1338,5 +1338,10 @@ const EXPECTED_NEW_COLUMN_VALUES: Record<string, Record<string, unknown[]>> = {
     technical_collection: [false],
     professional_stats: [null],
   },
-  users: { login_name: [null], email_verified_at: [null], credential_reset_at: [null] },
+  users: {
+    login_name: [null],
+    email_verified_at: [null],
+    credential_reset_at: [null],
+    password_change_required: [false],
+  },
 };

@@ -363,6 +363,116 @@ describe('P07 real PostgreSQL audited runtime and backup identities', () => {
     }
   });
 
+  test('AUTH01 runtime can only consume a maintenance requirement with a fresh valid credential reset', async () => {
+    const userId = randomUUID();
+    const otherId = randomUUID();
+    const oldHash = await hashPassword('AUTH01 runtime previous isolated password');
+    const newHash = await hashPassword('AUTH01 runtime changed isolated password');
+    const email = `auth01-runtime-${userId}@example.test`;
+    await runtime.query(
+      'INSERT INTO users(id,email,display_name,password_hash) VALUES($1,$2,$3,$4)',
+      [userId, email, '合成首次改密账号', oldHash],
+    );
+    expect(
+      (await runtime.query('SELECT password_change_required FROM users WHERE id=$1', [userId]))
+        .rows,
+    ).toEqual([{ password_change_required: false }]);
+    await expect(
+      runtime.query(
+        'INSERT INTO users(id,email,display_name,password_hash,password_change_required) VALUES($1,$2,$3,$4,true)',
+        [otherId, `auth01-runtime-${otherId}@example.test`, '禁止签发首次改密', oldHash],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      runtime.query('UPDATE users SET password_change_required=true WHERE id=$1', [userId]),
+    ).rejects.toMatchObject({ code: '23514' });
+    await target.pool.query(
+      'UPDATE users SET password_change_required=true,credential_reset_at=clock_timestamp() WHERE id=$1',
+      [userId],
+    );
+    const before = (await target.pool.query('SELECT * FROM users WHERE id=$1', [userId])).rows[0];
+    for (const [assignment, values] of [
+      ['password_change_required=false', [userId]],
+      ['password_change_required=false,password_hash=$2', [userId, newHash]],
+      ['password_change_required=false,credential_reset_at=clock_timestamp()', [userId]],
+      [
+        'password_change_required=false,password_hash=$2,credential_reset_at=clock_timestamp()',
+        [userId, oldHash],
+      ],
+      [
+        'password_change_required=false,password_hash=$2,credential_reset_at=clock_timestamp()',
+        [userId, 'invalid-credential-format'.repeat(5)],
+      ],
+      [
+        "password_change_required=false,password_hash=$2,credential_reset_at='infinity'::timestamptz",
+        [userId, newHash],
+      ],
+      [
+        'password_change_required=false,password_hash=$2,credential_reset_at=NULL',
+        [userId, newHash],
+      ],
+      [
+        "password_change_required=false,password_hash=$2,credential_reset_at=clock_timestamp()-interval '1 day'",
+        [userId, newHash],
+      ],
+      [
+        "password_change_required=false,password_hash=$2,credential_reset_at=clock_timestamp()+interval '1 day'",
+        [userId, newHash],
+      ],
+    ] as const) {
+      await expect(
+        runtime.query(`UPDATE users SET ${assignment} WHERE id=$1`, [...values]),
+      ).rejects.toMatchObject({ code: '23514' });
+      expect(
+        (await target.pool.query('SELECT * FROM users WHERE id=$1', [userId])).rows[0],
+      ).toEqual(before);
+    }
+    const transaction = await runtime.connect();
+    try {
+      await transaction.query('BEGIN');
+      await transaction.query(
+        'UPDATE users SET password_change_required=false,password_hash=$2,credential_reset_at=clock_timestamp() WHERE id=$1',
+        [userId, newHash],
+      );
+      expect(
+        (
+          await transaction.query('SELECT password_change_required FROM users WHERE id=$1', [
+            userId,
+          ])
+        ).rows,
+      ).toEqual([{ password_change_required: false }]);
+      await transaction.query('ROLLBACK');
+      expect(
+        (await target.pool.query('SELECT * FROM users WHERE id=$1', [userId])).rows[0],
+      ).toEqual(before);
+    } finally {
+      await transaction.query('ROLLBACK').catch(() => {});
+      transaction.release();
+    }
+    await runtime.query(
+      'UPDATE users SET password_change_required=false,password_hash=$2,credential_reset_at=clock_timestamp() WHERE id=$1',
+      [userId, newHash],
+    );
+    expect(
+      (
+        await runtime.query(
+          'SELECT password_hash,password_change_required,credential_reset_at>$2::timestamptz AS advanced FROM users WHERE id=$1',
+          [userId, before.credential_reset_at],
+        )
+      ).rows,
+    ).toEqual([{ password_hash: newHash, password_change_required: false, advanced: true }]);
+    await expect(
+      runtime.query(
+        'UPDATE users SET password_change_required=true,password_hash=$2,credential_reset_at=clock_timestamp() WHERE id=$1',
+        [userId, oldHash],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(runtime.query('SELECT auth01_password_change_guard()')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(assertRuntimeReadiness(runtime)).resolves.toBeUndefined();
+  });
+
   test('only reviewed runtime helpers execute and PUBLIC, backup or trigger grants fail readiness', async () => {
     await expect(runtime.query('SELECT x12_calendar_lock()')).resolves.toBeDefined();
     await expect(runtime.query('SELECT x12_release_expired()')).resolves.toBeDefined();

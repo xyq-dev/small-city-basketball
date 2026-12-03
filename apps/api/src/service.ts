@@ -62,6 +62,7 @@ export interface DbUser {
   display_name: string;
   password_hash: string;
   status: string;
+  password_change_required?: boolean;
 }
 export interface Actor {
   sessionId: string;
@@ -194,7 +195,8 @@ export class ApplicationService {
     return { token, id };
   }
 
-  protected async lockActor(client: PoolClient, cookie?: string): Promise<Actor> {
+  /** Only session inspection and password change may use this restricted-session reader. */
+  protected async lockAuthenticatedActor(client: PoolClient, cookie?: string): Promise<Actor> {
     const token = readSessionToken(cookie);
     if (!token) throw unauthenticated();
     const session = await client.query<{ id: string; user_id: string; issued_at: string }>(
@@ -204,11 +206,22 @@ export class ApplicationService {
     const row = session.rows[0];
     if (!row) throw unauthenticated();
     const user = await client.query<DbUser>(
-      "SELECT u.id,u.email,u.display_name,u.password_hash,u.status FROM users u WHERE u.id=$1 AND $2::timestamptz>COALESCE((to_jsonb(u)->>'credential_reset_at')::timestamptz,'-infinity'::timestamptz) FOR SHARE",
+      "SELECT u.id,u.email,u.display_name,u.password_hash,u.status,COALESCE((to_jsonb(u)->>'password_change_required')::boolean,false) AS password_change_required FROM users u WHERE u.id=$1 AND $2::timestamptz>COALESCE((to_jsonb(u)->>'credential_reset_at')::timestamptz,'-infinity'::timestamptz) FOR SHARE",
       [row.user_id, row.issued_at],
     );
     if (!user.rows[0] || user.rows[0].status !== 'ACTIVE') throw unauthenticated();
     return { sessionId: row.id, user: user.rows[0] };
+  }
+
+  protected requirePasswordChanged(user: DbUser): void {
+    if (user.password_change_required)
+      throw new ApiError(403, 'PASSWORD_CHANGE_REQUIRED', '请先修改临时密码，再进入工作台');
+  }
+
+  protected async lockActor(client: PoolClient, cookie?: string): Promise<Actor> {
+    const actor = await this.lockAuthenticatedActor(client, cookie);
+    this.requirePasswordChanged(actor.user);
+    return actor;
   }
 
   protected async ensureFreshSession(client: PoolClient, actor: Actor) {
@@ -239,6 +252,13 @@ export class ApplicationService {
   }
 
   protected async sessionData(client: PoolClient, user: DbUser): Promise<SessionData> {
+    if (user.password_change_required)
+      return {
+        user: { id: user.id, email: user.email, displayName: user.display_name },
+        organizations: [],
+        teamContexts: [],
+        passwordChangeRequired: true,
+      };
     const memberships = await client.query<{ id: string; name: string; role: OrgRole }>(
       `
       SELECT o.id,o.name,m.role FROM organizations o JOIN organization_memberships m ON m.org_id=o.id
@@ -311,8 +331,8 @@ export class ApplicationService {
     await this.rateLimit(`login-ip:${hashToken(ip)}`, 100, 900);
     const lookup = await this.pool.query<DbUser & { login_name: string | null }>(
       identifier.includes('@')
-        ? 'SELECT id,email,login_name,display_name,password_hash,status FROM users WHERE email=$1'
-        : 'SELECT id,email,login_name,display_name,password_hash,status FROM users WHERE login_name=$1',
+        ? "SELECT id,email,login_name,display_name,password_hash,status,COALESCE((to_jsonb(users)->>'password_change_required')::boolean,false) AS password_change_required FROM users WHERE email=$1"
+        : "SELECT id,email,login_name,display_name,password_hash,status,COALESCE((to_jsonb(users)->>'password_change_required')::boolean,false) AS password_change_required FROM users WHERE login_name=$1",
       [identifier],
     );
     const candidate = lookup.rows[0];
@@ -331,7 +351,7 @@ export class ApplicationService {
         `scb-account-maintenance:${candidate.id}`,
       ]);
       const current = await client.query<DbUser & { login_name: string | null }>(
-        'SELECT id,email,login_name,display_name,password_hash,status FROM users WHERE id=$1 FOR SHARE',
+        "SELECT id,email,login_name,display_name,password_hash,status,COALESCE((to_jsonb(users)->>'password_change_required')::boolean,false) AS password_change_required FROM users WHERE id=$1 FOR SHARE",
         [candidate.id],
       );
       const user = current.rows[0];
@@ -351,7 +371,7 @@ export class ApplicationService {
 
   async session(cookie?: string): Promise<SessionData> {
     return this.transaction(async (client) => {
-      const actor = await this.lockActor(client, cookie);
+      const actor = await this.lockAuthenticatedActor(client, cookie);
       return this.sessionData(client, actor.user);
     });
   }

@@ -27,7 +27,9 @@ export class ChangePasswordService extends ApplicationService {
     await this.rateLimit(`password-change-ip:${hashToken(peer)}`, 30, 900);
     // Finish the read transaction before expensive scrypt. Holding SHARE locks and
     // upgrading them in competing password changes would otherwise deadlock.
-    const candidate = await this.transaction((client) => this.lockActor(client, cookie));
+    const candidate = await this.transaction((client) =>
+      this.lockAuthenticatedActor(client, cookie),
+    );
     await this.rateLimit(`password-change-user:${candidate.user.id}`, 5, 900);
     if (!(await verifyPassword(input.currentPassword, candidate.user.password_hash)))
       throw new ApiError(422, 'CURRENT_PASSWORD_INVALID', '当前密码不正确');
@@ -66,7 +68,7 @@ export class ChangePasswordService extends ApplicationService {
       if (current.password_hash !== candidate.user.password_hash)
         throw new ApiError(409, 'ACCOUNT_CHANGED', '账号凭据已变化，请重新登录');
       await client.query(
-        'UPDATE users SET password_hash=$2,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1',
+        'UPDATE users SET password_hash=$2,password_change_required=false,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1',
         [current.id, newHash],
       );
       const revoked = await client.query(

@@ -67,6 +67,8 @@ jobs:
         run: npx playwright test --config=playwright.poster-studio.config.ts
       - name: Verify integrated court workspace on desktop and mobile
         run: npx playwright test --config=playwright.yuwang.config.ts
+      - name: Verify restricted first-password flow on desktop and mobile
+        run: npx playwright test --config=playwright.first-password.config.ts
       - name: Verify native compatibility evidence files
         run: node scripts/check-mini-layout-evidence.mjs
       - name: Preserve native template compatibility layouts

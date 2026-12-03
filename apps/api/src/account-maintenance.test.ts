@@ -40,7 +40,15 @@ describe('offline maintenance private input and fixed-error boundary', () => {
         email: ' Operator@Example.Test ',
         loginName: ' Admin_26 ',
       }),
-    ).toEqual(input);
+    ).toEqual({ ...input, requirePasswordChange: false });
+    expect(parseAccountMaintenanceInput({ ...input, requirePasswordChange: true })).toEqual({
+      ...input,
+      requirePasswordChange: true,
+    });
+    expect(parseAccountMaintenanceInput({ ...input, requirePasswordChange: false })).toEqual({
+      ...input,
+      requirePasswordChange: false,
+    });
     for (const invalid of [
       { ...input, password: 'too-short' },
       { ...input, loginName: 'admin@example.test' },
@@ -48,6 +56,10 @@ describe('offline maintenance private input and fixed-error boundary', () => {
       { ...input, reason: input.password },
       { ...input, actorId: 'forged' },
       { ...input, organizationName: 'cannot-bootstrap' },
+      ...['true', 'false', 0, 1, null, [], {}].map((requirePasswordChange) => ({
+        ...input,
+        requirePasswordChange,
+      })),
     ])
       expect(() => parseAccountMaintenanceInput(invalid)).toThrow();
   });
@@ -56,7 +68,7 @@ describe('offline maintenance private input and fixed-error boundary', () => {
     const path = join(directory, 'input.json');
     writeFileSync(path, JSON.stringify(input), { mode });
     vi.stubEnv('ACCOUNT_MAINTENANCE_INPUT_FILE', path);
-    expect(readAccountMaintenanceInput()).toEqual(input);
+    expect(readAccountMaintenanceInput()).toEqual({ ...input, requirePasswordChange: false });
   });
 
   it('rejects inline credentials, public modes, symlinks, oversized and malformed files without echoing contents', () => {
@@ -145,6 +157,98 @@ describe('offline maintenance private input and fixed-error boundary', () => {
       maintainAccount({ query, connect } as unknown as Pool, input),
     ).rejects.toMatchObject({ status: 422, code: 'PASSWORD_REUSE_NOT_ALLOWED' });
     expect(connect).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'keeps the existing lock order and atomically audits the selected requirement %s',
+    async (requirePasswordChange) => {
+      const current = {
+        id: 'candidate',
+        email: input.email,
+        login_name: null,
+        password_hash: await hashPassword('Previous-isolated-maintenance-password'),
+        password_change_required: false,
+        status: 'ACTIVE',
+      };
+      const query = vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [{ role: 'scb_migrator', superuser: false }] })
+        .mockResolvedValueOnce({ rows: [current] });
+      const transaction = vi.fn(async (sql: string) => ({
+        rows: sql.startsWith('SELECT id,email,login_name') ? [current] : [],
+        rowCount: sql.startsWith('UPDATE sessions') ? 2 : 1,
+      }));
+      const release = vi.fn();
+      const connect = vi.fn().mockResolvedValue({ query: transaction, release });
+      const result = await maintainAccount({ query, connect } as unknown as Pool, {
+        ...input,
+        loginName: 'admin',
+        requirePasswordChange,
+      });
+      expect(result).toMatchObject({ status: 'updated', userId: current.id, sessionsRevoked: 2 });
+      const statements = transaction.mock.calls.map(([sql]) => sql);
+      expect(statements.slice(0, 5)).toEqual([
+        'BEGIN',
+        "SET LOCAL lock_timeout = '15s'",
+        'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+        'SELECT id FROM sessions WHERE user_id=$1 AND revoked_at IS NULL ORDER BY id FOR UPDATE',
+        'SELECT id,email,login_name,password_hash,password_change_required,status FROM users WHERE id=$1 FOR UPDATE',
+      ]);
+      const writes = transaction.mock.calls as unknown as [string, unknown[]][];
+      const update = writes.find(([sql]) => sql.startsWith('UPDATE users'))!;
+      expect(update[1]).toEqual([
+        'admin',
+        expect.stringMatching(/^scrypt\$/),
+        current.id,
+        requirePasswordChange,
+      ]);
+      const sessionsIndex = statements.findIndex((sql) => sql.startsWith('UPDATE sessions'));
+      const tokensIndex = statements.findIndex((sql) =>
+        sql.startsWith('UPDATE account_action_tokens'),
+      );
+      const auditIndex = statements.findIndex((sql) => sql.includes('INSERT INTO audit_logs'));
+      expect(tokensIndex).toBeGreaterThan(sessionsIndex);
+      expect(auditIndex).toBeGreaterThan(tokensIndex);
+      const audit = JSON.parse(writes[auditIndex]![1][3] as string);
+      expect(audit).toEqual({
+        source: 'offline-account-maintenance',
+        reason: input.reason,
+        sessionsRevoked: 2,
+        requirePasswordChange,
+      });
+      expect(JSON.stringify({ result, audit })).not.toContain(input.password);
+      expect(JSON.stringify({ result, audit })).not.toContain('scrypt$');
+      expect(statements.at(-1)).toBe('COMMIT');
+      expect(release).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('rejects a changed requirement snapshot before mutation and releases the transaction', async () => {
+    const current = {
+      id: 'candidate',
+      email: input.email,
+      login_name: null,
+      password_hash: await hashPassword('Previous-isolated-maintenance-password'),
+      password_change_required: false,
+      status: 'ACTIVE',
+    };
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ role: 'scb_migrator', superuser: false }] })
+      .mockResolvedValueOnce({ rows: [current] });
+    const transaction = vi.fn(async (sql: string) => ({
+      rows: sql.startsWith('SELECT id,email,login_name')
+        ? [{ ...current, password_change_required: true }]
+        : [],
+    }));
+    const release = vi.fn();
+    const connect = vi.fn().mockResolvedValue({ query: transaction, release });
+    await expect(
+      maintainAccount({ query, connect } as unknown as Pool, input),
+    ).rejects.toMatchObject({ status: 409, code: 'ACCOUNT_CHANGED' });
+    expect(transaction.mock.calls.some(([sql]) => sql.startsWith('UPDATE'))).toBe(false);
+    expect(transaction).toHaveBeenLastCalledWith('ROLLBACK');
+    expect(release).toHaveBeenCalledOnce();
   });
 
   it.each(['argument', 'inline', 'database'])(

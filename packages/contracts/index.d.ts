@@ -56,6 +56,8 @@ export interface OrganizationSummary {
   role: OrgRole;
 }
 export interface SessionData {
+  /** A restricted authentication session: only password change and logout are permitted. */
+  passwordChangeRequired?: boolean;
   /** Display hint only; every platform API rechecks the independent operator grant. */
   platformOperator?: boolean;
   user: { id: string; email: string; displayName: string };

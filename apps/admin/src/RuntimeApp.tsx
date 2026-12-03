@@ -30,6 +30,7 @@ import { isBookingPath } from './booking/routes';
 import { OverlayEntry } from './overlay/Entry';
 import { useRegistrationCapabilities } from './auth/useRegistrationCapabilities';
 import { AccountSecurityForm } from './auth/AccountSecurityForm';
+import { FirstPasswordChangePage } from './auth/FirstPasswordChangePage';
 import { SetupPage } from './auth/SetupPage';
 
 const BookingStandaloneApp = lazy(() =>
@@ -711,6 +712,7 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
   const [retry, setRetry] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutNotice, setSignOutNotice] = useState('');
+  const passwordRecovery = useRef<Promise<void> | null>(null);
   useLayoutEffect(() => {
     function consumeFragment() {
       const fragment = new URLSearchParams(window.location.hash.slice(1));
@@ -781,6 +783,35 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
       active = false;
     };
   }, [auth, accept, unauthenticated, retry]);
+  const requirePasswordChange = useCallback(() => {
+    if (passwordRecovery.current) return passwordRecovery.current;
+    // Hide stale business views before the session recheck finishes.
+    sessionEpoch.current += 1;
+    const epoch = sessionEpoch.current;
+    setSession(null);
+    setOrganizationId('');
+    setTeamId('');
+    setIdentityOpen(false);
+    setPhase('checking');
+    const pending = auth
+      .session()
+      .then((next) => {
+        if (epoch === sessionEpoch.current) accept(next);
+      })
+      .catch((cause: unknown) => {
+        if (epoch !== sessionEpoch.current) return;
+        if (cause instanceof ApiError && cause.status === 401) unauthenticated();
+        else {
+          setError(message(cause));
+          setPhase('error');
+        }
+      })
+      .finally(() => {
+        if (passwordRecovery.current === pending) passwordRecovery.current = null;
+      });
+    passwordRecovery.current = pending;
+    return pending;
+  }, [auth, accept, unauthenticated]);
   const guardedClient = useMemo<ApiClient>(
     () => ({
       async request<T>(path: string, init?: RequestInit) {
@@ -790,11 +821,18 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
         } catch (cause) {
           if (cause instanceof ApiError && cause.status === 401 && epoch === sessionEpoch.current)
             unauthenticated();
+          else if (
+            cause instanceof ApiError &&
+            cause.status === 403 &&
+            cause.apiCode === 'PASSWORD_CHANGE_REQUIRED' &&
+            epoch === sessionEpoch.current
+          )
+            await requirePasswordChange();
           throw cause;
         }
       },
     }),
-    [client, unauthenticated],
+    [client, unauthenticated, requirePasswordChange],
   );
   const refreshSession = useCallback(async () => {
     const epoch = sessionEpoch.current;
@@ -865,6 +903,24 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
         onSession={accept}
         pendingInvitation={Boolean(pendingInvitation)}
         notice={signOutNotice}
+      />
+    );
+  if (session.passwordChangeRequired === true)
+    return (
+      <FirstPasswordChangePage
+        client={guardedClient}
+        email={session.user.email}
+        signingOut={signingOut}
+        error={error}
+        onLogout={() => void logout()}
+        onPasswordChanged={() => {
+          unauthenticated();
+          setIdentityOpen(false);
+          setPendingInvitation(null);
+          setAccountView(null);
+          setSignOutNotice('新密码已设置，所有旧会话已退出，请使用新密码重新登录。');
+          window.history.replaceState(window.history.state, '', '/');
+        }}
       />
     );
   const workspaceType = (

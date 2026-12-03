@@ -225,7 +225,7 @@ describe(
         u,
         t.token,
         () => call(api, 'get', '/v1/auth/session', { cookie: u.cookie }),
-        'SELECT u.id,u.email,u.display_name,u.password_hash,u.status FROM users u WHERE%',
+        'SELECT u.id,u.email,u.display_name,u.password_hash,u.status,%FROM users u WHERE%',
       );
       error(observed as Awaited<ReturnType<typeof call>>, 401);
     }, 120000);
@@ -236,7 +236,7 @@ describe(
         u,
         t.token,
         () => call(api, 'post', '/v1/auth/login', { body: { email: u.email, password: PASSWORD } }),
-        'SELECT id,email,login_name,display_name,password_hash,status FROM users WHERE id=%',
+        'SELECT id,email,login_name,display_name,password_hash,status,%FROM users WHERE id=%',
       );
       const r = observed as Awaited<ReturnType<typeof call>>;
       error(r, 401);
@@ -252,7 +252,9 @@ describe(
       let released = false;
       try {
         cancelling = cancel(t.token, id);
-        await waitFor('SELECT id,email,display_name,password_hash,status FROM users WHERE id=%');
+        await waitFor(
+          'SELECT id,email,display_name,password_hash,status,password_change_required FROM users WHERE id=%',
+        );
         consuming = consume(t.token, id);
         await waitFor('SELECT pg_advisory_xact_lock(hashtextextended($1,0))');
         await release(lock);
@@ -279,7 +281,9 @@ describe(
       let released = false;
       try {
         consuming = consume(t.token, id);
-        await waitFor('SELECT id,email,display_name,password_hash,status FROM users WHERE id=%');
+        await waitFor(
+          'SELECT id,email,display_name,password_hash,status,password_change_required FROM users WHERE id=%',
+        );
         cancelling = cancel(t.token, id);
         await waitFor('SELECT pg_advisory_xact_lock(hashtextextended($1,0))');
         await release(lock);

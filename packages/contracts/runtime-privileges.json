@@ -1345,6 +1345,7 @@
         "email_verified_at",
         "id",
         "login_name",
+        "password_change_required",
         "password_hash",
         "status",
         "updated_at"
@@ -1414,6 +1415,7 @@
     }
   },
   "functions": {
+    "auth01_password_change_guard()": [],
     "c04_round_commit_guard()": [],
     "c04_round_fixture_proof(uuid,uuid,text)": ["EXECUTE"],
     "c04_round_insert_guard()": [],
