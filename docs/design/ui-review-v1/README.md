@@ -12,6 +12,10 @@
 - [机器可读设计索引](manifest.json)
 - [任务记录](../../tasks/UIR01.md)
 
+## V2 续作（2026-12-03）
+
+在同一 Figma 文件新建独立页 [V2](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=13-2)，保留本目录 V1 画板与结论。二级页、状态与适配说明见 [ui-review-v2](../ui-review-v2/README.md)。功能去留仍待决定。V2 是设计稿，不是已实现页面。
+
 ## 代码依据
 
 已核验 GitHub main：`428ca59fcd53334c0e3aa4fa6c9faaf08934f077`。仓库 `xyq-dev/small-city-basketball`，文档分支 `docs/ui-review-v1`。通过 GitHub/Figma 连接器操作，没有本地 checkout 核验结果；历史 Windows 目录不是本轮执行事实。接手者先核验实际目录、远端、HEAD、当前分支和未提交改动。

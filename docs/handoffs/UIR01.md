@@ -11,6 +11,15 @@
 - 已配置58条主要导航；业务写入按钮未接真实操作。没有运行应用测试、真实数据库、微信真机或生产验收。
 - 功能去留均待用户决定。文档提交不等于方案获批、业务完成或上线。
 
+## V2 续作（2026-12-03）
+
+- Figma 同一文件新增独立页 [V2](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=13-2)。V1 四页结构未改。
+- 二级页与状态索引：[docs/design/ui-review-v2/README.md](../design/ui-review-v2/README.md)。
+- 已配置 26 条 V2 同页原型，未播放回放；到 V1 画板的跳转因 Figma 跨页限制未配置，只写在文案中。
+- 目视后已去掉 B12 遮罩上多余的「关闭」，并给 B09 手机稿补上「拒绝」。两处仍只是设计稿。
+- 功能去留仍待用户决定。不要把设计稿或导航连接说成真实功能已经实现。
+- 文档入自己的设计分支，不要推送到 `docs/ui-review-v1`，不要改 PR #61 / #62。不要改 `docs/CURRENT_STATUS.md` 或 `docs/TASKS.md`（集成人 Codex）。
+
 ## 第一条操作
 
 核验实际工作目录、仓库远端、分支、HEAD和dirty，保留既有未提交改动。按根AGENTS依次读 CURRENT_STATUS、TASKS、UIR01和COLLABORATION，确认唯一负责人。没有本地访问或Figma编辑能力时如实报告，不声称已读图层、已设计或已改代码。

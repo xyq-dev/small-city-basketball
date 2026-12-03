@@ -44,3 +44,9 @@
 本轮JavaScript文档检查：17个本任务相对链接均可在当前树解析，未发现尾随空白；GitHub compare确认9个变化文件全部在docs内，0业务文件、0删除。没有运行本地git diff --check，不将等价范围检查伪装成shell命令结果。
 
 独立只读复审覆盖 FUNCTIONS、INTERACTIONS、CHANGE_PLAN 和交接提示词，未发现阻断范围/权限问题；该复审未检查Figma画面或回放导航。root已逐张查看16张画面，最终结构复核1067节点、0图片填充、0所检横向越界、全部文字Noto Sans SC；58条导航已配置但未逐条播放。用户取舍与视觉签收仍待完成。
+
+## V2 续作记录（2026-12-03 Asia/Shanghai）
+
+在同一 Figma 文件新建独立页 [V2](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=13-2)，未修改 V1 页面、主组件或变量。补齐全部服务、报名审核明细、排赛冲突与发布确认、预约详情与关闭影响、球队三身份与入队申请、手机后台菜单抽屉、定位检测失败，以及各页必要状态和 320/430 适配说明。索引见 [ui-review-v2](../design/ui-review-v2/README.md)。
+
+本轮只改设计稿与设计文档。未改业务代码，未 pack、部署或执行 Migration。已配置 26 条 V2 同页原型，0 条播放回放。F01–F12 仍待决定。本稿不是已实现产品。
