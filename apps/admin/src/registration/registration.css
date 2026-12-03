@@ -413,6 +413,14 @@
 .registration-confirm textarea {
   resize: vertical;
 }
+.registration-confirm .button-primary:disabled {
+  background: #eaf0f7;
+  color: #64748b;
+  border-color: #eaf0f7;
+  box-shadow: none;
+  opacity: 1;
+  filter: none;
+}
 .registration-process {
   display: flex;
   gap: 12px;

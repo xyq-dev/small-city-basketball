@@ -1792,11 +1792,19 @@ function WorkspaceLayout() {
     const onViewportChange = () => {
       if (!mobile?.matches) setMenuOpen(false);
     };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
     mobile?.addEventListener('change', onViewportChange);
+    window.addEventListener('keydown', onEscape);
     return () => {
       window.cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
       mobile?.removeEventListener('change', onViewportChange);
+      window.removeEventListener('keydown', onEscape);
     };
   }, [menuOpen]);
   function closeMenu() {
@@ -1805,10 +1813,6 @@ function WorkspaceLayout() {
   }
   function trapMenu(event: ReactKeyboardEvent<HTMLElement>) {
     if (!menuOpen) return;
-    if (event.key === 'Escape') {
-      closeMenu();
-      return;
-    }
     if (event.key !== 'Tab') return;
     const controls = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>('a[href],button:not([disabled])'),

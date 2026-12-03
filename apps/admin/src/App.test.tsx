@@ -113,6 +113,34 @@ describe('真实页面的服务失败与恢复', () => {
     expect(media.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
   });
 
+  it('移动导航焦点尚未移入抽屉时Escape也能关闭并恢复滚动', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    document.body.style.overflow = 'auto';
+    renderAt('/events', createMemoryEventRepository({ seed: [draft], latencyMs: 0 }));
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: '打开导航' });
+    await user.click(trigger);
+    expect(trigger).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: '机构工作台导航' })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '机构工作台导航' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).toBe('auto');
+    const laterEscape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(laterEscape);
+    expect(laterEscape.defaultPrevented).toBe(false);
+    document.body.style.overflow = '';
+  });
+
   it('赛事列表读取失败时显示错误，重试后显示返回的数据', async () => {
     const repository = createMemoryEventRepository({ seed: [draft], latencyMs: 0 });
     const list = vi

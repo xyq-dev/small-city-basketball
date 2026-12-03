@@ -2,6 +2,8 @@
 
 2026-12-03 Asia/Shanghai；[实施PR65](https://github.com/xyq-dev/small-city-basketball/pull/65)。业务基线`d0d9ed8d3e8b97a5225a746c03a9ea99e13f4b99`，本地最终业务复核点`7c19a9366b917c4f58a96541ad506ac27674cf62`。远端通过GitHub连接器同步相同tree，最终验收提交以PR完整HEAD为准。本文不是上线或Grok验收结论。
 
+最新用户授权 Codex 直接验收并修复或合并；继续验收的修复、独立实测和最终版本绑定见 [ACCEPTANCE.md](ACCEPTANCE.md)。下列计数属于初始实施检查点，不覆盖后续修复后的结果。
+
 ## 实际环境与命令
 
 云端Linux、Node24.22.3、npm11.19.1、Playwright1.62.1。`/usr/bin/chromium`为失效wrapper（目标二进制缺失）；标准Playwright151下载403。实际网页验证使用已有`/tmp/chromium`，版本158.0.8127.0。CI采用仓库规定的浏览器，版本/来源不混称。
@@ -18,7 +20,7 @@
 | `PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium npx playwright test --config=playwright.uir01-admin.config.ts` | 15通过、1桌面菜单不适用skip | 相同四尺寸；合成API；独立worktree相同源文件，root整合并实看关键截图 |
 | 原生WXML/WXSS兼容截图 | 13场景×3尺寸=39，78张顶部/底部图，0横溢出 | 兼容HTML渲染，不是微信运行时 |
 | `git diff --check` | 退出0 | 首页/底栏、API/契约、Migration与main无diff |
-| 最终HEAD必需CI、Grok | 待PR最终记录 | 不拼接不同HEAD的检查，不用Codex代替Grok |
+| 最终HEAD必需CI、独立验收 | 待PR最终记录 | 新授权由独立Codex验收；不拼接不同HEAD检查，不冒充Grok |
 
 微信首次全量发现Unicode箭头违反既有图标规范，以及开发工具路由守卫仍为旧74条；替换现有SVG并更新精确75条守卫后完整复跑通过，未删除断言。独立复核另复现HTTP408误清原commandId；修复后独立3项恢复/消息/晚到确认回归通过。首次浏览器wrapper启动失败未计入通过数。
 
@@ -70,6 +72,6 @@ node scripts/capture-ui006-isolated.mjs --catalog=tests/mini-program/uir01-state
 
 ## 尚未完成
 
-Figma连线结构与实际回放分列。云浏览器编辑器显示WebGL不可用，直达B09播放器持续Loading，未完成任何交互回放。Grok尚未对最终HEAD给出独立实测证据，最终CI以PR为准。真实微信开发者工具、iOS/Android、Safari和生产均未验证。
+Figma连线结构与实际回放分列。云浏览器编辑器显示WebGL不可用，直达B09播放器持续Loading，未完成任何交互回放。原等待Grok的交接已由用户最新授权替换为Codex直接验收；最终CI以PR为准。真实微信开发者工具、iOS/Android、Safari和生产均未验证。
 
 无API、数据库结构、权限合同或密钥变更；Migration未编写/修改、未手动执行。必需CI的既有临时隔离库验证不代表生产迁移。未部署或上传正式产物。

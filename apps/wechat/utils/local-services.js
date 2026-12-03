@@ -384,12 +384,20 @@ function candidate(raw) {
       : {}),
   };
 }
-function result(raw) {
+function result(raw, record) {
   const r = object(raw, ['resourceType', 'resourceId', 'version', 'slotId']);
   if (!['LISTING', 'BOOKING', 'MATCHUP'].includes(r.resourceType)) throw new Error('回执资料无效');
+  const resourceId = id(r.resourceId);
+  const bookingTarget =
+    record && /^\/v1\/local-bookings\/([0-9a-f-]{36})\/(?:commands|checkin)$/i.exec(record.path);
+  if (
+    bookingTarget &&
+    (r.resourceType !== 'BOOKING' || resourceId.toLowerCase() !== bookingTarget[1].toLowerCase())
+  )
+    throw new Error('原操作回执与预约不一致，请继续核对原操作。');
   return {
     resourceType: r.resourceType,
-    resourceId: id(r.resourceId),
+    resourceId,
     version: version(r.version),
     ...(r.slotId ? { slotId: id(r.slotId) } : {}),
   };
@@ -515,9 +523,9 @@ function repository(client = api.getClient()) {
       if (!Array.isArray(r.items) || r.items.length > 200) throw new Error('约赛资料无效');
       return r.items.map(matchup);
     },
-    async receipt(commandId) {
+    async receipt(commandId, record) {
       if (!COMMAND.test(commandId)) throw new Error('操作编号无效');
-      return result(await read('/v1/local-services/receipts/' + commandId));
+      return result(await read('/v1/local-services/receipts/' + commandId), record);
     },
     async send(record, secret) {
       const body =
@@ -525,17 +533,25 @@ function repository(client = api.getClient()) {
           ? { ...record.body, checkinCode: checkinCode(secret) }
           : record.body;
       const raw = (await client.request(record.path, record.method, body)).data;
-      if (/^\/v1\/local-bookings\/[0-9a-f-]{36}\/checkin$/.test(record.path)) {
-        const r = object(raw, ['receipt', 'checkin']),
-          receipt = result(r.receipt);
-        let checkin = null;
-        if (r.checkin !== null) {
-          const c = object(r.checkin, ['code', 'expiresAt']);
-          checkin = { code: checkinCode(c.code), expiresAt: timestamp(c.expiresAt) };
+      try {
+        if (/^\/v1\/local-bookings\/[0-9a-f-]{36}\/checkin$/.test(record.path)) {
+          const r = object(raw, ['receipt', 'checkin']),
+            receipt = result(r.receipt, record);
+          let checkin = null;
+          if (r.checkin !== null) {
+            const c = object(r.checkin, ['code', 'expiresAt']);
+            checkin = { code: checkinCode(c.code), expiresAt: timestamp(c.expiresAt) };
+          }
+          return { ...receipt, checkin };
         }
-        return { ...receipt, checkin };
+        return result(raw, record);
+      } catch {
+        // The write has already reached the server. An unreadable receipt does not
+        // prove rejection, so retain the original command for receipt recovery.
+        const error = new Error('服务器回执格式无效，请按原操作编号核对结果。');
+        error.code = 'INVALID_RESPONSE';
+        throw error;
       }
-      return result(raw);
     },
   };
 }
@@ -620,7 +636,7 @@ async function recover(page) {
   if (!state.record || state.error) return;
   page.setData({ busy: true, error: '' });
   try {
-    const value = await repository().receipt(state.record.body.commandId);
+    const value = await repository().receipt(state.record.body.commandId, state.record);
     if (ui.held(page, guard) && page._viewer === actor) {
       const cleared = clearPending(wx, actor, state.record.body.commandId);
       page.setData({
