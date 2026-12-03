@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Check,
   ClipboardCopy,
+  ChevronDown,
   Download,
   Flag,
   GripVertical,
@@ -224,6 +225,7 @@ export default function TournamentPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [tab, setTab] = useState('schedule');
+  const [section, setSection] = useState<'setup' | 'teams' | 'schedule' | 'rankings'>('setup');
   const [stageFilter, setStageFilter] = useState('全部');
   const [editing, setEditing] = useState<{ id: string; home: string; away: string } | null>(null);
   const [copyFallback, setCopyFallback] = useState('');
@@ -239,7 +241,7 @@ export default function TournamentPage() {
   );
   const [moveErrorId, setMoveErrorId] = useState<string | null>(null);
   const [promptCopy, setPromptCopy] = useState<'idle' | 'copying' | 'success' | 'manual'>('idle');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [workspaceView, setWorkspaceView] = useState<'schedule' | 'draw'>(
     searchParams.get('view') === 'draw' ? 'draw' : 'schedule',
   );
@@ -271,6 +273,7 @@ export default function TournamentPage() {
         const restored = parseWorkspace(raw, true);
         setDraft(restored.draft);
         setTournament(restored.tournament);
+        if (restored.tournament) setSection('schedule');
         if (restored.timingError) setError(restored.timingError);
         setNotice(
           restored.timingUpdated
@@ -581,6 +584,7 @@ export default function TournamentPage() {
     setTournament(next);
     resetMoveUI();
     setTab('schedule');
+    setSection('schedule');
     setStageFilter('全部');
     setEditing(null);
     setCopyFallback('');
@@ -589,6 +593,7 @@ export default function TournamentPage() {
       `已使用抽签结果生成赛程：${next.teams.length}支球队，${next.matches.length}场比赛。抽签原记录继续保留。`,
     );
     setWorkspaceView('schedule');
+    setSearchParams({});
   }
   function generate() {
     setError('');
@@ -609,6 +614,7 @@ export default function TournamentPage() {
       setDraft((d) => ({ ...d, config: next.config }));
       resetMoveUI();
       setTab('schedule');
+      setSection('schedule');
       setStageFilter('全部');
       setEditing(null);
       setCopyFallback('');
@@ -636,6 +642,7 @@ export default function TournamentPage() {
     setCopyFallback('');
     setError('');
     setStageFilter('全部');
+    setSection('teams');
     setNotice('请输入参赛球队，每行一队。');
     resetMoveUI();
   }
@@ -699,6 +706,7 @@ export default function TournamentPage() {
       setEditing(null);
       setStageFilter('全部');
       setTab('schedule');
+      setSection('schedule');
       setError('');
       setWritable(true);
       setCopyFallback('');
@@ -939,77 +947,29 @@ export default function TournamentPage() {
 
   return (
     <div className="scbp-tournament-shell">
-      <header className="scbp-topbar scbp-tw-topbar">
-        <Link className="scbp-brand-lockup" to="/posters">
-          <div className="scbp-brand-mark" aria-hidden="true">
-            <span />
-          </div>
-          <div>
-            <p>YUWANG CUP</p>
-            <h1>渔网杯赛事工作台</h1>
-          </div>
-        </Link>
-        <nav className="scbp-tw-nav" aria-label="工作台导航">
-          <Link to="/posters">海报制作</Link>
-          <Link to="/posters/tournament" aria-current="page">
-            赛事赛程<span>预演</span>
-          </Link>
-        </nav>
+      <header className="scbp-tw-v2-heading">
+        <div>
+          <h1>{workspaceView === 'draw' ? '抽签舞台' : '赛程预演'}</h1>
+          <span className="scbp-tw-local-label">本机预演</span>
+        </div>
+        <p>仅保存在当前账号与机构的本设备，不修改正式赛事、赛程或比分。</p>
       </header>
-      <main className="scbp-tw-main">
-        <section className="scbp-tw-hero">
-          <div className="scbp-tw-hero-copy">
-            <div className="scbp-tw-eyebrow">
-              <span /> BASKETBALL TOURNAMENT
-            </div>
-            <h2>好比赛，从一份好赛程开始。</h2>
-            <p>
-              输入球队，一键排好对阵与比赛日期。
-              <br />
-              从第一场开球，到最后的冠军，全程清晰有序。
-            </p>
-            <div className="scbp-tw-hero-tags">
-              <span>
-                <Check size={14} />
-                自动排赛
-              </span>
-              <span>
-                <Check size={14} />
-                积分晋级
-              </span>
-              <span>
-                <Check size={14} />
-                赛程导出
-              </span>
-            </div>
-          </div>
-          <div className="scbp-tw-hero-art" aria-hidden="true">
-            <div className="scbp-tw-court-lines" />
-            <Trophy size={68} strokeWidth={1.2} />
-            <strong>
-              YOUR GAME.
-              <br />
-              <em>YOUR CHAMPION.</em>
-            </strong>
-          </div>
-        </section>
-        <nav className="scbp-tw-tool-switch" aria-label="赛事工具">
-          <button
-            aria-pressed={workspaceView === 'schedule'}
-            onClick={() => setWorkspaceView('schedule')}
-          >
-            <CalendarDays size={16} />
-            赛事赛程
-          </button>
-          <button
-            aria-pressed={workspaceView === 'draw'}
-            disabled={!ready}
-            onClick={() => setWorkspaceView('draw')}
-          >
-            <Shuffle size={16} />
-            球队抽签<span>NEW</span>
-          </button>
-        </nav>
+      <nav className="scbp-tw-v2-tools" aria-label="工作台导航">
+        <Link to="/posters">海报制作</Link>
+        <Link
+          to="/posters/tournament"
+          aria-current={workspaceView === 'schedule' ? 'page' : undefined}
+        >
+          赛程预演
+        </Link>
+        <Link
+          to="/posters/tournament?view=draw"
+          aria-current={workspaceView === 'draw' ? 'page' : undefined}
+        >
+          抽签舞台
+        </Link>
+      </nav>
+      <main className="scbp-tw-main scbp-tw-v2-main">
         {workspaceView === 'draw' && (
           <DrawWorkspace
             eventName={config.name}
@@ -1029,30 +989,74 @@ export default function TournamentPage() {
               <small>仅限当前浏览器，换设备可使用赛事备份。</small>
             </div>
             <div className="scbp-tw-toolbar">
-              <button
-                className="scbp-tw-button"
-                disabled={!ready}
-                onClick={() => importRef.current?.click()}
+              <details
+                className="scbp-tw-export-menu"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                  }
+                }}
               >
-                <Upload size={15} />
-                导入备份
-              </button>
-              <button
-                className="scbp-tw-button"
-                disabled={!ready}
-                onClick={() =>
-                  download(
-                    serializeWorkspace(draft, tournament),
-                    `${fileName(tournament?.config.name ?? config.name)}-赛事备份.json`,
-                    'application/json',
-                  )
-                }
-              >
-                <Download size={15} />
-                赛事备份
-              </button>
+                <summary>
+                  <Download size={16} />
+                  导出与备份
+                  <ChevronDown size={16} />
+                </summary>
+                <div className="scbp-tw-export-options">
+                  <button disabled={!ready || !tournament} onClick={() => void copySchedule()}>
+                    <ClipboardCopy size={16} />
+                    复制完整赛程
+                  </button>
+                  <button
+                    disabled={!ready || !tournament}
+                    onClick={() =>
+                      tournament &&
+                      download(
+                        scheduleCsv(tournament),
+                        `${fileName(tournament.config.name)}-赛程.csv`,
+                        'text/csv;charset=utf-8',
+                      )
+                    }
+                  >
+                    <Download size={16} />
+                    导出赛程 CSV
+                  </button>
+                  <button
+                    disabled={!ready || !tournament}
+                    onClick={() => {
+                      try {
+                        printTournamentPreview(printRef.current);
+                      } catch (caught) {
+                        setError((caught as Error).message);
+                      }
+                    }}
+                  >
+                    <Printer size={16} />
+                    打印 / 另存 PDF
+                  </button>
+                  <button
+                    disabled={!ready}
+                    onClick={() =>
+                      download(
+                        serializeWorkspace(draft, tournament),
+                        `${fileName(tournament?.config.name ?? config.name)}-赛事备份.json`,
+                        'application/json',
+                      )
+                    }
+                  >
+                    <Download size={16} />
+                    导出赛事备份 JSON
+                  </button>
+                  <button disabled={!ready} onClick={() => importRef.current?.click()}>
+                    <Upload size={16} />
+                    导入备份
+                  </button>
+                  <small>备份用于换设备恢复；导入前会确认替换当前预演。</small>
+                </div>
+              </details>
               <button className="scbp-tw-button" disabled={!ready} onClick={newTournament}>
-                <Plus size={15} />
+                <Plus size={16} />
                 新建赛事
               </button>
               <input
@@ -1064,6 +1068,21 @@ export default function TournamentPage() {
               />
             </div>
           </div>
+          {copyFallback && (
+            <div className="scbp-tw-copy-fallback">
+              <label htmlFor="copy-schedule">完整赛程（点击后全选复制）</label>
+              <textarea
+                id="copy-schedule"
+                readOnly
+                rows={8}
+                value={copyFallback}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button className="scbp-tw-text-button" onClick={() => setCopyFallback('')}>
+                收起
+              </button>
+            </div>
+          )}
           {!writable && (
             <div className="scbp-tw-alert">
               <p>原记录尚未被覆盖。可导出原始记录，或确认后启用新赛事保存。</p>
@@ -1096,17 +1115,50 @@ export default function TournamentPage() {
               </button>
             </div>
           )}
-          <div className="scbp-tw-workspace">
-            <aside className="scbp-tw-setup">
+          <nav className="scbp-tw-section-tabs" aria-label="赛程预演步骤">
+            {(
+              [
+                ['setup', '赛事设置'],
+                ['teams', '球队与分组'],
+                ['schedule', '赛程与比分'],
+                ['rankings', '排名与晋级'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={section === value}
+                aria-controls={
+                  value === 'setup' || value === 'teams'
+                    ? 'tournament-setup-panel'
+                    : 'tournament-results-panel'
+                }
+                onClick={() => {
+                  setSection(value);
+                  setEditing(null);
+                  if (value === 'schedule') setTab('schedule');
+                  if (value === 'rankings')
+                    setTab(tournament?.config.format === 'knockout' ? 'bracket' : 'standings');
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="scbp-tw-workspace scbp-tw-v2-workspace">
+            <aside
+              id="tournament-setup-panel"
+              className="scbp-tw-setup"
+              hidden={section !== 'setup' && section !== 'teams'}
+            >
               <fieldset disabled={!ready}>
                 <div className="scbp-tw-section-head">
-                  <span>01</span>
+                  <span>{section === 'teams' ? '02' : '01'}</span>
                   <div>
-                    <small>TOURNAMENT SETUP</small>
-                    <h3>把球队交给赛程</h3>
+                    <h3>{section === 'teams' ? '球队与分组' : '赛事设置'}</h3>
                   </div>
                 </div>
-                <div className="scbp-tw-field">
+                <div className="scbp-tw-field" hidden={section !== 'setup'}>
                   <label htmlFor="event-name">赛事名称</label>
                   <input
                     id="event-name"
@@ -1115,7 +1167,7 @@ export default function TournamentPage() {
                     onChange={(e) => update('name', e.target.value)}
                   />
                 </div>
-                <div className="scbp-tw-field">
+                <div className="scbp-tw-field scbp-tw-teams-field" hidden={section !== 'teams'}>
                   <div className="scbp-tw-label-row">
                     <label htmlFor="team-names">参赛球队</label>
                     <span>{names.length} 支球队</span>
@@ -1130,7 +1182,7 @@ export default function TournamentPage() {
                   />
                   <small>每行一队，也支持逗号分隔。支持2–16队，名称不能重复。</small>
                 </div>
-                <div className="scbp-tw-field">
+                <div className="scbp-tw-field" hidden={section !== 'setup'}>
                   <label>选择赛制</label>
                   <div className="scbp-tw-format-options">
                     {formats.map((format) => (
@@ -1154,7 +1206,7 @@ export default function TournamentPage() {
                     ))}
                   </div>
                 </div>
-                {config.format === 'groups' && (
+                {section === 'teams' && config.format === 'groups' && (
                   <div className="scbp-tw-group-editor">
                     <div className="scbp-tw-label-row">
                       <strong>分组安排</strong>
@@ -1181,92 +1233,94 @@ export default function TournamentPage() {
                     <p>调整后点击“生成完整赛程”生效；已生成的对阵不会随名单拖动改变。</p>
                   </div>
                 )}
-                <div className="scbp-tw-settings-title">
-                  <CalendarDays size={16} />
-                  <strong>比赛安排</strong>
-                </div>
-                <div className="scbp-tw-input-grid">
-                  <div className="scbp-tw-field">
-                    <label htmlFor="start-date">首场日期</label>
-                    <input
-                      id="start-date"
-                      type="date"
-                      value={config.startDate}
-                      onChange={(e) => update('startDate', e.target.value)}
-                    />
+                <div className="scbp-tw-v2-settings" hidden={section !== 'setup'}>
+                  <div className="scbp-tw-settings-title">
+                    <CalendarDays size={16} />
+                    <strong>比赛安排</strong>
                   </div>
-                  <div className="scbp-tw-field">
-                    <label htmlFor="start-time">每天首场开赛</label>
-                    <input
-                      id="start-time"
-                      type="time"
-                      value={config.startTime}
-                      onChange={(e) => update('startTime', e.target.value)}
-                    />
+                  <div className="scbp-tw-input-grid">
+                    <div className="scbp-tw-field">
+                      <label htmlFor="start-date">首场日期</label>
+                      <input
+                        id="start-date"
+                        type="date"
+                        value={config.startDate}
+                        onChange={(e) => update('startDate', e.target.value)}
+                      />
+                    </div>
+                    <div className="scbp-tw-field">
+                      <label htmlFor="start-time">每天首场开赛</label>
+                      <input
+                        id="start-time"
+                        type="time"
+                        value={config.startTime}
+                        onChange={(e) => update('startTime', e.target.value)}
+                      />
+                    </div>
+                    <div className="scbp-tw-field">
+                      <label htmlFor="daily-slots">每天最多场次</label>
+                      <select
+                        id="daily-slots"
+                        value={config.slotsPerDay}
+                        onChange={(e) => update('slotsPerDay', Number(e.target.value))}
+                      >
+                        {[1, 2, 3, 4, 5, 6, 8].map((n) => (
+                          <option key={n} value={n}>
+                            {n} 场
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="scbp-tw-field">
+                      <label htmlFor="match-duration">单场预留（分钟）</label>
+                      <input
+                        id="match-duration"
+                        type="number"
+                        min="30"
+                        max="240"
+                        step="5"
+                        value={config.matchMinutes}
+                        onChange={(e) => update('matchMinutes', Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="scbp-tw-field">
+                      <label htmlFor="match-gap">场间间隔（分钟）</label>
+                      <input
+                        id="match-gap"
+                        type="number"
+                        min="0"
+                        max="180"
+                        step="5"
+                        value={config.gapMinutes}
+                        onChange={(e) => update('gapMinutes', Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="scbp-tw-field">
+                      <label htmlFor="event-venue">比赛地点</label>
+                      <input
+                        id="event-venue"
+                        maxLength={100}
+                        value={config.venue}
+                        onChange={(e) => update('venue', e.target.value)}
+                      />
+                    </div>
                   </div>
-                  <div className="scbp-tw-field">
-                    <label htmlFor="daily-slots">每天最多场次</label>
-                    <select
-                      id="daily-slots"
-                      value={config.slotsPerDay}
-                      onChange={(e) => update('slotsPerDay', Number(e.target.value))}
-                    >
-                      {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-                        <option key={n} value={n}>
-                          {n} 场
-                        </option>
-                      ))}
-                    </select>
+                  {config.format !== 'round-robin' && (
+                    <label className="scbp-tw-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={config.thirdPlace}
+                        onChange={(e) => update('thirdPlace', e.target.checked)}
+                      />
+                      安排季军赛 <span>至少4队时生效</span>
+                    </label>
+                  )}
+                  <div className="scbp-tw-rule-note">
+                    <Flag size={15} />
+                    <p>
+                      自动排赛优先每队隔日一场：比赛一天、休息一天。8队、每天2场时两组交替比赛日；晋级赛至少休息一天后开赛。
+                    </p>
                   </div>
-                  <div className="scbp-tw-field">
-                    <label htmlFor="match-duration">单场预留（分钟）</label>
-                    <input
-                      id="match-duration"
-                      type="number"
-                      min="30"
-                      max="240"
-                      step="5"
-                      value={config.matchMinutes}
-                      onChange={(e) => update('matchMinutes', Number(e.target.value))}
-                    />
-                  </div>
-                  <div className="scbp-tw-field">
-                    <label htmlFor="match-gap">场间间隔（分钟）</label>
-                    <input
-                      id="match-gap"
-                      type="number"
-                      min="0"
-                      max="180"
-                      step="5"
-                      value={config.gapMinutes}
-                      onChange={(e) => update('gapMinutes', Number(e.target.value))}
-                    />
-                  </div>
-                  <div className="scbp-tw-field">
-                    <label htmlFor="event-venue">比赛地点</label>
-                    <input
-                      id="event-venue"
-                      maxLength={100}
-                      value={config.venue}
-                      onChange={(e) => update('venue', e.target.value)}
-                    />
-                  </div>
-                </div>
-                {config.format !== 'round-robin' && (
-                  <label className="scbp-tw-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={config.thirdPlace}
-                      onChange={(e) => update('thirdPlace', e.target.checked)}
-                    />
-                    安排季军赛 <span>至少4队时生效</span>
-                  </label>
-                )}
-                <div className="scbp-tw-rule-note">
-                  <Flag size={15} />
-                  <p>
-                    自动排赛优先每队隔日一场：比赛一天、休息一天。8队、每天2场时两组交替比赛日；晋级赛至少休息一天后开赛。
-                  </p>
                 </div>
                 <button className="scbp-tw-generate" onClick={generate}>
                   <RefreshCw size={17} />
@@ -1274,11 +1328,15 @@ export default function TournamentPage() {
                   <ArrowRight size={18} />
                 </button>
                 {dirty && (
-                  <p className="scbp-tw-dirty-note">设置已修改，重新生成后才会更新右侧赛程。</p>
+                  <p className="scbp-tw-dirty-note">设置已修改，重新生成后才会更新预演赛程。</p>
                 )}
               </fieldset>
             </aside>
-            <section className="scbp-tw-results">
+            <section
+              id="tournament-results-panel"
+              className="scbp-tw-results"
+              hidden={section !== 'schedule' && section !== 'rankings'}
+            >
               {tournament ? (
                 <>
                   <div className="scbp-tw-results-heading">
@@ -1342,12 +1400,13 @@ export default function TournamentPage() {
                       <span>CHAMPIONS</span>
                     </div>
                   )}
-                  <div className="scbp-tw-result-toolbar">
+                  <div className="scbp-tw-result-toolbar" hidden={section !== 'rankings'}>
                     <nav className="scbp-tw-tabs" aria-label="赛程视图">
                       <button
                         aria-pressed={tab === 'schedule'}
                         onClick={() => {
                           setTab('schedule');
+                          setSection('schedule');
                           setEditing(null);
                         }}
                       >
@@ -1379,54 +1438,7 @@ export default function TournamentPage() {
                         </button>
                       )}
                     </nav>
-                    <div className="scbp-tw-export">
-                      <button title="复制完整赛程" onClick={() => void copySchedule()}>
-                        <ClipboardCopy size={16} />
-                        <span>复制</span>
-                      </button>
-                      <button
-                        title="导出Excel可打开的CSV"
-                        onClick={() =>
-                          download(
-                            scheduleCsv(tournament),
-                            `${fileName(tournament.config.name)}-赛程.csv`,
-                            'text/csv;charset=utf-8',
-                          )
-                        }
-                      >
-                        <Download size={16} />
-                        <span>CSV</span>
-                      </button>
-                      <button
-                        title="打印或另存为PDF"
-                        onClick={() => {
-                          try {
-                            printTournamentPreview(printRef.current);
-                          } catch (caught) {
-                            setError((caught as Error).message);
-                          }
-                        }}
-                      >
-                        <Printer size={16} />
-                        <span>打印</span>
-                      </button>
-                    </div>
                   </div>
-                  {copyFallback && (
-                    <div className="scbp-tw-copy-fallback">
-                      <label htmlFor="copy-schedule">完整赛程（点击后全选复制）</label>
-                      <textarea
-                        id="copy-schedule"
-                        readOnly
-                        rows={8}
-                        value={copyFallback}
-                        onFocus={(e) => e.currentTarget.select()}
-                      />
-                      <button className="scbp-tw-text-button" onClick={() => setCopyFallback('')}>
-                        收起
-                      </button>
-                    </div>
-                  )}
                   {tab === 'schedule' && (
                     <>
                       <section
@@ -1745,12 +1757,18 @@ export default function TournamentPage() {
                 <div className="scbp-tw-empty">
                   <Trophy size={54} strokeWidth={1.4} />
                   <span>READY FOR TIP-OFF</span>
-                  <h2>第一场比赛，从这里开始</h2>
+                  <h2>还没有生成赛程</h2>
                   <p>
                     输入参赛队名，选择赛制和开赛日期，
                     <br />
-                    自动生成完整赛事的对阵、日期与时间。
+                    再点击“生成完整赛程”，查看本机预演。
                   </p>
+                  <button
+                    className="scbp-tw-button scbp-tw-primary"
+                    onClick={() => setSection('setup')}
+                  >
+                    返回赛事设置
+                  </button>
                   <ol>
                     <li>
                       <b>1</b>填写球队

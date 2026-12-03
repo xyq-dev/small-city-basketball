@@ -1,5 +1,7 @@
 import { scopedPosterStorageKey, usePosterStudio } from './context';
 import { Link } from 'react-router-dom';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import { TemplateChooser } from './components/TemplateChooser';
 
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -30,7 +32,6 @@ import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 import { Textarea } from './ui/textarea';
 import { PosterImageGenerator } from './components/poster-image-generator';
 
@@ -206,7 +207,6 @@ const sloganPresets = [
   '热爱不散场，篮球聚同心',
   '一场球，一份爱',
 ];
-const customCopyChoice = '__custom_copy__';
 
 type HolidayDesign = {
   name: string;
@@ -1811,47 +1811,21 @@ function CopySelectField({
   onChange: (value: string) => void;
   fullWidth?: boolean;
 }) {
-  const [editingValue, setEditingValue] = useState<string | null>(null);
-  const custom = editingValue === value || !options.includes(value);
   return (
     <div className={`scbp-field scbp-copy-select-field${fullWidth ? ' scbp-field-span-2' : ''}`}>
       <Label htmlFor={id}>{label}</Label>
-      <Select
-        value={custom ? customCopyChoice : value}
-        onValueChange={(choice) => {
-          if (choice === customCopyChoice) setEditingValue(value);
-          else {
-            setEditingValue(null);
-            onChange(choice);
-          }
-        }}
-      >
-        <SelectTrigger id={id} aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="scbp-copy-select-options" position="popper">
-          {options.map((option) => (
-            <SelectItem key={option} value={option}>
-              {option}
-            </SelectItem>
-          ))}
-          <SelectItem value={customCopyChoice}>自定义文案…</SelectItem>
-        </SelectContent>
-      </Select>
-      {custom && (
-        <div className="scbp-custom-copy-input">
-          <Label htmlFor={`${id}-custom`}>自定义{label}</Label>
-          <Input
-            id={`${id}-custom`}
-            value={value}
-            placeholder={`请输入${label}`}
-            onChange={(event) => {
-              setEditingValue(event.target.value);
-              onChange(event.target.value);
-            }}
-          />
-        </div>
-      )}
+      <Input
+        id={id}
+        aria-label={label}
+        value={value}
+        list={`${id}-suggestions`}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <datalist id={`${id}-suggestions`}>
+        {options.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
     </div>
   );
 }
@@ -2193,7 +2167,7 @@ function SchedulePreview({ matches }: { matches: MatchEntry[] }) {
 }
 
 export default function Home() {
-  const { scopeKey } = usePosterStudio();
+  const { scopeKey, portalContainer } = usePosterStudio();
   const draftStorageKey = scopedPosterStorageKey(draftStorageBaseKey, scopeKey);
   const [activeTemplate, setActiveTemplateState] = useState<TemplateId>('pre-single');
   const [form, setFormState] = useState<FormState>(initialForm);
@@ -2205,7 +2179,22 @@ export default function Home() {
   );
   const [copiedTarget, setCopiedTarget] = useState<'poster' | 'video' | 'all' | null>(null);
   const [matchPreviewPage, setMatchPreviewPage] = useState(0);
-  const [quickMatchId, setQuickMatchId] = useState('');
+  const [editorSection, setEditorSection] = useState<'content' | 'style' | 'output'>('content');
+  const [mobileReview, setMobileReview] = useState(false);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [copyFailure, setCopyFailure] = useState<string | null>(null);
+  const [promptSource, setPromptSource] = useState('');
+  const editorScroll = useRef(0);
+  const previewRef = useRef<HTMLElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  const uiFrame = useRef<number | null>(null);
+  const scheduleUI = (action: () => void) => {
+    if (uiFrame.current !== null) cancelAnimationFrame(uiFrame.current);
+    uiFrame.current = requestAnimationFrame(() => {
+      uiFrame.current = null;
+      action();
+    });
+  };
   const [draftStatus, setDraftStatus] = useState<DraftStatus>({
     kind: 'loading',
     message: '正在恢复本机草稿…',
@@ -2259,6 +2248,7 @@ export default function Home() {
       setActiveTemplateState(restored.activeTemplate);
       setGeneratedPosterPrompt(buildPrompt(restored.form, restored.activeTemplate));
       setGeneratedVideoPrompt(buildRemotionPrompt(restored.form, restored.activeTemplate));
+      setPromptSource(JSON.stringify([restored.form, restored.activeTemplate]));
       setDraftStatus(
         raw === null
           ? { kind: 'empty', message: '填写后自动保存' }
@@ -2279,6 +2269,7 @@ export default function Home() {
     if (!draftRef.current.ready) restoreDraft();
     return () => {
       backgroundJob.current += 1;
+      if (uiFrame.current !== null) cancelAnimationFrame(uiFrame.current);
     };
     // Initialization only reads; writes happen synchronously in user actions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2303,6 +2294,9 @@ export default function Home() {
     setGeneratedPosterPrompt(buildPrompt(next, 'pre-single'));
     setGeneratedVideoPrompt(buildRemotionPrompt(next, 'pre-single'));
     setCopiedTarget(null);
+    setCopyFailure(null);
+    setPromptSource(JSON.stringify([next, 'pre-single']));
+    setMobileReview(false);
     setMatchPreviewPage(0);
     setDraftStatus({ kind: 'empty', message: '草稿已清空，填写后自动保存' });
     setClearDialogOpen(false);
@@ -2571,6 +2565,8 @@ export default function Home() {
     setGeneratedPosterPrompt(buildPrompt(form, activeTemplate));
     setGeneratedVideoPrompt(buildRemotionPrompt(form, activeTemplate));
     setCopiedTarget(null);
+    setPromptSource(JSON.stringify([form, activeTemplate]));
+    setEditorSection('output');
   };
 
   const imagePosterCount =
@@ -2609,20 +2605,34 @@ export default function Home() {
           : `【图片海报提示词】\n\n${posterPrompt}\n\n==============================\n\n【Remotion 视频提示词】\n\n${videoPrompt}`;
     setGeneratedPosterPrompt(posterPrompt);
     setGeneratedVideoPrompt(videoPrompt);
+    setCopyFailure(null);
+    setPromptSource(JSON.stringify([form, activeTemplate]));
+    let copied = false;
     try {
       await navigator.clipboard.writeText(nextPrompt);
+      copied = true;
     } catch {
       const helper = document.createElement('textarea');
       helper.value = nextPrompt;
       helper.style.position = 'fixed';
       helper.style.opacity = '0';
       document.body.appendChild(helper);
-      helper.select();
-      document.execCommand('copy');
-      helper.remove();
+      try {
+        helper.select();
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+      } catch {
+        /* The readable result below remains available for manual copying. */
+      } finally {
+        helper.remove();
+      }
     }
-    setCopiedTarget(target);
-    window.setTimeout(() => setCopiedTarget(null), 1800);
+    if (copied) {
+      setCopiedTarget(target);
+      window.setTimeout(() => setCopiedTarget(null), 1800);
+    } else {
+      setCopiedTarget(null);
+      setCopyFailure(nextPrompt);
+    }
   };
 
   const showScores =
@@ -2630,21 +2640,6 @@ export default function Home() {
   const isPureCharity = activeTemplate === 'charity-campaign' || activeTemplate === 'sponsor';
   const isCharityReport = activeTemplate === 'charity';
   const isCancelledNotice = activeTemplate === 'change' && form.noticeType === '比赛取消';
-  const quickMatchIndex = Math.max(
-    0,
-    form.matches.findIndex((match) => match.id === quickMatchId),
-  );
-  const quickMatch = form.matches[quickMatchIndex];
-  const quickGame = activeTemplate === 'pre-multi' ? quickMatch : form;
-  const quickShowsScores =
-    showScores || (activeTemplate === 'pre-multi' && form.multiMode === '多场战报');
-  const updateQuickGame = (key: 'date' | 'time' | 'homeTeam' | 'awayTeam', value: string) => {
-    if (activeTemplate === 'pre-multi') {
-      if (quickMatch) updateMatch(quickMatch.id, key, value);
-    } else {
-      update(key, value);
-    }
-  };
   const showTeams = !isPureCharity;
   const basicAvailable = basicInfoAvailability(form, activeTemplate);
   const visible = basicVisibility(form, activeTemplate);
@@ -2654,15 +2649,357 @@ export default function Home() {
     setActiveTemplate(nextTemplate);
     setGeneratedPosterPrompt(buildPrompt(form, nextTemplate));
     setGeneratedVideoPrompt(buildRemotionPrompt(form, nextTemplate));
+    setPromptSource(JSON.stringify([form, nextTemplate]));
     setCopiedTarget(null);
   };
 
+  const currentPromptSource = JSON.stringify([form, activeTemplate]);
+  const moreCount = [form.theme, form.slogan].filter(Boolean).length;
+  const review = () => {
+    editorScroll.current = window.scrollY;
+    setMobileReview(true);
+    scheduleUI(() => previewRef.current?.scrollIntoView({ block: 'start' }));
+  };
+  const returnToEditor = () => {
+    setMobileReview(false);
+    scheduleUI(() => window.scrollTo({ top: editorScroll.current, behavior: 'instant' }));
+  };
+  const preview = (
+    <aside
+      ref={previewRef}
+      className="scbp-preview-panel scbp-panel"
+      aria-label="结构预览"
+      tabIndex={-1}
+    >
+      <div className="scbp-preview-heading">
+        <div>
+          <span className="scbp-preview-live">
+            <i />
+            结构预览
+          </span>
+          <h3>9:16 海报结构</h3>
+          <span className="scbp-preview-kind">非AI成图</span>
+        </div>
+        <span>1080 × 1920</span>
+        <Button
+          ref={expandButton}
+          type="button"
+          variant="outline"
+          onClick={() => setPreviewExpanded(!previewExpanded)}
+          aria-label={previewExpanded ? '还原预览' : '放大预览'}
+        >
+          {previewExpanded ? '还原' : '放大'}
+        </Button>
+      </div>
+
+      {activeTemplate === 'pre-multi' && !isSchedule && (
+        <div className="scbp-match-pagination" aria-label="多场海报翻页">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={currentMatchPage === 0}
+            onClick={() => setMatchPreviewPage(currentMatchPage - 1)}
+          >
+            上一张
+          </Button>
+          <span aria-live="polite">
+            第 {currentMatchPage + 1} / {previewPages.length} 张 · 共 {form.matches.length} 场
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={currentMatchPage >= previewPages.length - 1}
+            onClick={() => setMatchPreviewPage(currentMatchPage + 1)}
+          >
+            下一张
+          </Button>
+        </div>
+      )}
+
+      {isSchedule && (
+        <p className="scbp-schedule-preview-count">
+          单张赛程 · {scheduleGroups(form.matches).length} 天 · {form.matches.length} 场
+        </p>
+      )}
+      <div
+        className={`scbp-poster-preview scbp-poster-${activeTemplate}${isSchedule ? ' is-schedule' : ''}${holidayDesign(form) ? (showsIntensity(activeTemplate) ? ' scbp-has-holiday' : ' scbp-has-holiday-muted') : ''}`}
+        style={posterStyle}
+      >
+        {!backgroundEnabled && (
+          <>
+            <div className="scbp-poster-grid" />
+            <div className="scbp-poster-flare scbp-poster-flare-home" />
+            <div className="scbp-poster-flare scbp-poster-flare-away" />
+          </>
+        )}
+        {visible.showCompetition && (
+          <div className="scbp-poster-topline">
+            <span>{form.competition}</span>
+          </div>
+        )}
+        {(visible.showTheme ||
+          ['charity', 'change', 'charity-campaign', 'sponsor'].includes(activeTemplate)) && (
+          <div className="scbp-poster-title">
+            {activeTemplate !== 'change' && (
+              <small>
+                {activeTemplate === 'final' || activeTemplate === 'charity'
+                  ? '终场战报'
+                  : isSchedule
+                    ? '多日赛程'
+                    : selected.name}
+              </small>
+            )}
+            <strong>
+              {isCharityReport
+                ? charityReportTitle
+                : activeTemplate === 'change'
+                  ? '比赛安排变更'
+                  : activeTemplate === 'charity-campaign'
+                    ? '一场球·一份爱'
+                    : activeTemplate === 'sponsor'
+                      ? '爱心赞助'
+                      : form.theme}
+            </strong>
+          </div>
+        )}
+
+        {isSchedule ? (
+          <SchedulePreview matches={form.matches} />
+        ) : activeTemplate === 'pre-multi' ? (
+          <MultiMatchPreview
+            matches={previewPages[currentMatchPage] ?? []}
+            report={form.multiMode === '多场战报'}
+            offset={currentMatchPage * 2}
+          />
+        ) : activeTemplate === 'sponsor' ? (
+          <div className="scbp-poster-sponsor-card">
+            <small>一场球 · 一份爱</small>
+            <strong>{form.sponsorName}</strong>
+            <div>{form.sponsorGift}</div>
+            <p>{form.sponsorMessage}</p>
+          </div>
+        ) : activeTemplate === 'charity-campaign' ? (
+          <div className="scbp-poster-campaign">
+            <small>青锋公益助学行动</small>
+            <strong>
+              {form.charityTotal}
+              <em>元</em>
+            </strong>
+            <span>累计青锋公益金额</span>
+            <div
+              className={`scbp-poster-campaign-donations${donationItems.length > 2 ? ' scbp-is-grid' : ''}`}
+            >
+              {donationItems.map((donation, index) => (
+                <div key={`${donation}-${index}`}>{donation}</div>
+              ))}
+            </div>
+            <p>{form.charityPurpose}</p>
+          </div>
+        ) : activeTemplate === 'change' ? (
+          <div
+            className={`scbp-poster-notice${form.noticeType === '比赛取消' ? ' scbp-is-cancelled' : ''}`}
+          >
+            <div className="scbp-notice-status-row">
+              <span>
+                <ShieldAlert aria-hidden="true" />
+                官方通知
+              </span>
+              <b>
+                {!isCancelledNotice && <CheckCircle2 aria-hidden="true" />}
+                {isCancelledNotice ? cancelledNoticeStatus : form.noticeStatus}
+              </b>
+            </div>
+            <div className="scbp-notice-matchup">
+              <strong>{form.homeTeam}</strong>
+              <span>VS</span>
+              <strong>{form.awayTeam}</strong>
+            </div>
+            <div className="scbp-notice-change-flow">
+              <div className="scbp-notice-arrangement scbp-old-arrangement">
+                <span>
+                  <AlertTriangle aria-hidden="true" />
+                  原安排
+                </span>
+                <strong>{form.oldInfo}</strong>
+              </div>
+              {!isCancelledNotice && (
+                <>
+                  <div className="scbp-notice-arrow">
+                    <ArrowDown aria-hidden="true" />
+                    <span>已调整</span>
+                  </div>
+                  <div className="scbp-notice-arrangement scbp-new-arrangement">
+                    <span>
+                      <CheckCircle2 aria-hidden="true" />
+                      最新安排
+                    </span>
+                    <strong>{form.newInfo}</strong>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="scbp-notice-reason">
+              <span>变更原因</span>
+              <strong>{form.reason}</strong>
+            </div>
+            {noticeReminder(form) && <p>{noticeReminder(form)}</p>}
+          </div>
+        ) : activeTemplate === 'lineup' ? (
+          <div className="scbp-poster-lineup">
+            <div
+              className="scbp-match-info-card lineup-match-card"
+              role="group"
+              aria-label="比赛信息"
+            >
+              <time className="scbp-match-info-time">
+                <Clock aria-hidden="true" />
+                <MatchDateTimeParts date={form.date} time={form.time} />
+              </time>
+              <div className="scbp-lineup-versus">
+                <b>{form.homeTeam}</b>
+                <span>VS</span>
+                <b>{form.awayTeam}</b>
+              </div>
+              <IntensityBadge value={form.intensity} />
+            </div>
+            <div className="scbp-lineup-lists">
+              <div>
+                <small>{form.homeTeam}阵容</small>
+                <p>{form.homeRoster}</p>
+              </div>
+              <div>
+                <small>{form.awayTeam}阵容</small>
+                <p>{form.awayRoster}</p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`scbp-poster-versus${showsIntensity(activeTemplate) ? ' scbp-has-intensity scbp-match-info-card' : ''}`}
+            role={showsIntensity(activeTemplate) ? 'group' : undefined}
+            aria-label={showsIntensity(activeTemplate) ? '比赛信息' : undefined}
+          >
+            {showsIntensity(activeTemplate) && (
+              <time className="scbp-match-info-time">
+                <Clock aria-hidden="true" />
+                <MatchDateTimeParts date={form.date} time={form.time} />
+              </time>
+            )}
+            <div className="scbp-poster-team scbp-poster-team-home">
+              {form.useLogo && <span className="scbp-logo-slot">LOGO</span>}
+              <small>HOME</small>
+              <strong>{form.homeTeam}</strong>
+            </div>
+            {showScores ? (
+              <div className="scbp-poster-score">
+                {activeTemplate === 'live' && <small>{form.stage}</small>}
+                <div>
+                  <b>{form.homeScore}</b>
+                  <span>:</span>
+                  <b>{form.awayScore}</b>
+                </div>
+                {(activeTemplate === 'final' || activeTemplate === 'charity') && (
+                  <em
+                    style={{
+                      color:
+                        winner === '平局'
+                          ? undefined
+                          : Number(form.homeScore) > Number(form.awayScore)
+                            ? 'var(--team-home)'
+                            : 'var(--team-away)',
+                    }}
+                  >
+                    {winner === '平局' ? '双方战平' : `${winner} · 胜`}
+                  </em>
+                )}
+              </div>
+            ) : (
+              <div className="scbp-poster-vs">VS</div>
+            )}
+            <div className="scbp-poster-team scbp-poster-team-away">
+              <small>AWAY</small>
+              <strong>{form.awayTeam}</strong>
+            </div>
+            {showsIntensity(activeTemplate) && <IntensityBadge value={form.intensity} />}
+          </div>
+        )}
+
+        {activeTemplate === 'pre-prize' && <PrizePreview prizes={prizeItems} />}
+
+        {activeTemplate === 'change' && !isCancelledNotice && (
+          <div className="scbp-poster-info">
+            <div className="scbp-poster-info-row scbp-poster-time-row">
+              <Clock aria-hidden="true" />
+              <span>{form.noticeType === '比赛时间调整' ? '最新日期：' : '最新时间：'}</span>
+              <strong>
+                <MatchDateTimeParts
+                  date={form.date}
+                  time={form.noticeType === '比赛时间调整' ? undefined : form.time}
+                />
+              </strong>
+            </div>
+          </div>
+        )}
+
+        {activeTemplate === 'pre-charity' && (
+          <div className="scbp-poster-mini-charity">一场球 · 一份爱　{form.charityPurpose}</div>
+        )}
+
+        {activeTemplate === 'charity' && (
+          <div className="scbp-poster-charity-summary">
+            <div>
+              <span>公益明细 · {donationItems.length}条</span>
+              <b>+{currentDonationTotal}元</b>
+            </div>
+            <p>{donationItems.join(' · ')}</p>
+            <strong>
+              累计青锋公益金额 <b>{form.charityTotal}元</b>
+            </strong>
+            <p className="scbp-poster-charity-purpose">{form.charityPurpose}</p>
+          </div>
+        )}
+
+        {(visible.showSlogan || visible.showVenue) && (
+          <div className="scbp-poster-footer">
+            {visible.showSlogan && (
+              <div className="scbp-poster-slogan">
+                <SingleLineText value={form.slogan} />
+              </div>
+            )}
+            {!isPureCharity && !isCancelledNotice && !isCharityReport && visible.showVenue && (
+              <div className="scbp-poster-info scbp-poster-venue-footer">
+                <div className="scbp-poster-info-row scbp-poster-venue-row">
+                  <MapPin aria-hidden="true" />
+                  <span>{activeTemplate === 'change' ? '最新地点：' : '比赛地点：'}</span>
+                  <SingleLineText value={form.venue} />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="scbp-preview-note">
+        <span />
+        {isSchedule
+          ? '每个日期独立成卡，日期之间留出明显空白。赛程较多时可滚动预览，图片提示词按单张生成，优先保证比赛信息清晰。'
+          : activeTemplate === 'pre-multi'
+            ? '场次不限；每张海报展示最多两场，可翻页查看全部比赛。复制提示词包含全部场次，视频时长随场次增加。'
+            : activeTemplate === 'pre-prize'
+              ? '奖项较多时可滚动预览；超过 6 项时图片分张、视频增加分镜。最终高清画面由图片模型生成。'
+              : showsIntensity(activeTemplate)
+                ? '比赛时间、双方球队与强度整合为一张信息卡，从上到下清晰阅读；最终高清画面由图片模型生成。'
+                : '采用商业赛事广告构图，底部自然留白；此处预览信息层级，最终高清画面由图片模型生成。'}
+      </div>
+    </aside>
+  );
+
   return (
-    <div className="scbp-studio-shell">
+    <div className={`scbp-studio-shell scbp-editor-v2${mobileReview ? ' is-reviewing' : ''}`}>
       <header className="scbp-topbar">
         <div className="scbp-uir-heading">
-          <h1>赛事海报工作台</h1>
-          <p>海报制作与赛事预演独立于正式赛程。AI 成图仅供已授权平台管理员使用。</p>
+          <h1>海报制作</h1>
+          <p>本机草稿 · 不修改正式赛事</p>
         </div>
       </header>
       <nav className="scbp-studio-tools" aria-label="工作台导航">
@@ -2670,164 +3007,11 @@ export default function Home() {
           海报制作
         </Link>
         <Link to="/posters/tournament" aria-label="赛事赛程 · 排赛预演">
-          赛事预演
+          赛程预演
         </Link>
         <Link to="/posters/tournament?view=draw">抽签舞台</Link>
       </nav>
       <main className="scbp-studio-main">
-        <section className="scbp-uir-editor" aria-label="海报内容与结构预览">
-          <fieldset className="scbp-uir-content" disabled={!draftRef.current.writable}>
-            <h2>海报内容</h2>
-            <label className="scbp-uir-inline">
-              <span>模板</span>
-              <select
-                aria-label="快捷模板"
-                value={activeTemplate}
-                onChange={(event) => selectTemplate(event.target.value)}
-              >
-                {templates.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="scbp-uir-hint">共 {templates.length} 类模板 · 更多字段与完整预览在下方</p>
-            {basicAvailable.showCompetition && (
-              <label className="scbp-uir-inline">
-                <span>赛事名称</span>
-                <input
-                  aria-label="快捷赛事名称"
-                  value={form.competition}
-                  onChange={(event) => update('competition', event.target.value)}
-                />
-              </label>
-            )}
-            {activeTemplate === 'pre-multi' && (
-              <>
-                <label className="scbp-uir-inline">
-                  <span>编辑场次</span>
-                  <select
-                    aria-label="快捷场次"
-                    value={quickMatch?.id ?? ''}
-                    onChange={(event) => setQuickMatchId(event.target.value)}
-                    disabled={!form.matches.length}
-                  >
-                    {form.matches.map((match, index) => (
-                      <option key={match.id} value={match.id}>
-                        {matchLabel(index)} · {match.homeTeam || '待填主队'} VS{' '}
-                        {match.awayTeam || '待填客队'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="scbp-uir-hint">
-                  快捷区编辑所选比赛，复制包含全部 {form.matches.length}{' '}
-                  场。完整赛程与分张预览在下方。
-                </p>
-              </>
-            )}
-            {!isPureCharity && quickGame && (
-              <>
-                <div className="scbp-uir-date">
-                  <label className="scbp-uir-inline">
-                    <span>日期</span>
-                    <input
-                      type="date"
-                      aria-label="快捷比赛日期"
-                      value={quickGame.date}
-                      onChange={(event) => updateQuickGame('date', event.target.value)}
-                    />
-                  </label>
-                  <label className="scbp-uir-inline">
-                    <span>时间</span>
-                    <input
-                      type="time"
-                      aria-label="快捷比赛时间"
-                      value={quickGame.time}
-                      onChange={(event) => updateQuickGame('time', event.target.value)}
-                    />
-                  </label>
-                </div>
-                <label className="scbp-uir-inline">
-                  <span>主队</span>
-                  <input
-                    aria-label="快捷主队"
-                    value={quickGame.homeTeam}
-                    onChange={(event) => updateQuickGame('homeTeam', event.target.value)}
-                  />
-                </label>
-                <label className="scbp-uir-inline">
-                  <span>客队</span>
-                  <input
-                    aria-label="快捷客队"
-                    value={quickGame.awayTeam}
-                    onChange={(event) => updateQuickGame('awayTeam', event.target.value)}
-                  />
-                </label>
-              </>
-            )}
-            {basicAvailable.showVenue && (
-              <label className="scbp-uir-inline">
-                <span>场地</span>
-                <input
-                  aria-label="快捷比赛场地"
-                  value={form.venue}
-                  onChange={(event) => update('venue', event.target.value)}
-                />
-              </label>
-            )}
-            <div className="scbp-uir-copy" role="group" aria-label="分别复制图片与视频提示词">
-              <Button
-                disabled={Boolean(promptError)}
-                onClick={() => copyPrompt('poster')}
-                className="scbp-copy-button scbp-poster-copy-button"
-              >
-                {copiedTarget === 'poster' ? '图片已复制 ✓' : '复制图片提示词'}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={Boolean(promptError)}
-                onClick={() => copyPrompt('video')}
-                className="scbp-copy-button scbp-video-copy-button"
-              >
-                {copiedTarget === 'video' ? '视频已复制 ✓' : '复制视频提示词'}
-              </Button>
-            </div>
-            {promptError && (
-              <p role="alert" className="scbp-uir-error">
-                {promptError}
-              </p>
-            )}
-            <p className="scbp-uir-hint">本设备草稿 · 按账号与机构隔离</p>
-          </fieldset>
-          <div className="scbp-uir-preview" aria-label="基础信息结构预览">
-            <span>
-              结构预览 · {selected.name}
-              {activeTemplate === 'pre-multi' && quickMatch
-                ? ` · ${matchLabel(quickMatchIndex)} / 共 ${form.matches.length} 场`
-                : ''}
-            </span>
-            {visible.showCompetition && <h2>{form.competition}</h2>}
-            {visible.showTheme && <p className="scbp-uir-theme">{form.theme}</p>}
-            {!isPureCharity && quickGame && (
-              <>
-                <p>
-                  {scheduleDate(quickGame.date)} {quickGame.time}
-                </p>
-                <strong>{quickGame.homeTeam}</strong>
-                <b>{quickShowsScores ? `${quickGame.homeScore} : ${quickGame.awayScore}` : 'VS'}</b>
-                <strong>{quickGame.awayTeam}</strong>
-              </>
-            )}
-            {isPureCharity && (
-              <strong>{activeTemplate === 'sponsor' ? form.sponsorName : '一场球 · 一份爱'}</strong>
-            )}
-            {visible.showVenue && <p>{form.venue}</p>}
-            <small>用于核对基础信息，不代表生成图片。模板完整内容见下方预览。</small>
-          </div>
-        </section>
-        <h2 className="scbp-uir-detail-title">模板、样式与完整生成内容</h2>
         <section
           className={`scbp-draft-bar${draftStatus.kind.endsWith('error') ? ' scbp-has-error' : ''}`}
           aria-label="本机草稿"
@@ -2884,545 +3068,395 @@ export default function Home() {
           </div>
         </section>
 
+        <button type="button" className="scbp-review-back" onClick={returnToEditor}>
+          返回编辑
+        </button>
         <fieldset
           className="scbp-workspace-shell"
           disabled={!draftRef.current.writable}
           aria-label="赛事编辑区"
         >
-          <Tabs value={activeTemplate} onValueChange={selectTemplate} className="scbp-workspace">
-            <aside className="scbp-template-panel scbp-panel">
-              <div className="scbp-panel-heading">
-                <span>01</span>
-                <div>
-                  <p>选择模板</p>
-                  <h3>比赛属于哪种情况？</h3>
-                </div>
-              </div>
-              <TabsList className="scbp-template-list" aria-label="海报模板">
-                {templates.map((item, index) => (
-                  <TabsTrigger key={item.id} value={item.id} className="scbp-template-option">
-                    <span className="scbp-template-number">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span className="scbp-template-copy">
-                      <strong>{item.name}</strong>
-                      <small>{item.description}</small>
-                    </span>
-                    <span className="scbp-template-arrow">›</span>
-                  </TabsTrigger>
+          <div className="scbp-workspace">
+            <section className="scbp-form-panel scbp-panel" aria-label="海报编辑">
+              <TemplateChooser
+                templates={templates}
+                activeId={activeTemplate}
+                disabled={!draftRef.current.writable}
+                onSelect={(id) => {
+                  selectTemplate(id);
+                  setEditorSection('content');
+                  setCopyFailure(null);
+                }}
+              />
+              <nav className="scbp-editor-sections" aria-label="编辑区段">
+                {(
+                  [
+                    ['content', '内容'],
+                    ['style', '样式与素材'],
+                    ['output', '输出'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={editorSection === id}
+                    aria-controls={`poster-section-${id}`}
+                    onClick={() => {
+                      setEditorSection(id);
+                      setMobileReview(false);
+                    }}
+                  >
+                    {label}
+                  </button>
                 ))}
-              </TabsList>
-              <div className="scbp-template-tip">
-                <span>智能字段</span>
-                选择模板后，仅显示本类海报需要填写的内容。
-              </div>
-            </aside>
-
-            <section className="scbp-form-panel scbp-panel">
-              <div className="scbp-panel-heading scbp-panel-heading-wide">
-                <span>02</span>
-                <div>
-                  <p>{selected.eyebrow}</p>
-                  <h3>{selected.name}信息</h3>
-                </div>
-                <em>必填项已标记</em>
-              </div>
-
-              <div className="scbp-form-section scbp-holiday-section">
-                <div className="scbp-form-section-title">
-                  <span />
-                  节日／假期主题
-                </div>
-                <div className="scbp-field">
-                  <Label htmlFor="holiday-choice">场景氛围</Label>
-                  <Select value={form.holiday} onValueChange={(value) => update('holiday', value)}>
-                    <SelectTrigger id="holiday-choice">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="日常赛事">日常赛事</SelectItem>
-                      {holidayDesigns.map((design) => (
-                        <SelectItem key={design.name} value={design.name}>
-                          {design.name}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="自定义">自定义节日／假期</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {form.holiday === '自定义' && (
-                  <div className="scbp-field scbp-custom-holiday-field">
-                    <Label htmlFor="custom-holiday">节日／假期名称</Label>
-                    <Input
-                      id="custom-holiday"
-                      value={form.customHoliday}
-                      maxLength={32}
-                      placeholder="例如：家乡文化节"
-                      onChange={(event) => update('customHoliday', event.target.value)}
-                    />
-                  </div>
-                )}
-                {holidayDesign(form) ? (
-                  <div className="scbp-holiday-design-card">
-                    <div className="scbp-holiday-swatches" aria-label="节日主色">
-                      {holidayDesign(form)!.colors.map((color) => (
-                        <i key={color} style={{ background: color }} />
-                      ))}
-                      <span>{holidayDesign(form)!.name} · 商业赛事风格</span>
+              </nav>
+              <div id="poster-section-content" hidden={editorSection !== 'content'}>
+                {!isCharityReport && (
+                  <div className="scbp-form-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      基础信息
                     </div>
-                    <p>
-                      {showsIntensity(activeTemplate)
-                        ? holidayDesign(form)!.visual
-                        : '此模板仅应用节日配色，保留固定标题和真实通知／公益内容。'}
-                    </p>
-                    {showsIntensity(activeTemplate) && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="scbp-holiday-apply"
-                          onClick={() => {
-                            setForm((current) => applyHolidayCopy(current));
-                            setCopiedTarget(null);
-                          }}
-                        >
-                          一键套用节日文案
-                        </Button>
-                        <small>
-                          替换赛事名称、主题和标语；下拉框会优先列出当前节日文案，也可逐项选择。
-                        </small>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <p className="scbp-holiday-help">
-                    选择节日只调整视觉风格；填写自定义名称后也可一键套用文案。比赛日期由你设置。
-                  </p>
-                )}
-              </div>
-
-              <div className="scbp-form-section">
-                <div className="scbp-form-section-title">
-                  <span />
-                  海报信息显示
-                </div>
-                <div className="scbp-basic-visibility-options">
-                  {basicInfoOptions.map(({ key, label }) => (
-                    <label
-                      key={key}
-                      className={`scbp-basic-visibility-option${basicAvailable[key] ? '' : ' scbp-is-unavailable'}`}
-                    >
-                      <Checkbox
-                        aria-label={`显示${label}`}
-                        checked={basicAvailable[key] && form[key] !== false}
-                        disabled={!basicAvailable[key]}
-                        onCheckedChange={(checked) => update(key, checked === true)}
-                      />
-                      <span>
-                        {label}
-                        {!basicAvailable[key] && <small>本模板不展示</small>}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                <p className="scbp-basic-visibility-help">
-                  勾选后才出现在海报和视频中，取消勾选不会删除已填内容。赛程与模板核心信息保持显示。
-                </p>
-              </div>
-
-              {!isCharityReport && (
-                <div className="scbp-form-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    基础信息
-                  </div>
-                  <div className="scbp-field-grid">
-                    <CopySelectField
-                      id="competition-choice"
-                      label="赛事名称"
-                      value={form.competition}
-                      options={copyPresets.competition}
-                      onChange={(value) => update('competition', value)}
-                    />
-                    {basicAvailable.showTheme && (
+                    <div className="scbp-field-grid">
                       <CopySelectField
-                        id="theme-choice"
-                        label="赛事主题"
-                        value={form.theme}
-                        options={copyPresets.theme}
-                        onChange={(value) => update('theme', value)}
+                        id="competition-choice"
+                        label="赛事名称"
+                        value={form.competition}
+                        options={copyPresets.competition}
+                        onChange={(value) => update('competition', value)}
                       />
-                    )}
-                    {!isPureCharity && !isCancelledNotice && (
-                      <>
-                        {activeTemplate !== 'pre-multi' && (
-                          <Field
-                            label={activeTemplate === 'change' ? '最新比赛日期 *' : '比赛日期 *'}
-                            type="date"
-                            value={form.date}
-                            onChange={(value) => update('date', value)}
-                          />
-                        )}
-                        {activeTemplate !== 'pre-multi' && (
-                          <Field
-                            label={
-                              activeTemplate === 'change'
-                                ? '最新开赛时间（默认晚上 7:30）'
-                                : '开赛时间（默认晚上 7:30）'
-                            }
-                            type="time"
-                            value={form.time}
-                            onChange={(value) => update('time', value)}
-                          />
-                        )}
-                        {timeError && (
-                          <p className="scbp-prize-validation scbp-field-span-2" role="status">
-                            {timeError}
-                          </p>
-                        )}
-                        {basicAvailable.showSlogan && (
-                          <CopySelectField
-                            id="slogan-choice"
-                            label="赛事标语"
-                            value={form.slogan}
-                            options={copyPresets.slogan}
-                            onChange={(value) => update('slogan', value)}
-                            fullWidth
-                          />
-                        )}
-                        <div className="scbp-field scbp-field-span-2">
-                          <Label>
-                            {activeTemplate === 'change'
-                              ? '最新比赛地点'
-                              : activeTemplate === 'pre-multi'
-                                ? '比赛地点（全部场次共用）'
-                                : '比赛地点'}
-                          </Label>
-                          <Input
-                            value={form.venue}
-                            onChange={(event) => update('venue', event.target.value)}
-                          />
-                          <div className="scbp-venue-preset-list" aria-label="常用比赛地点">
-                            {venuePresets.map((venue) => (
-                              <button
-                                key={venue}
-                                type="button"
-                                className={`scbp-venue-preset${form.venue === venue ? ' scbp-is-active' : ''}`}
-                                aria-pressed={form.venue === venue}
-                                onClick={() => update('venue', venue)}
-                              >
-                                {venue}
-                              </button>
-                            ))}
+                      {!isPureCharity && !isCancelledNotice && (
+                        <>
+                          {activeTemplate !== 'pre-multi' && (
+                            <Field
+                              label={activeTemplate === 'change' ? '最新比赛日期 *' : '比赛日期 *'}
+                              type="date"
+                              value={form.date}
+                              onChange={(value) => update('date', value)}
+                            />
+                          )}
+                          {activeTemplate !== 'pre-multi' && (
+                            <Field
+                              label={
+                                activeTemplate === 'change'
+                                  ? '最新开赛时间（默认晚上 7:30）'
+                                  : '开赛时间（默认晚上 7:30）'
+                              }
+                              type="time"
+                              value={form.time}
+                              onChange={(value) => update('time', value)}
+                            />
+                          )}
+                          {timeError && (
+                            <p className="scbp-prize-validation scbp-field-span-2" role="status">
+                              {timeError}
+                            </p>
+                          )}
+                          <div className="scbp-field scbp-field-span-2">
+                            <Label htmlFor="poster-venue">
+                              {activeTemplate === 'change'
+                                ? '最新比赛地点'
+                                : activeTemplate === 'pre-multi'
+                                  ? '比赛地点（全部场次共用）'
+                                  : '比赛地点'}
+                            </Label>
+                            <Input
+                              id="poster-venue"
+                              value={form.venue}
+                              onChange={(event) => update('venue', event.target.value)}
+                            />
+                            <details className="scbp-venue-options">
+                              <summary>常用比赛地点</summary>
+                              <div className="scbp-venue-preset-list" aria-label="常用比赛地点">
+                                {venuePresets.map((venue) => (
+                                  <button
+                                    key={venue}
+                                    type="button"
+                                    className={`scbp-venue-preset${form.venue === venue ? ' scbp-is-active' : ''}`}
+                                    aria-pressed={form.venue === venue}
+                                    onClick={() => update('venue', venue)}
+                                  >
+                                    {venue}
+                                  </button>
+                                ))}
+                              </div>
+                            </details>
                           </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {showTeams && activeTemplate !== 'pre-multi' && (
+                  <div className="scbp-form-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      对阵信息
+                    </div>
+                    {showsIntensity(activeTemplate) && (
+                      <IntensityField
+                        id="single-intensity"
+                        value={form.intensity}
+                        onChange={(value) => update('intensity', value)}
+                      />
+                    )}
+                    <div className="scbp-team-fields">
+                      <div className="scbp-team-block home-team-block">
+                        <div className="scbp-team-label">
+                          <span />
+                          主队
                         </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {showTeams && activeTemplate !== 'pre-multi' && (
-                <div className="scbp-form-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    对阵信息
-                  </div>
-                  {showsIntensity(activeTemplate) && (
-                    <IntensityField
-                      id="single-intensity"
-                      value={form.intensity}
-                      onChange={(value) => update('intensity', value)}
-                    />
-                  )}
-                  <div className="scbp-team-fields">
-                    <div className="scbp-team-block home-team-block">
-                      <div className="scbp-team-label">
-                        <span />
-                        主队
-                      </div>
-                      <Field
-                        label="球队名称 *"
-                        value={form.homeTeam}
-                        onChange={(value) => update('homeTeam', value)}
-                      />
-                      <Field
-                        label="球服／队名字色 *"
-                        value={form.homeColor}
-                        onChange={(value) => update('homeColor', value)}
-                        placeholder="青色或 #20D7C4"
-                      />
-                    </div>
-                    <div className="scbp-versus-chip">VS</div>
-                    <div className="scbp-team-block scbp-away-team-block">
-                      <div className="scbp-team-label">
-                        <span />
-                        客队
-                      </div>
-                      <Field
-                        label="球队名称 *"
-                        value={form.awayTeam}
-                        onChange={(value) => update('awayTeam', value)}
-                      />
-                      <Field
-                        label="球服／队名字色 *"
-                        value={form.awayColor}
-                        onChange={(value) => update('awayColor', value)}
-                        placeholder="白色或 #F7F8FA"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeTemplate === 'pre-multi' && (
-                <div className="scbp-form-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    比赛列表 · {form.matches.length} 场
-                  </div>
-                  <div className="scbp-field">
-                    <Label>呈现方式</Label>
-                    <Select
-                      value={form.multiMode}
-                      onValueChange={(value) => update('multiMode', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="多场预告">多场预告</SelectItem>
-                        <SelectItem value="多场战报">多场战报</SelectItem>
-                        <SelectItem value={scheduleMode}>{scheduleMode}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {isSchedule && (
-                    <p className="scbp-multi-game-hint scbp-schedule-mode-help">
-                      全部比赛按实际日期分组，合成一张海报。后续日期默认顺延，也可逐场修改为同日或其他日期；手动日期不会被修改首日、增删场次或重新生成覆盖。
-                    </p>
-                  )}
-                  <MultiMatchEditor
-                    matches={form.matches}
-                    report={form.multiMode === '多场战报'}
-                    sequential={isSchedule}
-                    onUpdate={updateMatch}
-                    onAdd={addMatch}
-                    onRemove={removeMatch}
-                  />
-                  {matchError && (
-                    <p className="scbp-prize-validation" role="status">
-                      {matchError}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {activeTemplate === 'pre-charity' && (
-                <div className="scbp-form-section scbp-charity-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    公益主题
-                  </div>
-                  <div className="scbp-field scbp-field-span-2">
-                    <Label>公益用途／说明</Label>
-                    <Input
-                      value={form.charityPurpose}
-                      onChange={(event) => update('charityPurpose', event.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {activeTemplate === 'lineup' && (
-                <div className="scbp-form-section scbp-special-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    双方阵容
-                  </div>
-                  <div className="scbp-field-grid">
-                    <div className="scbp-field">
-                      <Label>{form.homeTeam}名单</Label>
-                      <Textarea
-                        value={form.homeRoster}
-                        onChange={(event) => update('homeRoster', event.target.value)}
-                      />
-                    </div>
-                    <div className="scbp-field">
-                      <Label>{form.awayTeam}名单</Label>
-                      <Textarea
-                        value={form.awayRoster}
-                        onChange={(event) => update('awayRoster', event.target.value)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {showScores && (
-                <div className="scbp-form-section scbp-special-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    {activeTemplate === 'live' ? '实时赛况' : '比赛结果'}
-                  </div>
-                  <div className="scbp-score-fields">
-                    {activeTemplate === 'live' && (
-                      <div className="scbp-field scbp-stage-field">
-                        <Label>比赛阶段</Label>
-                        <Select
-                          value={form.stage}
-                          onValueChange={(value) => update('stage', value)}
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="第一节">第一节</SelectItem>
-                            <SelectItem value="第二节">第二节</SelectItem>
-                            <SelectItem value="半场">半场</SelectItem>
-                            <SelectItem value="第三节">第三节</SelectItem>
-                            <SelectItem value="第四节">第四节</SelectItem>
-                            <SelectItem value="加时赛">加时赛</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                    <Field
-                      label={`${form.homeTeam}比分`}
-                      type="number"
-                      value={form.homeScore}
-                      onChange={(value) => update('homeScore', value)}
-                    />
-                    <div className="scbp-score-colon">:</div>
-                    <Field
-                      label={`${form.awayTeam}比分`}
-                      type="number"
-                      value={form.awayScore}
-                      onChange={(value) => update('awayScore', value)}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {(activeTemplate === 'charity' || activeTemplate === 'charity-campaign') && (
-                <div className="scbp-form-section scbp-charity-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    公益信息
-                  </div>
-                  <div className="donation-editor">
-                    {form.donations.map((donation, index) => (
-                      <div className="scbp-donation-row" key={donation.id}>
                         <Field
-                          label={`赞助人／单位 ${index + 1}`}
-                          value={donation.name}
-                          onChange={(value) => updateDonation(donation.id, 'name', value)}
+                          label="球队名称 *"
+                          value={form.homeTeam}
+                          onChange={(value) => update('homeTeam', value)}
                         />
                         <Field
-                          label="金额（元）"
-                          type="number"
-                          value={donation.amount}
-                          onChange={(value) => updateDonation(donation.id, 'amount', value)}
+                          label="球服／队名字色 *"
+                          value={form.homeColor}
+                          onChange={(value) => update('homeColor', value)}
+                          placeholder="青色或 #20D7C4"
                         />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="scbp-donation-remove"
-                          disabled={form.donations.length === 1}
-                          aria-label={`删除第 ${index + 1} 条公益赞助`}
-                          onClick={() => removeDonation(donation.id)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
                       </div>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="scbp-donation-add"
-                      onClick={addDonation}
-                    >
-                      <Plus aria-hidden="true" />
-                      继续添加赞助人／单位
-                    </Button>
-                  </div>
-                  <div className="scbp-charity-total-field">
-                    <Field
-                      label="累计青锋公益金额（元）*"
-                      type="number"
-                      value={form.charityTotal}
-                      onChange={(value) => update('charityTotal', value)}
-                    />
-                  </div>
-                  <div className="scbp-field scbp-charity-purpose-field">
-                    <Label>公益用途／说明</Label>
-                    <Input
-                      value={form.charityPurpose}
-                      onChange={(event) => update('charityPurpose', event.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {activeTemplate === 'pre-prize' && (
-                <div className="scbp-form-section scbp-prize-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    赛事奖品
-                  </div>
-                  <p className="scbp-prize-help">
-                    填奖项和奖品即可，如“胜方奖励 · 篮球 1 个”。需要时可补充条件或赞助方。
-                  </p>
-                  <div className="scbp-prize-editor">
-                    {form.prizes.map((prize, index) => (
-                      <fieldset className="scbp-prize-entry" key={prize.id}>
-                        <legend>奖项 {index + 1}</legend>
-                        <div className="scbp-prize-entry-fields">
-                          {(
-                            [
-                              { key: 'name', label: '奖项 *', placeholder: '例如：胜方奖励、MVP' },
-                              {
-                                key: 'item',
-                                label: '奖品（含数量）*',
-                                placeholder: '例如：篮球 1 个、饮料 1 箱',
-                              },
-                            ] as const
-                          ).map((field) => (
-                            <label className="scbp-field" key={field.key}>
-                              <span>{field.label}</span>
-                              <Input
-                                value={prize[field.key]}
-                                placeholder={field.placeholder}
-                                aria-required="true"
-                                onChange={(event) =>
-                                  updatePrize(prize.id, field.key, event.target.value)
-                                }
-                              />
-                            </label>
-                          ))}
+                      <div className="scbp-versus-chip">VS</div>
+                      <div className="scbp-team-block scbp-away-team-block">
+                        <div className="scbp-team-label">
+                          <span />
+                          客队
                         </div>
-                        <details className="scbp-prize-optional">
-                          <summary>
-                            补充信息（选填）
-                            {[prize.quantity, prize.condition, prize.sponsor].some((value) =>
-                              value.trim(),
-                            ) && <span>已填写</span>}
-                          </summary>
+                        <Field
+                          label="球队名称 *"
+                          value={form.awayTeam}
+                          onChange={(value) => update('awayTeam', value)}
+                        />
+                        <Field
+                          label="球服／队名字色 *"
+                          value={form.awayColor}
+                          onChange={(value) => update('awayColor', value)}
+                          placeholder="白色或 #F7F8FA"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTemplate === 'pre-multi' && (
+                  <div className="scbp-form-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      比赛列表 · {form.matches.length} 场
+                    </div>
+                    <div className="scbp-field">
+                      <Label>呈现方式</Label>
+                      <Select
+                        value={form.multiMode}
+                        onValueChange={(value) => update('multiMode', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="多场预告">多场预告</SelectItem>
+                          <SelectItem value="多场战报">多场战报</SelectItem>
+                          <SelectItem value={scheduleMode}>{scheduleMode}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {isSchedule && (
+                      <p className="scbp-multi-game-hint scbp-schedule-mode-help">
+                        全部比赛按实际日期分组，合成一张海报。后续日期默认顺延，也可逐场修改为同日或其他日期；手动日期不会被修改首日、增删场次或重新生成覆盖。
+                      </p>
+                    )}
+                    <MultiMatchEditor
+                      matches={form.matches}
+                      report={form.multiMode === '多场战报'}
+                      sequential={isSchedule}
+                      onUpdate={updateMatch}
+                      onAdd={addMatch}
+                      onRemove={removeMatch}
+                    />
+                    {matchError && (
+                      <p className="scbp-prize-validation" role="status">
+                        {matchError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {activeTemplate === 'pre-charity' && (
+                  <div className="scbp-form-section scbp-charity-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      公益主题
+                    </div>
+                    <div className="scbp-field scbp-field-span-2">
+                      <Label>公益用途／说明</Label>
+                      <Input
+                        value={form.charityPurpose}
+                        onChange={(event) => update('charityPurpose', event.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {activeTemplate === 'lineup' && (
+                  <div className="scbp-form-section scbp-special-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      双方阵容
+                    </div>
+                    <div className="scbp-field-grid">
+                      <div className="scbp-field">
+                        <Label>{form.homeTeam}名单</Label>
+                        <Textarea
+                          value={form.homeRoster}
+                          onChange={(event) => update('homeRoster', event.target.value)}
+                        />
+                      </div>
+                      <div className="scbp-field">
+                        <Label>{form.awayTeam}名单</Label>
+                        <Textarea
+                          value={form.awayRoster}
+                          onChange={(event) => update('awayRoster', event.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {showScores && (
+                  <div className="scbp-form-section scbp-special-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      {activeTemplate === 'live' ? '实时赛况' : '比赛结果'}
+                    </div>
+                    <div className="scbp-score-fields">
+                      {activeTemplate === 'live' && (
+                        <div className="scbp-field scbp-stage-field">
+                          <Label>比赛阶段</Label>
+                          <Select
+                            value={form.stage}
+                            onValueChange={(value) => update('stage', value)}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="第一节">第一节</SelectItem>
+                              <SelectItem value="第二节">第二节</SelectItem>
+                              <SelectItem value="半场">半场</SelectItem>
+                              <SelectItem value="第三节">第三节</SelectItem>
+                              <SelectItem value="第四节">第四节</SelectItem>
+                              <SelectItem value="加时赛">加时赛</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      <Field
+                        label={`${form.homeTeam}比分`}
+                        type="number"
+                        value={form.homeScore}
+                        onChange={(value) => update('homeScore', value)}
+                      />
+                      <div className="scbp-score-colon">:</div>
+                      <Field
+                        label={`${form.awayTeam}比分`}
+                        type="number"
+                        value={form.awayScore}
+                        onChange={(value) => update('awayScore', value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(activeTemplate === 'charity' || activeTemplate === 'charity-campaign') && (
+                  <div className="scbp-form-section scbp-charity-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      公益信息
+                    </div>
+                    <div className="donation-editor">
+                      {form.donations.map((donation, index) => (
+                        <div className="scbp-donation-row" key={donation.id}>
+                          <Field
+                            label={`赞助人／单位 ${index + 1}`}
+                            value={donation.name}
+                            onChange={(value) => updateDonation(donation.id, 'name', value)}
+                          />
+                          <Field
+                            label="金额（元）"
+                            type="number"
+                            value={donation.amount}
+                            onChange={(value) => updateDonation(donation.id, 'amount', value)}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="scbp-donation-remove"
+                            disabled={form.donations.length === 1}
+                            aria-label={`删除第 ${index + 1} 条公益赞助`}
+                            onClick={() => removeDonation(donation.id)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="scbp-donation-add"
+                        onClick={addDonation}
+                      >
+                        <Plus aria-hidden="true" />
+                        继续添加赞助人／单位
+                      </Button>
+                    </div>
+                    <div className="scbp-charity-total-field">
+                      <Field
+                        label="累计青锋公益金额（元）*"
+                        type="number"
+                        value={form.charityTotal}
+                        onChange={(value) => update('charityTotal', value)}
+                      />
+                    </div>
+                    <div className="scbp-field scbp-charity-purpose-field">
+                      <Label>公益用途／说明</Label>
+                      <Input
+                        value={form.charityPurpose}
+                        onChange={(event) => update('charityPurpose', event.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {activeTemplate === 'pre-prize' && (
+                  <div className="scbp-form-section scbp-prize-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      赛事奖品
+                    </div>
+                    <p className="scbp-prize-help">
+                      填奖项和奖品即可，如“胜方奖励 · 篮球 1 个”。需要时可补充条件或赞助方。
+                    </p>
+                    <div className="scbp-prize-editor">
+                      {form.prizes.map((prize, index) => (
+                        <fieldset className="scbp-prize-entry" key={prize.id}>
+                          <legend>奖项 {index + 1}</legend>
                           <div className="scbp-prize-entry-fields">
                             {(
                               [
                                 {
-                                  key: 'quantity',
-                                  label: '单独补充数量／规格',
-                                  placeholder: '奖品中已写数量可不填',
+                                  key: 'name',
+                                  label: '奖项 *',
+                                  placeholder: '例如：胜方奖励、MVP',
                                 },
                                 {
-                                  key: 'condition',
-                                  label: '获奖条件',
-                                  placeholder: '例如：本场获胜球队',
+                                  key: 'item',
+                                  label: '奖品（含数量）*',
+                                  placeholder: '例如：篮球 1 个、饮料 1 箱',
                                 },
-                                { key: 'sponsor', label: '赞助方', placeholder: '个人或单位名称' },
                               ] as const
                             ).map((field) => (
                               <label className="scbp-field" key={field.key}>
@@ -3430,6 +3464,7 @@ export default function Home() {
                                 <Input
                                   value={prize[field.key]}
                                   placeholder={field.placeholder}
+                                  aria-required="true"
                                   onChange={(event) =>
                                     updatePrize(prize.id, field.key, event.target.value)
                                   }
@@ -3437,679 +3472,606 @@ export default function Home() {
                               </label>
                             ))}
                           </div>
-                        </details>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="scbp-prize-remove"
-                          aria-label={`删除第 ${index + 1} 项奖品`}
-                          onClick={() => removePrize(prize.id)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                          删除此奖项
-                        </Button>
-                      </fieldset>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="scbp-prize-add"
-                      onClick={addPrize}
-                    >
-                      <Plus aria-hidden="true" />
-                      添加奖项
-                    </Button>
+                          <details className="scbp-prize-optional">
+                            <summary>
+                              补充信息（选填）
+                              {[prize.quantity, prize.condition, prize.sponsor].some((value) =>
+                                value.trim(),
+                              ) && <span>已填写</span>}
+                            </summary>
+                            <div className="scbp-prize-entry-fields">
+                              {(
+                                [
+                                  {
+                                    key: 'quantity',
+                                    label: '单独补充数量／规格',
+                                    placeholder: '奖品中已写数量可不填',
+                                  },
+                                  {
+                                    key: 'condition',
+                                    label: '获奖条件',
+                                    placeholder: '例如：本场获胜球队',
+                                  },
+                                  {
+                                    key: 'sponsor',
+                                    label: '赞助方',
+                                    placeholder: '个人或单位名称',
+                                  },
+                                ] as const
+                              ).map((field) => (
+                                <label className="scbp-field" key={field.key}>
+                                  <span>{field.label}</span>
+                                  <Input
+                                    value={prize[field.key]}
+                                    placeholder={field.placeholder}
+                                    onChange={(event) =>
+                                      updatePrize(prize.id, field.key, event.target.value)
+                                    }
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          </details>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="scbp-prize-remove"
+                            aria-label={`删除第 ${index + 1} 项奖品`}
+                            onClick={() => removePrize(prize.id)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                            删除此奖项
+                          </Button>
+                        </fieldset>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="scbp-prize-add"
+                        onClick={addPrize}
+                      >
+                        <Plus aria-hidden="true" />
+                        添加奖项
+                      </Button>
+                    </div>
+                    {prizeError && (
+                      <p className="scbp-prize-validation" role="status">
+                        {prizeError}
+                      </p>
+                    )}
                   </div>
-                  {prizeError && (
-                    <p className="scbp-prize-validation" role="status">
-                      {prizeError}
-                    </p>
-                  )}
-                </div>
-              )}
+                )}
 
-              {activeTemplate === 'sponsor' && (
-                <div className="scbp-form-section scbp-charity-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    赞助信息
-                  </div>
-                  <div className="scbp-field-grid">
-                    <Field
-                      label="赞助人／单位 *"
-                      value={form.sponsorName}
-                      onChange={(value) => update('sponsorName', value)}
-                    />
-                    <Field
-                      label="赞助内容 *"
-                      value={form.sponsorGift}
-                      onChange={(value) => update('sponsorGift', value)}
-                    />
-                    <div className="scbp-field scbp-field-span-2">
-                      <Label>感谢语</Label>
-                      <Input
-                        value={form.sponsorMessage}
-                        onChange={(event) => update('sponsorMessage', event.target.value)}
+                {activeTemplate === 'sponsor' && (
+                  <div className="scbp-form-section scbp-charity-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      赞助信息
+                    </div>
+                    <div className="scbp-field-grid">
+                      <Field
+                        label="赞助人／单位 *"
+                        value={form.sponsorName}
+                        onChange={(value) => update('sponsorName', value)}
                       />
+                      <Field
+                        label="赞助内容 *"
+                        value={form.sponsorGift}
+                        onChange={(value) => update('sponsorGift', value)}
+                      />
+                      <div className="scbp-field scbp-field-span-2">
+                        <Label>感谢语</Label>
+                        <Input
+                          value={form.sponsorMessage}
+                          onChange={(event) => update('sponsorMessage', event.target.value)}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {activeTemplate === 'change' && (
-                <div className="scbp-form-section scbp-notice-section">
-                  <div className="scbp-form-section-title">
-                    <span />
-                    官方变更通知
-                  </div>
-                  <div className="scbp-field-grid">
-                    <div className="scbp-field">
-                      <Label>通知类型</Label>
-                      <Select value={form.noticeType} onValueChange={updateNoticeType}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="比赛时间调整">比赛时间调整</SelectItem>
-                          <SelectItem value="比赛地点调整">比赛地点调整</SelectItem>
-                          <SelectItem value="对阵队伍调整">对阵队伍调整</SelectItem>
-                          <SelectItem value="比赛延期">比赛延期</SelectItem>
-                          <SelectItem value="比赛取消">比赛取消</SelectItem>
-                        </SelectContent>
-                      </Select>
+                {activeTemplate === 'change' && (
+                  <div className="scbp-form-section scbp-notice-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      官方变更通知
                     </div>
-                    {!isCancelledNotice && (
+                    <div className="scbp-field-grid">
                       <div className="scbp-field">
-                        <Label>通知状态</Label>
-                        <Select
-                          value={form.noticeStatus}
-                          onValueChange={(value) => update('noticeStatus', value)}
-                        >
+                        <Label>通知类型</Label>
+                        <Select value={form.noticeType} onValueChange={updateNoticeType}>
                           <SelectTrigger>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="新安排已确认">新安排已确认</SelectItem>
-                            <SelectItem value="请等待后续通知">请等待后续通知</SelectItem>
-                            <SelectItem value="本场比赛已取消">本场比赛已取消</SelectItem>
+                            <SelectItem value="比赛时间调整">比赛时间调整</SelectItem>
+                            <SelectItem value="比赛地点调整">比赛地点调整</SelectItem>
+                            <SelectItem value="对阵队伍调整">对阵队伍调整</SelectItem>
+                            <SelectItem value="比赛延期">比赛延期</SelectItem>
+                            <SelectItem value="比赛取消">比赛取消</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
-                    )}
-                    <Field
-                      label={isCancelledNotice ? '原安排（可含原时间、地点）*' : '原安排 *'}
-                      value={form.oldInfo}
-                      onChange={(value) => update('oldInfo', value)}
-                      placeholder={
-                        isCancelledNotice
-                          ? '例如：原定 19:00，石鼓公园网红球场'
-                          : '例如：原定 19:00 开赛'
-                      }
-                    />
-                    {!isCancelledNotice && (
+                      {!isCancelledNotice && (
+                        <div className="scbp-field">
+                          <Label>通知状态</Label>
+                          <Select
+                            value={form.noticeStatus}
+                            onValueChange={(value) => update('noticeStatus', value)}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="新安排已确认">新安排已确认</SelectItem>
+                              <SelectItem value="请等待后续通知">请等待后续通知</SelectItem>
+                              <SelectItem value="本场比赛已取消">本场比赛已取消</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
                       <Field
-                        label={
-                          form.noticeType === '比赛时间调整'
-                            ? '最新安排（随开赛时间同步）'
-                            : '最新安排 *'
-                        }
-                        value={form.newInfo}
-                        readOnly={form.noticeType === '比赛时间调整'}
-                        onChange={(value) => update('newInfo', value)}
-                        placeholder="例如：调整至 19:30 开赛"
-                      />
-                    )}
-                    <div className="scbp-field scbp-field-span-2">
-                      <Label>变更原因 *</Label>
-                      <Input
-                        value={form.reason}
-                        onChange={(event) => update('reason', event.target.value)}
-                      />
-                    </div>
-                    <div className="scbp-field scbp-field-span-2">
-                      <Label>转告提醒</Label>
-                      <Input
-                        value={form.noticeMessage}
-                        onChange={(event) => update('noticeMessage', event.target.value)}
+                        label={isCancelledNotice ? '原安排（可含原时间、地点）*' : '原安排 *'}
+                        value={form.oldInfo}
+                        onChange={(value) => update('oldInfo', value)}
                         placeholder={
-                          isCancelledNotice ? '填写转告或感谢内容，无需重复说明状态' : undefined
+                          isCancelledNotice
+                            ? '例如：原定 19:00，石鼓公园网红球场'
+                            : '例如：原定 19:00 开赛'
                         }
                       />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="scbp-form-section finishing-section">
-                <div className="scbp-form-section-title">
-                  <span />
-                  素材设置
-                </div>
-                <div className="scbp-field-grid">
-                  <div className="scbp-field">
-                    <Label>参考视觉预设</Label>
-                    <Select
-                      value={form.visualPreset}
-                      onValueChange={(value) => update('visualPreset', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="自动匹配参考图">自动匹配参考图</SelectItem>
-                        <SelectItem value="奖品赛事·青金蓝">奖品赛事·青金蓝</SelectItem>
-                        <SelectItem value="热血对决·黑金橙">热血对决·黑金橙</SelectItem>
-                        <SelectItem value="青锋战报·荧光绿黑">青锋战报·荧光绿黑</SelectItem>
-                        <SelectItem value="公益传递·暖金黑">公益传递·暖金黑</SelectItem>
-                        <SelectItem value="公益助学·清新绿白">公益助学·清新绿白</SelectItem>
-                        <SelectItem value="数据战报·蓝橙模块">数据战报·蓝橙模块</SelectItem>
-                        <SelectItem value="官方变更·警示橙青">官方变更·警示橙青</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="scbp-field">
-                    <Label>人物素材</Label>
-                    <Select
-                      value={form.materialMode}
-                      onValueChange={(value) => update('materialMode', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="随机生成篮球球员">随机生成篮球球员</SelectItem>
-                        <SelectItem value="不使用人物照片">不使用人物照片</SelectItem>
-                        <SelectItem value="仅使用已提供的真实球员照片">
-                          仅使用已提供的真实球员照片
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <label className="scbp-logo-check scbp-field-span-2">
-                    <Checkbox
-                      checked={form.useLogo}
-                      onCheckedChange={(checked) => update('useLogo', checked === true)}
-                    />
-                    <span>
-                      <strong>使用球队官方 Logo</strong>
-                      <small>提示词将强调必须保留原始素材，不重绘、不变形</small>
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="scbp-form-section scbp-background-section">
-                <div className="scbp-form-section-title">
-                  <span />
-                  背景图
-                </div>
-                <label className="scbp-logo-check scbp-background-enable">
-                  <Checkbox
-                    aria-label="使用背景图"
-                    checked={backgroundEnabled}
-                    disabled={!form.backgroundImage || backgroundStatus.kind === 'loading'}
-                    onCheckedChange={(checked) => update('useBackground', checked === true)}
-                  />
-                  <span>
-                    <strong>使用上传的背景图</strong>
-                    <small>上传后自动启用；取消勾选会保留图片。</small>
-                  </span>
-                </label>
-                <div className="scbp-field">
-                  <Label htmlFor="poster-background-file">
-                    {form.backgroundImage ? '替换背景图' : '上传背景图'}
-                  </Label>
-                  <Input
-                    id="poster-background-file"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={async (event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = '';
-                      await uploadBackground(file);
-                    }}
-                  />
-                </div>
-                <p className="scbp-background-help">
-                  支持 JPG、PNG、WebP，最大 10MB，建议使用竖版纯背景。自动优化为
-                  JPG，透明区域填充深蓝色，并随本机草稿保存。
-                </p>
-                {form.backgroundImage && (
-                  <div className="scbp-background-asset">
-                    <img
-                      src={form.backgroundImage}
-                      alt="已选背景图缩略图"
-                      onError={invalidBackground}
-                    />
-                    <div>
-                      <strong>{form.backgroundName || '已上传背景图'}</strong>
-                      <span>{backgroundEnabled ? '正在使用' : '已保留，未启用'}</span>
-                      <a href={form.backgroundImage} download="poster-background.jpg">
-                        下载背景图
-                      </a>
-                    </div>
-                  </div>
-                )}
-                {(form.backgroundImage || backgroundStatus.kind === 'loading') && (
-                  <Button type="button" variant="outline" onClick={removeBackground}>
-                    移除背景图
-                  </Button>
-                )}
-                {backgroundStatus.message && (
-                  <p
-                    className={`scbp-background-feedback${backgroundStatus.kind === 'error' ? ' scbp-is-error' : ''}`}
-                    role={backgroundStatus.kind === 'error' ? 'alert' : 'status'}
-                  >
-                    {backgroundStatus.message}
-                  </p>
-                )}
-                {backgroundEnabled && (
-                  <p className="scbp-background-handoff">
-                    复制提示词后，请同时附上“下载背景图”保存的图片。图片不会随文字自动复制或发送给生成工具。
-                  </p>
-                )}
-              </div>
-
-              <div className="scbp-generate-bar">
-                <div>
-                  <span>图片与 Remotion 规则已同步启用</span>
-                  <small>一次生成两套内容：图片提示词用于 ImageGen，视频提示词用于 Remotion</small>
-                </div>
-                <Button
-                  onClick={generate}
-                  disabled={Boolean(promptError)}
-                  className="scbp-generate-button"
-                >
-                  同时生成两套提示词 <b>→</b>
-                </Button>
-              </div>
-
-              <div className="scbp-prompt-results">
-                <div className="scbp-prompt-results-heading">
-                  <div>
-                    <span>03</span>
-                    <div>
-                      <p>生成结果</p>
-                      <h3>图片海报 + Remotion 视频</h3>
-                    </div>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={Boolean(promptError)}
-                    onClick={() => copyPrompt('all')}
-                    className="scbp-copy-button scbp-copy-all-button"
-                  >
-                    {copiedTarget === 'all' ? '两套已复制 ✓' : '复制全部'}
-                  </Button>
-                </div>
-
-                <PosterImageGenerator
-                  prepareRequests={preparePosterImages}
-                  count={imagePosterCount}
-                  disabledReason={promptError}
-                />
-
-                <article className="scbp-prompt-result prompt-result-poster">
-                  <div className="scbp-prompt-heading">
-                    <div>
-                      <span className="scbp-prompt-kind-badge image-badge">IMAGE</span>
-                      <div>
-                        <p>静态成图</p>
-                        <h3>图片海报提示词</h3>
+                      {!isCancelledNotice && (
+                        <Field
+                          label={
+                            form.noticeType === '比赛时间调整'
+                              ? '最新安排（随开赛时间同步）'
+                              : '最新安排 *'
+                          }
+                          value={form.newInfo}
+                          readOnly={form.noticeType === '比赛时间调整'}
+                          onChange={(value) => update('newInfo', value)}
+                          placeholder="例如：调整至 19:30 开赛"
+                        />
+                      )}
+                      <div className="scbp-field scbp-field-span-2">
+                        <Label>变更原因 *</Label>
+                        <Input
+                          value={form.reason}
+                          onChange={(event) => update('reason', event.target.value)}
+                        />
+                      </div>
+                      <div className="scbp-field scbp-field-span-2">
+                        <Label>转告提醒</Label>
+                        <Input
+                          value={form.noticeMessage}
+                          onChange={(event) => update('noticeMessage', event.target.value)}
+                          placeholder={
+                            isCancelledNotice ? '填写转告或感谢内容，无需重复说明状态' : undefined
+                          }
+                        />
                       </div>
                     </div>
                   </div>
-                  <Textarea
-                    value={generatedPosterPrompt}
-                    readOnly
-                    aria-label="生成的图片海报提示词"
-                  />
-                </article>
+                )}
 
-                <article className="scbp-prompt-result scbp-prompt-result-video">
-                  <div className="scbp-prompt-heading">
-                    <div>
-                      <span className="scbp-prompt-kind-badge scbp-video-badge">VIDEO</span>
-                      <div>
-                        <p>动态成片</p>
-                        <h3>Remotion 视频提示词</h3>
-                      </div>
+                <details className="scbp-more-information">
+                  <summary>
+                    更多信息 <span>已填{moreCount}项</span>
+                  </summary>
+                  <div className="scbp-form-section">
+                    <div className="scbp-field-grid">
+                      {basicAvailable.showTheme && (
+                        <CopySelectField
+                          id="theme-choice"
+                          label="赛事主题"
+                          value={form.theme}
+                          options={copyPresets.theme}
+                          onChange={(value) => update('theme', value)}
+                        />
+                      )}
+                      {basicAvailable.showSlogan && (
+                        <CopySelectField
+                          id="slogan-choice"
+                          label="赛事标语"
+                          value={form.slogan}
+                          options={copyPresets.slogan}
+                          onChange={(value) => update('slogan', value)}
+                          fullWidth
+                        />
+                      )}
                     </div>
                   </div>
-                  <Textarea
-                    value={generatedVideoPrompt}
-                    readOnly
-                    aria-label="生成的 Remotion 视频提示词"
-                  />
-                </article>
-              </div>
-            </section>
-
-            <aside className="scbp-preview-panel scbp-panel">
-              <div className="scbp-preview-heading">
-                <div>
-                  <span className="scbp-preview-live">
-                    <i />
-                    实时预览
-                  </span>
-                  <h3>9:16 海报结构</h3>
-                </div>
-                <span>1080 × 1920</span>
-              </div>
-
-              {activeTemplate === 'pre-multi' && !isSchedule && (
-                <div className="scbp-match-pagination" aria-label="多场海报翻页">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={currentMatchPage === 0}
-                    onClick={() => setMatchPreviewPage(currentMatchPage - 1)}
-                  >
-                    上一张
-                  </Button>
-                  <span aria-live="polite">
-                    第 {currentMatchPage + 1} / {previewPages.length} 张 · 共 {form.matches.length}{' '}
-                    场
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={currentMatchPage >= previewPages.length - 1}
-                    onClick={() => setMatchPreviewPage(currentMatchPage + 1)}
-                  >
-                    下一张
-                  </Button>
-                </div>
-              )}
-
-              {isSchedule && (
-                <p className="scbp-schedule-preview-count">
-                  单张赛程 · {scheduleGroups(form.matches).length} 天 · {form.matches.length} 场
-                </p>
-              )}
-              <div
-                className={`scbp-poster-preview scbp-poster-${activeTemplate}${isSchedule ? ' is-schedule' : ''}${holidayDesign(form) ? (showsIntensity(activeTemplate) ? ' scbp-has-holiday' : ' scbp-has-holiday-muted') : ''}`}
-                style={posterStyle}
-              >
-                {!backgroundEnabled && (
-                  <>
-                    <div className="scbp-poster-grid" />
-                    <div className="scbp-poster-flare scbp-poster-flare-home" />
-                    <div className="scbp-poster-flare scbp-poster-flare-away" />
-                  </>
-                )}
-                {visible.showCompetition && (
-                  <div className="scbp-poster-topline">
-                    <span>{form.competition}</span>
-                  </div>
-                )}
-                {(visible.showTheme ||
-                  ['charity', 'change', 'charity-campaign', 'sponsor'].includes(
-                    activeTemplate,
-                  )) && (
-                  <div className="scbp-poster-title">
-                    {activeTemplate !== 'change' && (
-                      <small>
-                        {activeTemplate === 'final' || activeTemplate === 'charity'
-                          ? '终场战报'
-                          : isSchedule
-                            ? '多日赛程'
-                            : selected.name}
-                      </small>
-                    )}
-                    <strong>
-                      {isCharityReport
-                        ? charityReportTitle
-                        : activeTemplate === 'change'
-                          ? '比赛安排变更'
-                          : activeTemplate === 'charity-campaign'
-                            ? '一场球·一份爱'
-                            : activeTemplate === 'sponsor'
-                              ? '爱心赞助'
-                              : form.theme}
-                    </strong>
-                  </div>
-                )}
-
-                {isSchedule ? (
-                  <SchedulePreview matches={form.matches} />
-                ) : activeTemplate === 'pre-multi' ? (
-                  <MultiMatchPreview
-                    matches={previewPages[currentMatchPage] ?? []}
-                    report={form.multiMode === '多场战报'}
-                    offset={currentMatchPage * 2}
-                  />
-                ) : activeTemplate === 'sponsor' ? (
-                  <div className="scbp-poster-sponsor-card">
-                    <small>一场球 · 一份爱</small>
-                    <strong>{form.sponsorName}</strong>
-                    <div>{form.sponsorGift}</div>
-                    <p>{form.sponsorMessage}</p>
-                  </div>
-                ) : activeTemplate === 'charity-campaign' ? (
-                  <div className="scbp-poster-campaign">
-                    <small>青锋公益助学行动</small>
-                    <strong>
-                      {form.charityTotal}
-                      <em>元</em>
-                    </strong>
-                    <span>累计青锋公益金额</span>
-                    <div
-                      className={`scbp-poster-campaign-donations${donationItems.length > 2 ? ' scbp-is-grid' : ''}`}
-                    >
-                      {donationItems.map((donation, index) => (
-                        <div key={`${donation}-${index}`}>{donation}</div>
+                  <div className="scbp-form-section">
+                    <div className="scbp-form-section-title">
+                      <span />
+                      海报信息显示
+                    </div>
+                    <div className="scbp-basic-visibility-options">
+                      {basicInfoOptions.map(({ key, label }) => (
+                        <label
+                          key={key}
+                          className={`scbp-basic-visibility-option${basicAvailable[key] ? '' : ' scbp-is-unavailable'}`}
+                        >
+                          <Checkbox
+                            aria-label={`显示${label}`}
+                            checked={basicAvailable[key] && form[key] !== false}
+                            disabled={!basicAvailable[key]}
+                            onCheckedChange={(checked) => update(key, checked === true)}
+                          />
+                          <span>
+                            {label}
+                            {!basicAvailable[key] && <small>本模板不展示</small>}
+                          </span>
+                        </label>
                       ))}
                     </div>
-                    <p>{form.charityPurpose}</p>
+                    <p className="scbp-basic-visibility-help">
+                      勾选后才出现在海报和视频中，取消勾选不会删除已填内容。赛程与模板核心信息保持显示。
+                    </p>
                   </div>
-                ) : activeTemplate === 'change' ? (
-                  <div
-                    className={`scbp-poster-notice${form.noticeType === '比赛取消' ? ' scbp-is-cancelled' : ''}`}
-                  >
-                    <div className="scbp-notice-status-row">
-                      <span>
-                        <ShieldAlert aria-hidden="true" />
-                        官方通知
-                      </span>
-                      <b>
-                        {!isCancelledNotice && <CheckCircle2 aria-hidden="true" />}
-                        {isCancelledNotice ? cancelledNoticeStatus : form.noticeStatus}
-                      </b>
+                </details>
+              </div>
+              <div id="poster-section-style" hidden={editorSection !== 'style'}>
+                <div className="scbp-form-section scbp-holiday-section">
+                  <div className="scbp-form-section-title">
+                    <span />
+                    节日／假期主题
+                  </div>
+                  <div className="scbp-field">
+                    <Label htmlFor="holiday-choice">场景氛围</Label>
+                    <Select
+                      value={form.holiday}
+                      onValueChange={(value) => update('holiday', value)}
+                    >
+                      <SelectTrigger id="holiday-choice">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="日常赛事">日常赛事</SelectItem>
+                        {holidayDesigns.map((design) => (
+                          <SelectItem key={design.name} value={design.name}>
+                            {design.name}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="自定义">自定义节日／假期</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {form.holiday === '自定义' && (
+                    <div className="scbp-field scbp-custom-holiday-field">
+                      <Label htmlFor="custom-holiday">节日／假期名称</Label>
+                      <Input
+                        id="custom-holiday"
+                        value={form.customHoliday}
+                        maxLength={32}
+                        placeholder="例如：家乡文化节"
+                        onChange={(event) => update('customHoliday', event.target.value)}
+                      />
                     </div>
-                    <div className="scbp-notice-matchup">
-                      <strong>{form.homeTeam}</strong>
-                      <span>VS</span>
-                      <strong>{form.awayTeam}</strong>
-                    </div>
-                    <div className="scbp-notice-change-flow">
-                      <div className="scbp-notice-arrangement scbp-old-arrangement">
-                        <span>
-                          <AlertTriangle aria-hidden="true" />
-                          原安排
-                        </span>
-                        <strong>{form.oldInfo}</strong>
+                  )}
+                  {holidayDesign(form) ? (
+                    <div className="scbp-holiday-design-card">
+                      <div className="scbp-holiday-swatches" aria-label="节日主色">
+                        {holidayDesign(form)!.colors.map((color) => (
+                          <i key={color} style={{ background: color }} />
+                        ))}
+                        <span>{holidayDesign(form)!.name} · 商业赛事风格</span>
                       </div>
-                      {!isCancelledNotice && (
+                      <p>
+                        {showsIntensity(activeTemplate)
+                          ? holidayDesign(form)!.visual
+                          : '此模板仅应用节日配色，保留固定标题和真实通知／公益内容。'}
+                      </p>
+                      {showsIntensity(activeTemplate) && (
                         <>
-                          <div className="scbp-notice-arrow">
-                            <ArrowDown aria-hidden="true" />
-                            <span>已调整</span>
-                          </div>
-                          <div className="scbp-notice-arrangement scbp-new-arrangement">
-                            <span>
-                              <CheckCircle2 aria-hidden="true" />
-                              最新安排
-                            </span>
-                            <strong>{form.newInfo}</strong>
-                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="scbp-holiday-apply"
+                            onClick={() => {
+                              setForm((current) => applyHolidayCopy(current));
+                              setCopiedTarget(null);
+                            }}
+                          >
+                            一键套用节日文案
+                          </Button>
+                          <small>
+                            替换赛事名称、主题和标语；下拉框会优先列出当前节日文案，也可逐项选择。
+                          </small>
                         </>
                       )}
                     </div>
-                    <div className="scbp-notice-reason">
-                      <span>变更原因</span>
-                      <strong>{form.reason}</strong>
-                    </div>
-                    {noticeReminder(form) && <p>{noticeReminder(form)}</p>}
-                  </div>
-                ) : activeTemplate === 'lineup' ? (
-                  <div className="scbp-poster-lineup">
-                    <div
-                      className="scbp-match-info-card lineup-match-card"
-                      role="group"
-                      aria-label="比赛信息"
-                    >
-                      <time className="scbp-match-info-time">
-                        <Clock aria-hidden="true" />
-                        <MatchDateTimeParts date={form.date} time={form.time} />
-                      </time>
-                      <div className="scbp-lineup-versus">
-                        <b>{form.homeTeam}</b>
-                        <span>VS</span>
-                        <b>{form.awayTeam}</b>
-                      </div>
-                      <IntensityBadge value={form.intensity} />
-                    </div>
-                    <div className="scbp-lineup-lists">
-                      <div>
-                        <small>{form.homeTeam}阵容</small>
-                        <p>{form.homeRoster}</p>
-                      </div>
-                      <div>
-                        <small>{form.awayTeam}阵容</small>
-                        <p>{form.awayRoster}</p>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`scbp-poster-versus${showsIntensity(activeTemplate) ? ' scbp-has-intensity scbp-match-info-card' : ''}`}
-                    role={showsIntensity(activeTemplate) ? 'group' : undefined}
-                    aria-label={showsIntensity(activeTemplate) ? '比赛信息' : undefined}
-                  >
-                    {showsIntensity(activeTemplate) && (
-                      <time className="scbp-match-info-time">
-                        <Clock aria-hidden="true" />
-                        <MatchDateTimeParts date={form.date} time={form.time} />
-                      </time>
-                    )}
-                    <div className="scbp-poster-team scbp-poster-team-home">
-                      {form.useLogo && <span className="scbp-logo-slot">LOGO</span>}
-                      <small>HOME</small>
-                      <strong>{form.homeTeam}</strong>
-                    </div>
-                    {showScores ? (
-                      <div className="scbp-poster-score">
-                        {activeTemplate === 'live' && <small>{form.stage}</small>}
-                        <div>
-                          <b>{form.homeScore}</b>
-                          <span>:</span>
-                          <b>{form.awayScore}</b>
-                        </div>
-                        {(activeTemplate === 'final' || activeTemplate === 'charity') && (
-                          <em
-                            style={{
-                              color:
-                                winner === '平局'
-                                  ? undefined
-                                  : Number(form.homeScore) > Number(form.awayScore)
-                                    ? 'var(--team-home)'
-                                    : 'var(--team-away)',
-                            }}
-                          >
-                            {winner === '平局' ? '双方战平' : `${winner} · 胜`}
-                          </em>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="scbp-poster-vs">VS</div>
-                    )}
-                    <div className="scbp-poster-team scbp-poster-team-away">
-                      <small>AWAY</small>
-                      <strong>{form.awayTeam}</strong>
-                    </div>
-                    {showsIntensity(activeTemplate) && <IntensityBadge value={form.intensity} />}
-                  </div>
-                )}
+                  ) : (
+                    <p className="scbp-holiday-help">
+                      选择节日只调整视觉风格；填写自定义名称后也可一键套用文案。比赛日期由你设置。
+                    </p>
+                  )}
+                </div>
 
-                {activeTemplate === 'pre-prize' && <PrizePreview prizes={prizeItems} />}
-
-                {activeTemplate === 'change' && !isCancelledNotice && (
-                  <div className="scbp-poster-info">
-                    <div className="scbp-poster-info-row scbp-poster-time-row">
-                      <Clock aria-hidden="true" />
+                <div className="scbp-form-section finishing-section">
+                  <div className="scbp-form-section-title">
+                    <span />
+                    素材设置
+                  </div>
+                  <div className="scbp-field-grid">
+                    <div className="scbp-field">
+                      <Label>参考视觉预设</Label>
+                      <Select
+                        value={form.visualPreset}
+                        onValueChange={(value) => update('visualPreset', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="自动匹配参考图">自动匹配参考图</SelectItem>
+                          <SelectItem value="奖品赛事·青金蓝">奖品赛事·青金蓝</SelectItem>
+                          <SelectItem value="热血对决·黑金橙">热血对决·黑金橙</SelectItem>
+                          <SelectItem value="青锋战报·荧光绿黑">青锋战报·荧光绿黑</SelectItem>
+                          <SelectItem value="公益传递·暖金黑">公益传递·暖金黑</SelectItem>
+                          <SelectItem value="公益助学·清新绿白">公益助学·清新绿白</SelectItem>
+                          <SelectItem value="数据战报·蓝橙模块">数据战报·蓝橙模块</SelectItem>
+                          <SelectItem value="官方变更·警示橙青">官方变更·警示橙青</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="scbp-field">
+                      <Label>人物素材</Label>
+                      <Select
+                        value={form.materialMode}
+                        onValueChange={(value) => update('materialMode', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="随机生成篮球球员">随机生成篮球球员</SelectItem>
+                          <SelectItem value="不使用人物照片">不使用人物照片</SelectItem>
+                          <SelectItem value="仅使用已提供的真实球员照片">
+                            仅使用已提供的真实球员照片
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <label className="scbp-logo-check scbp-field-span-2">
+                      <Checkbox
+                        checked={form.useLogo}
+                        onCheckedChange={(checked) => update('useLogo', checked === true)}
+                      />
                       <span>
-                        {form.noticeType === '比赛时间调整' ? '最新日期：' : '最新时间：'}
+                        <strong>使用球队官方 Logo</strong>
+                        <small>提示词将强调必须保留原始素材，不重绘、不变形</small>
                       </span>
-                      <strong>
-                        <MatchDateTimeParts
-                          date={form.date}
-                          time={form.noticeType === '比赛时间调整' ? undefined : form.time}
-                        />
-                      </strong>
-                    </div>
+                    </label>
                   </div>
-                )}
+                </div>
 
-                {activeTemplate === 'pre-charity' && (
-                  <div className="scbp-poster-mini-charity">
-                    一场球 · 一份爱　{form.charityPurpose}
+                <div className="scbp-form-section scbp-background-section">
+                  <div className="scbp-form-section-title">
+                    <span />
+                    背景图
                   </div>
-                )}
-
-                {activeTemplate === 'charity' && (
-                  <div className="scbp-poster-charity-summary">
-                    <div>
-                      <span>公益明细 · {donationItems.length}条</span>
-                      <b>+{currentDonationTotal}元</b>
-                    </div>
-                    <p>{donationItems.join(' · ')}</p>
-                    <strong>
-                      累计青锋公益金额 <b>{form.charityTotal}元</b>
-                    </strong>
-                    <p className="scbp-poster-charity-purpose">{form.charityPurpose}</p>
+                  <label className="scbp-logo-check scbp-background-enable">
+                    <Checkbox
+                      aria-label="使用背景图"
+                      checked={backgroundEnabled}
+                      disabled={!form.backgroundImage || backgroundStatus.kind === 'loading'}
+                      onCheckedChange={(checked) => update('useBackground', checked === true)}
+                    />
+                    <span>
+                      <strong>使用上传的背景图</strong>
+                      <small>上传后自动启用；取消勾选会保留图片。</small>
+                    </span>
+                  </label>
+                  <div className="scbp-field">
+                    <Label htmlFor="poster-background-file">
+                      {form.backgroundImage ? '替换背景图' : '上传背景图'}
+                    </Label>
+                    <Input
+                      id="poster-background-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={async (event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = '';
+                        await uploadBackground(file);
+                      }}
+                    />
                   </div>
-                )}
-
-                {(visible.showSlogan || visible.showVenue) && (
-                  <div className="scbp-poster-footer">
-                    {visible.showSlogan && (
-                      <div className="scbp-poster-slogan">
-                        <SingleLineText value={form.slogan} />
+                  <p className="scbp-background-help">
+                    支持 JPG、PNG、WebP，最大 10MB，建议使用竖版纯背景。自动优化为
+                    JPG，透明区域填充深蓝色，并随本机草稿保存。
+                  </p>
+                  {form.backgroundImage && (
+                    <div className="scbp-background-asset">
+                      <img
+                        src={form.backgroundImage}
+                        alt="已选背景图缩略图"
+                        onError={invalidBackground}
+                      />
+                      <div>
+                        <strong>{form.backgroundName || '已上传背景图'}</strong>
+                        <span>{backgroundEnabled ? '正在使用' : '已保留，未启用'}</span>
+                        <a href={form.backgroundImage} download="poster-background.jpg">
+                          下载背景图
+                        </a>
                       </div>
-                    )}
-                    {!isPureCharity &&
-                      !isCancelledNotice &&
-                      !isCharityReport &&
-                      visible.showVenue && (
-                        <div className="scbp-poster-info scbp-poster-venue-footer">
-                          <div className="scbp-poster-info-row scbp-poster-venue-row">
-                            <MapPin aria-hidden="true" />
-                            <span>{activeTemplate === 'change' ? '最新地点：' : '比赛地点：'}</span>
-                            <SingleLineText value={form.venue} />
-                          </div>
-                        </div>
-                      )}
+                    </div>
+                  )}
+                  {(form.backgroundImage || backgroundStatus.kind === 'loading') && (
+                    <Button type="button" variant="outline" onClick={removeBackground}>
+                      移除背景图
+                    </Button>
+                  )}
+                  {backgroundStatus.message && (
+                    <p
+                      className={`scbp-background-feedback${backgroundStatus.kind === 'error' ? ' scbp-is-error' : ''}`}
+                      role={backgroundStatus.kind === 'error' ? 'alert' : 'status'}
+                    >
+                      {backgroundStatus.message}
+                    </p>
+                  )}
+                  {backgroundEnabled && (
+                    <p className="scbp-background-handoff">
+                      复制提示词后，请同时附上“下载背景图”保存的图片。图片不会随文字自动复制或发送给生成工具。
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div id="poster-section-output" hidden={editorSection !== 'output'}>
+                <div className="scbp-output-state" role="status">
+                  {promptSource === currentPromptSource
+                    ? '提示词已按当前内容更新'
+                    : '提示词待更新；复制时会使用当前内容'}
+                </div>
+                {copyFailure && (
+                  <div className="scbp-copy-recovery" role="alert">
+                    <strong>未能复制，请选取下面的文本手动复制</strong>
+                    <Textarea
+                      aria-label="手动复制提示词"
+                      readOnly
+                      value={copyFailure}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                    <button type="button" onClick={() => setCopyFailure(null)}>
+                      关闭提示
+                    </button>
                   </div>
                 )}
-              </div>
+                <div className="scbp-output-copy-actions">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={Boolean(promptError)}
+                    onClick={() => copyPrompt('poster')}
+                  >
+                    {copiedTarget === 'poster' ? '图片已复制 ✓' : '复制图片提示词'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={Boolean(promptError)}
+                    onClick={() => copyPrompt('video')}
+                  >
+                    {copiedTarget === 'video' ? '视频已复制 ✓' : '复制视频提示词'}
+                  </Button>
+                </div>
+                <div className="scbp-prompt-results">
+                  <div className="scbp-prompt-results-heading">
+                    <div>
+                      <span>03</span>
+                      <div>
+                        <p>生成结果</p>
+                        <h3>图片海报 + Remotion 视频</h3>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={Boolean(promptError)}
+                      onClick={() => copyPrompt('all')}
+                      className="scbp-copy-button scbp-copy-all-button"
+                    >
+                      {copiedTarget === 'all' ? '两套已复制 ✓' : '复制全部'}
+                    </Button>
+                  </div>
 
-              <div className="scbp-preview-note">
-                <span />
-                {isSchedule
-                  ? '每个日期独立成卡，日期之间留出明显空白。赛程较多时可滚动预览，图片提示词按单张生成，优先保证比赛信息清晰。'
-                  : activeTemplate === 'pre-multi'
-                    ? '场次不限；每张海报展示最多两场，可翻页查看全部比赛。复制提示词包含全部场次，视频时长随场次增加。'
-                    : activeTemplate === 'pre-prize'
-                      ? '奖项较多时可滚动预览；超过 6 项时图片分张、视频增加分镜。最终高清画面由图片模型生成。'
-                      : showsIntensity(activeTemplate)
-                        ? '比赛时间、双方球队与强度整合为一张信息卡，从上到下清晰阅读；最终高清画面由图片模型生成。'
-                        : '采用商业赛事广告构图，底部自然留白；此处预览信息层级，最终高清画面由图片模型生成。'}
+                  <PosterImageGenerator
+                    prepareRequests={preparePosterImages}
+                    count={imagePosterCount}
+                    disabledReason={promptError}
+                  />
+
+                  <article className="scbp-prompt-result prompt-result-poster">
+                    <div className="scbp-prompt-heading">
+                      <div>
+                        <span className="scbp-prompt-kind-badge image-badge">IMAGE</span>
+                        <div>
+                          <p>供图片模型使用</p>
+                          <h3>图片海报提示词</h3>
+                        </div>
+                      </div>
+                    </div>
+                    <Textarea
+                      value={generatedPosterPrompt}
+                      readOnly
+                      aria-label="生成的图片海报提示词"
+                    />
+                  </article>
+
+                  <article className="scbp-prompt-result scbp-prompt-result-video">
+                    <div className="scbp-prompt-heading">
+                      <div>
+                        <span className="scbp-prompt-kind-badge scbp-video-badge">VIDEO</span>
+                        <div>
+                          <p>只输出文本，不生成视频</p>
+                          <h3>Remotion 视频提示词</h3>
+                        </div>
+                      </div>
+                    </div>
+                    <Textarea
+                      value={generatedVideoPrompt}
+                      readOnly
+                      aria-label="生成的 Remotion 视频提示词"
+                    />
+                  </article>
+                </div>
               </div>
-            </aside>
-          </Tabs>
+              {promptError && (
+                <p className="scbp-editor-error" role="alert">
+                  {promptError}
+                </p>
+              )}
+              <div className="scbp-editor-actions">
+                <Button type="button" onClick={generate} disabled={Boolean(promptError)}>
+                  生成提示词
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="scbp-mobile-review"
+                  onClick={review}
+                >
+                  核对预览
+                </Button>
+              </div>
+            </section>
+            {previewExpanded ? (
+              <DialogPrimitive.Root open onOpenChange={setPreviewExpanded}>
+                <DialogPrimitive.Portal container={portalContainer}>
+                  <DialogPrimitive.Overlay className="scbp-preview-overlay" />
+                  <DialogPrimitive.Content
+                    className="scbp-preview-dialog"
+                    aria-label="放大结构预览"
+                    aria-describedby={undefined}
+                    onCloseAutoFocus={(event) => {
+                      event.preventDefault();
+                      scheduleUI(() => expandButton.current?.focus());
+                    }}
+                  >
+                    <DialogPrimitive.Title className="scbp-editor-visually-hidden">
+                      放大结构预览
+                    </DialogPrimitive.Title>
+                    {preview}
+                  </DialogPrimitive.Content>
+                </DialogPrimitive.Portal>
+              </DialogPrimitive.Root>
+            ) : (
+              preview
+            )}
+          </div>
         </fieldset>
+        <div className="scbp-review-actions">
+          <Button
+            type="button"
+            onClick={() => {
+              setEditorSection('output');
+              setMobileReview(false);
+            }}
+          >
+            查看提示词与AI成图
+          </Button>
+        </div>
       </main>
     </div>
   );

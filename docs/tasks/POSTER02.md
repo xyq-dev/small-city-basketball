@@ -27,3 +27,11 @@
 根集成人继续使用docs/poster-studio-redesign和PR67承载整批实施，名称保留不另拆设计PR。实施基线58a9f852，最新main=b523f22已包含。用户授权应用代码与直接相关测试/设计/文档提交、普通推送和审查通过后合并；允许隔离CI验证既有迁移链，不进行生产部署、生产Migration、账号维护或付费调用。
 
 独立worktree按editor/tournament/output/design/qa分工；每人只写认领文件，root单写共享状态/任务卡、整合和GitHub。editor负责PosterPage与studio.css；tournament负责其页面/group/draw和专属CSS；output负责AI组件/输出模块与专属样式；design负责Figma新页及FIGMA.md/build脚本；qa负责浏览器/交互证据与直接测试。无API/数据库/权限/依赖/小程序改动。旧Figma、USER01及UIR02记录保留。定向测试和类型构建/格式、全CI同head、独立审查、同尺寸截图均须通过后才能合并。
+
+CI集成范围补充：root仅为新V2四宽验收增加既有admin作业中的专项命令，并把playwright.poster02.config.ts加入format:check清单；不改依赖或削减原CI作业。新配置与首个完整功能切片一并同步，配置准备不作为功能已验收。
+
+## 首批实现检查点（2026-12-03 Asia/Shanghai）
+
+root已将editor0a61e1f、tournament b0293a10、output6be3ee3合入当前工作区。单表单/一处预览、模板选择/区段/H5核对、AI明确确认和快照、预演四区与抽签三视图均已实现。root当前工作区海报专项10文件91项、管理端全量91文件980项、全仓typecheck/build/format通过；独立源码复核无P1/P2，另修专属焦点CSS重复wrapper。结果是本地工作区证据，最终PR精确head的CI仍待执行，不把作者单项和本地结果拼成最终CI。
+
+Figma核心已有真实新页25:539和桌面26:539/H5 26:630/26:680，root已实际查看；其余视图/状态和文档仍收尾。QA正在同合成数据做四宽/旧流程；已定位并修测试旧按钮名及StrictMode只读GET夹具，尚未完成全组。当前推送首批源码检查点，原CI按实际状态运行；新V2浏览器用例及CI命令下一片整合。尚未合并/部署/付费或生产操作。
