@@ -36,3 +36,11 @@
 用户尚未决定功能去留；74路由并未逐页设计。下一步由用户指定Claude Code或Grok其中一位，按[交接](../handoffs/UIR01.md)核验仓库与Figma，继续设计细化。未经用户确认，不修改业务或删除功能。
 
 本分支提交与PR事实以GitHub记录为准；设计资料进入分支不代表已合并main或上线。汇总文档如随分支存在，其本任务条目明确BRANCH_ONLY。
+
+## 最终文档交接记录
+
+设计资料已提交到远端，初次交付提交 `50edcbeb125aaf341650c054229d256200602c01`；[设计审核 PR #62](https://github.com/xyq-dev/small-city-basketball/pull/62) 为 Draft/Open，尚未合并main。此段纯文档记录的最新SHA以PR head为准。
+
+本轮JavaScript文档检查：17个本任务相对链接均可在当前树解析，未发现尾随空白；GitHub compare确认9个变化文件全部在docs内，0业务文件、0删除。没有运行本地git diff --check，不将等价范围检查伪装成shell命令结果。
+
+独立只读复审覆盖 FUNCTIONS、INTERACTIONS、CHANGE_PLAN 和交接提示词，未发现阻断范围/权限问题；该复审未检查Figma画面或回放导航。root已逐张查看16张画面，最终结构复核1067节点、0图片填充、0所检横向越界、全部文字Noto Sans SC；58条导航已配置但未逐条播放。用户取舍与视觉签收仍待完成。
