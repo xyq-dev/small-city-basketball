@@ -73,7 +73,12 @@ async function fixture(page: Page, role = 'ORG_OWNER', unknownAfterCommit = fals
     else if (path === `/v1/orgs/court-e2e-org/local-services/listings/${court.id}`)
       data = { ...detail, slots };
     else if (path === '/v1/orgs/court-e2e-org/local-services/bookings')
-      data = { items: [booking], limit: 200 };
+      data = {
+        items: [
+          { ...booking, status: slots[0]?.status === 'CLOSED' ? 'CANCELLED' : booking.status },
+        ],
+        limit: 200,
+      };
     else if (
       path === `/v1/local-services/listings/${court.id}/slots` &&
       request.method() === 'POST'
@@ -93,6 +98,22 @@ async function fixture(page: Page, role = 'ORG_OWNER', unknownAfterCommit = fals
         await route.fulfill({
           status: 500,
           json: { error: { code: 'TEST_LOST_RESPONSE', message: '合成已提交但响应丢失' } },
+        });
+        return;
+      }
+    } else if (
+      path === `/v1/local-services/listings/${court.id}/slots/${slot.id}/close` &&
+      request.method() === 'POST'
+    ) {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      commands.push(body);
+      data = { resourceType: 'LISTING', resourceId: court.id, slotId: slot.id, version: 3 };
+      receipts.set(String(body.commandId), data);
+      slots[0] = { ...slot, status: 'CLOSED', version: 3 };
+      if (unknownAfterCommit) {
+        await route.fulfill({
+          status: 500,
+          json: { error: { code: 'TEST_LOST_RESPONSE', message: '合成关闭已提交但响应丢失' } },
         });
         return;
       }
@@ -177,4 +198,42 @@ test('read-only organization member cannot open management through a direct link
   await page.goto('/yuwang');
   await expect(page.getByRole('heading', { name: '当前身份无法管理场馆预约' })).toBeVisible();
   await expect(page.getByRole('button', { name: '保存开放时段', exact: true })).toHaveCount(0);
+});
+
+test('closing requires an explicit reason and impact confirmation; unknown result recovers the original operation', async ({
+  page,
+}, info) => {
+  const commands = await fixture(page, 'ORG_OWNER', true);
+  await page.goto('/yuwang');
+  await page.getByRole('button', { name: '关闭此时段', exact: true }).click();
+  const confirm = page.getByRole('button', { name: '确认关闭时段', exact: true });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel('我已核对关联预约及约赛的取消影响').check();
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel('关闭原因', { exact: true }).selectOption('临时维护安排');
+  await expect(confirm).toBeEnabled();
+  await page.getByLabel('我已核对关联预约及约赛的取消影响').uncheck();
+  await expect(confirm).toBeDisabled();
+  expect(commands).toHaveLength(0);
+  await mkdir('test-results/uir01-previews', { recursive: true });
+  await page.getByRole('region', { name: '确认关闭时段' }).scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: `test-results/uir01-previews/${info.project.name}-close-unconfirmed.png`,
+  });
+  await page.getByLabel('我已核对关联预约及约赛的取消影响').check();
+  await page.screenshot({
+    path: `test-results/uir01-previews/${info.project.name}-close-confirmed.png`,
+  });
+  await confirm.click();
+  await expect(
+    page.getByText('操作结果尚未确认，请先核对原结果，勿重复建立新操作。'),
+  ).toBeVisible();
+  expect(commands).toHaveLength(1);
+  const original = String(commands[0]?.commandId);
+  await page.reload();
+  await expect(page.getByRole('region', { name: '原操作核对' })).toContainText(original);
+  await page.getByRole('button', { name: '核对原结果', exact: true }).click();
+  await expect(page.getByText('操作已确认，已重新读取场地与预约资料。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '关闭此时段', exact: true })).toHaveCount(0);
+  expect(commands).toHaveLength(1);
 });

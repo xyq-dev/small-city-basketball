@@ -1,7 +1,7 @@
 # UIR01-IMPLEMENT · V2.1 既有能力实施
 
-- 状态：IN_PROGRESS；integration：LOCAL_ONLY；2026-12-03 Asia/Shanghai。
-- 负责人/集成人：本轮 Codex root；contract_audit、wechat_audit 只读核对，figma_implementation 仅设计与专属设计交接。
+- 状态：IN_PROGRESS；integration：BRANCH_ONLY；2026-12-03 Asia/Shanghai。
+- 负责人/集成人：本轮 Codex root；contract_audit 在独立 worktree 实施报名/排赛/菜单，wechat_audit 实施原生小程序，figma_implementation 仅设计与专属设计交接；root 负责关闭时段与集成。
 - 实际目录：`/workspace/scratch/62df5b551299/scb-uir01`，独立 clone，开工工作区干净。
 - origin：`https://github.com/xyq-dev/small-city-basketball.git`。
 - 基线：`d0d9ed8d3e8b97a5225a746c03a9ea99e13f4b99`；分支：`feat/uir01-v2-1-implementation`。
@@ -16,11 +16,13 @@
 
 ## 当前检查点
 
-- 已核验 GitHub main/设计 PR，完成独立 clone、开分支和 npm ci；未修改业务代码。
-- 当前代码已有八入口、回执恢复、服务端能力控制、单条审核、显式排赛发布、后台菜单；计划复用，避免另造状态机/API。
-- 正补可编辑实施稿和页面/路由/接口映射，设计依据另存 `docs/design/uir01-implementation/FIGMA.md`。
-- 尚未运行应用测试、截图、原型回放、CI；尚无 Grok 验收证据或已核验自动接单通道。
-- Migration：不计划新增；未编写、未执行。
+- GitHub 普通分支已建立。云端 git CLI 推送缺少认证；使用已连接 GitHub 创建相同 tree 的提交并普通更新 ref，fetch 后核对 tree 一致。未强推，保留原设计 PR/分支。
+- 关闭时段不再默认选择原因；必须显式选择已有固定原因并勾选影响。保留既有原因白名单与恢复记录最小化，不扩展任意说明文本持久化。
+- 原操作核对仍使用原 commandId；浏览器模拟响应丢失后重载并查询回执，未产生第二次 POST。
+- 两项定向单测文件 19/19 通过；Chromium 158.0.8127.0 桌面1440×900/手机390×844 Mock API 浏览器8/8通过。系统 chromium wrapper 缺二进制，官方151下载403，改用已有 `/tmp/chromium`；早期启动失败不计应用用例通过。
+- 报名、排赛、菜单及小程序由独立 worktree 持续实施，尚未在集成分支验收。新可编辑实施页 `41:120`，最终映射另存 `docs/design/uir01-implementation/FIGMA.md`。
+- 全量微信测试、整仓类型检查、构建、CI及同尺寸完整对照未完成；尚无 Grok 验收证据或已核验自动接单通道。
+- Migration：不计划新增；未编写、未执行。无 API/数据库合同变更。
 
 ## 验证计划
 

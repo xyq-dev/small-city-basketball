@@ -263,13 +263,19 @@ describe('球队与报名真实接口界面', () => {
     entryPage(workspace(fetcher));
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: '退回修改' }));
+    expect(screen.getByRole('button', { name: '确认退回修改' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: '确认退回修改' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('原因需为1–500');
+    expect(screen.getByText(/原因需为1–500/)).toBeVisible();
     expect(fetcher).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: '取消' }));
     expect(fetcher).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: '退回修改' }));
+    await user.type(screen.getByLabelText('审核原因'), '   ');
+    expect(screen.getByRole('button', { name: '确认退回修改' })).toBeDisabled();
+    await user.clear(screen.getByLabelText('审核原因'));
     await user.type(screen.getByLabelText('审核原因'), '  请核对号码  ');
+    expect(screen.getByRole('region', { name: '报名操作确认' })).toHaveTextContent('青峰队');
+    expect(screen.getByRole('region', { name: '报名操作确认' })).toHaveTextContent('报名名单 v4');
     await user.click(screen.getByRole('button', { name: '确认退回修改' }));
     await waitFor(() =>
       expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true),
@@ -279,6 +285,86 @@ describe('球队与报名真实接口界面', () => {
       type: 'REQUEST_CHANGES',
       expectedVersion: 4,
       reason: '请核对号码',
+    });
+  });
+
+  it('列表每次只选一条，明细链接独立对应球队，选择不会发送审核', async () => {
+    const entries = [
+      { ...entry, status: 'SUBMITTED' },
+      {
+        ...entry,
+        id: 'entry-b',
+        teamId: 'team-b',
+        teamName: '祥山联队',
+        status: 'CHANGES_REQUESTED',
+      },
+    ];
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (path) =>
+        response(String(path).includes('/entries?') ? entries : registration),
+      );
+    staffPage(workspace(fetcher));
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: '审核所选报名' })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: '选择青峰队的报名' }));
+    expect(screen.getByRole('link', { name: '审核所选报名' })).toHaveAttribute(
+      'href',
+      '/entries/entry-a',
+    );
+    await user.click(screen.getByRole('radio', { name: '选择祥山联队的报名' }));
+    expect(screen.getByRole('radio', { name: '选择青峰队的报名' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: '选择祥山联队的报名' })).toBeChecked();
+    expect(screen.getByText('已选择 1 条：祥山联队')).toBeVisible();
+    expect(screen.getByRole('link', { name: '审核所选报名' })).toHaveAttribute(
+      'href',
+      '/entries/entry-b',
+    );
+    expect(screen.getByRole('link', { name: '查看青峰队的报名明细' })).toHaveAttribute(
+      'href',
+      '/entries/entry-a',
+    );
+    expect(screen.getByRole('link', { name: '查看祥山联队的报名明细' })).toHaveAttribute(
+      'href',
+      '/entries/entry-b',
+    );
+    expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(
+      true,
+    );
+    expect(screen.queryByRole('button', { name: '审核通过' })).not.toBeInTheDocument();
+  });
+
+  it('待补正明细沿服务端能力允许拒绝，不根据状态伪造批准入口', async () => {
+    const returned = {
+      ...entry,
+      teamName: '祥山联队',
+      status: 'CHANGES_REQUESTED',
+      capabilities: {
+        ...entry.capabilities,
+        canEditRoster: false,
+        canWithdraw: false,
+        canReview: true,
+        canReject: true,
+      },
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(returned));
+    entryPage(workspace(fetcher));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: '拒绝报名' }));
+    expect(screen.queryByRole('button', { name: '审核通过' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '退回修改' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '确认拒绝报名' })).toBeDisabled();
+    expect(screen.getByRole('region', { name: '报名操作确认' })).toHaveTextContent('祥山联队');
+    await user.type(screen.getByLabelText('审核原因'), '无法满足本届报名条件');
+    await user.click(screen.getByRole('button', { name: '确认拒绝报名' }));
+    await waitFor(() =>
+      expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true),
+    );
+    const request = fetcher.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({
+      type: 'REJECT',
+      expectedVersion: 4,
+      reason: '无法满足本届报名条件',
     });
   });
 

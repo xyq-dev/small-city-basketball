@@ -69,7 +69,7 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
   const [end, setEnd] = useState('');
   const [reference, setReference] = useState('');
   const [closing, setClosing] = useState<CourtSlot>();
-  const [reason, setReason] = useState<string>(closeReasons[0]);
+  const [reason, setReason] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
   const [orderId, setOrderId] = useState('');
   const mounted = useRef(true);
@@ -112,6 +112,7 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
     setDetail(undefined);
     setDetailError('');
     setClosing(undefined);
+    setReason('');
     setAcknowledged(false);
     if (!selected || !courts || loading) return;
     setDetailLoading(true);
@@ -255,7 +256,14 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
     }
   }
   function closeSlot() {
-    if (!detail?.capabilities.canManage || !closing || !acknowledged || pending || storageError)
+    if (
+      !detail?.capabilities.canManage ||
+      !closing ||
+      !detail.slots.some((slot) => slot.id === closing.id && slot.status === 'OPEN') ||
+      !acknowledged ||
+      !closeReasons.includes(reason as (typeof closeReasons)[number]) ||
+      blocked
+    )
       return;
     begin({
       kind: 'CLOSE',
@@ -405,6 +413,7 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
                           disabled={blocked}
                           onClick={() => {
                             setClosing(s);
+                            setReason('');
                             setAcknowledged(false);
                           }}
                         >
@@ -429,12 +438,15 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
                     id="yuwang-close-reason"
                     value={reason}
                     disabled={busy || !!pending}
+                    aria-describedby="yuwang-close-reason-hint"
                     onChange={(e) => setReason(e.target.value)}
                   >
+                    <option value="">请选择关闭原因</option>
                     {closeReasons.map((r) => (
                       <option key={r}>{r}</option>
                     ))}
                   </select>
+                  <p id="yuwang-close-reason-hint">请选择原因并确认影响后关闭时段。</p>
                   <label className="yuwang-check">
                     <input
                       type="checkbox"
@@ -456,7 +468,11 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
                     <button
                       type="button"
                       className="button button-primary"
-                      disabled={blocked || !acknowledged}
+                      disabled={
+                        blocked ||
+                        !acknowledged ||
+                        !closeReasons.includes(reason as (typeof closeReasons)[number])
+                      }
                       onClick={closeSlot}
                     >
                       确认关闭时段

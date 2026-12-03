@@ -1785,8 +1785,19 @@ function WorkspaceLayout() {
   }, [location.pathname, currentLabel]);
   useEffect(() => {
     if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
+    const mobile = window.matchMedia?.('(max-width: 860px)');
+    const onViewportChange = () => {
+      if (!mobile?.matches) setMenuOpen(false);
+    };
+    mobile?.addEventListener('change', onViewportChange);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      mobile?.removeEventListener('change', onViewportChange);
+    };
   }, [menuOpen]);
   function closeMenu() {
     setMenuOpen(false);
@@ -1826,6 +1837,7 @@ function WorkspaceLayout() {
         />
       )}
       <aside
+        id="workspace-navigation"
         className={`sidebar ${menuOpen ? 'is-open' : ''}`}
         aria-label="机构工作台导航"
         role={menuOpen ? 'dialog' : undefined}
@@ -2004,6 +2016,7 @@ function WorkspaceLayout() {
               ref={menuButtonRef}
               aria-label="打开导航"
               aria-expanded={menuOpen}
+              aria-controls="workspace-navigation"
               onClick={() => setMenuOpen(true)}
             >
               <Menu size={22} />
