@@ -1,12 +1,12 @@
 # POSTER02 · 海报工具UI与功能文档重排
 
 - 日期：2026-12-03 Asia/Shanghai；负责人/集成人Codex `/root`。
-- 当前状态：IN_PROGRESS / BRANCH_ONLY；2026-12-03用户已明确确认V2视觉并授权可编辑设计、代码、测试、推送/PR、合并main和任务分支清理，最后交付Hermes提示词。
+- 当前状态：REVIEW / BRANCH_ONLY；2026-12-03用户已明确确认V2视觉并授权可编辑设计、代码、测试、推送/PR、合并main和任务分支清理，最后交付Hermes提示词。
 - 实际目录：`/workspace/scratch/7ac4ead1fd7e/scb-poster-redesign`；远端`https://github.com/xyq-dev/small-city-basketball.git`。
 - 基线：开工最新main `1640a63b9cd045400843652603d86944846c7440`；分支`docs/poster-studio-redesign`，独立worktree，创建时干净。
 - 原`scb-password-policy`仍在`docs/user-permissions-design`/`c58ce791`且未改，USER01与其他UI分支未接管。
-- 授权：按用户要求参考workflow-ui-library重新设计海报工具并重排UI/功能文档；本批文档/概念图提交同步GitHub与PR，未确认视觉前不改业务代码、不合并设计为已确认、不pack/部署/执行Migration/付费或操作生产。
-- 允许路径：`docs/design/poster02/**`、`docs/POSTER_STUDIO.md`、本卡/交接、root单写的CURRENT_STATUS/TASKS本任务索引；旧Figma、历史证据、应用源代码/依赖/API/数据库/部署文件均保持。
+- 当前授权：用户已确认视觉，允许本任务可编辑Figma、代码/测试、commit、普通push、PR合并main及任务分支清理；本轮不进行生产部署、生产Migration、账号维护或付费AI。下方按时间保留设计阶段记录。
+- 允许路径：`apps/admin/src/poster-studio/**`、直接相关测试及Playwright配置、CI专项命令、package.json格式检查清单、`docs/design/poster02/**`、`docs/evidence/POSTER02/**`、功能手册/本卡/交接及本任务汇总；旧Figma/历史证据、API/契约/依赖锁/数据库/部署配置与小程序保持。
 
 ## 目标与成果
 
@@ -41,3 +41,15 @@ Figma核心已有真实新页25:539和桌面26:539/H5 26:630/26:680，root已实
 Figma31个可编辑视图/状态板、17组件/18变量/14文本样式已完成；无整页图片填充，最终752处文字引用全Noto Sans SC。设计交付和6张代表图见FIGMA.md，root已实看核心定向修正稿。QA候选完整14通过/18计划跳过、原海报6通过、admin-tools24通过（合成API，非生产）；13张候选截图保留，但不作为最终视觉通过，因为root发现草稿/标题占高，正按原Figma修实际布局。
 
 本片整合Figma/QA证据与四宽CI专项，stage两行输出标题避免暗示自动生成视频。最终CI必须重新在最终head检查；早期292不能替代后续视觉fix的结果。
+
+## 最终候选收尾（2026-12-03 Asia/Shanghai）
+
+可编辑Figma31视图、17组件/18变量/14文字样式已完成且独立审查；实现覆盖全部12模板、单一编辑/结构预览、输出与AI批次、赛程/抽签/导出。root本地管理端全量981/91文件、海报专项92/10文件通过；类型/构建/格式已通过，最终源码微调后再核对。构建保留既有主包大小提示。
+
+几何复验发现并修复390/430的23px地点遮挡；四宽V2最后一轮14通过/18计划跳过、1024补测2通过/6跳过、原海报6通过、UIR海报8通过，按实际run分别记录。最终窄屏原生日期/时间文字裁切正在最小CSS修复，保留失败证据且不以改locale或删断言掩盖。浏览器使用合成API，未代表真实付费/线上结果。源码和证据下一片同步后，完整CI须在同一个精确head四作业通过并读取完成日志，独立delta复审通过才合并。
+
+## 最后视觉与源码验收
+
+editor `7714915bd7a105f74b4b6ac55afa6aea89deaa41`仅增加10行CSS，修复1024隐式预览列与320原生日期/时间可读宽。独立QA `8836f44`在同应用子树`ccd1cd2dfffcde78c087c4360d0e1bf6b6c7c311`单轮五宽16通过/0失败/24计划跳过；先在旧源码建立两项失败基线，原证据保留。root实际查看320/1024最终截图，390首屏与原Figma对照已完成，已知字体/原生格式/结构海报换行差异明确保留。详见NATIVE_CONTROL_QA。
+
+root最后全仓typecheck、admin build、全仓format:check通过；最后源码独立delta无P1/P2。此前全量管理端981/专项92结果不冒充最终CI，最终同步后四个CI作业须同HEAD完成，再正常合并并清理本任务分支。当前尚未合并或生产部署。

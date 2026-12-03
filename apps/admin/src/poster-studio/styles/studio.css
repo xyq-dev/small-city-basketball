@@ -4294,6 +4294,9 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
   .scbp-editor-v2 .scbp-preview-panel {
+    /* Cancel the legacy second column so a narrow workspace has no implicit track. */
+    grid-column: auto;
+    width: auto;
     position: static;
   }
 }
@@ -4432,4 +4435,244 @@ textarea {
 .scbp-editor-v2 .scbp-editor-actions > button,
 .scbp-editor-v2 .scbp-output-copy-actions > button {
   font-size: 16px;
+}
+
+/* Match the confirmed editor's first-screen hierarchy without shrinking controls. */
+.scbp-editor-v2 .scbp-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+.scbp-editor-v2 .scbp-topbar .scbp-draft-bar {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.scbp-editor-v2 .scbp-draft-bar strong {
+  display: block;
+  line-height: 22px;
+}
+.scbp-editor-v2 .scbp-topbar .scbp-draft-bar > div {
+  min-width: 0;
+}
+.scbp-editor-v2 .scbp-draft-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scbp-draft-options {
+  min-width: 0;
+}
+.scbp-draft-options > summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #e8edf2;
+  border-radius: 8px;
+  color: #132c49;
+  background: white;
+  font-size: 14px;
+  line-height: 22px;
+}
+.scbp-draft-options-body {
+  padding: 12px 0;
+}
+.scbp-editor-v2 .scbp-draft-options-body p {
+  margin: 0 0 12px;
+  line-height: 22px;
+}
+.scbp-editor-v2 .scbp-topbar:has(.scbp-draft-options[open]) {
+  flex-wrap: wrap;
+}
+.scbp-editor-v2 .scbp-topbar .scbp-draft-bar:has(.scbp-draft-options[open]) {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.scbp-editor-v2 .scbp-draft-actions:has(.scbp-draft-options[open]),
+.scbp-draft-options[open] {
+  width: 100%;
+}
+.scbp-editor-v2 .has-draft-error {
+  flex-wrap: wrap;
+}
+.scbp-editor-v2 .scbp-topbar .scbp-draft-bar.scbp-has-error {
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #d9a8a8;
+  background: #fff4f2;
+}
+.scbp-editor-v2 .scbp-draft-bar.scbp-has-error strong {
+  color: #a32323;
+}
+.scbp-editor-v2 .scbp-studio-tools {
+  margin: 8px 0 12px;
+}
+.scbp-editor-v2 .scbp-template-summary {
+  padding: 12px 16px;
+}
+.scbp-editor-v2 .scbp-core-basics,
+.scbp-editor-v2 .scbp-core-teams,
+.scbp-editor-v2 .scbp-core-venue {
+  padding: 12px 16px;
+}
+.scbp-editor-v2 .scbp-core-basics .scbp-field-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.scbp-editor-v2 .scbp-core-basics .scbp-field-span-2 {
+  grid-column: 1 / -1;
+}
+.scbp-editor-v2 .scbp-core-basics .scbp-field label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.scbp-field-weekday {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: #53677b;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-team-fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-team-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 6px 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: white;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-team-label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-team-label small {
+  margin-left: auto;
+  width: 84px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-field {
+  gap: 0;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-field input {
+  padding-inline: 8px;
+}
+@media (max-width: 700px) {
+  .scbp-editor-v2 .scbp-topbar {
+    display: block;
+  }
+  .scbp-editor-v2 .scbp-topbar .scbp-uir-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .scbp-editor-v2 .scbp-topbar .scbp-draft-bar {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .scbp-editor-v2 .scbp-topbar .scbp-draft-bar.scbp-has-error {
+    padding: 12px;
+  }
+  .scbp-editor-v2 .scbp-studio-tools {
+    margin: 16px 0 12px;
+  }
+  .scbp-editor-v2 .scbp-core-basics .scbp-field-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .scbp-editor-v2:not([data-editor-section='output']) .scbp-editor-actions > button:first-child {
+    display: none;
+  }
+  .scbp-editor-v2:not([data-editor-section='output']) .scbp-editor-actions > .scbp-mobile-review {
+    color: white;
+    background: #132c49;
+    border-color: #132c49;
+  }
+  .scbp-editor-v2[data-editor-section='output'] .scbp-editor-actions > .scbp-mobile-review {
+    display: none;
+  }
+}
+/* The summary is a selection affordance; its full purpose remains in the chooser. */
+.scbp-editor-v2 .scbp-template-summary {
+  padding-block: 8px;
+}
+.scbp-editor-v2 .scbp-template-summary > div {
+  min-width: 0;
+}
+.scbp-editor-v2 .scbp-template-summary > div > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.scbp-editor-v2 .scbp-editor-sections button {
+  min-height: 44px;
+}
+.scbp-editor-v2 .scbp-core-basics {
+  padding-block: 8px 4px;
+}
+.scbp-editor-v2 .scbp-core-basics .scbp-field-grid {
+  row-gap: 8px;
+}
+.scbp-editor-v2 .scbp-core-basics .scbp-field {
+  gap: 4px;
+}
+.scbp-editor-v2 .scbp-core-teams {
+  padding-block: 4px;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-team-fields {
+  row-gap: 4px;
+}
+.scbp-editor-v2 .scbp-core-teams .scbp-team-block {
+  row-gap: 4px;
+}
+.scbp-editor-v2 .scbp-core-venue {
+  padding-block: 8px;
+}
+.scbp-editor-v2 .scbp-core-venue .scbp-field {
+  gap: 4px;
+}
+
+/* Native segmented date/time controls need room for their locale and picker icon. */
+@media (max-width: 359px) {
+  .scbp-editor-v2 .scbp-core-basics .scbp-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -88,7 +88,9 @@ test('海报编辑、下拉弹层、预览与提示词；无密钥不生成图�
   await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
     timeout: 15_000,
   });
+  await page.locator('summary').filter({ hasText: '草稿操作' }).click();
   await expect(page.getByRole('button', { name: '清空草稿', exact: true })).toBeEnabled();
+  await page.locator('summary').filter({ hasText: '草稿操作' }).click();
   await noOverflow(page);
   const templateControl = page.getByRole('button', { name: '更换模板', exact: true });
   const templateBounds = await templateControl.boundingBox();
@@ -130,6 +132,7 @@ test('海报编辑、下拉弹层、预览与提示词；无密钥不生成图�
   await noOverflow(page);
   await capture(page, testInfo, 'poster-preview');
   await editorSection(page, '内容');
+  await page.locator('summary').filter({ hasText: '草稿操作' }).click();
   await page.getByRole('button', { name: '清空草稿', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: '保留草稿', exact: true }).click();
@@ -143,11 +146,11 @@ test('机构切换与刷新隔离草稿；机构负责人不检查付费服务',
   const team = page.getByLabel('球队名称 *', { exact: true }).first();
   await expect(team).toHaveValue('青锋队');
   await team.fill('甲机构专属队');
-  await expect(page.getByLabel('本机草稿')).toContainText('已自动保存');
+  await expect(page.getByLabel('本机草稿')).toContainText('已保存到本设备');
   await selectOrganization(page, 'poster-ui-org-b');
   await expect(team).toHaveValue('青锋队');
   await team.fill('乙机构专属队');
-  await expect(page.getByLabel('本机草稿')).toContainText('已自动保存');
+  await expect(page.getByLabel('本机草稿')).toContainText('已保存到本设备');
   await selectOrganization(page, 'poster-ui-org-a');
   await expect(team).toHaveValue('甲机构专属队');
   await page.reload();

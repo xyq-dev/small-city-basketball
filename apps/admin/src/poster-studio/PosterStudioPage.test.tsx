@@ -214,7 +214,7 @@ describe('后台海报工作室', () => {
       fireEvent.change(screen.getByLabelText('第二场比赛日期 *'), {
         target: { value: '2027-02-12' },
       });
-      const times = screen.getAllByLabelText('开赛时间（默认晚上 7:30）');
+      const times = screen.getAllByLabelText('开赛时间');
       fireEvent.change(times[0], { target: { value: '18:20' } });
       fireEvent.change(times[1], { target: { value: '20:45' } });
       fireEvent.change(screen.getByLabelText('第一场比赛日期 *'), {
@@ -274,6 +274,7 @@ describe('后台海报工作室', () => {
   it('清空草稿弹窗与下拉 Portal 均位于模块样式容器内', async () => {
     const user = userEvent.setup();
     const { container } = render(studio());
+    await user.click(screen.getByText('草稿操作'));
     await user.click(screen.getByRole('button', { name: '清空草稿' }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog.closest('.scb-poster-studio')).toBe(
@@ -343,5 +344,27 @@ describe('后台海报工作室', () => {
     expect(screen.getAllByLabelText('球队名称 *')[0]).toHaveValue('保留队');
     expect(container.querySelectorAll('[aria-label="海报编辑"]')).toHaveLength(1);
     expect(container.querySelectorAll('.scbp-poster-preview')).toHaveLength(1);
+  });
+  it('单场核心输入按赛事名、日期时间、主客球服色、地点排列且草稿操作渐进展开', async () => {
+    const user = userEvent.setup();
+    render(studio());
+    const name = screen.getByLabelText('赛事名称');
+    const date = screen.getByLabelText('比赛日期 *');
+    const time = screen.getByLabelText('开赛时间');
+    const teams = screen.getAllByLabelText('球队名称 *');
+    const venue = screen.getByLabelText('比赛地点');
+    const after = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(name, date)).toBe(true);
+    expect(after(date, time)).toBe(true);
+    expect(after(time, teams[0])).toBe(true);
+    expect(after(teams[1], venue)).toBe(true);
+    expect(screen.getByLabelText('日期对应星期')).toHaveTextContent(/^周/);
+    expect(screen.getByLabelText('日期对应星期').tagName).toBe('SPAN');
+    expect(screen.getByRole('button', { name: '清空草稿' }).closest('details')).not.toHaveAttribute(
+      'open',
+    );
+    await user.click(screen.getByText('草稿操作'));
+    expect(screen.getByRole('button', { name: '清空草稿' })).toBeVisible();
   });
 });

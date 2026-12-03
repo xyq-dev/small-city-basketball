@@ -386,11 +386,11 @@ test('B05 multi-match fields drive preview and both outputs without leaking sing
   await teams.nth(0).fill('新山城队');
   await teams.nth(1).fill('河畔青年');
   await page.getByLabel('第一场比赛日期 *', { exact: true }).fill('2027-04-08');
-  await page.getByLabel('开赛时间（默认晚上 7:30）', { exact: true }).nth(0).fill('18:20');
+  await page.getByLabel('开赛时间', { exact: true }).nth(0).fill('18:20');
   await teams.nth(2).fill('新湖滨队');
   await teams.nth(3).fill('东岸青年');
   await page.getByLabel('第二场比赛日期 *', { exact: true }).fill('2027-04-12');
-  await page.getByLabel('开赛时间（默认晚上 7:30）', { exact: true }).nth(1).fill('20:45');
+  await page.getByLabel('开赛时间', { exact: true }).nth(1).fill('20:45');
   await expect(teams).toHaveCount(4);
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, info, 'b05-multi-editor');

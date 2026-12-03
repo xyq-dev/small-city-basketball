@@ -20,3 +20,5 @@
 使用现有Playwright及`/tmp/chromium`。配置的webServer在同一测试进程启动Vite；不把独立exec中的服务误当成可跨环境访问。新增配置`playwright.poster02.config.ts`仅显式启用SCB_POSTER02_E2E时运行；CI命令由root添加，不能仅有本地证据。
 
 首轮候选功能验证已执行，命令、来源与限制见`LOCAL_QA.md`。这些结果仅适用于报告记录的候选源码。首屏视觉仍由编辑作者按Figma继续修正，当前截图不作为最终视觉验收通过凭证。
+
+首屏修正后另见`FINAL_VISUAL_QA.md`与`browser-final/`；增加1024×900桌面context，只补跑该project两主链，和四宽本地运行分开记录。

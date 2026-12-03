@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
 
@@ -174,11 +175,14 @@ test('one editor preserves values through content, style, output and mobile prev
   await page.getByLabel('球队名称 *', { exact: true }).first().fill('石鼓青锋');
   await page.getByLabel('球队名称 *', { exact: true }).nth(1).fill('沙田青年');
   await page.getByLabel('比赛日期 *', { exact: true }).fill('2026-12-20');
-  await page.getByLabel('开赛时间（默认晚上 7:30）', { exact: true }).fill('19:30');
+  await page.getByLabel('开赛时间', { exact: true }).fill('19:30');
   await page.locator('summary').filter({ hasText: '更多信息' }).click();
   await page.getByLabel('赛事主题', { exact: true }).fill('以球会友，团结奋进');
   await page.locator('summary').filter({ hasText: '更多信息' }).click();
-  await page.getByLabel('比赛地点', { exact: true }).fill('石鼓文化体育中心');
+  const venueInput = page.getByLabel('比赛地点', { exact: true });
+  await venueInput.click();
+  await expect(venueInput).toBeFocused();
+  await venueInput.fill('石鼓文化体育中心');
   await page.getByLabel('球服／队名字色 *', { exact: true }).first().fill('红色');
   await page.getByLabel('球服／队名字色 *', { exact: true }).nth(1).fill('蓝色');
   await page.getByRole('combobox', { name: '比赛强度，1至5星', exact: true }).click();
@@ -187,6 +191,65 @@ test('one editor preserves values through content, style, output and mobile prev
   await page.getByRole('checkbox', { name: /使用球队官方 Logo/ }).uncheck();
   await section(page, '内容');
   await shot(page, info, 'editor');
+  const layout = await page.evaluate(() => {
+    const box = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        bottom: rect.bottom,
+        fontSize: parseFloat(style.fontSize),
+      };
+    };
+    return {
+      viewport: { width: innerWidth, height: innerHeight },
+      card: box(document.querySelector('[aria-label="海报编辑"]')!),
+      fields: Array.from(
+        document.querySelectorAll('#poster-section-content input:not([type="file"])'),
+      )
+        .filter((element) => element.checkVisibility())
+        .map((element) => ({
+          id: element.id,
+          type: element.getAttribute('type') ?? 'text',
+          value: (element as HTMLInputElement).value,
+          label:
+            element.getAttribute('aria-label') ??
+            element.parentElement?.querySelector('label')?.textContent,
+          ...box(element),
+        })),
+      venue: box(document.querySelector('#poster-venue')!),
+      actions: box(document.querySelector('.scbp-editor-actions')!),
+      sectionButtons: Array.from(document.querySelectorAll('[aria-label="编辑区段"] button')).map(
+        box,
+      ),
+    };
+  });
+  await writeFile(info.outputPath('editor-layout.json'), JSON.stringify(layout, null, 2));
+  for (const button of layout.sectionButtons) expect(button.height).toBeGreaterThanOrEqual(44);
+  const nativeDateTime = layout.fields.filter((field) => ['date', 'time'].includes(field.type));
+  expect(nativeDateTime).toHaveLength(2);
+  for (const field of nativeDateTime) {
+    // Native picker text needs room for its full value and built-in picker affordance.
+    expect(field.width, `${field.type} full-value readable width`).toBeGreaterThanOrEqual(
+      field.type === 'date' ? 150 : 140,
+    );
+    expect(field.fontSize).toBeGreaterThanOrEqual(16);
+  }
+  if (page.viewportSize()!.width < 860) {
+    for (const field of layout.fields) {
+      expect(field.fontSize).toBeGreaterThanOrEqual(16);
+      expect(field.height).toBeGreaterThanOrEqual(44);
+    }
+    if (page.viewportSize()!.width >= 390) {
+      expect(layout.venue.bottom).toBeLessThanOrEqual(layout.actions.y);
+    }
+    await page.getByRole('button', { name: '核对预览', exact: true }).click();
+    await shot(page, info, 'default-preview');
+    await page.getByRole('button', { name: '返回编辑', exact: true }).click();
+  }
   await page.getByRole('button', { name: '更换模板', exact: true }).click();
   await shot(page, info, 'template-choice');
   await page.keyboard.press('Escape');
@@ -229,14 +292,26 @@ test('preliminary schedule and draw keep real export and reveal controls at ever
     .getByRole('navigation', { name: '工作台导航' })
     .getByRole('link', { name: /赛程|赛事/ })
     .click();
+  await expect(
+    page.getByRole('heading', { name: '赛程预演', exact: true, level: 1 }),
+  ).toBeVisible();
   await page.getByLabel('赛事名称', { exact: true }).fill('合成V2赛事');
+  await expect(page.getByLabel('赛事名称', { exact: true })).toHaveValue('合成V2赛事');
   await page.getByRole('button', { name: '球队与分组', exact: true }).click();
   await page.getByRole('button', { name: '生成完整赛程', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '合成V2赛事', exact: true })).toBeVisible();
   await shot(page, info, 'schedule');
   await page.locator('summary').filter({ hasText: '导出与备份' }).click();
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出赛事备份 JSON', exact: true }).click();
-  expect((await file).suggestedFilename()).toContain('赛事备份.json');
+  const backup = await file;
+  expect(backup.suggestedFilename()).toBe('合成V2赛事-赛事备份.json');
+  const backupStream = await backup.createReadStream();
+  const backupChunks: Buffer[] = [];
+  for await (const chunk of backupStream!) backupChunks.push(Buffer.from(chunk));
+  const backupText = Buffer.concat(backupChunks).toString('utf8');
+  expect(JSON.parse(backupText).generated.config.name).toBe('合成V2赛事');
+  await writeFile(info.outputPath('tournament-backup.json'), backupText);
   await page.getByRole('link', { name: '抽签舞台', exact: true }).click();
   await page.getByRole('button', { name: '揭晓舞台', exact: true }).click();
   await page.getByRole('button', { name: '确认名单，开始抽签', exact: true }).click();
@@ -318,7 +393,7 @@ test('unreadable saved draft never gets overwritten and explicit retry restores 
   await harness(page);
   await ready(page);
   await page.getByLabel('球队名称 *', { exact: true }).first().fill('合成不可覆盖旧草稿队');
-  await expect(page.getByLabel('本机草稿')).toContainText('已自动保存');
+  await expect(page.getByLabel('本机草稿')).toContainText('已保存到本设备');
   await page.addInitScript(() => {
     const original = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key: string) {

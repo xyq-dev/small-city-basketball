@@ -1,0 +1,138 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "card": {
+    "x": 16,
+    "y": 205,
+    "width": 358,
+    "height": 818,
+    "bottom": 1023,
+    "fontSize": 16
+  },
+  "fields": [
+    {
+      "id": "competition-choice",
+      "label": "赛事名称",
+      "x": 33,
+      "y": 346,
+      "width": 324,
+      "height": 44,
+      "bottom": 390,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "label": "比赛日期 *",
+      "x": 33,
+      "y": 424,
+      "width": 170.171875,
+      "height": 44,
+      "bottom": 468,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "label": "开赛时间",
+      "x": 215.171875,
+      "y": 424,
+      "width": 141.828125,
+      "height": 44,
+      "bottom": 468,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "label": "球队名称 *",
+      "x": 33,
+      "y": 503,
+      "width": 228,
+      "height": 44,
+      "bottom": 547,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "label": "球服／队名字色 *",
+      "x": 273,
+      "y": 503,
+      "width": 84,
+      "height": 44,
+      "bottom": 547,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "label": "球队名称 *",
+      "x": 33,
+      "y": 577,
+      "width": 228,
+      "height": 44,
+      "bottom": 621,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "label": "球服／队名字色 *",
+      "x": 273,
+      "y": 577,
+      "width": 84,
+      "height": 44,
+      "bottom": 621,
+      "fontSize": 16
+    },
+    {
+      "id": "poster-venue",
+      "label": "比赛地点",
+      "x": 33,
+      "y": 660,
+      "width": 324,
+      "height": 44,
+      "bottom": 704,
+      "fontSize": 16
+    }
+  ],
+  "venue": {
+    "x": 33,
+    "y": 660,
+    "width": 324,
+    "height": 44,
+    "bottom": 704,
+    "fontSize": 16
+  },
+  "actions": {
+    "x": 17,
+    "y": 765,
+    "width": 356,
+    "height": 79,
+    "bottom": 844,
+    "fontSize": 16
+  },
+  "sectionButtons": [
+    {
+      "x": 33,
+      "y": 267,
+      "width": 102.65625,
+      "height": 44,
+      "bottom": 311,
+      "fontSize": 14
+    },
+    {
+      "x": 143.65625,
+      "y": 267,
+      "width": 102.671875,
+      "height": 44,
+      "bottom": 311,
+      "fontSize": 14
+    },
+    {
+      "x": 254.328125,
+      "y": 267,
+      "width": 102.671875,
+      "height": 44,
+      "bottom": 311,
+      "fontSize": 14
+    }
+  ]
+}

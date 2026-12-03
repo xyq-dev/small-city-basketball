@@ -1769,7 +1769,14 @@ function Field({
 }) {
   return (
     <div className="scbp-field">
-      <Label>{label}</Label>
+      <Label>
+        {label}
+        {type === 'date' && weekdayLabel(value) && (
+          <span className="scbp-field-weekday" aria-label="日期对应星期">
+            {weekdayLabel(value)}
+          </span>
+        )}
+      </Label>
       <Input
         aria-label={label}
         type={type}
@@ -1780,18 +1787,6 @@ function Field({
           if (!readOnly) onChange?.(event.target.value);
         }}
       />
-      {type === 'date' && (
-        <div className="scbp-date-weekday-feedback" aria-live="polite">
-          {weekdayLabel(value) ? (
-            <>
-              <span>比赛星期</span>
-              <WeekdayBurst date={value} />
-            </>
-          ) : (
-            <span>选择日期后自动显示星期</span>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -1957,7 +1952,7 @@ function MultiMatchEditor({
               onChange={(value) => onUpdate(match.id, 'date', value)}
             />
             <Field
-              label="开赛时间（默认晚上 7:30）"
+              label="开赛时间"
               type="time"
               value={match.time}
               onChange={(value) => onUpdate(match.id, 'time', value)}
@@ -2654,6 +2649,12 @@ export default function Home() {
   };
 
   const currentPromptSource = JSON.stringify([form, activeTemplate]);
+  const draftHasError = draftStatus.kind.endsWith('error');
+  const draftSummary = draftHasError
+    ? draftStatus.message
+    : draftStatus.kind === 'saved'
+      ? '已保存到本设备'
+      : draftStatus.message;
   const moreCount = [form.theme, form.slogan].filter(Boolean).length;
   const review = () => {
     editorScroll.current = window.scrollY;
@@ -2995,32 +2996,22 @@ export default function Home() {
   );
 
   return (
-    <div className={`scbp-studio-shell scbp-editor-v2${mobileReview ? ' is-reviewing' : ''}`}>
-      <header className="scbp-topbar">
+    <div
+      className={`scbp-studio-shell scbp-editor-v2${mobileReview ? ' is-reviewing' : ''}`}
+      data-editor-section={editorSection}
+    >
+      <header className={`scbp-topbar${draftHasError ? ' has-draft-error' : ''}`}>
         <div className="scbp-uir-heading">
           <h1>海报制作</h1>
-          <p>本机草稿 · 不修改正式赛事</p>
         </div>
-      </header>
-      <nav className="scbp-studio-tools" aria-label="工作台导航">
-        <Link to="/posters" aria-current="page">
-          海报制作
-        </Link>
-        <Link to="/posters/tournament" aria-label="赛事赛程 · 排赛预演">
-          赛程预演
-        </Link>
-        <Link to="/posters/tournament?view=draw">抽签舞台</Link>
-      </nav>
-      <main className="scbp-studio-main">
         <section
           className={`scbp-draft-bar${draftStatus.kind.endsWith('error') ? ' scbp-has-error' : ''}`}
           aria-label="本机草稿"
         >
           <div>
             <strong role="status" aria-live="polite">
-              {draftStatus.message}
+              {draftSummary}
             </strong>
-            <p>仅保存在当前浏览器；清理浏览器数据会删除草稿，不跨设备同步。</p>
           </div>
           <div className="scbp-draft-actions">
             {!draftRef.current.writable && draftStatus.kind !== 'loading' && (
@@ -3033,41 +3024,61 @@ export default function Home() {
                 重试保存
               </Button>
             )}
-            <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
-              <AlertDialogTrigger asChild>
-                <Button type="button" variant="outline" disabled={draftStatus.kind === 'loading'}>
-                  清空草稿
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>清空当前草稿？</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    将删除本浏览器保存的全部比赛、公益与奖品明细、节日设置与背景图，并恢复默认表单。此操作无法撤销。
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                {draftStatus.kind === 'clear-error' && (
-                  <p className="scbp-draft-dialog-error" role="alert">
-                    {draftStatus.message}
-                  </p>
-                )}
-                <AlertDialogFooter>
-                  <AlertDialogCancel>保留草稿</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      clearDraft();
-                    }}
-                  >
-                    确认清空
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <details className="scbp-draft-options">
+              <summary>草稿操作</summary>
+              <div className="scbp-draft-options-body">
+                <p>仅保存在当前浏览器；清理浏览器数据会删除草稿，不跨设备同步。</p>
+                <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={draftStatus.kind === 'loading'}
+                    >
+                      清空草稿
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>清空当前草稿？</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        将删除本浏览器保存的全部比赛、公益与奖品明细、节日设置与背景图，并恢复默认表单。此操作无法撤销。
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    {draftStatus.kind === 'clear-error' && (
+                      <p className="scbp-draft-dialog-error" role="alert">
+                        {draftSummary}
+                      </p>
+                    )}
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>保留草稿</AlertDialogCancel>
+                      <AlertDialogAction
+                        variant="destructive"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          clearDraft();
+                        }}
+                      >
+                        确认清空
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </details>
           </div>
         </section>
-
+      </header>
+      <nav className="scbp-studio-tools" aria-label="工作台导航">
+        <Link to="/posters" aria-current="page">
+          海报制作
+        </Link>
+        <Link to="/posters/tournament" aria-label="赛事赛程 · 排赛预演">
+          赛程预演
+        </Link>
+        <Link to="/posters/tournament?view=draw">抽签舞台</Link>
+      </nav>
+      <main className="scbp-studio-main">
         <button type="button" className="scbp-review-back" onClick={returnToEditor}>
           返回编辑
         </button>
@@ -3112,11 +3123,7 @@ export default function Home() {
               </nav>
               <div id="poster-section-content" hidden={editorSection !== 'content'}>
                 {!isCharityReport && (
-                  <div className="scbp-form-section">
-                    <div className="scbp-form-section-title">
-                      <span />
-                      基础信息
-                    </div>
+                  <div className="scbp-form-section scbp-core-basics">
                     <div className="scbp-field-grid">
                       <CopySelectField
                         id="competition-choice"
@@ -3124,6 +3131,7 @@ export default function Home() {
                         value={form.competition}
                         options={copyPresets.competition}
                         onChange={(value) => update('competition', value)}
+                        fullWidth
                       />
                       {!isPureCharity && !isCancelledNotice && (
                         <>
@@ -3137,11 +3145,7 @@ export default function Home() {
                           )}
                           {activeTemplate !== 'pre-multi' && (
                             <Field
-                              label={
-                                activeTemplate === 'change'
-                                  ? '最新开赛时间（默认晚上 7:30）'
-                                  : '开赛时间（默认晚上 7:30）'
-                              }
+                              label={activeTemplate === 'change' ? '最新开赛时间' : '开赛时间'}
                               type="time"
                               value={form.time}
                               onChange={(value) => update('time', value)}
@@ -3152,36 +3156,6 @@ export default function Home() {
                               {timeError}
                             </p>
                           )}
-                          <div className="scbp-field scbp-field-span-2">
-                            <Label htmlFor="poster-venue">
-                              {activeTemplate === 'change'
-                                ? '最新比赛地点'
-                                : activeTemplate === 'pre-multi'
-                                  ? '比赛地点（全部场次共用）'
-                                  : '比赛地点'}
-                            </Label>
-                            <Input
-                              id="poster-venue"
-                              value={form.venue}
-                              onChange={(event) => update('venue', event.target.value)}
-                            />
-                            <details className="scbp-venue-options">
-                              <summary>常用比赛地点</summary>
-                              <div className="scbp-venue-preset-list" aria-label="常用比赛地点">
-                                {venuePresets.map((venue) => (
-                                  <button
-                                    key={venue}
-                                    type="button"
-                                    className={`scbp-venue-preset${form.venue === venue ? ' scbp-is-active' : ''}`}
-                                    aria-pressed={form.venue === venue}
-                                    onClick={() => update('venue', venue)}
-                                  >
-                                    {venue}
-                                  </button>
-                                ))}
-                              </div>
-                            </details>
-                          </div>
                         </>
                       )}
                     </div>
@@ -3189,23 +3163,16 @@ export default function Home() {
                 )}
 
                 {showTeams && activeTemplate !== 'pre-multi' && (
-                  <div className="scbp-form-section">
-                    <div className="scbp-form-section-title">
-                      <span />
-                      对阵信息
-                    </div>
-                    {showsIntensity(activeTemplate) && (
-                      <IntensityField
-                        id="single-intensity"
-                        value={form.intensity}
-                        onChange={(value) => update('intensity', value)}
-                      />
-                    )}
+                  <div className="scbp-form-section scbp-core-teams">
                     <div className="scbp-team-fields">
-                      <div className="scbp-team-block home-team-block">
+                      <div
+                        className="scbp-team-block home-team-block"
+                        role="group"
+                        aria-label="主队"
+                      >
                         <div className="scbp-team-label">
                           <span />
-                          主队
+                          主队<small>球服色</small>
                         </div>
                         <Field
                           label="球队名称 *"
@@ -3220,10 +3187,14 @@ export default function Home() {
                         />
                       </div>
                       <div className="scbp-versus-chip">VS</div>
-                      <div className="scbp-team-block scbp-away-team-block">
+                      <div
+                        className="scbp-team-block scbp-away-team-block"
+                        role="group"
+                        aria-label="客队"
+                      >
                         <div className="scbp-team-label">
                           <span />
-                          客队
+                          客队<small>球服色</small>
                         </div>
                         <Field
                           label="球队名称 *"
@@ -3241,6 +3212,37 @@ export default function Home() {
                   </div>
                 )}
 
+                {!isCharityReport && !isPureCharity && !isCancelledNotice && (
+                  <div className="scbp-form-section scbp-core-venue">
+                    {' '}
+                    <div className="scbp-field scbp-field-span-2">
+                      <Label htmlFor="poster-venue">
+                        {activeTemplate === 'change'
+                          ? '最新比赛地点'
+                          : activeTemplate === 'pre-multi'
+                            ? '比赛地点（全部场次共用）'
+                            : '比赛地点'}
+                      </Label>
+                      <Input
+                        id="poster-venue"
+                        value={form.venue}
+                        onChange={(event) => update('venue', event.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+                {showTeams && activeTemplate !== 'pre-multi' && (
+                  <div className="scbp-form-section scbp-core-intensity">
+                    {' '}
+                    {showsIntensity(activeTemplate) && (
+                      <IntensityField
+                        id="single-intensity"
+                        value={form.intensity}
+                        onChange={(value) => update('intensity', value)}
+                      />
+                    )}
+                  </div>
+                )}
                 {activeTemplate === 'pre-multi' && (
                   <div className="scbp-form-section">
                     <div className="scbp-form-section-title">
@@ -3660,6 +3662,27 @@ export default function Home() {
                   </summary>
                   <div className="scbp-form-section">
                     <div className="scbp-field-grid">
+                      {!isCharityReport && !isPureCharity && !isCancelledNotice && (
+                        <div className="scbp-field-span-2">
+                          {' '}
+                          <details className="scbp-venue-options">
+                            <summary>常用比赛地点</summary>
+                            <div className="scbp-venue-preset-list" aria-label="常用比赛地点">
+                              {venuePresets.map((venue) => (
+                                <button
+                                  key={venue}
+                                  type="button"
+                                  className={`scbp-venue-preset${form.venue === venue ? ' scbp-is-active' : ''}`}
+                                  aria-pressed={form.venue === venue}
+                                  onClick={() => update('venue', venue)}
+                                >
+                                  {venue}
+                                </button>
+                              ))}
+                            </div>
+                          </details>
+                        </div>
+                      )}
                       {basicAvailable.showTheme && (
                         <CopySelectField
                           id="theme-choice"
@@ -3699,7 +3722,7 @@ export default function Home() {
                             onCheckedChange={(checked) => update(key, checked === true)}
                           />
                           <span>
-                            {label}
+                            显示{label}
                             {!basicAvailable[key] && <small>本模板不展示</small>}
                           </span>
                         </label>

@@ -24,11 +24,11 @@ export default defineConfig({
         }
       : undefined,
   },
-  projects: [1440, 390, 320, 430].map((width) => ({
+  projects: [1440, 390, 320, 430, 1024].map((width) => ({
     name: `poster02-${width}`,
     use: {
       browserName: 'chromium' as const,
-      viewport: { width, height: width === 1440 ? 900 : 844 },
+      viewport: { width, height: width >= 860 ? 900 : 844 },
       ...(width < 860 ? { isMobile: true, hasTouch: true } : {}),
     },
   })),

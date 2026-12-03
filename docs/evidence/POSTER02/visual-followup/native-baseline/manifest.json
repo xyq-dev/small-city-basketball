@@ -1,0 +1,32 @@
+{
+  "sourcePosterTree": "2d4be18d4c15a85adae2f7b991832a32114c8b6e",
+  "testWorktreeDiff": "new native date >=150px and time >=140px assertion; tested before editor fix",
+  "command": "PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium ./node_modules/.bin/playwright test --config=playwright.poster02.config.ts --project=poster02-320 --project=poster02-1024 -g 'one editor'",
+  "result": {
+    "passed": 0,
+    "failed": 2,
+    "exitCode": 1
+  },
+  "files": [
+    {
+      "file": "1024-editor-layout.json",
+      "bytes": 2749,
+      "sha256": "5fbac5da5be1526f8d1acc6e9bb8ed20b2251f3e5a11a5a4de44975dcace8b08"
+    },
+    {
+      "file": "1024-editor.png",
+      "bytes": 303232,
+      "sha256": "6d139d0cfefabfe1bedea61ba8235bf2b40bb5c9da61c039c5224216ae413c94"
+    },
+    {
+      "file": "320-editor-layout.json",
+      "bytes": 2739,
+      "sha256": "df363bf087a0caa6b61f55b0803136c7e37339e954770745b717fbe14fc9eb02"
+    },
+    {
+      "file": "320-editor.png",
+      "bytes": 61842,
+      "sha256": "e79453691091c1481ef3fe809575964bf604cba8f48c97092f65e1d6620b2cc5"
+    }
+  ]
+}

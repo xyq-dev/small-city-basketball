@@ -1,0 +1,148 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "card": {
+    "x": 16,
+    "y": 205,
+    "width": 358,
+    "height": 906,
+    "bottom": 1111,
+    "fontSize": 16
+  },
+  "fields": [
+    {
+      "id": "competition-choice",
+      "x": 33,
+      "y": 364,
+      "width": 324,
+      "height": 44,
+      "bottom": 408,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "x": 33,
+      "y": 448,
+      "width": 170.171875,
+      "height": 44,
+      "bottom": 492,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "x": 215.171875,
+      "y": 470,
+      "width": 141.828125,
+      "height": 44,
+      "bottom": 514,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "x": 33,
+      "y": 567,
+      "width": 228,
+      "height": 44,
+      "bottom": 611,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "x": 273,
+      "y": 567,
+      "width": 84,
+      "height": 44,
+      "bottom": 611,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "x": 33,
+      "y": 647,
+      "width": 228,
+      "height": 44,
+      "bottom": 691,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "x": 273,
+      "y": 647,
+      "width": 84,
+      "height": 44,
+      "bottom": 691,
+      "fontSize": 16
+    },
+    {
+      "id": "poster-venue",
+      "x": 33,
+      "y": 744,
+      "width": 324,
+      "height": 44,
+      "bottom": 788,
+      "fontSize": 16
+    },
+    {
+      "id": "theme-choice",
+      "x": 33,
+      "y": 1135,
+      "width": 324,
+      "height": 44,
+      "bottom": 1179,
+      "fontSize": 16
+    },
+    {
+      "id": "slogan-choice",
+      "x": 33,
+      "y": 1223,
+      "width": 324,
+      "height": 44,
+      "bottom": 1267,
+      "fontSize": 16
+    }
+  ],
+  "venue": {
+    "x": 33,
+    "y": 744,
+    "width": 324,
+    "height": 44,
+    "bottom": 788,
+    "fontSize": 16
+  },
+  "actions": {
+    "x": 17,
+    "y": 765,
+    "width": 356,
+    "height": 79,
+    "bottom": 844,
+    "fontSize": 16
+  },
+  "sectionButtons": [
+    {
+      "x": 33,
+      "y": 279,
+      "width": 102.65625,
+      "height": 44,
+      "bottom": 323,
+      "fontSize": 14
+    },
+    {
+      "x": 143.65625,
+      "y": 279,
+      "width": 102.671875,
+      "height": 44,
+      "bottom": 323,
+      "fontSize": 14
+    },
+    {
+      "x": 254.328125,
+      "y": 279,
+      "width": 102.671875,
+      "height": 44,
+      "bottom": 323,
+      "fontSize": 14
+    }
+  ]
+}
