@@ -12,6 +12,10 @@
 - [机器可读设计索引](manifest.json)
 - [任务记录](../../tasks/UIR01.md)
 
+## V2 续作（2026-12-03）
+
+在同一 Figma 文件新建独立页 [V2](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=13-2)，保留本目录 V1 画板与结论。二级页、状态与适配说明见 [ui-review-v2](../ui-review-v2/README.md)。功能去留仍待决定。V2 是设计稿，不是已实现页面。
+
 ## 代码依据
 
 已核验 GitHub main：`428ca59fcd53334c0e3aa4fa6c9faaf08934f077`。仓库 `xyq-dev/small-city-basketball`，文档分支 `docs/ui-review-v1`。通过 GitHub/Figma 连接器操作，没有本地 checkout 核验结果；历史 Windows 目录不是本轮执行事实。接手者先核验实际目录、远端、HEAD、当前分支和未提交改动。
@@ -79,3 +83,7 @@
 用户按“功能编号＋保留/合并入口/暂不展示/需要了解”做决定。**暂不展示不等于删除代码、记录或停用服务**。以本稿“提案”标记为准，不把已有能力标成没用，也不因画了按钮就声称后端已有相应接口。
 
 视觉通过、功能取舍和实现授权分别记录。下一位协作者先继续设计与核对；在用户未确认取舍前，不实施功能删减。
+
+## V2.1 链接（仅追加，不改写上文）
+
+V2.1 设计修订说明与审核图片：[`docs/design/ui-review-v2/README.md`](../ui-review-v2/README.md)。V2.1 纠正了全部服务里「赛事招募」「球队档案」与当前代码不一致的去向；该偏差曾出现在 V1 功能说明的归并候选中，V1 历史正文不在本轮改写。
