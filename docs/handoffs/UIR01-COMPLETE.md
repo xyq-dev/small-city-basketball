@@ -1,17 +1,11 @@
-# UIR01-COMPLETE 接续
+# UIR01-COMPLETE 最终接续
 
-2026-12-03 Asia/Shanghai；IMPLEMENTED / LOCAL_VERIFIED。以[任务卡](../tasks/UIR01-COMPLETE.md)为范围、授权与所有权依据。
+2026-12-03 Asia/Shanghai；DONE / MAIN；未部署。
 
-本轮已补齐七组后台导航及Figma已画且适用的U01–U09、B01–B13和共用状态。基线main `ac34e0ce94c7180afe74d75dc5721f6b34d07020`；分支 `feat/uir01-complete-figma`；初次视觉受检源码 `c37be94d3c01debd705360ff5a596f9bed5346b1`，当前U05并发修复源码 `3dcb15979660309556a44879c524af08d2d20bb6`。源码与截图经独立审查，最后真实缺陷（团队未知状态导航锁、字号/触区、骨架缺行）均已修复复验。
+[PR66](https://github.com/xyq-dev/small-city-basketball/pull/66)已正常合并为 `653c379cb93efd8b058be15cede5e5765a325eb9`。source `260eedf9c1f27f73e66967f7722f5cbe7e949eb6` 的[CI290](https://github.com/xyq-dev/small-city-basketball/actions/runs/47097216013)四作业及独立/自动复审均通过；source、测试merge、实际merge tree一致。远端与本地本次开发分支、六个任务工作树/分支已删除，设计PR63保留。main的[合并后CI291](https://github.com/xyq-dev/small-city-basketball/actions/runs/47102927279)在收尾时仍运行，部署前核验实际状态。
 
-见[实际本地结果](../evidence/UIR01-COMPLETE/LOCAL_TESTS.md)、[视觉独立报告](../evidence/UIR01-COMPLETE/independent/README.md)、[契约独立报告](../evidence/UIR01-COMPLETE/CONTRACT_REVIEW.md)及[设计逐页索引](../design/uir01-complete/README.md)。全量浏览器最终1629通过/0失败/1685跳过，1614套布局证据通过；跳过并非通过，真实PG/API/HTTPS由必需CI负责。
+交付为Figma适用的U01–U09、B01–B13及共享组件，后台七组导航真实替换。B05新增场次选择是已登记的必要字段增量，其他字体/平台差异按证据说明，不声称零差异。全部结果、修复历史和源码归属见[最终证据](../evidence/UIR01-COMPLETE/CI_REVIEW.md)，节点与素材见[设计索引](../design/uir01-complete/README.md)。
 
-下一步在实施PR核验完整HEAD、Application checks四作业、其他必需CI及独立复审；全通过后复核最新main并合并，只清理本次开发分支。GitHub Git Data同步须核对整个tree一致及CAS前HEAD，不能force覆盖并发修改。精确远端SHA、CI链接、实际合并SHA与清理结果以PR最后记录为准。
+下一位Hermes第一步：只读核验224服务器的小城市篮球实际目录、Web/API/schema、当前静态回滚点和精确merge SHA检查。按[固定版本部署说明](UIR01_COMPLETE_DEPLOY.md)，兼容时只构建切换Web静态，包括字体和图标；验证真实登录后七组侧栏、手机菜单与四宽界面。F01–F12未删，不新增支付/批量审核/统一人员后台。
 
-部署交付仅在合并之后：Hermes先核验224小城市篮球实际Web/API/schema与回滚静态目录，再以固定合并SHA构建api模式后台。按实际差异仅切换Web静态（包含新增字体/图标）；本轮API源码/契约/Migration未改，001–054未执行生产迁移。不得触及FF API、生产账号/密钥或重置密码；微信代码虽可合入，上传提审须单独授权。线上授权账户下四宽菜单与关键流程验收不可用匿名200代替。无可用登录时如实标未验，不绕过认证。
-
-Figma播放器、Safari、微信工具/真机和生产未验。本次没有生产部署、Migration执行或小程序上传。
-
-远端复审补充：PR #66 已修复首次改密旧标题测试，并修复U05分页导致参赛卡永久加载的真实P2。独立延迟请求30项复验通过，完整微信1702通过/1平台跳过；界面结构及资产未变。#287有旧标题失败，#288因P2被后续修复版本取代；两轮均不能拼接成最终HEAD通过。当前状态以最终PR精确HEAD的完整CI与复审记录为准。
-
-最终补修检查点：源提交 `338710a726e96c19ccf0aa119935f3d51367a423` 修复同城清除后迟到定位回写、多场海报快捷编辑未写所选场次、行政取消/弃权错误计入待确认三项P2。后台最终958/958、原生1708通过/1平台跳过；新增B05/B01四宽各4项通过，独立契约58项通过（最终手机文案7项子集复跑）。B05新增场次字段已独立看图并记录静态稿差异，旧截图哈希不冒称新源码。#289为修复前HEAD，最终门禁须重新以本修复推送后的精确HEAD核验；尚未合并或部署。
+没有API/契约/依赖锁/Migration变更，生产Migration、账号/密钥/数据修改、部署和微信上传均未执行。Figma播放器、微信真机、Safari、真实高德及生产验收仍未做。没有可用授权登录时如实报告，不重置密码或绕过认证。
