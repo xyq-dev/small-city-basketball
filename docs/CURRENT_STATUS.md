@@ -1,5 +1,9 @@
 # 当前状态
 
+## POSTER02（2026-12-03 Asia/Shanghai；设计预览 / 分支待确认）
+
+独立`docs/poster-studio-redesign`分支按workflow-ui-library固定5010f570重排[海报UI与功能文档](design/poster02/README.md)，提供桌面/H5概念图；保留12模板、排赛抽签、草稿与原权限，明确结构预览/提示词/付费AI及正式赛事边界。当前只做设计文档，未合入main或确认视觉，Figma新节点未建立；未改应用代码、pack、部署、Migration、生产数据或付费调用。见[任务](tasks/POSTER02.md)、[交接](handoffs/POSTER02.md)。
+
 ## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
 
 [PR #66](https://github.com/xyq-dev/small-city-basketball/pull/66) 已正常合并为 `653c379cb93efd8b058be15cede5e5765a325eb9`。Figma 已画且适用的 U01–U09、B01–B13 与共享状态完成，后台实际替换为工作台、赛事中心、球队与球员、同城服务、海报工具、更多应用、系统管理七组导航；132个顶层记录已归类，旧功能路由和权限保留。未决定的F01–F12删停、批量审核、统一人员后台、新支付没有据图擅自实施。

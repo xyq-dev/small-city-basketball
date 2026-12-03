@@ -1,5 +1,9 @@
 # 任务看板
 
+## POSTER02（2026-12-03 Asia/Shanghai；设计提案 / 分支待确认）
+
+[UI V2与效果图](design/poster02/README.md)、[功能矩阵](design/poster02/FUNCTIONS.md)、[页面交接](design/poster02/PAGES.md)及[手册](POSTER_STUDIO.md)按任务重排；设计预览待确认，代码TODO。仅`docs/poster-studio-redesign`文档分支，不合并为已确认、不改业务/旧Figma/原接口或权限，不部署/执行Migration/付费。详见[任务](tasks/POSTER02.md)、[接续](handoffs/POSTER02.md)。
+
 ## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
 
 [PR #66](https://github.com/xyq-dev/small-city-basketball/pull/66) 已正常合并为 `653c379cb93efd8b058be15cede5e5765a325eb9`。Figma 已画且适用的 U01–U09、B01–B13 与共享状态完成，后台实际替换为工作台、赛事中心、球队与球员、同城服务、海报工具、更多应用、系统管理七组导航；132个顶层记录已归类，旧功能路由和权限保留。未决定的F01–F12删停、批量审核、统一人员后台、新支付没有据图擅自实施。
