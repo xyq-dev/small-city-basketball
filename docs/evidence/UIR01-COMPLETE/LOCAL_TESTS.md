@@ -39,3 +39,13 @@ PR #66 初始 HEAD `a032cd4ac15801f1c8f43bcb51359dac1e082804` 的 [Application c
 仅修改 `tests/e2e/first-password-change.spec.ts`：按实际项目的isMobile分别断言“今日工作”与“今天，把比赛安排好”，普通账号不显示强制改密、必须读取org资源、不得提交改密三项约束保留；读取断言等待实际异步请求，不增加重试或跳过测试。产品源码没有变动。
 
 修复后实际执行 `PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium npx playwright test --config=playwright.first-password.config.ts --output=/workspace/scratch/62df5b551299/uir01-first-password-final`：桌面5项、手机5项全部通过（10/10，11秒）。该文件Prettier、tests tsconfig类型检查和diff检查均通过，独立契约审查者已确认未弱化断言。最终完整远端门禁必须重新绑定修复后的HEAD，不能沿用 #287 失败结果。
+
+## U05 参赛读取与列表分页并发修复
+
+自动复审在HEAD `81c842fb386736abc763995130b21ffda44ae117` 发现P2：报名读取未完成时点击加载更多球队，分页的ui.begin使旧报名token失效，成功/失败回复均被丢弃并留下永久加载。独立审查者已实际复现。该提交的CI #288即使部分作业成功，也不能绕过此发现；被修复版本取代的作业不算最终通过。
+
+修复源码 `3dcb15979660309556a44879c524af08d2d20bb6`：仅U05的补充读改为独立generation与真实ui.guard/held；捕获org/team/viewer，刷新/授权变化推进generation，身份变化/卸载由session epoch拦截。成功与失败采用相同范围检查，分页不再孤立报名请求。未知结果导航锁、API、WXML/WXSS和资产未改。
+
+新增16项延迟Promise回归：分页pending/success/failure与报名success/failure交叉，以及同队刷新、机构切换、身份变化、卸载、撤销授权后的旧成功/失败回复。使用真实ui.begin/guard/held/close和身份订阅；原有core测试只补helper stub，不删除断言。作者相关63项通过；独立审查者另外实际执行并发16+core10+detail-lifecycle4，30/30通过。root完整 `npm run test:wechat` 最终1702通过、0失败、1 Windows环境跳过（1703总项）；完整格式检查通过。
+
+原截图和浏览器视觉基线仍对应上述相同WXML/WXSS、资产与页面数据，不能把旧截图source manifest冒称本次JS全文件哈希零差异；本次功能差异由独立延迟请求测试验证。最终PR HEAD须重新完整通过必需CI和复审。

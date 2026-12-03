@@ -43,6 +43,7 @@ Page({
   },
   async load() {
     if (this.data.busy) return;
+    this._teamEventsGeneration = (this._teamEventsGeneration || 0) + 1;
     this.setData({
       teams: [],
       teamEntries: [],
@@ -108,6 +109,8 @@ Page({
   },
   async loadTeamEvents(team, token) {
     if (!team || !ui.live(this, token)) return;
+    const generation = (this._teamEventsGeneration || 0) + 1;
+    this._teamEventsGeneration = generation;
     if (!team.canRegister) {
       this.setData({
         teamEntries: [],
@@ -116,10 +119,22 @@ Page({
       });
       return;
     }
+    const guard = ui.guard(this),
+      org = this.data.selectedOrg,
+      viewer = this._viewer;
+    // Pagination has its own ui.begin token; only this read's scope or a full
+    // refresh may retire it, even when the refreshed primary team is unchanged.
+    const current = () =>
+      this._alive !== false &&
+      generation === this._teamEventsGeneration &&
+      ui.held(this, guard) &&
+      this._viewer === viewer &&
+      this.data.selectedOrg === org &&
+      this.data.primaryTeam?.id === team.id;
     this.setData({ teamEntries: [], teamEventsLoading: true, teamEventsError: '' });
     try {
-      const result = await registration.createRepository(this.data.selectedOrg).events(team.id);
-      if (ui.live(this, token) && this.data.primaryTeam?.id === team.id)
+      const result = await registration.createRepository(org).events(team.id);
+      if (current())
         this.setData({
           teamEventsLoading: false,
           teamEntries: result.items
@@ -132,8 +147,7 @@ Page({
             })),
         });
     } catch (error) {
-      if (ui.live(this, token))
-        this.setData({ teamEventsLoading: false, teamEventsError: ui.message(error) });
+      if (current()) this.setData({ teamEventsLoading: false, teamEventsError: ui.message(error) });
     }
   },
   reloadTeamEvents() {

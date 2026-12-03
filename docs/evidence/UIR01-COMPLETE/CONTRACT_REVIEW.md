@@ -58,3 +58,23 @@ P2：U05 新增“正在参加”卡片的 `openEntry()` 初版只阻止 busy；
 | 最终增量源码及测试断言阅读                                                                       | 未发现新增已确认 P1/P2     |
 
 **结论：最终源码 c37be94d3c01debd705360ff5a596f9bed5346b1 的本轮独立契约复审通过，无剩余已确认 P1/P2。** 本段未重新执行全量微信、浏览器、数据库或生产验收；集成人报告的全量结果应以其日志及独立证据核对记录为准。必需 CI、最终 PR HEAD 核对及合并门禁仍独立适用。本审查者本次只追加审查文档，未改业务代码或测试，未提交 Git。
+
+## PR 自动审查 P2 与独立修复复验
+
+自动复审在远端 `81c842fb386736abc763995130b21ffda44ae117` 指出 P2：[PR #66 评论 4783722809](https://github.com/xyq-dev/small-city-basketball/pull/66#discussion_r4783722809)，位于 `apps/wechat/pages/teams/index.js` 的球队参赛补充读取。此问题不被之前的无剩余发现结论覆盖；以本段修复复验为准。
+
+独立审查者实际通过隔离 Node 调用页面的 `loadTeamEvents()`，保持 events 回复挂起，再执行真实 `more()` 处理器并成功返回第二页，最后完成 events 回复。修复前输出为 `teams=2 / loading=false / teamEventsLoading=true / teamEntries=0`：分页的 `ui.begin()` 使参赛请求共用的读取 token 失效，成功或错误回复均无法结束“正在参加”的加载态。该 P2 已独立确认，不是纯布局偏好。
+
+修复受检完整源码 SHA：`3dcb15979660309556a44879c524af08d2d20bb6`，父版本为上述 `81c842fb386736abc763995130b21ffda44ae117`。修复保留首次入场的 `ui.live()` 校验，补充读取随后使用独立 generation、真实 `ui.guard()/held()` 及捕获的机构、球队和用户身份；成功及失败回复使用同一有效性判断。整页刷新和无报名授权分支均使旧补充读取失效；分页的 `ui.begin()` 不再终止当前有效参赛读取。
+
+独立审查者实际执行：
+
+```sh
+node --test apps/wechat/test/uir01-team-events-concurrency.test.cjs apps/wechat/test/uir01-core.test.cjs apps/wechat/test/uir01-detail-lifecycle.test.cjs
+```
+
+结果 **30 / 30 通过，0 失败、0 跳过**。其中新增 16 项使用真实 `ui.begin/guard/held/close` 及身份变化订阅，分别覆盖分页挂起/成功/失败时参赛读取成功/失败，以及同队刷新、机构切换、身份变化、卸载和授权撤回后旧成功/错误回复不能回填；替换读取仍可正常结束。原 core 10 项与详情生命周期 4 项通过，旧用例只补 helper stub，没有删除或弱化权限、未知结果和路由约束。`git diff --check` 通过。
+
+同时按要求快速核对本轮其他新增读取：U01 赛程由独立地区 generation 管理，不依赖私有读取的 `ui.begin()`；U09 球员详情的关闭/选择/刷新会显式清理详情加载态，访客档案使用统一替换读取，不存在本次分页孤立补充读取路径。未扩大至无关旧模块审计。
+
+**结论：源码 3dcb15979660309556a44879c524af08d2d20bb6 的 P2 已修复并独立复验，无剩余已确认 P1/P2。** 审查者未编写本次业务修复或回归测试，未执行 Git 提交。集成人运行的全量微信结果另记于 LOCAL_TESTS.md；本段不替代最终远端 HEAD 的必需 CI 或自动复审。旧运行 #287 的结果、被后续版本取代的 #288 均不能拼接为最终版本门禁通过。

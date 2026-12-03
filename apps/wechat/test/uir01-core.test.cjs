@@ -220,6 +220,8 @@ test('team dashboard reads only registrations authorized for its team and does n
     modules: {
       '../../utils/ui': {
         live: (page, token) => page._testToken === token,
+        guard: (page) => page._testToken,
+        held: (page, token) => page._testToken === token,
         message: (error) => error.message,
       },
       '../../utils/registration': {
@@ -270,6 +272,8 @@ test('team dashboard discards a late registration response after account scope c
     modules: {
       '../../utils/ui': {
         live: (page, token) => page._testToken === token,
+        guard: (page) => page._testToken,
+        held: (page, token) => page._testToken === token,
         message: (error) => error.message,
       },
       '../../utils/registration': {
