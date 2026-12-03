@@ -581,7 +581,7 @@ describe('P02 HTTP + real PostgreSQL security boundaries', { concurrent: false }
   });
 
   test('registration validates password Unicode codepoints and never accepts privileged extra fields', async () => {
-    for (const password of ['短'.repeat(11), '🏀'.repeat(129)]) {
+    for (const password of ['Aa' + '短'.repeat(3), 'abcdef', 'ABCDEF', 'Aa' + '🏀'.repeat(127)]) {
       error(
         await call(api, 'post', '/v1/auth/register', {
           body: {
@@ -606,9 +606,11 @@ describe('P02 HTTP + real PostgreSQL security boundaries', { concurrent: false }
       }),
       422,
     );
-    const unicodePassword = '🏀'.repeat(12);
+    const unicodePassword = 'Aa' + '🏀'.repeat(126);
     const user = await register(api, 'unicode-password', unicodePassword);
     await login(api, user, unicodePassword);
+    const sixLetterUser = await register(api, 'six-letter-password', 'Abcdef');
+    await login(api, sixLetterUser, 'Abcdef');
   });
 
   test('simultaneous writes with the same expectedVersion have one commit, one conflict and one audit record', async () => {
