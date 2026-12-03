@@ -1,5 +1,9 @@
 # 任务看板
 
+## USER01（2026-12-03 Asia/Shanghai；设计提案 / 分支待评审）
+
+用户要求先将后台用户管理设计文档同步GitHub。独立`docs/user-permissions-design`分支交付[设计V1](design/USER01_USER_MANAGEMENT.md)、[任务卡](tasks/USER01.md)与[接续](handoffs/USER01.md)；业务实现TODO，视觉/Figma未开始。平台账号安全操作与机构成员授权分开，已有机构OWNER/平台权限和054限制保持，新增API/数据仅为提案。未合入main，未改业务代码、pack、部署、执行Migration或操作真实账号。
+
 ## AUTH02（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待发布）
 
 新设置密码统一为6–128个Unicode码点，包含英文大写A–Z和小写a–z各至少一个，不强制数字/符号，保留原文。API注册/初始化/重置/改密/维护/seed，以及Admin和小程序相关入口、文案均已同步；登录和当前密码仍1–128，旧凭据继续核对原哈希。无新Migration，001–054、ACL、哈希、限流、会话撤销和首次改密标记逻辑保持。

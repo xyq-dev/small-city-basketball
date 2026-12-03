@@ -1,5 +1,9 @@
 # 当前状态
 
+## USER01（2026-12-03 Asia/Shanghai；设计提案 / 分支待评审）
+
+在独立`docs/user-permissions-design`分支整理[后台用户与权限V1](design/USER01_USER_MANAGEMENT.md)：区分平台账号与机构成员、查询/详情、安全操作、临时密码和审计，列明独立授权、runtime边界及后续验收。当前只做文档，未合入main、未确认视觉、未新增Figma或实现业务代码；不把规划入口及离线维护写成已有用户管理页面。见[任务卡](tasks/USER01.md)、[交接](handoffs/USER01.md)。未pack、部署、执行Migration或操作生产账号；既有AUTH01/02等记录保留。
+
 ## AUTH02（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待发布）
 
 新设置密码统一为6–128个Unicode码点，包含英文大写A–Z和小写a–z各至少一个，不强制数字/符号，保留原文。API注册/初始化/重置/改密/维护/seed，以及Admin和小程序相关入口、文案均已同步；登录和当前密码仍1–128，旧凭据继续核对原哈希。无新Migration，001–054、ACL、哈希、限流、会话撤销和首次改密标记逻辑保持。
