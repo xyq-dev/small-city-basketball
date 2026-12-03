@@ -260,26 +260,78 @@ test('B08 read error keeps an explicit retry state', async ({ page }, info) => {
   await shot(page, info, 'b08-error');
 });
 
-test('B05 primary editor and full templates share real draft values', async ({ page }, info) => {
+async function posterSection(page: Page, name: '内容' | '样式与素材' | '输出') {
+  const back = page.getByRole('button', { name: '返回编辑', exact: true });
+  if (await back.isVisible()) await back.click();
+  await page
+    .getByRole('navigation', { name: '编辑区段' })
+    .getByRole('button', { name, exact: true })
+    .click();
+}
+
+async function posterTemplate(page: Page, name: string) {
+  await page.getByRole('button', { name: '更换模板', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '选择海报模板' })
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .click();
+}
+
+async function posterPreview(page: Page) {
+  if (page.viewportSize()!.width < 860) {
+    await posterSection(page, '内容');
+    await page.getByRole('button', { name: '核对预览', exact: true }).click();
+  }
+  return page.getByLabel('结构预览');
+}
+
+test('B05 unique editor supplies templates, real preview and copied outputs', async ({
+  page,
+}, info) => {
   await platform(page);
   await page.goto('/posters');
   await expect(page).toHaveTitle('海报制作 · 小城市篮球');
   if (page.viewportSize()!.width < 860)
     await expect(page.locator('.uir-mobile-brand')).toHaveText('海报制作');
-  await expect(page.getByRole('heading', { name: '赛事海报工作台' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '复制图片提示词', exact: true })).toBeEnabled();
-  await page.getByLabel('快捷赛事名称').fill('渔网杯篮球赛');
-  await page.getByLabel('快捷主队').fill('石鼓青锋');
-  await page.getByLabel('快捷客队').fill('沙田青年');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible();
+  await page.getByLabel('赛事名称', { exact: true }).fill('渔网杯篮球赛');
+  await page.getByLabel('球队名称 *', { exact: true }).first().fill('石鼓青锋');
+  await page.getByLabel('球队名称 *', { exact: true }).nth(1).fill('沙田青年');
+  await expect(page.getByLabel('球队名称 *', { exact: true })).toHaveCount(2);
   await shot(page, info, 'b05-editor');
+  const preview = await posterPreview(page);
+  await expect(preview).toContainText('石鼓青锋');
+  await expect(preview).toContainText('沙田青年');
+  await posterSection(page, '输出');
   await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
   expect(
     await page.evaluate(() => (window as Window & { copiedTools?: string }).copiedTools),
   ).toContain('石鼓青锋');
+  await posterSection(page, '内容');
   await expect(page.getByLabel('球队名称 *', { exact: true }).first()).toHaveValue('石鼓青锋');
-  await expect(page.getByRole('tab')).toHaveCount(12);
+  await page.getByRole('button', { name: '更换模板', exact: true }).click();
+  const templates = page.getByRole('dialog', { name: '选择海报模板' });
+  for (const name of [
+    '单场预告',
+    '公益赛预告',
+    '有奖赛事',
+    '双场／多场',
+    '阵容名单',
+    '临赛提醒',
+    '实时赛况',
+    '终场战报',
+    '比分公益战报',
+    '公益助学海报',
+    '爱心赞助海报',
+    '比赛变更通知',
+  ]) {
+    await expect(templates.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: '抽签舞台', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '名单公开，结果一起见证。' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: '抽签舞台', exact: true, level: 1 }),
+  ).toBeVisible();
   await shot(page, info, 'b05-draw');
 });
 
@@ -319,37 +371,43 @@ test('B03 loading, empty and failed reads never substitute example business data
   await shot(page, info, 'b03-error');
 });
 
-test('B05 multi-match shortcut edits the selected match used by previews and both copied outputs', async ({
+test('B05 multi-match fields drive preview and both outputs without leaking single-match data', async ({
   page,
 }, info) => {
   await platform(page);
   await page.goto('/posters');
-  await expect(page.getByRole('heading', { name: '赛事海报工作台' })).toBeVisible({
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
     timeout: 15_000,
   });
-  await page.getByLabel('快捷主队').fill('仅单场主队');
-  await page.getByLabel('快捷模板').selectOption('pre-multi');
-  await expect(page.getByLabel('快捷主队')).toHaveValue('青锋队');
-  await page.getByLabel('快捷主队').fill('新山城队');
-  await page.getByLabel('快捷客队').fill('河畔青年');
-  await page.getByLabel('快捷比赛日期').fill('2027-04-08');
-  await page.getByLabel('快捷比赛时间').fill('18:20');
-  await page.getByLabel('快捷场次').selectOption('match-2');
-  await page.getByLabel('快捷主队').fill('新湖滨队');
-  await page.getByLabel('快捷客队').fill('东岸青年');
-  await page.getByLabel('快捷比赛日期').fill('2027-04-12');
-  await page.getByLabel('快捷比赛时间').fill('20:45');
-  const preview = page.locator('.scbp-uir-preview');
-  await expect(preview).toContainText('第二场 / 共 2 场');
-  await expect(preview).toContainText('新湖滨队');
-  await expect(preview).toContainText('东岸青年');
-  await expect(preview).toContainText('2027年4月12日');
-  await expect(preview).toContainText('20:45');
-  await expect(page.getByLabel('球队名称 *', { exact: true }).nth(2)).toHaveValue('新湖滨队');
+  await page.getByLabel('球队名称 *', { exact: true }).first().fill('仅单场主队');
+  await posterTemplate(page, '双场／多场');
+  const teams = page.getByLabel('球队名称 *', { exact: true });
+  await expect(teams.first()).toHaveValue('青锋队');
+  await teams.nth(0).fill('新山城队');
+  await teams.nth(1).fill('河畔青年');
+  await page.getByLabel('第一场比赛日期 *', { exact: true }).fill('2027-04-08');
+  await page.getByLabel('开赛时间（默认晚上 7:30）', { exact: true }).nth(0).fill('18:20');
+  await teams.nth(2).fill('新湖滨队');
+  await teams.nth(3).fill('东岸青年');
+  await page.getByLabel('第二场比赛日期 *', { exact: true }).fill('2027-04-12');
+  await page.getByLabel('开赛时间（默认晚上 7:30）', { exact: true }).nth(1).fill('20:45');
+  await expect(teams).toHaveCount(4);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot(page, info, 'b05-multi-shortcut-editor');
-  await preview.scrollIntoViewIfNeeded();
-  await shot(page, info, 'b05-multi-shortcut-preview');
+  await shot(page, info, 'b05-multi-editor');
+  const preview = await posterPreview(page);
+  for (const value of [
+    '新山城队',
+    '河畔青年',
+    '新湖滨队',
+    '东岸青年',
+    '2027年4月8日',
+    '2027年4月12日',
+    '18:20',
+    '20:45',
+  ])
+    await expect(preview).toContainText(value);
+  await shot(page, info, 'b05-multi-preview');
+  await posterSection(page, '输出');
   for (const name of ['复制图片提示词', '复制视频提示词']) {
     await page.getByRole('button', { name, exact: true }).click();
     const copied = await page.evaluate(
@@ -369,16 +427,16 @@ test('B05 multi-match shortcut edits the selected match used by previews and bot
     for (const obsolete of ['仅单场主队', '青锋队', '青年队', '渔网杯外援', '恒讯队'])
       expect(copied).not.toContain(obsolete);
   }
+  await posterSection(page, '内容');
   await page.getByRole('button', { name: '删除第二场', exact: true }).click();
-  await expect(page.getByLabel('快捷场次')).toHaveValue('match-1');
-  await expect(page.getByLabel('快捷主队')).toHaveValue('新山城队');
-  await expect(preview).toContainText('第一场 / 共 1 场');
-  await page.getByLabel('快捷主队').fill('回退后山城队');
-  await expect(page.getByLabel('球队名称 *', { exact: true }).first()).toHaveValue('回退后山城队');
-  await page.getByLabel('快捷模板').selectOption('pre-single');
-  await expect(page.getByLabel('快捷主队')).toHaveValue('仅单场主队');
-  await page.getByLabel('快捷模板').selectOption('pre-multi');
-  await expect(page.getByLabel('快捷主队')).toHaveValue('回退后山城队');
+  await expect(teams).toHaveCount(2);
+  await expect(teams.first()).toHaveValue('新山城队');
+  await teams.first().fill('回退后山城队');
+  await posterTemplate(page, '单场预告');
+  await expect(teams.first()).toHaveValue('仅单场主队');
+  await posterTemplate(page, '双场／多场');
+  await expect(teams.first()).toHaveValue('回退后山城队');
+  await posterSection(page, '输出');
   await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
   const copiedAfterRemoval = await page.evaluate(
     () => (window as Window & { copiedTools?: string }).copiedTools ?? '',

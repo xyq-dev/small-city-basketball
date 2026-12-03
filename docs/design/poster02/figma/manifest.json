@@ -1,0 +1,249 @@
+{
+  "fileKey": "dQmc6uKRnOLxNp63wR7dil",
+  "sessionId": "c67f36d3-59c0-4687-b8a3-86720bba7da9",
+  "pageId": "25:539",
+  "foundation": {
+    "pageId": "25:539",
+    "componentArea": "25:559",
+    "components": {
+      "primary": "25:561",
+      "secondary": "25:563",
+      "danger": "25:565",
+      "field": "25:567",
+      "nav": "25:571",
+      "template": "25:573",
+      "row": "25:576",
+      "status": "25:580"
+    },
+    "variables": {
+      "ink": "VariableID:25:541",
+      "muted": "VariableID:25:542",
+      "navy": "VariableID:25:543",
+      "orange": "VariableID:25:544",
+      "paper": "VariableID:25:545",
+      "white": "VariableID:25:546",
+      "line": "VariableID:25:547",
+      "selected": "VariableID:25:548",
+      "success": "VariableID:25:549",
+      "successBg": "VariableID:25:550",
+      "error": "VariableID:25:551",
+      "errorBg": "VariableID:25:552",
+      "gap": "VariableID:25:553",
+      "s8": "VariableID:25:554",
+      "s12": "VariableID:25:555",
+      "s24": "VariableID:25:556",
+      "r8": "VariableID:25:557",
+      "r12": "VariableID:25:558"
+    }
+  },
+  "core": {
+    "desktop": "26:539",
+    "mobile": "26:630",
+    "previewMobile": "26:680"
+  },
+  "shell": {
+    "sidebar": "28:592",
+    "header": "28:605",
+    "mobileHeader": "28:609"
+  },
+  "dateAndTeam": {
+    "date": "30:624",
+    "home": "30:633",
+    "away": "30:640"
+  },
+  "frames": [
+    {
+      "id": "26:539",
+      "name": "PS01 · 海报内容 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "26:630",
+      "name": "PS01 · 海报内容 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "26:680",
+      "name": "PS04 · 核对与输出 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:646",
+      "name": "PS02 · 更换模板 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:728",
+      "name": "PS02 · 更换模板 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:785",
+      "name": "PS03 · 样式与素材 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:846",
+      "name": "PS03 · 样式与素材 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:886",
+      "name": "PS05 · 提示词输出 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:943",
+      "name": "PS05 · 提示词输出 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:979",
+      "name": "PS06 · AI成图 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:1038",
+      "name": "PS06 · AI成图 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:1076",
+      "name": "PS07 · 赛事设置与分组 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:1139",
+      "name": "PS07 · 赛事设置与分组 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:1185",
+      "name": "PS08 · 赛程与比分 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:1249",
+      "name": "PS08 · 赛程与比分 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:1292",
+      "name": "PS09 · 导出与备份 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:1344",
+      "name": "PS09 · 导出与备份 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:1375",
+      "name": "PS10 · 抽签准备 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:1425",
+      "name": "PS10 · 抽签准备 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:1454",
+      "name": "PS11 · 抽签揭晓 / 大屏",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "31:1475",
+      "name": "PS11 · 抽签揭晓 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "31:1496",
+      "name": "PS12 · 共享状态与恢复动作",
+      "width": 1200,
+      "height": 892
+    },
+    {
+      "id": "32:1130",
+      "name": "PS07B · 球队与分组 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "32:1206",
+      "name": "PS07B · 球队与分组 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "32:1260",
+      "name": "PS08B · 排名与晋级 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "32:1312",
+      "name": "PS08B · 排名与晋级 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "32:1343",
+      "name": "PS09B · 确认导入备份 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "32:1396",
+      "name": "PS09B · 确认导入备份 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "32:1428",
+      "name": "PS06B · AI部分完成与结果未知 / 桌面",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "32:1476",
+      "name": "PS06B · AI部分完成与结果未知 / 手机H5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "id": "40:1337",
+      "name": "PS12B · 加载空白与控件语义",
+      "width": 1200,
+      "height": 722
+    }
+  ],
+  "font": "Noto Sans SC",
+  "textStyleCount": 14,
+  "componentCount": 17,
+  "imageFilledNodes": 0,
+  "oldPagesPreserved": ["0:1", "10:553", "18:568"],
+  "prototypesVerified": false,
+  "textReferencesInspected": 752
+}

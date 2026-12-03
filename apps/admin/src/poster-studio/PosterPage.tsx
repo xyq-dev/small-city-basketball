@@ -3961,8 +3961,8 @@ export default function Home() {
                     <div>
                       <span>03</span>
                       <div>
-                        <p>生成结果</p>
-                        <h3>图片海报 + Remotion 视频</h3>
+                        <p>输出内容</p>
+                        <h3>提示词与 AI 成图</h3>
                       </div>
                     </div>
                     <Button
