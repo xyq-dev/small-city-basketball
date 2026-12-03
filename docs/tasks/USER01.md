@@ -1,8 +1,8 @@
 # USER01 · 后台用户与权限设计
 
-- 更新：2026-12-03T13:03:11+08:00。
+- 更新：2026-12-03T13:08:57+08:00。
 - 负责人/集成人：本轮Codex `/root`；安全协作者只读审查，不写共享文件。
-- 状态：IN_PROGRESS（文档）；integration：LOCAL_ONLY。业务实现：TODO；视觉/Figma：未开始。
+- 状态：REVIEW（文档提案）；integration：BRANCH_ONLY。业务实现：TODO；视觉/Figma：未开始。
 - 实际目录：`/workspace/scratch/7ac4ead1fd7e/scb-password-policy`。
 - 远端：`https://github.com/xyq-dev/small-city-basketball.git`。
 - 开工main=origin/main：`d0d9ed8d3e8b97a5225a746c03a9ea99e13f4b99`，工作区干净。
@@ -19,11 +19,11 @@
 ## 验证计划与记录
 
 - 已完成源码只读核对：App/RuntimeApp导航、members控制器/服务、角色解析、离线账号维护、平台授权工具、054触发器、AUTH01/02文档。
-- 已执行：新增三份Markdown格式化、14个相对链接无缺失、git diff --check通过、独立只读规则复核；已补停用屏障和注销冲突决策。远端提交/PR待同步后回读。
+- 已执行：新增三份Markdown格式化、14个相对链接无缺失、git diff --check通过、独立只读规则复核；已补停用屏障和注销冲突决策。仅5个允许的docs路径；已回读远端提交和PR64，head与首批文档提交一致。
 - 未执行：新功能应用测试、数据库、Migration、浏览器截图/Figma、Impeccable自动检测、生产验收；均不属于本轮已有成果。
 
 ## 当前检查点
 
-设计及独立只读复核已完成，格式与链接已检查；准备同步文档分支及PR，仍为待评审提案。main既有AUTH01/02状态不改写为本轮现网验证。
+设计及独立只读复核已完成，格式、链接与docs范围已检查；首批文档提交`8703dd75aa0105ccd455203c09bbfa5286f1b86e`已同步`docs/user-permissions-design`，并创建[PR64](https://github.com/xyq-dev/small-city-basketball/pull/64)（open、非Draft、base=main、未合并）。当前记录为同步结果补记，最终提交以PR head为准；提案待用户评审，未把文档交付标成业务DONE。main既有AUTH01/02状态不改写为本轮现网验证。
 
 接续见[交接](../handoffs/USER01.md)。
