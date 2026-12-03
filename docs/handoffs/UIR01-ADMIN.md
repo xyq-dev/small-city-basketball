@@ -62,3 +62,7 @@
 第一条整合操作：root cherry-pick本辅助代理最后提交，再在同一实施HEAD跑规定CI与独立验收；`package.json`、CI和总任务卡由root单写。本地只有依赖软链未跟踪，不纳入提交。Grok验收仍未执行，本辅助浏览器检查不等同Grok。
 
 没有后端合同或数据库结构变更，Migration 未编写、未执行；没有生产操作。
+
+## Root最终整合记录
+
+上述独立worktree记录为实施阶段历史；成果已整合进PR65最终source `de43aa19976e3772e3b30573652cc44ed37a0d46` 并合并 `fce99f4f0f133be0ae21ff34b5624f489d2c1b3c`，后续验收修复见[最终证据](../evidence/UIR01/CI_REVIEW.md)。本轮临时worktree与本地任务分支已清理，未触碰用户Windows目录或设计分支。

@@ -48,3 +48,7 @@
 - Actually viewed root's `uir01-cancel-ready-390-top.png`: title was prematurely wrapped by a full-width return control; action pseudo-borders caused double outlines. Scoped fixes give the title flex space and the return button intrinsic width, preserve its ≥44px target, suppress only local action pseudo-borders, and set U07 descriptions to normal weight. Homepage/global CSS/bottom navigation remain unchanged.
 - Actual follow-up command: `node --test apps/wechat/test/icons.test.cjs tests/wechat-tools/devtools-ui.test.mjs apps/wechat/test/x12-local-services.test.cjs apps/wechat/test/uir01-navigation.test.cjs` — 60 tests: 59 passed, 0 failed, 1 Windows-only skip. `git diff --check` passed.
 - Attempted two-scenario compatibility capture in this worktree; default Playwright cache was absent, so it produced no validated after-image. Root explicitly owns the new captures with its available Chromium wrapper, plus one full WeChat/typecheck/build pass after integration. No duplicate browser installation or new CSS mirror test added.
+
+## Root最终整合记录
+
+上述独立worktree记录为实施阶段历史；成果已整合进PR65最终source `de43aa19976e3772e3b30573652cc44ed37a0d46` 并合并 `fce99f4f0f133be0ae21ff34b5624f489d2c1b3c`，后续验收修复见[最终证据](../evidence/UIR01/CI_REVIEW.md)。本轮临时worktree与本地任务分支已清理，未触碰用户Windows目录或设计分支。

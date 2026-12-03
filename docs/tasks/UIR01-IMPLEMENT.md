@@ -1,6 +1,6 @@
 # UIR01-IMPLEMENT · V2.1 既有能力实施
 
-- 状态：REVIEW；integration：BRANCH_ONLY；2026-12-03 Asia/Shanghai。
+- 状态：DONE；integration：MAIN；2026-12-03 Asia/Shanghai。
 - 负责人/集成人：本轮 Codex root；contract_audit 在独立 worktree 实施报名/排赛/菜单，wechat_audit 实施原生小程序，figma_implementation 仅设计与专属设计交接；root 负责关闭时段与集成。
 - 实际目录：`/workspace/scratch/62df5b551299/scb-uir01`，独立 clone，开工工作区干净。
 - origin：`https://github.com/xyq-dev/small-city-basketball.git`。
@@ -14,7 +14,7 @@
 
 允许相关设计/代码/文档、测试构建、commit、普通 push、实施 PR；用户随后明确要求“你直接帮我验收，然后修复或合并，然后给我部署提示词”。据此，本轮独立验收改由未参与实现的 Codex 审查与浏览器验收代理完成；同一 HEAD 必需 CI、独立验收和适用复审通过后才合并并删除本次开发分支。禁止生产部署、正式打包上传、执行 Migration、变更密钥。本轮不再等待 Grok，但不得将 Codex 结果冒充 Grok。
 
-## 当前检查点
+## 实施历史检查点
 
 - [实施 PR65](https://github.com/xyq-dev/small-city-basketball/pull/65) 已建立，目标main，等待独立验收；设计PR63及原分支不变。main复核仍为开工基线。
 - 全部服务保留八个独立目的地，新增原生第75路由及“我的”入口；首页/底栏无diff。球队无管理资料权限时只引导公开档案，不扩大私有接口。
@@ -33,10 +33,10 @@
 
 `npm run test:wechat`、`npm run typecheck`、涉及的 admin/API 定向测试、浏览器关键流程、仓库必需 CI。390×844、320/430 与1440×900同状态截图对照；浏览器兼容渲染和微信真机分列。回执查询验证原 commandId，不以请求超时判定失败或新建操作。
 
-## 下一步
+## 合并与交付
 
-归档本轮独立验收与修复证据，推送修复后的唯一 HEAD；同一 HEAD 必需 CI 与独立复验通过后合并并清理本次分支。Figma 播放器环境限制、微信真机等未验证项保持明示，不写成通过。
+PR65已合并 `fce99f4f0f133be0ae21ff34b5624f489d2c1b3c`；同source的必需CI与独立验收全部通过，最终结果见[CI与Git记录](../evidence/UIR01/CI_REVIEW.md)。远端/本地实施分支与本轮临时worktree已清理，设计分支保留。后续按[Hermes部署交接](../handoffs/UIR01_DEPLOY.md)核验现场并发布，微信上传/真机与Figma实播等未验项保持单列。
 
-## 本轮独立验收完成（待最终 CI）
+## 独立验收历史检查点（提交前）
 
 未参与实现的 Codex 审查及浏览器代理完成验收：取消恢复独立 7+8+2 项、既有 checkin 2 项通过；后台 19/19、冻结延迟聚焦后的立即 Escape 3/3 通过。另发现菜单刚打开即 Escape 的真实竞态，已添加仅菜单开启时的窗口监听并清理；App 单测 13/13，导航独立复测 3 项通过。最终修复源码微信全量 1667 通过、1 Windows 平台跳过，typecheck 通过。详见[验收记录](../evidence/UIR01/ACCEPTANCE.md)，新 HEAD CI 和合并事实留在 PR。

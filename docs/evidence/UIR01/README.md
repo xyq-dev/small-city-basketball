@@ -75,3 +75,7 @@ node scripts/capture-ui006-isolated.mjs --catalog=tests/mini-program/uir01-state
 Figma连线结构与实际回放分列。云浏览器编辑器显示WebGL不可用，直达B09播放器持续Loading，未完成任何交互回放。原等待Grok的交接已由用户最新授权替换为Codex直接验收；最终CI以PR为准。真实微信开发者工具、iOS/Android、Safari和生产均未验证。
 
 无API、数据库结构、权限合同或密钥变更；Migration未编写/修改、未手动执行。必需CI的既有临时隔离库验证不代表生产迁移。未部署或上传正式产物。
+
+## 最终整合
+
+PR65已合并 `fce99f4f0f133be0ae21ff34b5624f489d2c1b3c`；最终source `de43aa19976e3772e3b30573652cc44ed37a0d46` 的同HEAD CI及独立验收通过，分支清理完成。完整版本、日志及未验证项见 [CI_REVIEW.md](CI_REVIEW.md)。以上阶段记录不表示生产或微信已发布，Figma实际回放仍未验证。
