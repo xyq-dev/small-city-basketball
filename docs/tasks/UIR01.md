@@ -1,23 +1,38 @@
 # UIR01 · 前后端 UI 改版审核
 
 - 日期：2026-12-03 Asia/Shanghai。
-- 状态：IN_PROGRESS；integration：BRANCH_ONLY；负责人/集成人：本轮 Codex root。
-- 基线：`428ca59fcd53334c0e3aa4fa6c9faaf08934f077`，已由 GitHub main 实读核验。
-- 远端：`https://github.com/xyq-dev/small-city-basketball`；任务分支：`docs/ui-review-v1`。
-- 当前使用 GitHub/Figma 连接器；没有已核验的本地 Git checkout，不能声明 Windows 目录或本地工作区干净。
-- 用户要求：先提供用户端与管理端 UI 图片，再整理 GitHub 修改文档和可编辑 Figma，交给用户决定功能去留，最后提供 Claude Code/Grok 交接提示词。
+- 状态：REVIEW（设计资料已生成，用户视觉/功能取舍未签收）；integration：BRANCH_ONLY。
+- 负责人/集成人：本轮 Codex root；只读功能核对协作者 ui_scope_review，没有写业务或共享文件。
+- 基线：`428ca59fcd53334c0e3aa4fa6c9faaf08934f077`，已实读GitHub main。
+- 远端：`https://github.com/xyq-dev/small-city-basketball`；分支：`docs/ui-review-v1`。
+- 本轮通过GitHub/Figma连接器操作，没有可核验的本地checkout/dirty；不声称Windows目录干净。
+- 用户要求：先两端UI图片，再GitHub修改文档与可编辑Figma，最后提供Claude Code/Grok交接提示词；功能去留由用户决定。
 
 ## 范围与权限
 
-只允许本卡、`docs/design/ui-review-v1/`、`docs/handoffs/UIR01.md` 及集成人的状态汇总文档。允许文档 commit/普通同步/PR；本卡不实现业务代码、不删除功能或数据、不改权限、不配置密钥、不执行 Migration、pack 或生产部署。旧设计与既有实现均保留。
+只写本卡、`docs/design/ui-review-v1/`、`docs/handoffs/UIR01.md`及集成人汇总文档。文档提交/普通同步/设计PR；不改业务代码、删除功能/数据、变更权限/价格、配置密钥、pack、部署或执行Migration。旧Figma设计保留。
 
-## 计划交付
+## 已完成
 
-1. 六个小程序主要页面、六个管理端主要页面与必要状态的可编辑设计。
-2. 页面/源码/功能映射、待决定矩阵、按钮跳转、尺寸和资产说明。
-3. Claude Code 或 Grok 单一接手者的后续设计提示词；未经用户取舍不实施删减。
-4. Figma 图层结构和代表画面检查、文档链接与范围复核。
+1. 对当前main的管理端导航、runtime接线、小程序74路由与五底栏入口做范围核对。
+2. [Figma V1](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE)16张业务/说明画板：U01–U06、B01–B08、S00、D01；导览/组件另计。
+3. 原生文字/Auto Layout/变量/主组件与实例；项目SVG复用，未使用整页截图填充。
+4. 配置58条主要导航；保留未画业务按钮的说明，不接真实写操作。
+5. [功能矩阵](../design/ui-review-v1/FUNCTIONS.md)、[交互状态](../design/ui-review-v1/INTERACTIONS.md)、[修改计划](../design/ui-review-v1/CHANGE_PLAN.md)、[交接提示词](../handoffs/UIR01.md)已整理。
+6. 澄清planned导航runtime替换、场馆与人员管理差异、MEMBER03旧文档与当前入口差异；没有据此擅自重标业务任务完成。
 
-## 当前检查点
+## 检查与证据
 
-已核验 main、根 AGENTS、CURRENT_STATUS、TASKS、COLLABORATION；新建 Figma `https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE`。应用测试、浏览器运行、微信真机、生产验证均未执行。本轮无 Migration 编写或执行。
+- 读取16张画板结构，检查可编辑图层/组件、字体、图片填充与横向边界。
+- 导出并查看16张业务/说明画面；对相连示例赛事状态、技术文案和占位跳转作修正；最终检查结果在manifest/README说明。
+- 导航先因自跳转被Figma拒绝；读回状态后跳过当前页，成功配置60条；移除两个未设计赛事的错误占位跳转后为58条。没有把失败轮算作通过。
+- 原型跳转配置有证据，但未逐条以播放模式回放58条或完整业务。
+- 字体：所有构建文字使用Noto Sans SC；后台与生产字体栈不同，未声称逐像素一致。
+- 设计核对不等于应用功能验收。业务单测/类型检查/构建/HTTP/PG/微信工具/真机/生产均未运行。
+- Migration：未编写、未执行；生产操作：无。
+
+## 未决事项与接续
+
+用户尚未决定功能去留；74路由并未逐页设计。下一步由用户指定Claude Code或Grok其中一位，按[交接](../handoffs/UIR01.md)核验仓库与Figma，继续设计细化。未经用户确认，不修改业务或删除功能。
+
+本分支提交与PR事实以GitHub记录为准；设计资料进入分支不代表已合并main或上线。汇总文档如随分支存在，其本任务条目明确BRANCH_ONLY。
