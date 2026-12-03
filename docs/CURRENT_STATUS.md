@@ -1,5 +1,9 @@
 # 当前状态
 
+## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；IN_PROGRESS）
+
+用户要求补齐 Figma 全部适用界面，包括此前遗漏的七类后台导航。基于 main `ac34e0ce94c7180afe74d75dc5721f6b34d07020`，实施分支 `feat/uir01-complete-figma`。覆盖 U01–U09、B01–B13 及状态，保留原功能和权限；不据草图删除 F01–F12 或伪造未接入能力。共享原生头部/底栏首批回归 16 项通过；页面仍在实施与截图核验，未验收、合并或部署。[任务](tasks/UIR01-COMPLETE.md) · [交接](handoffs/UIR01-COMPLETE.md)。
+
 ## UIR01 V2.1（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
 
 [PR65](https://github.com/xyq-dev/small-city-basketball/pull/65) 已正常合并为 `fce99f4f0f133be0ae21ff34b5624f489d2c1b3c`。本轮完成全部服务八入口、取消预约与原编号恢复、球队权限、单条报名审核、排赛发布确认、关闭时段和手机后台菜单；首页/五底栏保留，F01—F12、入口合并、批量审核和功能去留仍待决定。可编辑Figma与运行截图已归档，独立验收修复了异常/错对象回执丢原编号及菜单立即Escape竞态。

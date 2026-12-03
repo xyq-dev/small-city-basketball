@@ -1,0 +1,32 @@
+# UIR01-COMPLETE · 补齐 Figma 全部已画界面
+
+2026-12-03 Asia/Shanghai；IN_PROGRESS / LOCAL_ONLY。负责人/集成人：Codex root。
+
+## 已核验与授权
+
+- 目录 `/workspace/scratch/62df5b551299/scb-uir01`，origin `https://github.com/xyq-dev/small-city-basketball.git`。
+- 开工 fetch 后 main 为 `ac34e0ce94c7180afe74d75dc5721f6b34d07020`，工作区干净；实施分支 `feat/uir01-complete-figma`。
+- 用户指出上一轮未按 Figma 修改导航，随后明确要求“现在把figma上面的全部做完”。本轮覆盖文件 `IrrwDct53ICnRQ3YOYwQAE` 中 UIR01 用户端、管理端与 V2/实施版适用状态；同一页面以最新业务修订为准，不实现历史相互冲突的副本。
+- 继续沿用本会话代码、设计、测试、commit、普通 push、PR、独立验收通过后合并与清理本轮分支的授权。生产部署、生产 Migration、密钥和真实数据修改、微信上传发布另行交接。
+- F01–F12 的删除/停用、批量审核、支付等业务变更未授权。七类导航重排已获本轮授权，保留原功能、路由与服务端权限，不以“功能去留未决定”继续搁置导航视觉。
+
+## 目标与完成条件
+
+覆盖 U01–U09、B01–B13 的所有已画且适用的真实页面/状态，登记逐节点与路由映射。S00 是共用状态规范、D01 是设计决策表，不创建虚假的生产审核功能。页壳、导航、字体、颜色、间距、卡片和操作区按稿实现；原生端使用 WXML/WXSS/JS。
+
+必须分别核对设计结构与业务真实性；所有原功能均须可达，动态指标来自既有接口，不能将示例数据或不存在的权限做成生产能力。发现缺少后端能力时记录具体差异并继续独立部分，不伪造接通。
+
+验收以 1440×900、390×844 及 320/430 宽真实运行截图与 Figma 对照为准。执行相关测试、`npm run test:wechat`、`npm run typecheck`、构建、格式及必需 CI；独立审查按最终提交复验。微信真机、Figma 回放和生产验收按实际能力单列，不能以浏览器兼容渲染代替。
+
+## 并行所有权
+
+- shell：独立 `uir-full-shell`，App.tsx、styles.css、导航/工作台/聚合入口及定向测试。
+- admin-flows：独立 `uir-full-admin-flows`，registration、scheduling 与对应页面样式/测试；不写 App.tsx 或 styles.css。
+- admin-tools：独立 `uir-full-admin-tools`，yuwang、poster-studio、location settings 与对应样式/测试；不写公共页壳。
+- wechat-core：独立 `uir-full-wechat-core`，U01–U06 原生页面及专属组件/测试；不覆盖 U07–U09。
+- wechat-detail：独立 `uir-full-wechat-detail`，U07–U09 与详情状态及专属测试；不修改首页/五主入口。
+- root：本任务、全局汇总、设计映射、跨模块整合、CI 和最终交接。共享文件改动由 root 串行整合。
+
+## 当前检查点
+
+已核验 Figma 六页全部顶层画板并分域实施。共享原生浅色头部和五底栏已实现，使用 Figma 导出 SVG，保留真实胶囊/安全区几何和待提交锁；16 项直接回归通过。五个页面分支已进入浏览器/原生兼容截图验证，尚未整合、独立验收或合并。
