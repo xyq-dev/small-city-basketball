@@ -459,6 +459,10 @@
   flex-shrink: 0;
   margin-top: 2px;
 }
+
+.runtime-auth-intro .runtime-invitation-success {
+  color: #315d46;
+}
 .runtime-account-home {
   background: #f5f7fa;
 }

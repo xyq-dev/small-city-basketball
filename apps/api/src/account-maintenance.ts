@@ -6,13 +6,21 @@ import { isDirectExecution, loadRootEnv } from './env.js';
 import { ApiError } from './errors.js';
 import { validateDatabaseUrl } from './runtime-config.js';
 import { hashPassword, verifyPassword } from './security.js';
-import { emailInput, loginNameInput, objectInput, passwordInput, text } from './validation.js';
+import {
+  emailInput,
+  invalid,
+  loginNameInput,
+  objectInput,
+  passwordInput,
+  text,
+} from './validation.js';
 
 export interface AccountMaintenanceInput {
   email: string;
   loginName: string;
   password: string;
   reason: string;
+  requirePasswordChange: boolean;
 }
 
 interface AccountCandidate {
@@ -20,11 +28,20 @@ interface AccountCandidate {
   email: string;
   login_name: string | null;
   password_hash: string;
+  password_change_required: boolean;
   status: string;
 }
 
 export function parseAccountMaintenanceInput(body: unknown): AccountMaintenanceInput {
-  const input = objectInput(body, ['email', 'loginName', 'password', 'reason']);
+  const input = objectInput(body, [
+    'email',
+    'loginName',
+    'password',
+    'reason',
+    'requirePasswordChange',
+  ]);
+  if (input.requirePasswordChange !== undefined && typeof input.requirePasswordChange !== 'boolean')
+    invalid('请检查首次改密要求', { requirePasswordChange: '请输入布尔值' });
   const password = passwordInput(input.password);
   const reason = text(input.reason, 'reason', 1, 240);
   if (reason.includes(password))
@@ -34,6 +51,7 @@ export function parseAccountMaintenanceInput(body: unknown): AccountMaintenanceI
     loginName: loginNameInput(input.loginName),
     password,
     reason,
+    requirePasswordChange: input.requirePasswordChange ?? false,
   };
 }
 
@@ -57,7 +75,7 @@ export async function maintainAccount(
     throw new ApiError(403, 'MAINTENANCE_ROLE_REQUIRED', '账号维护需要数据库维护身份');
   const candidate = (
     await pool.query<AccountCandidate>(
-      'SELECT id,email,login_name,password_hash,status FROM users WHERE email=$1',
+      'SELECT id,email,login_name,password_hash,password_change_required,status FROM users WHERE email=$1',
       [input.email],
     )
   ).rows[0];
@@ -81,7 +99,7 @@ export async function maintainAccount(
     );
     const current = (
       await client.query<AccountCandidate>(
-        'SELECT id,email,login_name,password_hash,status FROM users WHERE id=$1 FOR UPDATE',
+        'SELECT id,email,login_name,password_hash,password_change_required,status FROM users WHERE id=$1 FOR UPDATE',
         [candidate.id],
       )
     ).rows[0];
@@ -90,12 +108,13 @@ export async function maintainAccount(
       current.status !== 'ACTIVE' ||
       current.email !== input.email ||
       current.password_hash !== candidate.password_hash ||
+      current.password_change_required !== candidate.password_change_required ||
       current.login_name !== candidate.login_name
     )
       throw new ApiError(409, 'ACCOUNT_CHANGED', '账号已变化，请重新核对后维护');
     await client.query(
-      'UPDATE users SET login_name=$1,password_hash=$2,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$3',
-      [input.loginName, passwordHash, current.id],
+      'UPDATE users SET login_name=$1,password_hash=$2,password_change_required=$4,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$3',
+      [input.loginName, passwordHash, current.id, input.requirePasswordChange],
     );
     // A login that completed while the initial sessions were being drained is
     // included here too; no later login can pass the locked old-password check.
@@ -128,6 +147,7 @@ export async function maintainAccount(
           source: 'offline-account-maintenance',
           reason: input.reason,
           sessionsRevoked,
+          requirePasswordChange: input.requirePasswordChange,
         }),
       ],
     );

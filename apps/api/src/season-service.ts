@@ -139,11 +139,12 @@ export class SeasonService extends ApplicationService {
     if (!token) throw unauthenticated();
     const row = (
       await c.query<Row>(
-        'SELECT s.id AS session_id,u.id,u.email,u.display_name,u.password_hash,u.status FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()',
+        "SELECT s.id AS session_id,u.id,u.email,u.display_name,u.password_hash,u.status,COALESCE((to_jsonb(u)->>'password_change_required')::boolean,false) AS password_change_required FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND s.created_at>COALESCE((to_jsonb(u)->>'credential_reset_at')::timestamptz,'-infinity'::timestamptz)",
         [hashToken(token)],
       )
     ).rows[0];
     if (!row || row.status !== 'ACTIVE') throw unauthenticated();
+    this.requirePasswordChanged(row as DbUser);
     const user: DbUser = {
       id: row.id,
       email: row.email,

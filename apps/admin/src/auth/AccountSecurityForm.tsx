@@ -9,12 +9,14 @@ export function AccountSecurityForm({
   client,
   email,
   disabled = false,
+  firstLogin = false,
   onBusyChange,
   onPasswordChanged,
 }: {
   client: ApiClient;
   email: string;
   disabled?: boolean;
+  firstLogin?: boolean;
   onBusyChange: (busy: boolean) => void;
   onPasswordChanged: () => void;
 }) {
@@ -25,15 +27,17 @@ export function AccountSecurityForm({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
+  const currentLabel = firstLogin ? '临时密码' : '当前密码';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current || disabled) return;
     const next: Record<string, string> = {};
     const currentLength = Array.from(currentPassword).length;
-    if (currentLength < 1 || currentLength > 128) next.currentPassword = '当前密码需为1–128个字符';
+    if (currentLength < 1 || currentLength > 128)
+      next.currentPassword = `${currentLabel}需为1–128个字符`;
     if (!validNewPassword(newPassword)) next.newPassword = '新密码需为12–128个字符';
-    else if (newPassword === currentPassword) next.newPassword = '新密码不能与当前密码相同';
+    else if (newPassword === currentPassword) next.newPassword = `新密码不能与${currentLabel}相同`;
     if (!confirmPassword || confirmPassword !== newPassword)
       next.confirmPassword = '两次输入的新密码不一致';
     setErrors(next);
@@ -66,12 +70,12 @@ export function AccountSecurityForm({
             'CURRENT_PASSWORD_INCORRECT',
             'INVALID_PASSWORD',
           ].includes(cause.apiCode)
-          ? '当前密码不正确，请重新输入。'
+          ? `${currentLabel}不正确，请重新输入。`
           : cause instanceof ApiError && cause.status === 429
             ? '操作过于频繁，请稍后重试。'
             : cause instanceof ApiError && cause.status === 401
               ? '登录已失效，请重新登录。'
-              : '密码未修改，请核对当前密码和新密码后重试。',
+              : `密码未修改，请核对${currentLabel}和新密码后重试。`,
       );
     } finally {
       locked.current = false;
@@ -81,16 +85,23 @@ export function AccountSecurityForm({
   }
 
   return (
-    <section className="runtime-account-security" aria-labelledby="runtime-security-title">
-      <h3 id="runtime-security-title">账号安全 → 修改密码</h3>
-      <p className="runtime-profile-copy">
-        新密码需为12–128个字符。修改成功后，所有设备都需重新登录。
-      </p>
+    <section
+      className={firstLogin ? 'runtime-first-password-form' : 'runtime-account-security'}
+      aria-labelledby={firstLogin ? 'first-password-title' : 'runtime-security-title'}
+    >
+      {!firstLogin && (
+        <>
+          <h3 id="runtime-security-title">账号安全 → 修改密码</h3>
+          <p className="runtime-profile-copy">
+            新密码需为12–128个字符。修改成功后，所有设备都需重新登录。
+          </p>
+        </>
+      )}
       <form className="runtime-invitation-form" onSubmit={(event) => void submit(event)} noValidate>
         <input type="hidden" name="username" value={email} autoComplete="username" readOnly />
         <PasswordField
           id="security-currentPassword"
-          label="当前密码"
+          label={currentLabel}
           value={currentPassword}
           onChange={setCurrentPassword}
           autoComplete="current-password"
@@ -115,13 +126,18 @@ export function AccountSecurityForm({
           disabled={busy || disabled}
           error={errors.confirmPassword}
         />
+        {firstLogin && (
+          <p className="runtime-first-password-hint">
+            新密码需为12–128个字符，且不能与临时密码相同。
+          </p>
+        )}
         {error && (
           <div className="runtime-error" role="alert">
             {error}
           </div>
         )}
         <button className="button button-primary" type="submit" disabled={busy || disabled}>
-          {busy ? '正在修改密码…' : '修改密码并重新登录'}
+          {busy ? '正在修改密码…' : firstLogin ? '设置新密码并重新登录' : '修改密码并重新登录'}
         </button>
       </form>
     </section>

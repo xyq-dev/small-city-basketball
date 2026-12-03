@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { ApplicationService } from './service.js';
 import type { ApiOptions, DbUser, Actor } from './service.js';
 import { ApiError } from './errors.js';
-import { hashPassword } from './security.js';
+import { hashPassword, verifyPassword } from './security.js';
 import { objectInput } from './validation.js';
 import {
   accountTokenHash,
@@ -235,6 +235,18 @@ export class AccountRecoveryService extends ApplicationService {
     if (!candidate) throw invalidCode();
     if ((candidate.purpose === 'RESET_PASSWORD') !== (p.newPassword !== undefined))
       throw invalidCode();
+    const passwordCandidate =
+      p.newPassword === undefined
+        ? null
+        : (
+            await this.pool.query<{ password_hash: string }>(
+              'SELECT password_hash FROM users WHERE id=$1',
+              [candidate.user_id],
+            )
+          ).rows[0];
+    const reusesPassword =
+      p.newPassword !== undefined &&
+      (await verifyPassword(p.newPassword, passwordCandidate?.password_hash));
     const newHash = p.newPassword === undefined ? null : await hashPassword(p.newPassword);
     return this.transaction(async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
@@ -249,7 +261,7 @@ export class AccountRecoveryService extends ApplicationService {
       // lockActor holds session->user SHARE; avoiding inverse row locks prevents deadlock.
       const user = (
         await c.query<DbUser>(
-          'SELECT id,email,display_name,password_hash,status FROM users WHERE id=$1 FOR UPDATE',
+          'SELECT id,email,display_name,password_hash,status,password_change_required FROM users WHERE id=$1 FOR UPDATE',
           [candidate.user_id],
         )
       ).rows[0];
@@ -284,9 +296,14 @@ export class AccountRecoveryService extends ApplicationService {
         t.credential_fingerprint !== accountTokenHash(user.password_hash)
       )
         throw invalidCode();
+      if (newHash && user.password_change_required) {
+        if (passwordCandidate?.password_hash !== user.password_hash) throw invalidCode();
+        if (reusesPassword)
+          throw new ApiError(422, 'PASSWORD_REUSE_NOT_ALLOWED', '新密码不能与临时密码相同');
+      }
       if (newHash)
         await c.query(
-          'UPDATE users SET password_hash=$2,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1',
+          'UPDATE users SET password_hash=$2,password_change_required=false,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1',
           [user.id, newHash],
         );
       else
@@ -340,7 +357,7 @@ export class AccountRecoveryService extends ApplicationService {
       }
       const user = (
         await c.query<DbUser>(
-          'SELECT id,email,display_name,password_hash,status FROM users WHERE id=$1 FOR UPDATE',
+          'SELECT id,email,display_name,password_hash,status,password_change_required FROM users WHERE id=$1 FOR UPDATE',
           [candidate.user_id],
         )
       ).rows[0];

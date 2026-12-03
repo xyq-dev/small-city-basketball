@@ -459,7 +459,7 @@ describe('self-service password change with real PostgreSQL', { concurrent: fals
         async () =>
           (
             await api.pool.query(
-              "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query='SELECT id,email,display_name,password_hash,status FROM users WHERE id=$1 FOR UPDATE'",
+              "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query='SELECT id,email,display_name,password_hash,status,password_change_required FROM users WHERE id=$1 FOR UPDATE'",
             )
           ).rows[0]!.n,
         (n) => n > 0,

@@ -308,3 +308,8 @@ SE首轮比赛数n−nextPow2(n)/2，后轮只能精确同事务凭证追加全�
 离线维护身份可在全新实例下签发/轮换15分钟令牌；runtime仅可读取并消费初始化所需状态，不能签发、清空或重开。完成后守卫禁止重开或删除完成状态。网页、兼容CLI、签发命令及公开注册共享状态行锁，创建用户、机构、`ORG_OWNER`关系、审计、消费令牌及完成标记原子提交；邮箱验证列保留原缺省值，不因初始化填写邮箱而设置已验证。
 
 修改密码沿用users既有password_hash/credential_reset_at及sessions、account_action_tokens、audit_logs，账号标识、机构和角色保持不变，不新增通用IAM结构。账号独占advisory锁、session→user锁序和候选hash复核与登录/找回/离线维护配合，原子更新密码和时间屏障、撤销全部旧会话及未消费恢复令牌并审计；失败全部回滚。runtime继续复用既有users列权限，本轮只增加初始化状态表必要授权，不新增login_name更新、建表或角色管理权限。Migration执行及隔离验证范围见当前任务交接，不代表生产已执行。
+
+
+## AUTH01 · 054_required_password_change
+
+users新增`password_change_required boolean NOT NULL DEFAULT false`，既有行均false，不新增表或回填权限。离线维护身份可签发临时密码要求；scb_runtime仅增加该列UPDATE授权，不能设置true，不能单独清除true。新invoker触发器仅允许同一行新合法hash与当前不回退的credential_reset_at一起清标，函数无显式EXECUTE授予。用户名admin仍是唯一别名，不改变userId/邮箱/机构/角色。Migration只新增054，001–053校验和保持；本轮仅隔离执行，生产另交接。见[维护](ACCOUNT_MAINTENANCE.md)。

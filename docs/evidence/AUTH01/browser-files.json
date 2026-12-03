@@ -1,0 +1,32 @@
+[
+  {
+    "file": "desktop-first-password-required.png",
+    "sha256": "688746cc8c7ac27ee6ced9ba0247e4afd4a61a42556a205f577d463c9a5dfb42",
+    "source": "test-results/first-password/first-password-change-受限会话刷新和业务深链均只显示强制改密页-first-password-desktop/first-password-required.png"
+  },
+  {
+    "file": "mobile-first-password-required.png",
+    "sha256": "101343dfcc46762f9524a8f1f48d3cb1d33dc2cd79f6f1c0289f7b1031e7aafd",
+    "source": "test-results/first-password/first-password-change-受限会话刷新和业务深链均只显示强制改密页-first-password-mobile/first-password-required.png"
+  },
+  {
+    "file": "desktop-first-password-error.png",
+    "sha256": "84fac7f5e7bd11040c66d3badfeeb4e48ad8cbb2d8a0f6ee4cde45cb81200ee8",
+    "source": "test-results/first-password/first-password-change-字段校验、显示隐藏、安全错误和改密成功后正常重新登录-first-password-desktop/first-password-error.png"
+  },
+  {
+    "file": "desktop-first-password-success.png",
+    "sha256": "aa61af3e2eec0bb1e4cf54f518037475dcfcf3f9105f4dc13ba105d49f0a88aa",
+    "source": "test-results/first-password/first-password-change-字段校验、显示隐藏、安全错误和改密成功后正常重新登录-first-password-desktop/first-password-success.png"
+  },
+  {
+    "file": "mobile-first-password-error.png",
+    "sha256": "ee606d68ba0af56a98c6b334b3d65a20ebd45e67d0279c661d3571480e8ce5c8",
+    "source": "test-results/first-password/first-password-change-字段校验、显示隐藏、安全错误和改密成功后正常重新登录-first-password-mobile/first-password-error.png"
+  },
+  {
+    "file": "mobile-first-password-success.png",
+    "sha256": "d4020b6b46b142c8aac3a6af422aeeff4cf227fd1b32cb446f067cc6db3d9147",
+    "source": "test-results/first-password/first-password-change-字段校验、显示隐藏、安全错误和改密成功后正常重新登录-first-password-mobile/first-password-success.png"
+  }
+]

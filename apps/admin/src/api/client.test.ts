@@ -208,4 +208,41 @@ describe('个人账号与球队上下文', () => {
     await expect(auth.session()).rejects.toMatchObject({ apiCode: 'INVALID_SESSION' });
     expect(await auth.session()).toMatchObject({ organizations: [] });
   });
+
+  it('保留首次改密状态，仅接受不含业务授权的受限会话', async () => {
+    const restricted = {
+      user: { ...participant.user, ignoredPrivateField: 'discarded' },
+      organizations: [],
+      teamContexts: [],
+      passwordChangeRequired: true,
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(restricted));
+    const result = await createAuthApi(createApiClient({ fetcher })).session();
+    expect(result).toEqual({ ...restricted, user: participant.user });
+    expect(result).not.toHaveProperty('platformOperator');
+  });
+
+  it.each([
+    { passwordChangeRequired: 'true' },
+    { passwordChangeRequired: 1 },
+    {
+      passwordChangeRequired: true,
+      organizations: [{ id: 'org-a', name: '机构', role: 'ORG_OWNER' }],
+    },
+    { passwordChangeRequired: true, teamContexts: participant.teamContexts },
+    { passwordChangeRequired: true, platformOperator: true },
+    { passwordChangeRequired: true, platformOperator: false },
+  ])('拒绝畸形或夹带业务授权的首次改密会话 %j', async (changes) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      response({
+        user: participant.user,
+        organizations: [],
+        teamContexts: [],
+        ...changes,
+      }),
+    );
+    await expect(createAuthApi(createApiClient({ fetcher })).session()).rejects.toMatchObject({
+      apiCode: 'INVALID_SESSION',
+    });
+  });
 });

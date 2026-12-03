@@ -138,6 +138,26 @@ function sessionData(value: unknown): AuthSession {
     throw new ApiError(200, 'INVALID_SESSION', '服务返回的登录资料不完整');
   if (value.platformOperator !== undefined && typeof value.platformOperator !== 'boolean')
     throw new ApiError(200, 'INVALID_SESSION', '服务返回的平台授权资料不完整');
+  if (
+    value.passwordChangeRequired !== undefined &&
+    typeof value.passwordChangeRequired !== 'boolean'
+  )
+    throw new ApiError(200, 'INVALID_SESSION', '服务返回的密码安全状态不完整');
+  if (value.passwordChangeRequired === true) {
+    if (
+      value.organizations.length !== 0 ||
+      !Array.isArray(value.teamContexts) ||
+      value.teamContexts.length !== 0 ||
+      value.platformOperator !== undefined
+    )
+      throw new ApiError(200, 'INVALID_SESSION', '服务返回的受限登录资料不完整');
+    return {
+      user: { id: value.user.id, email: value.user.email, displayName: value.user.displayName },
+      organizations: [],
+      teamContexts: [],
+      passwordChangeRequired: true,
+    };
+  }
   const roles = new Set([
     'ORG_OWNER',
     'ORG_ADMIN',

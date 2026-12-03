@@ -26,7 +26,9 @@ C02真实隔离PG/浏览器验收已通过；正式操作仍需核验生产更�
 
 两个文件必须为运行进程UID所有的普通文件，0400或0600，无符号链接且在读取长度上限内；容器与宿主机UID映射先核验。数据库角色须为scb_migrator、scb_admin或经授权的数据库superuser；此离线维护命令拒绝scb_runtime；Web自行修改密码沿用已受限的runtime列权限与当前用户认证，不给API挂载维护凭据。
 
-输入字段恰为 `email/loginName/password/reason`。操作者在受控终端或私有编辑器填写至少12位的新密码，理由不得包含密码；不写入仓库、聊天、命令历史、日志、截图或审计metadata。
+输入字段为 `email/loginName/password/reason`，可选布尔 `requirePasswordChange`（缺省false，兼容已有维护用途）。操作者在受控终端或私有编辑器填写至少12位的新密码，理由不得包含密码；不写入仓库、命令历史、日志、截图或审计metadata。
+
+AUTH01临时密码维护必须显式传 `requirePasswordChange:true`，并先部署054及所有API的新门禁。标记与凭据同事务提交，普通登录与微信认证仅返回受限会话；先改为不同的新密码并重新登录，才可进入业务。用户名admin只是别名，用户ID/邮箱/机构/权限不变；被其他账号占用则失败回滚。服务器现场生成随机临时密码，仅经本人私密渠道交付，不在普通聊天/群聊回显。见[部署与维护交接](handoffs/AUTH01_DEPLOY.md)。
 
 ## 原子性与结果
 

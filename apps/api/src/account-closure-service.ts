@@ -105,7 +105,7 @@ export class AccountClosureService extends ApplicationService {
     const tokenHash = hashToken(token);
     const r = (
       await this.pool.query(
-        `SELECT u.id,u.email,u.display_name,u.password_hash,u.status,s.id AS session_id
+        `SELECT u.id,u.email,u.display_name,u.password_hash,u.status,u.password_change_required,s.id AS session_id
          FROM sessions s JOIN users u ON u.id=s.user_id
          WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
          AND u.status='ACTIVE' AND s.created_at>COALESCE(u.credential_reset_at,'-infinity'::timestamptz)`,
@@ -113,6 +113,7 @@ export class AccountClosureService extends ApplicationService {
       )
     ).rows[0];
     if (!r) throw unauthenticated();
+    this.requirePasswordChanged(r);
     await this.rateLimit(`account-closure-password:${hashToken(r.id)}`, 10, 900);
     if (!(await verifyPassword(password, r.password_hash)))
       throw new ApiError(401, 'ACCOUNT_REAUTH_REQUIRED', '请重新核验当前密码');
@@ -133,13 +134,14 @@ export class AccountClosureService extends ApplicationService {
     if (!session || session.user_id !== candidate.actor.user.id) throw unauthenticated();
     const user = (
       await c.query<DbUser>(
-        `SELECT id,email,display_name,password_hash,status FROM users WHERE id=$1
+        `SELECT id,email,display_name,password_hash,status,password_change_required FROM users WHERE id=$1
          AND $2::timestamptz>COALESCE(credential_reset_at,'-infinity'::timestamptz) FOR UPDATE`,
         [session.user_id, session.issued_at],
       )
     ).rows[0];
     if (!user || user.status !== 'ACTIVE' || user.password_hash !== candidate.passwordHash)
       throw unauthenticated();
+    this.requirePasswordChanged(user);
     return { sessionId: session.id, user };
   }
   private async fingerprint(c: PoolClient, userId: string) {
