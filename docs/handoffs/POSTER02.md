@@ -33,3 +33,7 @@
 首批文档提交`c1e6ecd9321fb2be5df93ae4e1cc525615ac187e`、[PR67](https://github.com/xyq-dev/small-city-basketball/pull/67)已创建；待评审，未合并main。发布期间main推进`b523f22a6155c5fa519db01e30d105e1fcb7c2c2`，仅新增UIR02范围记录，无应用变化。本分支正常合并该main并解决两个任务索引的同时插入冲突；完整保留UIR02卡片/交接及POSTER02记录，不force覆盖他人工作。最终提交以PR head为准。
 
 UIR02后台/普通用户H5的总范围保持；本卡手机效果仅为后台响应式编辑，不把它当成五入口用户H5或微信小程序。
+
+## 用户确认后的实施启动
+
+2026-12-03用户已确认V2并授权设计、代码、测试、提交推送、合并main和清理本任务分支，最后给Hermes部署提示词。状态改IN_PROGRESS。root为唯一集成人，沿PR67正常提交，不另遗弃设计成果。editor/tournament/output/design/qa各在独立worktree完成明确路径，仅本地提交；root整合并同步。测试范围包括原poster与UIR海报语义迁移及V2四宽，不通过即继续修正。既有API/权限/算法数据格式/001–054/依赖保持；本轮不生产、付费或修改真实账号。上文待视觉确认均为前阶段历史。

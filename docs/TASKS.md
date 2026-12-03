@@ -1,8 +1,8 @@
 # 任务看板
 
-## POSTER02（2026-12-03 Asia/Shanghai；设计提案 / 分支待确认）
+## POSTER02（2026-12-03 Asia/Shanghai；视觉已确认 / 实施中）
 
-[UI V2与效果图](design/poster02/README.md)、[功能矩阵](design/poster02/FUNCTIONS.md)、[页面交接](design/poster02/PAGES.md)及[手册](POSTER_STUDIO.md)按任务重排；设计预览待确认，代码TODO。仅`docs/poster-studio-redesign`文档分支，不合并为已确认、不改业务/旧Figma/原接口或权限，不部署/执行Migration/付费。详见[任务](tasks/POSTER02.md)、[接续](handoffs/POSTER02.md)。
+用户已确认[海报V2](design/poster02/README.md)并授权完成可编辑Figma、代码/验证、PR合并main和任务分支清理，最终交付Hermes提示词。沿原docs/poster-studio-redesign和PR67整合，模块编辑/排赛/输出/设计/QA独立分工；保留12模板、全部真实能力和原平台AI/机构权限。不扩至小程序、独立用户H5、API/数据库或生产。当前正在实施，尚未合并、测试/截图/Figma完成情况按[任务](tasks/POSTER02.md)和[交接](handoffs/POSTER02.md)逐阶段记录；无生产部署、Migration或付费调用。
 
 
 ## UIR02（2026-12-03 Asia/Shanghai；DESIGN_REVIEW；后台 + 手机H5优先）
