@@ -16,7 +16,8 @@ import type { Api } from './support.js';
 const databaseUrl = testDatabaseUrl();
 const original = 'AUTH01 synthetic original password';
 const temporary = 'AUTH01 synthetic temporary password';
-const replacement = 'AUTH01 synthetic personal password 🏀';
+// Six letters alone satisfy the current mixed-case policy; no digit or symbol is required.
+const replacement = 'Abcdef';
 const appId = 'wx0000000000000001';
 const mailbox: AccountMail[] = [];
 let api: Api;
@@ -161,7 +162,8 @@ describe('AUTH01 restricted authentication and first password change', () => {
     const before = (await api.pool.query('SELECT password_hash FROM users WHERE id=$1', [user.id]))
       .rows[0].password_hash;
     error(await change(cookie, replacement, 'AUTH01 wrong synthetic password'), 422);
-    error(await change(cookie, 'short'), 422);
+    for (const invalid of ['Abcde', 'abcdef', 'ABCDEF', '123456', 'Ab' + '🔒'.repeat(127)])
+      error(await change(cookie, invalid), 422);
     error(await change(cookie, temporary), 422);
     error(
       await call(api, 'post', '/v1/auth/change-password', {

@@ -1,5 +1,7 @@
 # AUTH01 v1 实施规格
 
+AUTH02 文案修订（2026-12-03）：当前新密码策略已改为6–128个Unicode码点且包含英文大写和小写各一个，不强制数字或符号。以下AUTH01原始画板/PNG及历史描述保留，布局继续复用；涉及12字符的旧文案不作为当前密码规则，实际页面以AUTH02实现为准。
+
 设计页：[AUTH01 v1 · 首次强制改密](https://www.figma.com/design/dQmc6uKRnOLxNp63wR7dil/SCB?node-id=18-568)。版本依据为本任务分支的 `apps/admin/src/auth/FirstPasswordChangePage.tsx`、`first-password-change.css`、`AccountSecurityForm.tsx`、`PasswordField.tsx` 与既有 Runtime 登录页。
 
 ## 结构与尺寸

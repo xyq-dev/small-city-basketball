@@ -49,8 +49,12 @@ describe('offline maintenance private input and fixed-error boundary', () => {
       ...input,
       requirePasswordChange: false,
     });
+    expect(parseAccountMaintenanceInput({ ...input, password: 'Abcdef' })).toMatchObject({
+      password: 'Abcdef',
+    });
     for (const invalid of [
       { ...input, password: 'too-short' },
+      ...['Abcde', 'abcdef', 'ABCDEF'].map((password) => ({ ...input, password })),
       { ...input, loginName: 'admin@example.test' },
       { ...input, reason: ' ' },
       { ...input, reason: input.password },

@@ -16,10 +16,13 @@ describe('change-password input boundary', () => {
     expect(
       parseChangePasswordInput({
         ...valid,
-        newPassword: '🏀'.repeat(12),
-        confirmPassword: '🏀'.repeat(12),
+        newPassword: 'Ab' + '🏀'.repeat(4),
+        confirmPassword: 'Ab' + '🏀'.repeat(4),
       }).newPassword.length,
-    ).toBe(24);
+    ).toBe(10);
+    expect(
+      parseChangePasswordInput({ ...valid, newPassword: 'Abcdef', confirmPassword: 'Abcdef' }),
+    ).toMatchObject({ newPassword: 'Abcdef', confirmPassword: 'Abcdef' });
   });
   test('rejects mismatched confirmation, missing inputs and arbitrary account targets', () => {
     for (const input of [

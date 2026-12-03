@@ -307,7 +307,7 @@ async function captureRegistration(
         method: 'POST',
         body: {
           email: `restart-leader-${suffix}@example.test`,
-          password: randomBytes(24).toString('base64url'),
+          password: 'Aa' + randomBytes(24).toString('base64url'),
           displayName: '重启验证领队',
         },
       });
@@ -592,7 +592,7 @@ async function captureScoring(orgId, ownerCookie, scheduling, suffix, existingWr
         method: 'POST',
         body: {
           email: `restart-writer-${suffix}@example.test`,
-          password: randomBytes(24).toString('base64url'),
+          password: 'Aa' + randomBytes(24).toString('base64url'),
           displayName: '重启验证场次记分员',
         },
       });
@@ -1841,7 +1841,7 @@ try {
           ? { email: owner.email, password: owner.password }
           : {
               email: `restart-${suffix}@example.test`,
-              password: randomBytes(24).toString('base64url'),
+              password: 'Aa' + randomBytes(24).toString('base64url'),
               displayName: '重启验证员',
               organizationName: '隔离重启验证机构',
             }),

@@ -79,16 +79,38 @@ describe('真实API输入边界', () => {
     });
   });
 
-  it('邮箱规范化，密码12–128码点且不自动trim改变凭据', () => {
+  it('邮箱规范化，新密码6–128码点且保留空格和大小写原文', () => {
     expect(emailInput(' USER@Example.Test ')).toBe('user@example.test');
     expect(() => emailInput('bad-email')).toThrow(ApiError);
-    expect(() => passwordInput('x'.repeat(11))).toThrow(ApiError);
-    expect(() => passwordInput('x'.repeat(129))).toThrow(ApiError);
-    expect(passwordInput('🔒'.repeat(12))).toBe('🔒'.repeat(12));
-    expect(passwordInput('  valid-password  ')).toBe('  valid-password  ');
+    for (const password of ['Abcdef', 'Ab🔒🏀密码', '  Valid-password  ', 'Ab' + '🔒'.repeat(126)])
+      expect(passwordInput(password)).toBe(password);
   });
 
-  it('登录校验接受1–128个原文码点，新密码策略仍拒绝短密码', () => {
+  it.each([
+    'Abcde',
+    'abcdef',
+    'ABCDEF',
+    '123456',
+    '🔒'.repeat(6),
+    'Ab' + '🔒'.repeat(127),
+    '',
+    null,
+    12,
+    undefined,
+  ])('新密码拒绝不足六码点、缺英文大小写或超过上限的输入 %#', (password) => {
+    expect(() => passwordInput(password)).toThrow(ApiError);
+    try {
+      passwordInput(password);
+    } catch (error) {
+      expect(error).toMatchObject({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        details: { fieldErrors: { password: '密码需为6–128个字符，且包含英文大写和小写字母' } },
+      });
+    }
+  });
+
+  it('登录仍接受1–128个原文码点，不要求历史凭据符合新密码策略', () => {
     const exact = ' Ab 密🔒';
     expect(loginPasswordInput(exact)).toBe(exact);
     expect(loginPasswordInput('x')).toBe('x');
@@ -97,7 +119,9 @@ describe('真实API输入边界', () => {
     for (const value of ['', 'x'.repeat(129), null, 12, undefined]) {
       expect(() => loginPasswordInput(value)).toThrow(ApiError);
     }
-    expect(() => passwordInput('short-pass1')).toThrow(ApiError);
+    expect(loginPasswordInput('abcdef')).toBe('abcdef');
+    expect(loginPasswordInput('ABCDEF')).toBe('ABCDEF');
+    expect(() => passwordInput('Abcde')).toThrow(ApiError);
     try {
       loginPasswordInput('');
     } catch (error) {

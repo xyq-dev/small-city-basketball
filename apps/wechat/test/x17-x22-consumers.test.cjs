@@ -29,7 +29,7 @@ test('account reset unknown retains only operation id, and a fresh mail does not
     enabled: true,
     email: 'me@example.test',
     token: 'secret-code',
-    newPassword: 'secret-password',
+    newPassword: 'Secret-password',
   });
   await h.page.consume();
   const stored = h.wx.storage.get(pendingKey);
@@ -60,7 +60,7 @@ test('fresh same-account code can cancel an unknown reset and submit a new opera
     enabled: true,
     email: 'me@example.test',
     token: 'original-code',
-    newPassword: 'original-password',
+    newPassword: 'Original-password',
   });
   await h.page.consume();
   const original = structuredClone(h.wx.storage.get(pendingKey));
@@ -73,7 +73,7 @@ test('fresh same-account code can cancel an unknown reset and submit a new opera
   assert.deepEqual(calls.at(-1).b, { clientRequestId: original.id, token: 'fresh-code' });
   assert.equal(h.page.data.pending, false);
   assert.equal(h.wx.storage.has(pendingKey), false);
-  h.page.setData({ token: 'fresh-code', newPassword: 'fresh-password' });
+  h.page.setData({ token: 'fresh-code', newPassword: 'Fresh-password' });
   await h.page.consume();
   assert.equal(consumes, 2);
   assert.notEqual(calls.at(-1).b.clientRequestId, original.id);
@@ -93,7 +93,7 @@ test('hidden reset cannot send after delayed secure UUID, and secrets clear', as
     },
   });
   h.page._closed = false;
-  h.page.setData({ enabled: true, token: 'secret', newPassword: 'password' });
+  h.page.setData({ enabled: true, token: 'secret', newPassword: 'Password' });
   const task = h.page.consume();
   h.page.onHide();
   wait.resolve(id(1));
@@ -129,7 +129,7 @@ test('recovery storage failure fails closed before consuming credentials', async
     },
   });
   h.page._closed = false;
-  h.page.setData({ enabled: true, token: 'secret', newPassword: 'password' });
+  h.page.setData({ enabled: true, token: 'secret', newPassword: 'Password' });
   await h.page.consume();
   assert.equal(writes, 0);
 });

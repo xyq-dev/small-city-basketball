@@ -21,7 +21,7 @@ const exchange: WechatExchange = {
   },
 };
 
-describe('login accepts an existing short credential without lowering new-password policy', () => {
+describe('login verifies existing credentials independently of the new-password policy', () => {
   let api: Api;
 
   beforeAll(async () => {
@@ -50,13 +50,18 @@ describe('login accepts an existing short credential without lowering new-passwo
     }
   });
 
-  async function seed(label: string, loginName: string | null, status = 'ACTIVE') {
+  async function seed(
+    label: string,
+    loginName: string | null,
+    status = 'ACTIVE',
+    storedPassword = password,
+  ) {
     const user = {
       id: randomUUID(),
       orgId: randomUUID(),
       email: `${label}-${RUN_ID}@example.test`,
     };
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(storedPassword);
     await api.pool.query(
       'INSERT INTO users(id,email,login_name,display_name,password_hash,status) VALUES($1,$2,$3,$4,$5,$6)',
       [user.id, user.email, loginName, `合成账号 ${label}`, passwordHash, status],
@@ -94,11 +99,47 @@ describe('login accepts an existing short credential without lowering new-passwo
       },
     });
     error(registered, 422);
-    expect(registered.body.error.details.fieldErrors.password).toBe('密码需为12–128个字符');
+    expect(registered.body.error.details.fieldErrors.password).toBe(
+      '密码需为6–128个字符，且包含英文大写和小写字母',
+    );
     expect((await api.pool.query('SELECT count(*)::int AS count FROM users')).rows[0]!.count).toBe(
       before,
     );
   });
+
+  test('legacy one-character and single-case secrets still log in and serve as the current password', async () => {
+    for (const [index, storedPassword] of ['x', 'abcdef', 'ABCDEF'].entries()) {
+      const user = await seed(`legacy-policy-${index}`, null, 'ACTIVE', storedPassword);
+      const response = await call(api, 'post', '/v1/auth/login', {
+        body: { email: user.email, password: storedPassword },
+      });
+      expect(data<{ user: { id: string } }>(response).user.id).toBe(user.id);
+      data(
+        await call(api, 'post', '/v1/auth/change-password', {
+          cookie: sessionCookie(response),
+          body: {
+            currentPassword: storedPassword,
+            newPassword: 'Abcdef',
+            confirmPassword: 'Abcdef',
+          },
+        }),
+      );
+      error(await call(api, 'get', '/v1/auth/session', { cookie: sessionCookie(response) }), 401);
+      error(
+        await call(api, 'post', '/v1/auth/login', {
+          body: { email: user.email, password: storedPassword },
+        }),
+        401,
+      );
+      expect(
+        data<{ user: { id: string } }>(
+          await call(api, 'post', '/v1/auth/login', {
+            body: { email: user.email, password: 'Abcdef' },
+          }),
+        ).user.id,
+      ).toBe(user.id);
+    }
+  }, 60000);
 
   test('matches the stored short secret exactly and keeps the same user, organization and role', async () => {
     const user = await seed('exact', alias);
@@ -190,7 +231,9 @@ describe('login accepts an existing short credential without lowering new-passwo
       },
     });
     error(rejected, 422);
-    expect(rejected.body.error.details.fieldErrors.password).toBe('密码需为12–128个字符');
+    expect(rejected.body.error.details.fieldErrors.password).toBe(
+      '密码需为6–128个字符，且包含英文大写和小写字母',
+    );
     const wrong = await call(api, 'post', '/v1/auth/change-password', {
       cookie,
       body: {

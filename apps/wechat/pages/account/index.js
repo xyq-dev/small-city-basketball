@@ -2,6 +2,7 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const figmaPreview = require('../../utils/figma-preview');
+const { validNewPassword } = require('../../utils/password-policy');
 function codePoints(value) {
   return typeof value === 'string' ? Array.from(value).length : 0;
 }
@@ -358,8 +359,11 @@ Page({
       this.setData({ message: '请填写注册邮箱、显示名称和密码', messageTone: 'error' });
       return;
     }
-    if (codePoints(password) < 12 || codePoints(password) > 128) {
-      this.setData({ message: '密码需为12–128个字符', messageTone: 'error' });
+    if (!validNewPassword(password)) {
+      this.setData({
+        message: '密码需为6–128个字符，且包含英文大写和小写字母',
+        messageTone: 'error',
+      });
       return;
     }
     this.setData({ password: '' });

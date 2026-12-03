@@ -127,7 +127,7 @@ test('blank credentials stay on the page and a failed wechat capability read sta
   h.page.register();
   await h.flush();
   assert.equal(urls.includes('/v1/auth/register-participant'), false);
-  assert.match(h.page.data.message, /密码需为12–128个字符/);
+  assert.match(h.page.data.message, /密码需为6–128个字符，且包含英文大写和小写字母/);
   h.page.setData({
     user: { id: '10000000-0000-4000-8000-000000000001' },
     enabled: true,

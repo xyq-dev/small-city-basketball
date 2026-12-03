@@ -221,7 +221,7 @@ async function registrationFactory(context) {
     participantRegistrationEnabled: true,
   });
   return async (name) => {
-    const password = randomBytes(24).toString('base64url');
+    const password = 'Aa' + randomBytes(24).toString('base64url');
     const result = await service.registerParticipant(
       {
         email: `expansion-${randomUUID()}@example.test`,
