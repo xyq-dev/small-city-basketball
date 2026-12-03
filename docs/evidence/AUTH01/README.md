@@ -1,6 +1,6 @@
 # AUTH01 实现与验收证据
 
-2026-12-03 Asia/Shanghai；候选分支 `feat/admin-first-login-password-change`。最终精确head、CI、合并状态以本目录后续CI_REVIEW记录为准，不把当前本地结果当作已上线。
+2026-12-03 Asia/Shanghai；DONE / MAIN，生产未部署。PR60已正常merge，本任务分支已删除；精确head、四作业CI及tree核验见 [CI_REVIEW](CI_REVIEW.md)。下方本地结果保留来源，不替代CI或上线验收。
 
 ## 本地结果
 

@@ -1,6 +1,6 @@
 # AUTH01 — 临时密码与首次强制改密
 
-2026-12-03 Asia/Shanghai；IN_PROGRESS / BRANCH_ONLY。
+2026-12-03 Asia/Shanghai；DONE / MAIN（设计、实现和隔离验收完成；生产待Hermes执行）。
 
 - 集成人：本会话Codex root，唯一共享文件/汇总负责人。
 - 实际目录：`/workspace/scratch/7ac4ead1fd7e/scb-first-password`；独立新checkout，开工无未提交改动。
@@ -36,4 +36,4 @@
 
 本地API源码1505、admin918、维护/解析15、前端专项57、正式配置Chromium158双尺寸10通过；完整typecheck/build/format通过。独立最终安全审查无剩余P1/P2。真实PG18.6原改密/恢复/兼容及维护回归32项、新AUTH01专项6项均已通过（分次执行），尚不冒称同一个测试进程全38项同时通过。新合成夹具的维护主体字段/微信code问题已修复。此前等待SQL的锁断言已因新投影更新，实际锁序未放松。
 
-尚待精确head完整CI与新PG专项完成；没有生产部署、真实账号/密码修改或生产Migration执行。
+精确head `443fa5d79b80e2b103bd2e0d585e097e7d690d31` 的CI278四作业全部SUCCESS，已读取完成日志；AUTH01新6+维护5包含于真实PG主集成组678项。PR60正常merge为 `aa39ae7fce43ef1d1661e6cc317a0805606c0316`，source、测试merge及实际merge tree相同。本任务远端分支删除后精确ref GET为404，本checkout本地分支核对祖先后删除；本地main已快进。完整证据见 [CI_REVIEW](../evidence/AUTH01/CI_REVIEW.md)。没有生产部署、真实账号/密码修改或生产Migration执行；054仅在隔离环境执行。

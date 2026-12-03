@@ -1,5 +1,13 @@
 # 当前状态
 
+## AUTH01（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待执行）
+
+管理员临时密码首次登录强制改密已完成：服务器维护工具可为唯一现有账号设置admin别名、随机临时密码及持久标记，保留身份/机构/角色；受限会话不返回业务上下文，服务端拒绝业务访问，改密成功撤销旧会话并要求重新登录。新增054默认false，001–053未改，既有普通账号不受打标。
+
+[PR60](https://github.com/xyq-dev/small-city-basketball/pull/60)正常merge为 `aa39ae7fce43ef1d1661e6cc317a0805606c0316`。受检source443fa5d的[CI278](https://github.com/xyq-dev/small-city-basketball/actions/runs/47005604541)四作业全部SUCCESS，结束日志已读取；admin918/API源码1505、真实PG主组678（含新6+维护5）、runtime22、专用改密浏览器10、HTTPS/完整恢复均通过。source、测试merge及实际merge tree一致；本任务远端/本地分支已删除。[完整证据](evidence/AUTH01/CI_REVIEW.md)。
+
+[可编辑Figma八画板](design/auth01/README.md)、双尺寸实际截图及局部差异已归档。054只在隔离环境执行，本轮没有生产部署、修改真实账号或生成生产密码；下一步由Hermes按固定SHA与[部署交接](handoffs/AUTH01_DEPLOY.md)仅针对224的scb-basketball/3300/scb发布并维护现有管理员，FF API保持独立。最终新密码由用户本人首次登录设置。
+
 ## YUWANG01（2026-12-02 Asia/Shanghai；首批DONE / MAIN；整体仍IN_PROGRESS；未部署）
 
 首批场馆预约后台、开放/关闭时段、组织COURT预约只读列表、稳定身份恢复及显式晚场参考已由[PR59](https://github.com/xyq-dev/small-city-basketball/pull/59)正常merge为 `0c94844f8de41980dd30df29f5d30eec2fa960b8`。精确head ab11556a的CI276四作业全部SUCCESS，完整结束日志已读取；admin900/API1502、场馆浏览器6、真实PG及隔离发布/恢复通过，独立复审无剩余P1/P2，head/测试merge/实际merge tree一致。任务远端分支和本次最终checkout本地分支已删除；[合并证据](evidence/YUWANG01/CI_REVIEW.md)。
@@ -7,8 +15,6 @@
 [可编辑Figma五画面](design/yuwang01/README.md)、组件/变量、PNG和交互说明已补齐，旧POSTER01设计保留；字体/局部布局差异已记录。只改docs的归档不改变已检应用代码。[部署交接](handoffs/YUWANG01_DEPLOY.md)待Hermes按固定SHA与实际生产基线执行，本轮没有生产操作。
 
 来源引用不等于全量业务迁移。球队经费、公益、夜市、成长及继续支付等差额仍待逐域设计和实现；不启用支付或募捐、不部署生产。见[任务](tasks/YUWANG01.md)、[领域映射](design/YUWANG_INTEGRATION.md)、[证据](evidence/YUWANG01/README.md)。
-
-
 
 ## POSTER01（2026-12-02 Asia/Shanghai；DONE / MAIN；未部署）
 
@@ -19,8 +25,6 @@
 [CI274](https://github.com/xyq-dev/small-city-basketball/actions/runs/46860324311) 同一源提交 `ae13428c8b0bb5fe5060d04e60a5255eaf6280a1` 的 admin、api、account-security、production 四作业全部SUCCESS，已读取完成日志。管理860/API1502单测、兼容浏览器1587、海报浏览器6、1572份原有布局PNG守卫；真实PG新专项9（含SELECT-only runtime权限）、旧组660、R6 147、会员26、真实API浏览器桌面12/手机12及隔离HTTPS/完整恢复通过。源提交、测试merge及实际merge tree均为 `8abb40c16a2badd7aa47da8309be22125e29786d`，已核对。
 
 独立复审通过，自动审查线程已处理。无新增Migration；仅隔离数据库执行既有迁移链；未配置真实密钥、未调用付费生图、未部署生产。浏览器证据为合成API，两种视口均已实看；不等于微信/Safari真机或源站逐像素差分。详细见[交付记录](evidence/poster01/CI_REVIEW.md)、[功能/配置](POSTER_STUDIO.md)、[任务](tasks/POSTER01.md)、[交接](handoffs/POSTER01.md)。
-
-
 
 ## MEMBER03（2026-11-11 Asia/Shanghai；产品/设计文档已同步，业务TODO）
 
@@ -55,7 +59,6 @@
 ## TMX02（TODO，设计已确认，代码未开始）
 
 按[任务卡](tasks/TMX02.md)先审查并冻结匿名资源只读投影，再实现现有DRAFT上的时间轴与手机列表，复用原状态和权限。当前没有新资源日历端点、网格拖放、逐场锁或多方案实现；不扩为生产任务。
-
 
 ## 2026-11-09 21:45 Asia/Shanghai 球队报名按钮与品牌行尾校验已合入 main
 

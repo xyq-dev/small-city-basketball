@@ -1,8 +1,8 @@
 # AUTH01 v1 — 首次登录强制改密
 
-2026-12-03，设计交付 / BRANCH_ONLY。仅描述 AUTH01 设计证据，不代表 main 已合并或生产已部署。
+2026-12-03，设计交付 / MAIN。AUTH01已由PR60合并，生产待部署；精确代码及CI见 [合并证据](../../evidence/AUTH01/CI_REVIEW.md)。
 
-实际目录 `/workspace/scratch/7ac4ead1fd7e/scb-first-password`，分支 `feat/admin-first-login-password-change`，设计开工基线 `7a2d2700f73357044ab0cc67d774f31d33deecf9`，远端 `xyq-dev/small-city-basketball`。root 是任务卡、汇总、Git 和最终整合的唯一负责人；本设计工作只写 `docs/design/auth01/**`，未提交 Git。
+实际目录 `/workspace/scratch/7ac4ead1fd7e/scb-first-password`，设计开工分支 `feat/admin-first-login-password-change`（已合并删除），基线 `7a2d2700f73357044ab0cc67d774f31d33deecf9`，远端 `xyq-dev/small-city-basketball`。root负责整合、Git及汇总；设计和截图均已随代码提交，最终本地main与远端同步。
 
 在既有 SCB 后台设计文件新增独立 [AUTH01 页面](https://www.figma.com/design/dQmc6uKRnOLxNp63wR7dil/SCB?node-id=18-568)，保留 POSTER01 `0:1`、YUWANG01 `10:553`。沿用当前 `FirstPasswordChangePage`、`AccountSecurityForm`、`PasswordField` 与 Runtime 品牌，不增加工作台入口。
 
@@ -21,4 +21,4 @@
 
 已知局部差异：Figma 可用中文字体为 Noto Sans SC；网页使用 Inter、PingFang SC、Microsoft YaHei 和系统回退，中文字宽/字重会随平台变化。Figma 径向渐变近似 CSS 层叠径向背景，亮部方向仍有差别；成功后登录页手机蓝区已按实测修至 343px，浏览器仍按内容自然增高。成功登录页展示关闭自助注册的状态，真实开关由现有能力接口决定。上述差异不改变控件、业务步骤或导航边界。
 
-已逐张查看前端 1440×900、390×844 的默认/错误/成功六张 Chromium 合成 API 截图，并与 Figma 同尺寸对照；详见 [视觉复核](VISUAL_REVIEW.md)。默认与错误页结构、主操作及安全边界相符；不称逐像素一致。旧成功截图的浅字提示已由 root 在代码修复为 `#315d46`，Figma 已同步该值，正式配置重拍由 root 继续，未覆盖旧浏览器证据。当前不将设计检查或合成 API 浏览器检查计为真实 PG/生产验收。本设计未访问生产账号、重置密码、执行 Migration 或部署。
+已逐张查看前端 1440×900、390×844 的默认/错误/成功六张 Chromium 合成 API 截图，并与 Figma 同尺寸对照；详见 [视觉复核](VISUAL_REVIEW.md)。默认与错误页结构、主操作及安全边界相符；不称逐像素一致。成功提示已在代码及Figma同步为 `#315d46`，正式配置重拍的六图与hash已归档到 [运行证据](../../evidence/AUTH01/README.md)，旧本地证据未覆盖。设计/合成API检查不代替真实PG或生产验收。设计工作未访问生产账号、重置密码、执行Migration或部署；集成人的隔离PG执行另列CI记录。
