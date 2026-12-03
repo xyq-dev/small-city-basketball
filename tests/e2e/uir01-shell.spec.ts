@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
-import type { LocalBookingData } from '@small-city-basketball/contracts';
+import type { LocalBookingData, ScoringMatchSummary } from '@small-city-basketball/contracts';
 const booking: LocalBookingData = {
   id: 'booking-a',
   listingId: 'court-listing-a',
@@ -180,6 +180,41 @@ async function fixture(
     });
   });
 }
+async function adjudicationFixture(page: Page) {
+  await fixture(page);
+  const match = (matchId: string, status: ScoringMatchSummary['status']): ScoringMatchSummary => ({
+    matchId,
+    eventId: 'event-a',
+    eventName: '合成裁定赛事',
+    homeTeamName: `${matchId}主队`,
+    awayTeamName: `${matchId}客队`,
+    courtName: '合成裁定球场',
+    startsAt: '2026-12-03T09:00:00.000Z',
+    status,
+    version: 2,
+    score: null,
+  });
+  const matches: ScoringMatchSummary[] = [
+    match('normal-scheduled', 'SCHEDULED'),
+    match('normal-pending', 'PENDING_CONFIRMATION'),
+    { ...match('approved-forfeit', 'SCHEDULED'), adjudication: { kind: 'FORFEIT' } },
+    { ...match('cancelled-scheduled', 'SCHEDULED'), adjudication: { kind: 'CANCELLED' } },
+    { ...match('cancelled-ready', 'READY'), adjudication: { kind: 'CANCELLED' } },
+    // Defensive presentation cases: the DTO decoder accepts these independent
+    // fields, although the current server rejects adjudications after starting.
+    { ...match('cancelled-pending', 'PENDING_CONFIRMATION'), adjudication: { kind: 'CANCELLED' } },
+    { ...match('forfeit-pending', 'PENDING_CONFIRMATION'), adjudication: { kind: 'FORFEIT' } },
+  ];
+  await page.route('**/v1/orgs/org-a/scoring-matches**', async (route) => {
+    await route.fulfill({
+      json: {
+        data: matches,
+        meta: { requestId: 'synthetic-adjudication-review', nextCursor: null },
+      },
+    });
+  });
+}
+
 async function capture(page: Page, info: TestInfo, name: string) {
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.fonts.check('700 28px "SCB UI SC"'))).toBe(true);
@@ -188,6 +223,47 @@ async function capture(page: Page, info: TestInfo, name: string) {
     .toBe(true);
   await page.screenshot({ path: info.outputPath(`${name}.png`), animations: 'disabled' });
 }
+test('B01 裁定赛程四宽可见性与待确认边界', async ({ page }, info) => {
+  await adjudicationFixture(page);
+  await page.goto('/');
+  await expect(page.getByLabel('待确认赛果：1')).toBeVisible();
+  const pendingDetail = page.getByText('1 场比赛等待赛果确认', { exact: true });
+  // Mobile B01 keeps the metric visible and omits the desktop priority list.
+  if (page.viewportSize()!.width <= 860) await expect(pendingDetail).toBeHidden();
+  else await expect(pendingDetail).toBeVisible();
+  const today = page.locator('.uir-today');
+  await expect(today.locator('.uir-match-row')).toHaveCount(4);
+  await expect(today.getByRole('link', { name: '进入记分', exact: true })).toHaveAttribute(
+    'href',
+    '/matches/normal-scheduled/scoring',
+  );
+  await expect(today.getByRole('link', { name: '确认赛果', exact: true })).toHaveAttribute(
+    'href',
+    '/matches/normal-pending/scoring',
+  );
+  for (const id of ['cancelled-scheduled', 'cancelled-ready', 'cancelled-pending']) {
+    await expect(today.getByText(`${id}主队 VS ${id}客队`, { exact: true })).toHaveCount(0);
+    await expect(page.locator(`a[href="/matches/${id}/scoring"]`)).toHaveCount(0);
+  }
+  const forfeit = today.locator('.uir-match-row').filter({ hasText: 'approved-forfeit主队' });
+  const decisionLink = forfeit.getByRole('link', { name: '查看弃权裁定', exact: true });
+  await decisionLink.scrollIntoViewIfNeeded();
+  await expect(decisionLink).toBeVisible();
+  await expect(decisionLink).toBeInViewport();
+  await expect(decisionLink).toHaveAttribute('href', '/matches/approved-forfeit/scoring');
+  await expect(forfeit.getByRole('link', { name: '进入记分', exact: true })).toHaveCount(0);
+  if (page.viewportSize()!.width <= 860)
+    await expect(forfeit.locator(':scope > span').nth(1)).toBeHidden();
+  else await expect(forfeit.getByText('合成裁定球场 · 弃权裁定', { exact: true })).toBeVisible();
+  await expect(today.getByRole('link', { name: '查看弃权裁定', exact: true })).toHaveCount(2);
+  await capture(page, info, 'dashboard-adjudication-visible');
+  await page.screenshot({
+    path: info.outputPath('dashboard-adjudication-full.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
 test('B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环', async ({ page }, info) => {
   await fixture(page);
   await page.goto('/');

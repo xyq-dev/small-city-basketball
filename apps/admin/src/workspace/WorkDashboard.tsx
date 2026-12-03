@@ -121,10 +121,16 @@ export function WorkDashboard({
     };
   }, [registration, yuwang, events, loading, error, retry]);
   const today = dayKey(new Date());
-  const todayMatches = matches.data
-    ?.filter((match) => dayKey(match.startsAt) === today && match.status !== 'CANCELLED')
+  // Approved cancellations retain the original match status in the API.
+  const nonCancelledMatches = matches.data?.filter(
+    (match) => match.status !== 'CANCELLED' && match.adjudication?.kind !== 'CANCELLED',
+  );
+  const todayMatches = nonCancelledMatches
+    ?.filter((match) => dayKey(match.startsAt) === today)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const pendingMatches = matches.data?.filter((match) => match.status === 'PENDING_CONFIRMATION');
+  const pendingMatches = nonCancelledMatches?.filter(
+    (match) => match.status === 'PENDING_CONFIRMATION' && !match.adjudication,
+  );
   const pendingEventMatches = [...new Set(pendingMatches?.map((match) => match.eventId))].map(
     (eventId) => {
       const eventMatches = pendingMatches!.filter((match) => match.eventId === eventId);
@@ -318,13 +324,18 @@ export function WorkDashboard({
                   <strong>
                     {match.homeTeamName} VS {match.awayTeamName}
                   </strong>
-                  <span>{match.courtName}</span>
+                  <span>
+                    {match.courtName}
+                    {match.adjudication?.kind === 'FORFEIT' ? ' · 弃权裁定' : ''}
+                  </span>
                   <Link to={`/matches/${match.matchId}/scoring`}>
-                    {match.status === 'FINAL'
-                      ? '查看赛果'
-                      : match.status === 'PENDING_CONFIRMATION'
-                        ? '确认赛果'
-                        : '进入记分'}
+                    {match.adjudication?.kind === 'FORFEIT'
+                      ? '查看弃权裁定'
+                      : match.status === 'FINAL'
+                        ? '查看赛果'
+                        : match.status === 'PENDING_CONFIRMATION'
+                          ? '确认赛果'
+                          : '进入记分'}
                   </Link>
                 </div>
               ))

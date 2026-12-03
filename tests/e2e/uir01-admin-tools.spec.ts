@@ -318,3 +318,72 @@ test('B03 loading, empty and failed reads never substitute example business data
   await expect(page.getByRole('button', { name: '刷新并核对' })).toBeVisible();
   await shot(page, info, 'b03-error');
 });
+
+test('B05 multi-match shortcut edits the selected match used by previews and both copied outputs', async ({
+  page,
+}, info) => {
+  await platform(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('heading', { name: '赛事海报工作台' })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByLabel('快捷主队').fill('仅单场主队');
+  await page.getByLabel('快捷模板').selectOption('pre-multi');
+  await expect(page.getByLabel('快捷主队')).toHaveValue('青锋队');
+  await page.getByLabel('快捷主队').fill('新山城队');
+  await page.getByLabel('快捷客队').fill('河畔青年');
+  await page.getByLabel('快捷比赛日期').fill('2027-04-08');
+  await page.getByLabel('快捷比赛时间').fill('18:20');
+  await page.getByLabel('快捷场次').selectOption('match-2');
+  await page.getByLabel('快捷主队').fill('新湖滨队');
+  await page.getByLabel('快捷客队').fill('东岸青年');
+  await page.getByLabel('快捷比赛日期').fill('2027-04-12');
+  await page.getByLabel('快捷比赛时间').fill('20:45');
+  const preview = page.locator('.scbp-uir-preview');
+  await expect(preview).toContainText('第二场 / 共 2 场');
+  await expect(preview).toContainText('新湖滨队');
+  await expect(preview).toContainText('东岸青年');
+  await expect(preview).toContainText('2027年4月12日');
+  await expect(preview).toContainText('20:45');
+  await expect(page.getByLabel('球队名称 *', { exact: true }).nth(2)).toHaveValue('新湖滨队');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, info, 'b05-multi-shortcut-editor');
+  await preview.scrollIntoViewIfNeeded();
+  await shot(page, info, 'b05-multi-shortcut-preview');
+  for (const name of ['复制图片提示词', '复制视频提示词']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    const copied = await page.evaluate(
+      () => (window as Window & { copiedTools?: string }).copiedTools ?? '',
+    );
+    for (const value of [
+      '新山城队',
+      '河畔青年',
+      '新湖滨队',
+      '东岸青年',
+      '2027年4月8日',
+      '2027年4月12日',
+      '18:20',
+      '20:45',
+    ])
+      expect(copied).toContain(value);
+    for (const obsolete of ['仅单场主队', '青锋队', '青年队', '渔网杯外援', '恒讯队'])
+      expect(copied).not.toContain(obsolete);
+  }
+  await page.getByRole('button', { name: '删除第二场', exact: true }).click();
+  await expect(page.getByLabel('快捷场次')).toHaveValue('match-1');
+  await expect(page.getByLabel('快捷主队')).toHaveValue('新山城队');
+  await expect(preview).toContainText('第一场 / 共 1 场');
+  await page.getByLabel('快捷主队').fill('回退后山城队');
+  await expect(page.getByLabel('球队名称 *', { exact: true }).first()).toHaveValue('回退后山城队');
+  await page.getByLabel('快捷模板').selectOption('pre-single');
+  await expect(page.getByLabel('快捷主队')).toHaveValue('仅单场主队');
+  await page.getByLabel('快捷模板').selectOption('pre-multi');
+  await expect(page.getByLabel('快捷主队')).toHaveValue('回退后山城队');
+  await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
+  const copiedAfterRemoval = await page.evaluate(
+    () => (window as Window & { copiedTools?: string }).copiedTools ?? '',
+  );
+  expect(copiedAfterRemoval).toContain('回退后山城队');
+  expect(copiedAfterRemoval).not.toContain('新湖滨队');
+  expect(copiedAfterRemoval).not.toContain('仅单场主队');
+});

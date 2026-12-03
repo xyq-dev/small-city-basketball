@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkDashboard } from './WorkDashboard';
 import { activeWorkspaceGroup, workspaceNavigation } from './navigation';
 import { WorkspaceHub } from './WorkspaceHubs';
 import { createApiClient } from '../api/client';
+import type { ScoringMatchSummary } from '@small-city-basketball/contracts';
 import type { WorkspaceConfiguration } from '../App';
 import type { EventRecord } from '../domain/types';
 import { booking, ok } from '../yuwang/test-fixtures';
@@ -58,6 +59,7 @@ function view(config: WorkspaceConfiguration, events = [event]) {
 }
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -75,6 +77,110 @@ describe('UIR01 工作台只读统计与入口边界', () => {
     expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(
       true,
     );
+  });
+  it.each(['SCHEDULED', 'READY'] as const)(
+    '原状态为 %s 的已批准取消比赛不再进入今日赛程或记分入口',
+    async (status) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-03T08:00:00.000Z'));
+      const cancelled: ScoringMatchSummary = {
+        matchId: 'cancelled-match',
+        eventId: event.id,
+        eventName: event.name,
+        homeTeamName: '合成取消主队',
+        awayTeamName: '合成取消客队',
+        courtName: '合成球场',
+        startsAt: '2026-12-03T01:00:00.000Z',
+        status,
+        version: 2,
+        score: null,
+        adjudication: { kind: 'CANCELLED' },
+      };
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockImplementation(async (url) =>
+          String(url).includes('/registration')
+            ? ok(registration)
+            : String(url).includes('/scoring-matches')
+              ? ok([cancelled, { ...cancelled, matchId: 'legacy-cancelled', status: 'CANCELLED' }])
+              : ok({ items: [], limit: 200 }),
+        );
+      render(view(workspace(fetcher)));
+      expect(
+        await screen.findByText('今日暂无已安排的比赛，进入赛事中心查看完整赛程。'),
+      ).toBeVisible();
+      expect(screen.queryByText('合成取消主队 VS 合成取消客队')).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: '进入记分' })).not.toBeInTheDocument();
+      expect(await screen.findByLabelText('待确认赛果：0')).toHaveTextContent('00');
+    },
+  );
+  it('已有裁定不计待确认，弃权显示裁定且正常场次保留原入口', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T08:00:00.000Z'));
+    const match = (
+      matchId: string,
+      status: ScoringMatchSummary['status'],
+    ): ScoringMatchSummary => ({
+      matchId,
+      eventId: event.id,
+      eventName: event.name,
+      homeTeamName: `${matchId}主队`,
+      awayTeamName: `${matchId}客队`,
+      courtName: '合成球场',
+      startsAt: '2026-12-03T01:00:00.000Z',
+      status,
+      version: 2,
+      score: null,
+    });
+    const matches: ScoringMatchSummary[] = [
+      match('scheduled', 'SCHEDULED'),
+      match('ready', 'READY'),
+      match('live', 'LIVE'),
+      match('pending', 'PENDING_CONFIRMATION'),
+      match('final', 'FINAL'),
+      { ...match('forfeit', 'SCHEDULED'), adjudication: { kind: 'FORFEIT' } },
+      // The current server rejects this state/decision combination; the summary
+      // decoder accepts the independent fields, so defend every dashboard count.
+      {
+        ...match('cancelled-pending', 'PENDING_CONFIRMATION'),
+        adjudication: { kind: 'CANCELLED' },
+      },
+      { ...match('forfeit-pending', 'PENDING_CONFIRMATION'), adjudication: { kind: 'FORFEIT' } },
+      { ...match('tomorrow', 'SCHEDULED'), startsAt: '2026-12-04T01:00:00.000Z' },
+    ];
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (url) =>
+        String(url).includes('/registration')
+          ? ok(registration)
+          : String(url).includes('/scoring-matches')
+            ? ok(matches)
+            : ok({ items: [], limit: 200 }),
+      );
+    render(view(workspace(fetcher)));
+    expect(await screen.findByLabelText('待确认赛果：1')).toHaveTextContent('01');
+    expect(screen.getByText('1 场比赛等待赛果确认')).toBeVisible();
+    for (const [id, action] of [
+      ['scheduled', '进入记分'],
+      ['ready', '进入记分'],
+      ['live', '进入记分'],
+      ['pending', '确认赛果'],
+      ['final', '查看赛果'],
+      ['forfeit', '查看弃权裁定'],
+      ['forfeit-pending', '查看弃权裁定'],
+    ]) {
+      const row = screen.getByText(`${id}主队 VS ${id}客队`).closest('.uir-match-row')!;
+      expect(within(row as HTMLElement).getByRole('link', { name: action })).toHaveAttribute(
+        'href',
+        `/matches/${id}/scoring`,
+      );
+    }
+    expect(
+      screen.queryByText('cancelled-pending主队 VS cancelled-pending客队'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('tomorrow主队 VS tomorrow客队')).not.toBeInTheDocument();
+    expect(screen.getAllByText('合成球场 · 弃权裁定')).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: '进入记分' })).toHaveLength(3);
   });
   it('预约列表到达服务上限时不展示不完整的今日总数', async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) =>

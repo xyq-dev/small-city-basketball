@@ -2205,6 +2205,7 @@ export default function Home() {
   );
   const [copiedTarget, setCopiedTarget] = useState<'poster' | 'video' | 'all' | null>(null);
   const [matchPreviewPage, setMatchPreviewPage] = useState(0);
+  const [quickMatchId, setQuickMatchId] = useState('');
   const [draftStatus, setDraftStatus] = useState<DraftStatus>({
     kind: 'loading',
     message: '正在恢复本机草稿…',
@@ -2629,6 +2630,21 @@ export default function Home() {
   const isPureCharity = activeTemplate === 'charity-campaign' || activeTemplate === 'sponsor';
   const isCharityReport = activeTemplate === 'charity';
   const isCancelledNotice = activeTemplate === 'change' && form.noticeType === '比赛取消';
+  const quickMatchIndex = Math.max(
+    0,
+    form.matches.findIndex((match) => match.id === quickMatchId),
+  );
+  const quickMatch = form.matches[quickMatchIndex];
+  const quickGame = activeTemplate === 'pre-multi' ? quickMatch : form;
+  const quickShowsScores =
+    showScores || (activeTemplate === 'pre-multi' && form.multiMode === '多场战报');
+  const updateQuickGame = (key: 'date' | 'time' | 'homeTeam' | 'awayTeam', value: string) => {
+    if (activeTemplate === 'pre-multi') {
+      if (quickMatch) updateMatch(quickMatch.id, key, value);
+    } else {
+      update(key, value);
+    }
+  };
   const showTeams = !isPureCharity;
   const basicAvailable = basicInfoAvailability(form, activeTemplate);
   const visible = basicVisibility(form, activeTemplate);
@@ -2687,7 +2703,31 @@ export default function Home() {
                 />
               </label>
             )}
-            {!isPureCharity && (
+            {activeTemplate === 'pre-multi' && (
+              <>
+                <label className="scbp-uir-inline">
+                  <span>编辑场次</span>
+                  <select
+                    aria-label="快捷场次"
+                    value={quickMatch?.id ?? ''}
+                    onChange={(event) => setQuickMatchId(event.target.value)}
+                    disabled={!form.matches.length}
+                  >
+                    {form.matches.map((match, index) => (
+                      <option key={match.id} value={match.id}>
+                        {matchLabel(index)} · {match.homeTeam || '待填主队'} VS{' '}
+                        {match.awayTeam || '待填客队'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="scbp-uir-hint">
+                  快捷区编辑所选比赛，复制包含全部 {form.matches.length}{' '}
+                  场。完整赛程与分张预览在下方。
+                </p>
+              </>
+            )}
+            {!isPureCharity && quickGame && (
               <>
                 <div className="scbp-uir-date">
                   <label className="scbp-uir-inline">
@@ -2695,8 +2735,8 @@ export default function Home() {
                     <input
                       type="date"
                       aria-label="快捷比赛日期"
-                      value={form.date}
-                      onChange={(event) => update('date', event.target.value)}
+                      value={quickGame.date}
+                      onChange={(event) => updateQuickGame('date', event.target.value)}
                     />
                   </label>
                   <label className="scbp-uir-inline">
@@ -2704,8 +2744,8 @@ export default function Home() {
                     <input
                       type="time"
                       aria-label="快捷比赛时间"
-                      value={form.time}
-                      onChange={(event) => update('time', event.target.value)}
+                      value={quickGame.time}
+                      onChange={(event) => updateQuickGame('time', event.target.value)}
                     />
                   </label>
                 </div>
@@ -2713,16 +2753,16 @@ export default function Home() {
                   <span>主队</span>
                   <input
                     aria-label="快捷主队"
-                    value={form.homeTeam}
-                    onChange={(event) => update('homeTeam', event.target.value)}
+                    value={quickGame.homeTeam}
+                    onChange={(event) => updateQuickGame('homeTeam', event.target.value)}
                   />
                 </label>
                 <label className="scbp-uir-inline">
                   <span>客队</span>
                   <input
                     aria-label="快捷客队"
-                    value={form.awayTeam}
-                    onChange={(event) => update('awayTeam', event.target.value)}
+                    value={quickGame.awayTeam}
+                    onChange={(event) => updateQuickGame('awayTeam', event.target.value)}
                   />
                 </label>
               </>
@@ -2762,17 +2802,22 @@ export default function Home() {
             <p className="scbp-uir-hint">本设备草稿 · 按账号与机构隔离</p>
           </fieldset>
           <div className="scbp-uir-preview" aria-label="基础信息结构预览">
-            <span>结构预览 · {selected.name}</span>
+            <span>
+              结构预览 · {selected.name}
+              {activeTemplate === 'pre-multi' && quickMatch
+                ? ` · ${matchLabel(quickMatchIndex)} / 共 ${form.matches.length} 场`
+                : ''}
+            </span>
             {visible.showCompetition && <h2>{form.competition}</h2>}
             {visible.showTheme && <p className="scbp-uir-theme">{form.theme}</p>}
-            {!isPureCharity && (
+            {!isPureCharity && quickGame && (
               <>
                 <p>
-                  {scheduleDate(form.date)} {form.time}
+                  {scheduleDate(quickGame.date)} {quickGame.time}
                 </p>
-                <strong>{form.homeTeam}</strong>
-                <b>{showScores ? `${form.homeScore} : ${form.awayScore}` : 'VS'}</b>
-                <strong>{form.awayTeam}</strong>
+                <strong>{quickGame.homeTeam}</strong>
+                <b>{quickShowsScores ? `${quickGame.homeScore} : ${quickGame.awayScore}` : 'VS'}</b>
+                <strong>{quickGame.awayTeam}</strong>
               </>
             )}
             {isPureCharity && (

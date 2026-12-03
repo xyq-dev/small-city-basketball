@@ -49,3 +49,15 @@ PR #66 初始 HEAD `a032cd4ac15801f1c8f43bcb51359dac1e082804` 的 [Application c
 新增16项延迟Promise回归：分页pending/success/failure与报名success/failure交叉，以及同队刷新、机构切换、身份变化、卸载、撤销授权后的旧成功/失败回复。使用真实ui.begin/guard/held/close和身份订阅；原有core测试只补helper stub，不删除断言。作者相关63项通过；独立审查者另外实际执行并发16+core10+detail-lifecycle4，30/30通过。root完整 `npm run test:wechat` 最终1702通过、0失败、1 Windows环境跳过（1703总项）；完整格式检查通过。
 
 原截图和浏览器视觉基线仍对应上述相同WXML/WXSS、资产与页面数据，不能把旧截图source manifest冒称本次JS全文件哈希零差异；本次功能差异由独立延迟请求测试验证。最终PR HEAD须重新完整通过必需CI和复审。
+
+## 最后三项 P2 补修与最终本地验证
+
+受检源码 `338710a726e96c19ccf0aa119935f3d51367a423`，基于远端 `dab8294e6d889c1df776915eca2ce9163ef47993`。自动复审指出三处真实缺陷，均修复后重新验证；#289 属于修复前提交，不能充当最终版本通过证据。
+
+- U04 同城“全部”：调用既有 clearOrigin 失效定位/逆地理/附近搜索的请求世代，保留提交中和结果待核对守卫。迟到成功/失败不能恢复距离筛选。
+- B05 多场海报：快捷编辑、结构预览绑定所选 MatchEntry；新增“编辑场次”与“复制包含全部 N 场”说明，复制完整多场实际数据。删除所选场次回到首场，切单/多场模板保留对应数据。原模板渲染、CSS/资产和后端不变；字段增量与原静态稿差异已明确登记，8张新图独立看图通过。
+- B01 工作台：排除行政取消，所有已有裁定不计待确认；弃权行保留真实记分入口并在手机直接显示“查看弃权裁定”，不伪造比分。服务端只对 SCHEDULED/READY 接受行政裁定，测试中 PENDING+裁定仅属 DTO 防御组合。
+
+最终实际命令与结果：`npm run test --workspace @small-city-basketball/admin -- --run` **958/958**（最终手机文案后重跑）；`npm run test:wechat` **1708通过、0失败、1 Windows跳过**；`npm run format:check`、admin/tests 类型检查与 diff 检查通过。B05 新增四宽浏览器 **4/4**、B01 裁定入口四宽浏览器 **4/4**，使用 `/tmp/chromium`，合成API，非生产。独立契约复审实际执行58项通过，最终手机文案再跑7项属于其中子集，不重复累计。独立报告见 CONTRACT_REVIEW.md。
+
+[B01 最终四宽截图清单](independent/b01-adjudication-provenance.json)与[B05 清单](independent/b05-multi-provenance.json)锁定新证据；root实看320px弃权入口，作者四宽验证可见且在viewport内。此前76项整合浏览器及1629项全量回归属于对应旧源码的历史证据；最终完整套件由新HEAD的CI重新执行，不拼接旧轮作为同HEAD通过。没有API、契约、依赖、数据库、WXML/WXSS或资产改动；没有生产部署、Migration执行或小程序上传。

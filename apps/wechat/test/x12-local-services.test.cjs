@@ -256,6 +256,102 @@ test('explicit location uses only page memory and an out-of-date callback cannot
   assert.equal(h.storage.size, 0);
 });
 
+for (const phase of ['device', 'reverse', 'search']) {
+  for (const outcome of ['success', 'failure']) {
+    test(`UIR01 all services ignores late ${phase} location ${outcome}`, async () => {
+      const response = deferred();
+      const h = harness('local', {
+        request: ({ url, body }) => {
+          if (url.endsWith('local-location') || (phase === 'search' && body.point))
+            return response.promise;
+          return envelope({
+            ...searchData([listing({ id: body.point ? L : V })]),
+            locationCapability: { enabled: true, coordinateSystem: 'GCJ02' },
+          });
+        },
+      });
+      h.page.onShow();
+      await h.flush();
+      if (phase !== 'reverse') h.page.setData({ selection });
+      let callback;
+      h.wx.getLocation = (options) => {
+        callback = options;
+      };
+      h.page.toggleFilters();
+      const locating = h.page.locate();
+      if (phase !== 'device') {
+        callback.success(point);
+        await ticks();
+      }
+      h.page.closeLocalState();
+      h.page.clearDistance();
+      await h.flush();
+      const callsAfterClear = h.calls.length;
+      const allQuery = h.calls.filter((call) => call.url === '/v1/public/local-search').at(-1);
+      assert.equal(allQuery.body.point, undefined);
+      assert.equal(allQuery.body.radiusMeters, undefined);
+      assert.equal(h.page.data.items[0].id, V);
+
+      if (phase === 'device') {
+        if (outcome === 'success') callback.success(point);
+        else callback.fail({ errMsg: 'permission denied' });
+      } else if (outcome === 'failure') response.reject(new Error('合成迟到读取失败'));
+      else if (phase === 'search') response.resolve(envelope(searchData([listing()])));
+      else
+        response.resolve(
+          envelope({
+            candidates: [
+              {
+                title: '合成区',
+                address: '合成地址',
+                point,
+                sourceCode: '123456',
+                source: 'TENCENT',
+                kind: 'REVERSE',
+                region,
+                regionLabel: '合成区',
+                regionLevel: 'COUNTY',
+              },
+            ],
+            inventoryVerified: false,
+          }),
+        );
+      await locating;
+      await h.flush();
+      assert.equal(
+        h.calls.length,
+        callsAfterClear,
+        'cancelled location cannot start another nearby search',
+      );
+      assert.equal(
+        h.page.data.items[0].id,
+        V,
+        'the all-services result must survive the old response',
+      );
+      assert.equal(h.page._point, null);
+      assert.ok(h.page._detectedPoint == null, 'no stale reverse-location origin');
+      assert.equal(h.page.data.hasOrigin, false);
+      assert.equal(h.page.data.locationBusy, false);
+      assert.equal(h.page.data.locationError, '');
+      assert.equal(h.page.data.error, '');
+      equal(h.page.data.locatedRegions, []);
+      assert.equal(h.storage.size, 0);
+
+      if (phase === 'device' && outcome === 'success') {
+        h.wx.getLocation = (options) => options.success(point);
+        await h.page.locate();
+        equal(h.calls.at(-1).body.point, point);
+        assert.equal(h.calls.at(-1).body.radiusMeters, 5000);
+        assert.equal(h.page.data.hasOrigin, true);
+        h.page.toggleMap();
+        assert.equal(h.page.data.mapVisible, true);
+        equal(h.page.data.mapCenter, point);
+        assert.equal(h.page.data.items[0].id, L);
+      }
+    });
+  }
+}
+
 test('location timeout settles once and ignores late success', async () => {
   const h = harness(),
     ls = h.requireLocal('utils/local-services.js');

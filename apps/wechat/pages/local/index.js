@@ -64,9 +64,7 @@ Page({
   },
   clearDistance() {
     if (this.data.busy || this.data.pending || this.data.pendingError) return;
-    this._point = null;
-    this.setData({ hasOrigin: false, originLabel: '未选择距离起点' });
-    this.load();
+    return this.clearOrigin();
   },
   toggleFilters() {
     if (!this.data.busy && !this.data.pending && !this.data.pendingError) {

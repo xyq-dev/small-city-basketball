@@ -78,3 +78,25 @@ node --test apps/wechat/test/uir01-team-events-concurrency.test.cjs apps/wechat/
 同时按要求快速核对本轮其他新增读取：U01 赛程由独立地区 generation 管理，不依赖私有读取的 `ui.begin()`；U09 球员详情的关闭/选择/刷新会显式清理详情加载态，访客档案使用统一替换读取，不存在本次分页孤立补充读取路径。未扩大至无关旧模块审计。
 
 **结论：源码 3dcb15979660309556a44879c524af08d2d20bb6 的 P2 已修复并独立复验，无剩余已确认 P1/P2。** 审查者未编写本次业务修复或回归测试，未执行 Git 提交。集成人运行的全量微信结果另记于 LOCAL_TESTS.md；本段不替代最终远端 HEAD 的必需 CI 或自动复审。旧运行 #287 的结果、被后续版本取代的 #288 均不能拼接为最终版本门禁通过。
+
+## 三项后续 P2 的独立复验
+
+自动复审在 `dab8294e6d889c1df776915eca2ce9163ef47993` 提出三项后续 P2。本段受检完整源码 SHA 为 **`338710a726e96c19ccf0aa119935f3d51367a423`**，只读逐项复核 8 个源码及测试文件的修复，没有由审查者代写业务代码或测试。
+
+- [定位取消，评论 4783879897](https://github.com/xyq-dev/small-city-basketball/pull/66#discussion_r4783879897)：审查者用实际页面处理器和延迟设备定位独立复现，点击“全部”后旧回调会恢复 `hasOrigin` 并再次发起有距离起点的查询。最终 `clearDistance()` 保留 busy/pending 守卫后复用已有 `clearOrigin()`，同时使定位和列表读取代数失效、清理候选及加载状态。设备定位、逆地理和距离搜索阶段的迟到成功/错误都不能恢复旧半径、列表、错误或候选；之后仍可重新执行附近搜索和打开地图。
+- [多场海报字段，评论 4783879910](https://github.com/xyq-dev/small-city-basketball/pull/66#discussion_r4783879910)：核对发现旧快捷编辑和结构预览读取单场顶层字段，两个多场提示词生成器则读取 `matches`。修复以所选 match 为快捷编辑及结构预览来源，通过已有 `updateMatch()` 写入同一数据；图片和视频提示词继续包含全部场次。三种多场模式覆盖新队名、独立日期和时间、删除所选场次后的回退、切换单场/多场后各自数据保留及旧示例文案不混入。没有修改草稿机构隔离或图片生成授权。
+- [工作台裁定，评论 4783879913](https://github.com/xyq-dev/small-city-basketball/pull/66#discussion_r4783879913)：已核对 API 的原 status 与独立 adjudication 返回合同。修复同时排除原状态取消和裁定取消的今日场次，待确认统计不计已有裁定。弃权保留真实赛程行、显示“查看弃权裁定”并保持原记分工作台深链，不伪造比分。手机隐藏场地元信息后，链接本身仍明确表达弃权裁定。异常 pending 与裁定组合仅作为前端防御测试，记录中没有将其声称为当前后端允许的业务状态。
+
+审查者实际执行的独立专项：
+
+| 命令                                                                                                                             | 实际结果                                         |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `node --test --test-name-pattern='UIR01 all services ignores' apps/wechat/test/x12-local-services.test.cjs`                      | 6 / 6 通过，0 跳过                               |
+| 在 apps/admin 下 `npx vitest run src/workspace/WorkDashboard.test.tsx src/scoring/api.test.ts src/scoring/ScoringPages.test.tsx` | 32 / 32 通过                                     |
+| 在 apps/admin 下 `npx vitest run src/poster-studio/PosterStudioPage.test.tsx src/PosterStudioRouting.test.tsx`                   | 20 / 20 通过                                     |
+| 最终手机链接文案修订后，在 apps/admin 下 `npx vitest run src/workspace/WorkDashboard.test.tsx`                                   | 7 / 7 再次通过；属于上述 32 项的子集，不重复累计 |
+| `git diff --check`                                                                                                               | 退出码 0                                         |
+
+独立专项共 **58 个不同用例通过**。新增四宽浏览器用例的路径、复制内容、取消场次无入口以及弃权链接可见性断言已经逐行审阅；本审查者没有重新执行这些浏览器用例，实际运行及截图由对应作者和独立视觉记录提供。集成人的最终后台 958 项、原生 1708 项与 Windows 跳过项另记于 LOCAL_TESTS.md，未混入本段独立执行计数。
+
+**结论：源码 338710a726e96c19ccf0aa119935f3d51367a423 的上述三项 P2 均已修复并独立复验，无剩余已确认 P1/P2。** 本结论不替代最终远端 HEAD 的自动复审及四作业 CI。#289 对旧源码运行，即使个别作业成功，也不能拼接为此修复版本的最终门禁。审查者仅追加本文件，未提交 Git、未修改生产或数据库。
