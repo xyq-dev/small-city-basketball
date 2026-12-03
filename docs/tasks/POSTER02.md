@@ -1,7 +1,7 @@
 # POSTER02 · 海报工具UI与功能文档重排
 
 - 日期：2026-12-03 Asia/Shanghai；负责人/集成人Codex `/root`。
-- 当前状态：REVIEW / BRANCH_ONLY；2026-12-03用户已明确确认V2视觉并授权可编辑设计、代码、测试、推送/PR、合并main和任务分支清理，最后交付Hermes提示词。
+- 当前状态：DONE / MAIN；2026-12-03用户已明确确认V2视觉并授权可编辑设计、代码、测试、推送/PR、合并main和任务分支清理，最后交付Hermes提示词。
 - 实际目录：`/workspace/scratch/7ac4ead1fd7e/scb-poster-redesign`；远端`https://github.com/xyq-dev/small-city-basketball.git`。
 - 基线：开工最新main `1640a63b9cd045400843652603d86944846c7440`；分支`docs/poster-studio-redesign`，独立worktree，创建时干净。
 - 原`scb-password-policy`仍在`docs/user-permissions-design`/`c58ce791`且未改，USER01与其他UI分支未接管。
@@ -53,3 +53,17 @@ Figma31个可编辑视图/状态板、17组件/18变量/14文本样式已完成�
 editor `7714915bd7a105f74b4b6ac55afa6aea89deaa41`仅增加10行CSS，修复1024隐式预览列与320原生日期/时间可读宽。独立QA `8836f44`在同应用子树`ccd1cd2dfffcde78c087c4360d0e1bf6b6c7c311`单轮五宽16通过/0失败/24计划跳过；先在旧源码建立两项失败基线，原证据保留。root实际查看320/1024最终截图，390首屏与原Figma对照已完成，已知字体/原生格式/结构海报换行差异明确保留。详见NATIVE_CONTROL_QA。
 
 root最后全仓typecheck、admin build、全仓format:check通过；最后源码独立delta无P1/P2。此前全量管理端981/专项92结果不冒充最终CI，最终同步后四个CI作业须同HEAD完成，再正常合并并清理本任务分支。当前尚未合并或生产部署。
+
+## 冻结候选CI检查点（2026-12-03 23:43:10 Asia/Shanghai）
+
+最终远端与本地head `c703ae2ae698522e9cb4285bb5b6d7fb4321800f`，fulltree `f386a7d2266e7fb9cbf6143e9d575320d13cff54`。CI294/run47137793254 attempt1：admin144364975630、account-security144364976201、production144364976704均SUCCESS且完整结束日志已由root和独立核对者读取；API144364976337仍在既有PostgreSQL集成组，尚未完成。受检测试merge `6e07508b1fa73bac2cca25c6babf162e9ecf6ee9` tree与source完全相同。旧CI292/293不作为最终门禁。
+
+此检查点暂留本地文档，冻结PR head以免取消正在运行的同head CI；API完整通过/审查后随main归档同步。未合并、未生产。下一步继续读取API结果，不因三个成功job提前merge。
+
+## 完成与清理（2026-12-04 00:04:43 Asia/Shanghai）
+
+CI294/run47137793254 attempt1同source `c703ae2ae698522e9cb4285bb5b6d7fb4321800f`四作业全部SUCCESS；root完整读取四份结束日志，admin/安全/production另经独立核对。API PG147+26+679、原生22、桌面12/手机12、重启与owned清理通过；其余实际计数/跳过及警告见[CI_REVIEW](../evidence/POSTER02/CI_REVIEW.md)。无当前head未解决审查线程，未把早期292/293成功项拼入最终门禁。
+
+正常merge `cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`，source、测试merge6e07508和实际merge tree均f386a7d2266e7fb9cbf6143e9d575320d13cff54。远端开发分支已通过GitHub删除（Restore branch状态、API ref404），本地同分支和五个任务分支/临时worktree已清理；已核验其工作干净、成果整合，USER01的c58ce791与worktree保持。
+
+本次仅文档归档同步main，不改受检应用；main合并后自动CI295/run47145440334仍在运行，不能冒称其通过，也不替代已完成的同tree CI294。无Migration编写或生产执行；隔离CI执行既有链。未部署生产、改账号/密钥或付费AI。最终交付为Hermes固定功能merge SHA的Web静态发布提示词。

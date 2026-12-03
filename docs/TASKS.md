@@ -1,10 +1,12 @@
 # 任务看板
 
-## POSTER02（2026-12-03 Asia/Shanghai；REVIEW / BRANCH_ONLY；未部署）
+## POSTER02（2026-12-04 Asia/Shanghai；DONE / MAIN；未部署）
 
-用户已确认[海报V2](design/poster02/README.md)并授权设计、实现/验证、PR合并main及本任务分支清理。31个可编辑Figma视图、统一编辑/12模板/样式输出、AI确认与快照、赛程与抽签已在PR67整合；手机仅后台响应式H5。管理端本地981项、专项92项通过；四宽与1024/旧海报/UIR的实际run及保留的视觉失败见[最终候选证据](evidence/POSTER02/FINAL_VISUAL_QA.md)。窄屏原生日期/时间裁切已修复，最后五宽单run16通过/24计划跳过；[最终布局证据](evidence/POSTER02/NATIVE_CONTROL_QA.md)与独立源码复核已完成。完整同HEAD CI和合并尚待完成，不能标DONE。
+[PR67](https://github.com/xyq-dev/small-city-basketball/pull/67)已正常合并为 `cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`。海报V2完成单一编辑/结构预览、12模板、样式/素材、提示词与AI确认/原快照恢复、赛程/抽签和备份导出；31个可编辑Figma视图、17组件/18变量/14文字样式已归档。手机为后台响应式H5，其他UIR02范围保持。
 
-不修改API/契约/依赖锁/Migration/小程序，不操作生产、账号或付费AI；USER01与UIR02保持。详见[任务](tasks/POSTER02.md)和[交接](handoffs/POSTER02.md)。
+受检source `c703ae2ae698522e9cb4285bb5b6d7fb4321800f`的[CI294](https://github.com/xyq-dev/small-city-basketball/actions/runs/47137793254) attempt1四作业全部SUCCESS，完整结束日志已读取。管理端981/API源码1515、默认浏览器1629+1705计划跳过、新V2五宽16+24计划跳过、旧海报6、UIR完整84、首次改密10、真实PG147+26+679、原生真实HTTP22、API桌面12/手机12及HTTPS/重启/完整恢复/owned清理均通过。独立源码与最后CSS复审无P1/P2；source/测试merge/实际merge tree相同。
+
+远端/本地开发分支及五个临时worktree/任务分支已删除，USER01保留。已修首屏23px遮挡与320/1024原生文字裁切，保留失败证据及字体/平台/换行差异，不称逐像素或真机通过。[最终证据](evidence/POSTER02/CI_REVIEW.md)、[任务](tasks/POSTER02.md)、[交接](handoffs/POSTER02.md)。API/契约/依赖锁/001–054/小程序未改；未生产部署、执行生产Migration、修改账号或调用真实付费AI。下一步按[固定SHA Web部署](handoffs/POSTER02_DEPLOY.md)交给224 Hermes；FF API保持独立。
 
 ## UIR02（2026-12-03 Asia/Shanghai；DESIGN_REVIEW；后台 + 手机H5优先）
 

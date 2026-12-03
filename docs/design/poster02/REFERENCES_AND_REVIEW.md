@@ -50,3 +50,5 @@
 可编辑Figma与实现已经整合；root在候选截图中发现草稿区、重复标题和时间标签使手机首屏偏高，持续修正代码而未变更Figma确认基准。51b47e3四宽几何复验中390/430地点仍被固定栏遮23px（12通过/2失败），继续以d54422f缩短标签、压缩摘要/间距，未缩16px输入或44px触区，未放宽断言。最终复验与差异以FINAL_VISUAL_QA和CI_REVIEW为准，不能把此前候选通过当成最终结果。
 
 7714915最后10行CSS修复320原生控件与1024隐式列挤压；新增最小可读宽断言在旧版先失败后复验，五宽完整单run16通过/24计划跳过。root实看最终320/1024，完整来源与局部适配差异见[NATIVE_CONTROL_QA](../../evidence/POSTER02/NATIVE_CONTROL_QA.md)；源码独立复核见[SOURCE_REVIEW](../../evidence/POSTER02/SOURCE_REVIEW.md)。本地通过不替代最终CI或生产结果。
+
+最终结果：PR67已合并main `cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`；CI294同source四作业SUCCESS，完整计数/跳过与三棵tree核验见[CI_REVIEW](../../evidence/POSTER02/CI_REVIEW.md)。本节此前候选为阶段事实，未被改写成提前通过。生产未部署。

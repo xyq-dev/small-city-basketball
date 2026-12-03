@@ -1,6 +1,6 @@
 # 海报工具使用与功能说明
 
-> 原有功能按main `1640a63b9cd045400843652603d86944846c7440`核对。本文保留原有数据与API边界；[POSTER02 UI V2](design/poster02/README.md)的方向已确认并实现于任务分支，Figma与合并/部署状态分列，不据文档声称现网已更新。
+> 原有功能按main `1640a63b9cd045400843652603d86944846c7440`核对。本文保留原有数据与API边界；[POSTER02 UI V2](design/poster02/README.md)的已通过PR67合并main `cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`；可编辑Figma与[最终CI证据](evidence/POSTER02/CI_REVIEW.md)已归档，生产部署另行执行。
 
 ## 快速查阅
 

@@ -1,6 +1,6 @@
 # POSTER02 · 海报工具 UI V2
 
-> 2026-12-03 Asia/Shanghai · 视觉方向已由用户确认，可编辑Figma和V2实现已在任务分支整合，本地最终五宽截图/交互已通过，正在同HEAD CI验收。本文件保留确认基准；[功能清单](FUNCTIONS.md)、[Figma真实节点](FIGMA.md)与任务证据分别记录实现/验证/合并状态。
+> 2026-12-03 Asia/Shanghai · 视觉方向已由用户确认，可编辑Figma和V2实现已通过PR67合并main，最终五宽及同HEAD完整CI通过；生产未部署。本文件保留确认基准；[功能清单](FUNCTIONS.md)、[Figma真实节点](FIGMA.md)与任务证据分别记录实现/验证/合并状态。
 
 ## 先看效果
 

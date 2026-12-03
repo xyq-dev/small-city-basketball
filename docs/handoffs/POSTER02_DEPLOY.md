@@ -1,6 +1,6 @@
 # Hermes · POSTER02 固定版本部署交接
 
-状态：部署方案草稿，尚未部署。固定SHA、最终同HEAD CI及合并证据须在合并后填写，不能用本文草稿直接发布。
+状态：开发验收完成，生产尚未部署。固定功能版本`cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`（PR67 main merge）；最终source `c703ae2ae698522e9cb4285bb5b6d7fb4321800f`的[CI294](https://github.com/xyq-dev/small-city-basketball/actions/runs/47137793254)四作业SUCCESS，source/测试merge/实际merge tree均f386a7d2266e7fb9cbf6143e9d575320d13cff54。[完整证据](../evidence/POSTER02/CI_REVIEW.md)。后续main仅docs归档不改变本固定版本的代码。执行前仍核验远端状态和现场兼容；本文件不是生产执行记录。
 
 ## 目标与边界
 
@@ -19,16 +19,16 @@
 
 ## 固定构建与切换
 
-在独立固定SHA release中`npm ci`，以`VITE_DATA_MODE=api npm run build --workspace @small-city-basketball/admin`构建，产物`apps/admin/dist`完整包含懒加载块、CSS、字体和图标。也可按既有已验证的固定SHA Web镜像构建流程提取该镜像ID内静态；禁止构建/重标API、db-tools或使用漂移`:local`替代目标。
+使用仓库锁定的Node版本，在独立固定SHA release中同步执行`npm ci`，以`VITE_DATA_MODE=api npm run build --workspace @small-city-basketball/admin`构建，产物`apps/admin/dist`完整包含懒加载块、CSS、字体和图标。也可按既有已验证的固定SHA Web镜像构建流程提取该镜像ID内静态；禁止生成/重标API、db-tools发布镜像或使用漂移`:local`替代目标，不遗留后台构建任务。
 
-新静态写入核验后的`/srv/scb/releases/<完整SHA>/web`或实际等价目录，检查完整性、同源`/v1`和非Mock数据模式，再原子切换既有`web-current`。保持Caddy/API/Postgres/FF API运行，不执行Compose整体up/down，不修改其他站点。
+新静态写入核验后的`/srv/scb/releases/<完整SHA>/web`或实际等价目录，检查完整性、同源`/v1`和非Mock数据模式，再原子切换既有`web-current`。保持Caddy/API/Postgres/FF API运行，不执行Compose整体up/down，不修改其他站点。核验现有静态缓存机制，保留仍被旧页面引用的哈希懒加载资源；若需带入上一版assets，只增量保留已核验的旧哈希文件，不覆盖新同名文件，并记录清单，避免已打开页面发生懒加载404。
 
 ## 只读/本机草稿验收
 
 - 线上index、入口JS/CSS及海报懒加载块hash与目标产物对应；`/health`、`/ready`必须是正确JSON，不能把SPA返回200当健康；匿名session仍401。
 - 复用现有授权会话，在1440×900和390×844检查海报单一编辑区、模板选择、内容/样式/输出、手机核对与返回、结构预览非AI说明；320/430补触控/滚动/遮挡检查，1024核对单栏与原生日期/时间文字。
 - 使用独立浏览器上下文和合成宣传草稿，保留用户已有本机数据；检查12模板、日期派生星期、球服色、图片/视频提示词分别复制、背景、赛程预演/抽签及导出。不能为了验收创建/修改正式赛事、赛程、比分或预约。
-- 无授权登录条件或所需状态数据时，明确“未验证”，不重置admin密码、不绕过认证。未调用付费成图时不能声称真实生图通过。
+- AI只检查权限/配置与确认弹窗后取消，不发送真实生成请求。无授权登录条件或所需状态数据时，完成可执行的静态/匿名检查并明确登录后“未验证”，不重置admin密码、不绕过认证。未调用付费成图时不能声称真实生图通过。
 - 核验API镜像/重启计数、数据库结构和既有账号状态未被本次改变；不输出实际密码、密钥或私人内容。
 
 ## 回退与报告
