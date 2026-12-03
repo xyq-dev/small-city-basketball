@@ -91,7 +91,7 @@ test('private local workspaces keep scoped state styling without shared-style le
     assert.doesNotMatch(wxss, /@import/);
   }
   assert.match(read('local-manage', 'wxml'), /figma-summary__icon/);
-  assert.match(read('local-bookings', 'wxml'), /figma-summary__icon/);
+  assert.match(read('local-bookings', 'wxml'), /booking-venue/);
   assert.match(read('local-matchups', 'wxml'), /figma-summary__icon/);
   assert.match(
     read('local-manage', 'wxss'),
@@ -99,7 +99,7 @@ test('private local workspaces keep scoped state styling without shared-style le
   );
   assert.match(
     read('local-bookings', 'wxss'),
-    /\.order-tab\.is-active,\s*\.detail-tab\.is-active\s*\{[^}]*background:\s*#123c73[^}]*color:\s*#fff/s,
+    /\.order-tab\.is-active,\s*\.detail-tab\.is-active\s*\{[^}]*background:\s*#132c49[^}]*color:\s*#fff/s,
   );
   assert.match(
     read('local-matchups', 'wxss'),

@@ -13,6 +13,7 @@ Page({
   data: {
     orderFilter: 'ALL',
     serviceTab: 'overview',
+    termsOpen: false,
     filteredCount: 0,
     items: [],
     selected: null,
@@ -74,6 +75,7 @@ Page({
       items: [],
       orderFilter: 'ALL',
       serviceTab: 'overview',
+      termsOpen: false,
       filteredCount: 0,
       selected: null,
       changeSlots: [],
@@ -133,6 +135,7 @@ Page({
           items,
           selected: target ? bookingView(target, this._viewer) : null,
           serviceTab: 'overview',
+          termsOpen: false,
           loading: false,
           loginRequired: false,
           error: targetId && !target ? '当前账号无法查看对应订单，请从订单列表重新核对。' : '',
@@ -164,6 +167,14 @@ Page({
     const key = e.currentTarget.dataset.key;
     if (['overview', 'actions'].includes(key)) this.setData({ serviceTab: key });
   },
+  toggleTerms() {
+    if (!this.data.busy && this.data.selected) this.setData({ termsOpen: !this.data.termsOpen });
+  },
+  backToBooking() {
+    if (this.data.busy || this.data.pending || this.data.pendingError) return;
+    if (this.data.cancelOpen) this.dismissCancel();
+    else this.setData({ serviceTab: 'overview' });
+  },
   closeBooking() {
     if (this.data.busy) return;
     invalidateConfirmation(this);
@@ -181,6 +192,7 @@ Page({
       checkinDisplay: null,
       checkinInput: '',
       serviceTab: 'overview',
+      termsOpen: false,
     });
   },
   trade() {
@@ -198,6 +210,7 @@ Page({
     if (selected)
       this.setData({
         serviceTab: 'overview',
+        termsOpen: false,
         selected: bookingView(selected, this._viewer),
         changeSlots: [],
         newSlotId: '',
