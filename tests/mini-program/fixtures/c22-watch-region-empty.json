@@ -25,9 +25,10 @@
       "done": true,
       "error": "",
       "moreError": ""
-    }
+    },
+    "directoryEmpty": true
   },
-  "expectText": ["广东省 / 茂名市 / 高州市", "暂无公开赛事", "浏览全国赛事", "正在进行"],
+  "expectText": ["广东省 / 茂名市 / 高州市", "暂无公开赛事", "查看全国赛事", "进行中"],
   "expectVisible": ["button[data-mini-bindtap=\"chooseCity\"]"],
-  "expectEnabled": ["浏览全国赛事"]
+  "expectEnabled": ["查看全国赛事"]
 }

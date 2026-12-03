@@ -1,7 +1,7 @@
-<scb-header mode="{{figmaState || mapVisible || filtersOpen ? '' : 'account'}}" title="{{figmaState==='local-map' || mapVisible ? '地图找服务' : figmaState==='local-location' || filtersOpen ? '选城与距离起点' : '同城'}}" back="{{!!figmaState || mapVisible || filtersOpen}}" disabled="{{busy}}"/>
+<scb-header mode="uir01" show-city="{{!figmaState && !mapVisible && !filtersOpen}}" city-label="{{!figmaState && !mapVisible && !filtersOpen ? selection.label : ''}}" bind:city="chooseCity" title="{{figmaState==='local-map' || mapVisible ? '地图找服务' : figmaState==='local-location' || filtersOpen ? '选城与距离起点' : '同城服务'}}" back="{{!!figmaState || mapVisible || filtersOpen}}" disabled="{{busy}}"/>
 <button wx:if="{{!figmaState && (mapVisible || filtersOpen)}}" class="local-state-back" style="top:{{stateBackTop}}px" catchtap="closeLocalState" aria-label="返回同城列表"/>
-<view class="scb-ui-page figma-page local-rebuild">
-  <view class="figma-page__content {{figmaState || mapVisible || filtersOpen ? 'figma-page__content--actions' : 'figma-page__content--nav'}}">
+<view class="scb-ui-page figma-page local-rebuild uir01-page">
+  <view class="figma-page__content uir01-content {{figmaState || mapVisible || filtersOpen ? 'figma-page__content--actions' : 'figma-page__content--nav'}}">
     <block wx:if="{{figmaState==='local-map'}}">
       <view class="map-frame"><image class="local-map-preview" src="/assets/figma/local-map-preview.svg" mode="scaleToFill" aria-label="示意地图底图及两个服务点"/></view>
       <view class="map-tabs" role="tablist"><button>列表</button><button class="is-active">地图</button></view>
@@ -16,51 +16,45 @@
     </block>
 
     <block wx:else>
-    <figma-feedback wx:if="{{pending || pendingError}}" type="error" title="上次操作尚未核对" body="{{pendingError || '请先查询原操作回执，不换号重复提交。'}}" action-label="查询原操作回执" disabled="{{busy}}" bind:action="recover"/>
+    <figma-feedback mode="uir01" wx:if="{{pending || pendingError}}" type="error" title="上次操作尚未核对" body="{{pendingError || '请先查询原操作回执，不换号重复提交。'}}" action-label="查询原操作回执" disabled="{{busy}}" bind:action="recover"/>
     <button wx:if="{{pending}}" class="figma-action figma-action--ghost" bindtap="retry" disabled="{{busy}}">使用原编号重试</button>
-    <figma-feedback wx:if="{{error}}" type="error" title="同城服务读取失败" body="{{error}}" action-label="重新读取" bind:action="load"/>
-    <figma-feedback wx:if="{{message}}" type="info" title="操作提示" body="{{message}}"/>
-    <figma-skeleton wx:if="{{loading}}" rows="4"/>
+    <figma-feedback mode="uir01" wx:if="{{error}}" type="error" title="同城服务读取失败" body="{{error}}" action-label="重新读取" bind:action="load"/>
+    <figma-feedback mode="uir01" wx:if="{{message}}" type="info" title="操作提示" body="{{message}}"/>
+    <figma-skeleton mode="uir01" wx:if="{{loading}}" rows="4"/>
 
     <block wx:if="{{!mapVisible && !filtersOpen}}">
-      <view class="figma-summary figma-summary--navy local-summary"><view class="figma-summary__copy"><view class="figma-eyebrow">同城篮球</view><view class="figma-title">{{selection.label}}篮球服务</view><view class="figma-subtitle">{{selection.label}} · 已审核供给</view></view><image class="local-summary__image" src="/assets/home/event-court.jpg" mode="aspectFill" aria-label="城市篮球场视觉图"/></view>
-
-      <view class="local-tabs" role="tablist"><button class="local-tab {{kind === 'COURT' ? 'is-active' : ''}}" data-value="COURT" bindtap="kind">球场</button><button class="local-tab {{kind && kind !== 'COURT' ? 'is-active' : ''}}" data-value="REFEREE" bindtap="kind">人员服务</button><button class="local-tab" bindtap="players" disabled="{{busy}}">球员邀约</button><button class="local-tab" bindtap="matchups" disabled="{{busy}}">球队约赛</button></view>
-
-      <figma-feedback wx:if="{{selection.mode === 'LEGACY_CITY'}}" type="info" title="需要重新选择具体地区" body="当前是历史城市标签；供给覆盖和附近筛选需要地区目录。" action-label="选择城市" bind:action="chooseCity"/>
-
-      <view class="figma-section">
-        <view class="figma-section__title">按需发现</view>
-        <view class="figma-grid">
-          <button class="figma-grid__item" data-value="COURT" bindtap="kind"><figma-icon name="court" size="20"/><view class="figma-row__title">找球场</view><view class="figma-row__subtitle">室内外场馆</view></button>
-          <button class="figma-grid__item" data-value="REFEREE" bindtap="kind"><figma-icon name="workbench" size="20"/><view class="figma-row__title">约裁判</view><view class="figma-row__subtitle">人员服务</view></button>
-          <button class="figma-grid__item" data-value="SCORER" bindtap="kind"><figma-icon name="workbench" size="20"/><view class="figma-row__title">记录员</view><view class="figma-row__subtitle">比赛现场</view></button>
-          <button class="figma-grid__item" data-value="STREAMER" bindtap="kind"><figma-icon name="live" size="20"/><view class="figma-row__title">直播摄影</view><view class="figma-row__subtitle">比赛影像</view></button>
-        </view>
-        <view wx:if="{{kind && kind !== 'COURT'}}" class="personnel-kinds"><block wx:for="{{kinds}}" wx:key="value"><button wx:if="{{item.value && item.value !== 'COURT'}}" class="personnel-chip {{kind === item.value ? 'is-active' : ''}}" data-value="{{item.value}}" bindtap="kind">{{item.label}}</button></block></view>
+      <view class="local-search-bar"><button class="local-search-city" bindtap="chooseCity">{{selection.label}}</button><input class="local-search-input" data-field="q" value="{{q}}" bindinput="input" bindconfirm="search" confirm-type="search" placeholder="手动切换城市 / 搜索服务"/><button wx:if="{{q}}" class="local-search-submit" bindtap="search">搜索</button></view>
+      <view class="uir01-quick" aria-label="服务类型">
+        <button class="uir01-quick-item {{kind==='COURT' ? 'is-selected' : ''}}" data-value="COURT" bindtap="kind"><figma-icon mode="uir01" name="court" size="24"/><view>球场</view></button>
+        <button class="uir01-quick-item {{kind==='REFEREE' ? 'is-selected' : ''}}" data-value="REFEREE" bindtap="kind"><figma-icon mode="uir01" name="jersey" size="24"/><view>裁判</view></button>
+        <button class="uir01-quick-item {{kind==='SCORER' ? 'is-selected' : ''}}" data-value="SCORER" bindtap="kind"><figma-icon mode="uir01" name="scoreboard" size="24"/><view>记录员</view></button>
+        <button class="uir01-quick-item {{kind==='STREAMER' ? 'is-selected' : ''}}" data-value="STREAMER" bindtap="kind"><figma-icon mode="uir01" name="camera" size="24"/><view>直播摄影</view></button>
       </view>
-
-      <view class="figma-section">
-        <view class="figma-section__title">球场与档期</view>
-        <figma-feedback wx:if="{{loaded && !items.length && !loading}}" type="empty" title="暂无符合条件的已审核供给" body="可以调整地区、类型或距离起点。" action-label="重新选择城市" bind:action="chooseCity"/>
-        <button wx:for="{{items}}" wx:key="id" class="figma-row" data-id="{{item.id}}" bindtap="detail"><view class="figma-row__copy"><view class="figma-row__title">{{item.title}}</view><view class="figma-row__subtitle">{{item.address}} · {{item.distanceLabel}}</view></view><view class="figma-status figma-status--orange">查看档期</view></button>
-        <button wx:if="{{nextCursor}}" class="figma-action figma-action--ghost" bindtap="more" disabled="{{loadingMore || viewportDirty || viewportBusy}}">{{loadingMore ? '正在加载…' : '加载更多'}}</button>
-      </view>
-
+      <view class="uir01-tabs uir01-tabs--three"><button class="uir01-tab {{!hasOrigin ? 'is-active' : ''}}" bindtap="clearDistance" disabled="{{loading}}">全部</button><button class="uir01-tab {{hasOrigin ? 'is-active' : ''}}" bindtap="toggleFilters">附近</button><button class="uir01-tab" bindtap="toggleMap">地图</button></view>
+      <figma-feedback mode="uir01" wx:if="{{selection.mode === 'LEGACY_CITY'}}" type="info" title="需要重新选择具体地区" body="当前是历史城市标签；供给覆盖和附近筛选需要地区目录。" action-label="选择城市" bind:action="chooseCity"/>
+      <figma-feedback mode="uir01" wx:if="{{loaded && !items.length && !loading && !error}}" type="empty" title="暂无符合条件的已审核供给" body="可以调整地区、服务类型或距离起点。" action-label="重新选择城市" bind:action="chooseCity"/>
+      <button wx:for="{{items}}" wx:key="id" class="uir01-card local-service-card" data-id="{{item.id}}" bindtap="detail"><view class="uir01-card__title">{{item.title}}</view><view class="uir01-card__meta">{{item.address}}{{item.distanceLabel ? ' · ' + item.distanceLabel : ''}}</view><view class="uir01-card__action">查看服务详情与可约时段</view></button>
+      <button wx:if="{{nextCursor}}" class="figma-action figma-action--ghost" bindtap="more" disabled="{{loadingMore || viewportDirty || viewportBusy}}">{{loadingMore ? '正在加载…' : '加载更多'}}</button>
+      <button class="uir01-card local-matchup" bindtap="matchups" disabled="{{busy}}"><view class="uir01-section-head"><view class="uir01-section-title">友谊赛邀约</view><view class="uir01-caption">查看约战</view></view><view class="uir01-card__meta">找一支球队，约一场好球。</view></button>
+      <view class="uir01-caption">未开启定位也可手动选城，浏览全国服务。</view>
+      <button class="uir01-text-action" bindtap="toggleMore">{{moreOpen ? '收起更多同城服务' : '更多同城服务与经营'}}</button>
+      <block wx:if="{{moreOpen}}">
+      <view class="figma-section"><view class="figma-section__title">全部人员服务</view><view class="personnel-kinds"><block wx:for="{{kinds}}" wx:key="value"><button class="personnel-chip {{kind===item.value ? 'is-active' : ''}}" data-value="{{item.value}}" bindtap="kind">{{item.label}}</button></block></view><button class="figma-row" bindtap="players"><view class="figma-row__title">球员邀约</view></button></view>
       <view class="figma-section"><view class="figma-section__title">定位与范围</view><button class="figma-row" bindtap="toggleFilters"><view class="figma-row__mark {{hasOrigin ? 'is-active' : ''}}"/><view class="figma-row__copy"><view class="figma-row__title">手动选择起点</view><view class="figma-row__subtitle">{{hasOrigin ? originLabel : '可按指定地址查看距离'}}</view></view></button><button class="figma-row" bindtap="toggleMap"><view class="figma-row__mark {{mapVisible ? 'is-active' : ''}}"/><view class="figma-row__copy"><view class="figma-row__title">搜索此区域</view><view class="figma-row__subtitle">移动地图后重新查找供给</view></view></button><button class="figma-row" data-page="training" bindtap="expansion" disabled="{{busy}}"><view class="figma-row__mark"/><view class="figma-row__copy"><view class="figma-row__title">培训课程</view><view class="figma-row__subtitle">成年本人固定短课</view></view></button></view>
 
-      <view class="figma-section"><view class="figma-section__title">相关服务</view><button class="figma-row" data-page="matching" bindtap="expansion" disabled="{{busy}}"><figma-icon name="matching" size="19"/><view class="figma-row__copy"><view class="figma-row__title action-title">全国撮合</view></view></button><button class="figma-row" data-page="dispatch" bindtap="expansion" disabled="{{busy}}"><figma-icon name="workbench" size="19"/><view class="figma-row__copy"><view class="figma-row__title action-title">跨城派单</view></view></button></view>
-      <view class="figma-section"><view class="figma-section__title">同城经营</view><button class="figma-row" bindtap="manage" disabled="{{busy}}"><figma-icon name="court" size="20"/><view class="figma-row__copy"><view class="figma-row__title action-title">经营与服务方</view></view></button></view>
+      <view class="figma-section"><view class="figma-section__title">相关服务</view><button class="figma-row" data-page="matching" bindtap="expansion" disabled="{{busy}}"><figma-icon mode="uir01" name="matching" size="19"/><view class="figma-row__copy"><view class="figma-row__title action-title">全国撮合</view></view></button><button class="figma-row" data-page="dispatch" bindtap="expansion" disabled="{{busy}}"><figma-icon mode="uir01" name="workbench" size="19"/><view class="figma-row__copy"><view class="figma-row__title action-title">跨城派单</view></view></button></view>
+      <view class="figma-section"><view class="figma-section__title">同城经营</view><button class="figma-row" bindtap="manage" disabled="{{busy}}"><figma-icon mode="uir01" name="court" size="20"/><view class="figma-row__copy"><view class="figma-row__title action-title">经营与服务方</view></view></button></view>
+      </block>
     </block>
 
     <block wx:elif="{{mapVisible}}">
-      <view class="map-frame"><image wx:if="{{mapPreviewImage}}" class="local-map-preview" src="{{mapPreviewImage}}" mode="scaleToFill" aria-label="示意地图底图及两个服务点"/><map wx:elif="{{mapCenter}}" id="local-map" class="local-map" latitude="{{mapCenter.latitude}}" longitude="{{mapCenter.longitude}}" markers="{{markers}}" bindmarkertap="marker" bindregionchange="regionChanged" binderror="mapFailed" scale="{{mapScale}}" enable-rotate="{{false}}" enable-overlooking="{{false}}" show-location="{{false}}"/><view wx:else class="map-placeholder"><figma-icon name="court-location" size="32"/><view>当前列表没有已确认坐标</view></view></view>
+      <view class="map-frame"><image wx:if="{{mapPreviewImage}}" class="local-map-preview" src="{{mapPreviewImage}}" mode="scaleToFill" aria-label="示意地图底图及两个服务点"/><map wx:elif="{{mapCenter}}" id="local-map" class="local-map" latitude="{{mapCenter.latitude}}" longitude="{{mapCenter.longitude}}" markers="{{markers}}" bindmarkertap="marker" bindregionchange="regionChanged" binderror="mapFailed" scale="{{mapScale}}" enable-rotate="{{false}}" enable-overlooking="{{false}}" show-location="{{false}}"/><view wx:else class="map-placeholder"><figma-icon mode="uir01" name="court-location" size="32"/><view>当前列表没有已确认坐标</view></view></view>
       <view class="map-tabs" role="tablist"><button bindtap="toggleMap">列表</button><button class="is-active">地图</button></view>
       <view class="figma-section"><view class="figma-section__title">范围与起点</view><button class="figma-row" bindtap="chooseCity"><view class="figma-row__mark is-active"/><view class="figma-row__copy"><view class="figma-row__title">浏览范围</view><view class="figma-row__subtitle">{{selection.label}}</view></view><view class="figma-status figma-status--orange">已选</view></button><button class="figma-row" bindtap="toggleFilters"><view class="figma-row__mark {{hasOrigin ? 'is-active' : ''}}"/><view class="figma-row__copy"><view class="figma-row__title">距离起点</view><view class="figma-row__subtitle">{{originLabel}}</view></view><view class="figma-status figma-status--orange">{{hasOrigin ? '已选' : '可选择'}}</view></button></view>
-      <figma-feedback wx:if="{{mapError}}" type="error" title="地图读取失败" body="{{mapError}}"/>
+      <figma-feedback mode="uir01" wx:if="{{mapError}}" type="error" title="地图读取失败" body="{{mapError}}"/>
       <view class="figma-section">
         <view class="figma-section__title">区域内已发布供给</view>
-        <figma-feedback wx:if="{{loaded && !items.length && !loading}}" type="empty" title="当前区域暂无已审核供给" body="可调整地图范围，或返回城市列表。"/>
+        <figma-feedback mode="uir01" wx:if="{{loaded && !items.length && !loading}}" type="empty" title="当前区域暂无已审核供给" body="可调整地图范围，或返回城市列表。"/>
         <button wx:for="{{items}}" wx:key="id" class="figma-row" data-id="{{item.id}}" bindtap="detail"><view class="figma-row__copy"><view class="figma-row__title">{{item.title}}</view><view class="figma-row__subtitle">{{item.address}} · {{item.distanceLabel}}</view></view><view class="figma-status figma-status--orange">查看档期</view></button>
         <button wx:if="{{nextCursor}}" class="figma-action figma-action--ghost" bindtap="more" disabled="{{loadingMore || viewportDirty || viewportBusy}}">{{loadingMore ? '正在加载…' : '加载更多'}}</button>
       </view>
@@ -68,7 +62,7 @@
     </block>
 
     <block wx:else>
-      <figma-feedback type="info" title="浏览城市与距离起点不同" body="选择城市用于筛选；距离按授权定位或手动起点计算。"/>
+      <figma-feedback mode="uir01" type="info" title="浏览城市与距离起点不同" body="选择城市用于筛选；距离按授权定位或手动起点计算。"/>
       <view class="figma-section">
         <view class="figma-section__title">当前位置</view>
         <view class="local-notice-row"><view class="local-notice-row__mark"/><view class="figma-row__copy"><view class="figma-row__title">{{hasOrigin ? '距离起点已选择' : locationError ? '定位读取失败' : locationEnabled ? '可按需定位' : '定位未授权'}}</view><view class="figma-row__subtitle">{{hasOrigin ? originLabel : locationError || '仅主动查询附近时请求位置。'}}</view></view><view class="figma-status figma-status--orange">{{hasOrigin ? '已选择' : '可跳过'}}</view></view>
@@ -90,7 +84,7 @@
       </view>
     </block>
 
-    <figma-skeleton wx:if="{{detailLoading && !filtersOpen}}" rows="3"/>
+    <figma-skeleton mode="uir01" wx:if="{{detailLoading && !filtersOpen}}" rows="3"/>
     <view wx:if="{{detail && !filtersOpen}}" class="figma-section detail-panel">
       <view class="section-heading"><view class="figma-section__title">{{detail.listing.title}}</view><button class="section-link" bindtap="closeDetail" disabled="{{busy}}">关闭</button></view><view class="figma-caption">{{detail.listing.description}}</view><view class="figma-caption">{{detail.listing.address}} · {{detail.listing.qualificationText}}</view><button wx:if="{{detail.listing.point}}" class="figma-action figma-action--ghost" bindtap="navigate">导航到已发布地址</button>
       <view class="figma-field-label">可预约档期（北京时间）</view><button wx:for="{{detail.slots}}" wx:key="id" class="slot-row {{selectedSlot === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="slot" disabled="{{!item.available || busy}}"><view>{{item.timeText}}</view><view class="figma-status {{item.available ? 'figma-status--orange' : ''}}">{{item.available ? '可预约' : '已占用'}}</view></button><view wx:if="{{!detail.slots.length}}" class="figma-caption">暂无有效开放档期。</view>
@@ -101,7 +95,7 @@
       <button class="figma-action figma-action--orange" bindtap="book" disabled="{{busy || pending || pendingError || !accepted || !selectedSlot || !feeRead || (feePreview.enabled && !chargeConsent)}}">{{busy ? '正在提交…' : '提交预约'}}</button>
     </view>
 
-    <view wx:if="{{!mapVisible && !filtersOpen}}" class="local-actions-row"><button class="figma-action figma-action--ghost" bindtap="bookings" disabled="{{busy}}">我的预约</button><button class="figma-action figma-action--orange" bindtap="toggleMap" disabled="{{busy || pending || pendingError}}">地图找服务</button></view>
+    <view wx:if="{{!mapVisible && !filtersOpen && moreOpen}}" class="local-actions-row"><button class="figma-action figma-action--ghost" bindtap="bookings" disabled="{{busy}}">我的预约</button><button class="figma-action figma-action--orange" bindtap="toggleMap" disabled="{{busy || pending || pendingError}}">地图找服务</button></view>
     </block>
   </view>
 
@@ -109,5 +103,5 @@
   <view wx:elif="{{figmaState==='local-location'}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost">调整距离起点</button><button class="figma-action figma-action--orange">手动选择城市</button></view>
   <view wx:elif="{{mapVisible}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="cityList" disabled="{{busy}}">返回城市列表</button><button class="figma-action figma-action--orange" bindtap="searchThisArea" disabled="{{busy || viewportBusy}}">{{viewportBusy ? '搜索中…' : '搜索此区域'}}</button></view>
   <view wx:elif="{{filtersOpen}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="locate" disabled="{{locationBusy}}">{{locationBusy ? '定位中…' : '调整距离起点'}}</button><button class="figma-action figma-action--orange" bindtap="chooseCity" disabled="{{busy}}">手动选择城市</button></view>
-  <scb-nav wx:if="{{!figmaState && !mapVisible && !filtersOpen}}" active="Local" disabled="{{busy}}"/>
+  <scb-nav mode="uir01" wx:if="{{!figmaState && !mapVisible && !filtersOpen}}" active="Local" disabled="{{busy}}"/>
 </view>

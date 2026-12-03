@@ -13,18 +13,15 @@ const read = (page, extension) =>
 const fixture = (name) =>
   JSON.parse(fs.readFileSync(path.join(fixtureRoot, `${name}.json`), 'utf8'));
 
-test('event 36:60 uses the Figma overview body and keeps real tab handlers', () => {
+test('UIR01 event uses four real content tabs and retains schedule and follow handlers', () => {
   const wxml = read('event', 'wxml');
-  const wxss = read('event', 'wxss');
-  assert.match(wxml, /本周赛程/);
-  assert.match(wxml, /小组积分/);
-  assert.match(wxml, /赛事服务/);
-  assert.match(wxml, /排名与晋级/);
-  assert.match(wxml, /视频与图片/);
+  for (const tab of ['schedule', 'ranking', 'stats', 'media'])
+    assert.ok(wxml.includes(`data-tab="${tab}" bindtap="tab"`), tab);
+  assert.match(wxml, /赛事介绍/);
+  assert.match(wxml, /赛事公告/);
+  assert.match(wxml, /赛果确认后进入正式积分榜/);
   assert.match(wxml, /bindtap="followPrimary"/);
-  assert.match(wxml, /bindtap="openSchedule"[^>]*>查看赛程/);
-  assert.match(wxss, /\.event-hero image\s*\{[^}]*width:\s*128px;[^}]*height:\s*80px/s);
-  assert.match(wxss, /\.event-service\s*\{[^}]*min-height:\s*85px/s);
+  assert.match(wxml, /bindtap="openFollows"/);
 
   const { page } = loadPage({ root, route: 'pages/event/index' });
   page.openSchedule();

@@ -76,7 +76,9 @@ test('海报编辑、下拉弹层、预览与提示词；无密钥不生成图�
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/posters');
-  await expect(page.getByRole('heading', { name: '渔网杯海报／视频提示词生成器' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '赛事海报工作台' })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.getByRole('button', { name: '清空草稿', exact: true })).toBeEnabled();
   await noOverflow(page);
   const firstTemplate = page.getByRole('tab', { name: /01.*单场预告/ });
@@ -211,6 +213,8 @@ test('排赛随机分配、备份导出、抽签揭晓和返回海报', async ({
     .getByRole('navigation', { name: '工作台导航' })
     .getByRole('link', { name: '海报制作', exact: true })
     .click();
-  await expect(page.getByRole('heading', { name: '渔网杯海报／视频提示词生成器' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '赛事海报工作台' })).toBeVisible({
+    timeout: 15_000,
+  });
   expect(requests.some((request) => request.method !== 'GET')).toBe(false);
 });

@@ -4,7 +4,16 @@
   "state": "ready",
   "figmaNode": "36:60",
   "syntheticData": true,
-  "expectText": ["城市篮球邀请赛", "本周赛程", "小组积分", "赛事服务", "关注赛事", "查看赛程"],
+  "expectText": [
+    "城市篮球邀请赛",
+    "关注赛事",
+    "赛事介绍",
+    "赛程",
+    "积分",
+    "数据",
+    "视频",
+    "赛果确认后进入正式积分榜"
+  ],
   "data": {
     "event": {
       "name": "合成城市篮球邀请赛",
@@ -86,6 +95,7 @@
       "busy": false,
       "error": "",
       "notice": ""
-    }
+    },
+    "infoPanel": "intro"
   }
 }

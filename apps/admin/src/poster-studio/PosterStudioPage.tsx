@@ -19,9 +19,6 @@ function ScopedPosterStudio({ scopeKey, canGenerateImages, onUnauthorized }: Pro
       value={{ scopeKey, canGenerateImages, portalContainer, onUnauthorized }}
     >
       <div className="scb-poster-studio" ref={setPortalContainer}>
-        <aside className="scbp-studio-scope-notice" aria-label="海报工作室使用说明">
-          宣传草稿与排赛预演 · 仅保存在当前账号和机构的本设备 · 不会修改正式赛事、赛程或比分
-        </aside>
         <div className="scb-poster-content">
           {pathname.replace(/\/$/, '') === '/posters/tournament' ? (
             <TournamentPage />
@@ -29,6 +26,9 @@ function ScopedPosterStudio({ scopeKey, canGenerateImages, onUnauthorized }: Pro
             <PosterPage />
           )}
         </div>
+        <aside className="scbp-studio-scope-notice" aria-label="海报工作室使用说明">
+          宣传草稿与排赛预演 · 仅保存在当前账号和机构的本设备 · 不会修改正式赛事、赛程或比分
+        </aside>
       </div>
     </PosterStudioContext.Provider>
   );

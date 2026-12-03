@@ -3,7 +3,6 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from '
 import {
   BrowserRouter,
   Link,
-  NavLink,
   Navigate,
   Route,
   Routes,
@@ -25,15 +24,12 @@ import {
   ClipboardCheck,
   Clock3,
   FileText,
-  Flag,
   FolderOpen,
-  House,
   Info,
   LayoutGrid,
   List,
   LoaderCircle,
   MapPin,
-  Menu,
   PencilLine,
   Plus,
   Radio,
@@ -43,7 +39,6 @@ import {
   Tag,
   Trophy,
   UsersRound,
-  UserRound,
   Video,
   X,
 } from 'lucide-react';
@@ -69,6 +64,10 @@ import './scoring/scoring.css';
 import './viewing/viewing.css';
 import { isBookingPath } from './booking/routes';
 import type { ApiClient } from './api/client';
+import { EventContextNav } from './registration/EventContextNav';
+import { WorkDashboard } from './workspace/WorkDashboard';
+import { WorkspaceHub } from './workspace/WorkspaceHubs';
+import { activeWorkspaceGroup, workspaceNavigation } from './workspace/navigation';
 
 const PosterStudioPage = lazy(() =>
   import('./poster-studio/PosterStudioPage').then((m) => ({ default: m.PosterStudioPage })),
@@ -289,32 +288,6 @@ const roadmap: Record<
   },
 };
 
-function BrandMark({ small = false }: { small?: boolean }) {
-  return (
-    <svg
-      width={small ? 34 : 42}
-      height={small ? 38 : 47}
-      viewBox="0 0 48 54"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path d="M3 26a21 21 0 1 1 42 0v14H3V26Z" fill="#FF773F" />
-      <path
-        d="M24 5v37M3 26h42M10 10c17 4 23 18 24 33M38 10C21 14 15 28 14 43"
-        stroke="#132C49"
-        strokeWidth="1.9"
-      />
-      <path
-        d="M1 48h46M5 46V31h6v15m4 0V26h7v20m4 0V35h6v11m4 0V22h7v24"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      <path d="M39.5 22v-5" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  );
-}
-
 function CourtArt({ compact = false, tone = 0 }: { compact?: boolean; tone?: number }) {
   const colors =
     tone % 3 === 1
@@ -489,247 +462,10 @@ function SectionTitle({
   );
 }
 
-function EventCard({ event, index }: { event: EventRecord; index: number }) {
-  return (
-    <article className="event-card">
-      <div className="event-card-art">
-        <CourtArt compact tone={index} />
-        <StatusBadge status={event.status} />
-        <span className="event-card-mark">
-          <Trophy size={22} />
-        </span>
-      </div>
-      <div className="event-card-body">
-        <h3>
-          <Link to={`/events/${event.id}`}>{event.name}</Link>
-        </h3>
-        <p className="event-meta">
-          <CalendarDays size={14} />
-          {dateRange(event)}
-        </p>
-        <p className="event-meta">
-          <MapPin size={14} />
-          {event.venueName || '地点待定'}
-        </p>
-        <div className="event-card-bottom">
-          <span>{formatLabels[event.format]}</span>
-          <Link to={`/events/${event.id}`}>
-            管理赛事
-            <ArrowUpRight size={15} />
-          </Link>
-        </div>
-      </div>
-    </article>
-  );
-}
-
 function Dashboard() {
   const workspace = useWorkspace();
-  const api = workspace.mode === 'api';
-  const canCreate = mayCreate(workspace);
-  const { events, loading, error, reload } = useEvents();
-  const drafts = events.filter((event) => event.status === 'DRAFT');
-  const editableDrafts = drafts.filter((event) => mayEdit(workspace, event));
-  const metrics: { label: string; value: number; icon: LucideIcon; tone: string; note: string }[] =
-    [
-      {
-        label: '全部赛事',
-        value: events.length,
-        icon: Trophy,
-        tone: 'orange',
-        note: api ? '当前机构可见赛事' : '本次演示中的赛事',
-      },
-      {
-        label: '进行中',
-        value: events.filter((e) => e.status === 'RUNNING').length,
-        icon: Flag,
-        tone: 'green',
-        note: api ? '当前赛事状态' : '示例赛事状态',
-      },
-      {
-        label: '报名中',
-        value: events.filter((e) => e.status === 'REGISTRATION_OPEN').length,
-        icon: UsersRound,
-        tone: 'blue',
-        note: api ? '当前赛事状态' : '示例赛事状态',
-      },
-      {
-        label: '待完善草稿',
-        value: drafts.length,
-        icon: FileText,
-        tone: 'purple',
-        note: api ? '按赛事授权编辑' : '可以继续编辑',
-      },
-    ];
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">ORGANIZER WORKSPACE</div>
-          <h1>
-            欢迎回来，{workspace.organizationName}
-            <span className="greeting-dot">。</span>
-          </h1>
-          <p>从第一届，到每一届。把每一场比赛都办得更好。</p>
-        </div>
-        <div className="date-display">
-          <CalendarDays size={16} />
-          {new Intl.DateTimeFormat('zh-CN', {
-            timeZone: 'Asia/Shanghai',
-            month: 'long',
-            day: 'numeric',
-            weekday: 'long',
-          }).format(new Date())}
-        </div>
-      </div>
-      <section className="welcome-banner">
-        <div className="welcome-copy">
-          <span className="banner-kicker">
-            <span />
-            你的赛事主场，准备就绪
-          </span>
-          <h2>小城市，也有大主场。</h2>
-          <p>从一份赛事草稿开始，让热爱有章可循。</p>
-          <Link className="button button-white" to={canCreate ? '/events/new' : '/events'}>
-            {canCreate ? '创建一届赛事' : '查看可见赛事'}
-            <ArrowUpRight size={17} />
-          </Link>
-        </div>
-        <div className="welcome-visual">
-          <CourtArt />
-          <span className="welcome-visual-note">MAKE EVERY GAME MATTER</span>
-        </div>
-      </section>
-      {loading ? (
-        <div className="panel">
-          <LoadingState />
-        </div>
-      ) : error ? (
-        <div className="panel">
-          <ErrorState message={error} onRetry={reload} />
-        </div>
-      ) : (
-        <>
-          <section className="metric-grid" aria-label="赛事概览">
-            {metrics.map(({ label, value, icon: Icon, tone, note }) => (
-              <div className="metric-card" key={label}>
-                <div className="metric-top">
-                  <span>{label}</span>
-                  <span className={`metric-icon ${tone}`}>
-                    <Icon size={20} />
-                  </span>
-                </div>
-                <strong>
-                  {value}
-                  <span>届</span>
-                </strong>
-                <div className="metric-note">
-                  {note}
-                  <ArrowUpRight size={14} />
-                </div>
-              </div>
-            ))}
-          </section>
-          <div className="dashboard-grid">
-            <section className="panel my-events-panel">
-              <SectionTitle title="我的赛事" note="每一届赛事，都值得认真对待。">
-                <Link className="text-link" to="/events">
-                  查看全部
-                  <ChevronRight size={15} />
-                </Link>
-              </SectionTitle>
-              {events.length ? (
-                <div className="event-card-grid">
-                  {events.slice(0, 2).map((event, index) => (
-                    <EventCard key={event.id} event={event} index={index} />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState />
-              )}
-            </section>
-            <section className="panel getting-started">
-              <SectionTitle title="下一步，做什么？" />
-              <div className="next-step-header">
-                <span className="next-step-icon">
-                  <PencilLine size={23} />
-                </span>
-                <div>
-                  <strong>完善赛事草稿</strong>
-                  <p>
-                    {editableDrafts.length
-                      ? `有 ${editableDrafts.length} 届草稿可以继续编辑`
-                      : canCreate
-                        ? '创建属于你的第一届赛事'
-                        : '暂无可编辑草稿，请等待赛事授权'}
-                  </p>
-                </div>
-              </div>
-              {editableDrafts.slice(0, 2).map((event) => (
-                <Link className="draft-task" key={event.id} to={`/events/${event.id}`}>
-                  <span>
-                    <FileText size={16} />
-                    {event.name}
-                  </span>
-                  <ChevronRight size={16} />
-                </Link>
-              ))}
-              {editableDrafts.length > 0 || canCreate ? (
-                <Link
-                  className="button button-secondary button-full"
-                  to={editableDrafts[0] ? `/events/${editableDrafts[0].id}` : '/events/new'}
-                >
-                  {editableDrafts.length ? '继续完善' : '创建赛事'}
-                  <ArrowRight size={15} />
-                </Link>
-              ) : (
-                <p className="runtime-readonly">当前角色不可创建赛事；仅能编辑明确授权的草稿。</p>
-              )}
-              <div className="small-note">
-                <Info size={14} />
-                {workspace.registration
-                  ? '赛事、球队报名与独立审核已开放'
-                  : '当前开放赛事草稿创建与编辑'}
-              </div>
-            </section>
-          </div>
-          <section className="panel workflow-panel">
-            <SectionTitle title="从开赛准备，到赛后交付" note="分阶段建设，让每一步都落到实处。" />
-            <div className="workflow-steps">
-              {[
-                { title: '创建赛事', note: '当前可体验', icon: Trophy, active: true },
-                {
-                  title: '球队报名',
-                  note: workspace.registration ? '规则、审核与冻结' : 'P03 规划中',
-                  icon: UsersRound,
-                  active: Boolean(workspace.registration),
-                },
-                {
-                  title: '抽签排赛',
-                  note: workspace.registration ? '单循环 · 手工安排' : 'P04 规划中',
-                  icon: CalendarDays,
-                  active: Boolean(workspace.registration),
-                },
-                { title: '现场记分', note: 'P05 规划中', icon: ClipboardCheck },
-                { title: '直播与交付', note: 'P06 规划中', icon: Video },
-              ].map(({ title, note, icon: Icon, active }, index) => (
-                <div className={`workflow-step ${active ? 'active' : ''}`} key={title}>
-                  <span className="workflow-icon">
-                    <Icon size={20} />
-                  </span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{note}</p>
-                  </div>
-                  {index < 4 && <ChevronRight className="workflow-chevron" size={17} />}
-                </div>
-              ))}
-            </div>
-          </section>
-        </>
-      )}
-    </>
-  );
+  const result = useEvents();
+  return <WorkDashboard workspace={workspace} {...result} />;
 }
 
 function EventsPage() {
@@ -761,6 +497,22 @@ function EventsPage() {
         <p className="runtime-readonly">
           当前身份不能创建赛事；仅可查看分配的赛事，草稿编辑以每场授权为准。
         </p>
+      )}
+      {workspace.registration && (
+        <nav className="uir-event-directory" aria-label="赛事工作入口">
+          {[
+            { to: '/registration', label: '报名审核' },
+            { to: '/scheduling', label: '赛程编排' },
+            { to: '/scoring', label: '现场记分' },
+            { to: '/standings', label: '积分排名' },
+            { to: '/broadcast', label: '直播包装' },
+          ].map((item) => (
+            <Link key={item.to} to={item.to}>
+              {item.label}
+              <ChevronRight size={16} />
+            </Link>
+          ))}
+        </nav>
       )}
       <section className="panel events-panel">
         <div className="list-toolbar">
@@ -1387,6 +1139,7 @@ function EventDetailPage() {
           <CourtArt tone={1} />
         </div>
       </section>
+      {workspace.registration && <EventContextNav eventId={event.id} />}
       <div className="detail-grid">
         <section className="panel detail-info">
           <SectionTitle title="赛事基本信息">
@@ -1660,124 +1413,110 @@ function NotFoundPage() {
   );
 }
 
-const primaryNav: { label: string; to: string; icon: LucideIcon; planned?: boolean }[] = [
-  { label: '工作总览', to: '/', icon: House },
-  { label: '赛事管理', to: '/events', icon: Trophy },
-  { label: '报名审核', to: '/roadmap/registration', icon: ClipboardCheck, planned: true },
-  { label: '抽签排赛', to: '/roadmap/schedule', icon: CalendarDays, planned: true },
-  { label: '球队与球员', to: '/roadmap/teams', icon: UsersRound, planned: true },
-  { label: '球员预约', to: '/players', icon: UserRound, planned: false },
-  { label: '球员数据授权', to: '/player-data', icon: ShieldCheck, planned: false },
-  { label: '工作人员', to: '/roadmap/staff', icon: ShieldCheck, planned: true },
-  { label: '直播与 OBS', to: '/roadmap/broadcast', icon: Radio, planned: true },
-  { label: '内容与交付', to: '/roadmap/delivery', icon: Video, planned: true },
-  { label: '赞助管理', to: '/roadmap/sponsors', icon: Tag, planned: true },
-];
-
 function WorkspaceLayout() {
   const workspace = useWorkspace();
   const repository = useRepository();
   const api = workspace.mode === 'api';
   const registration = workspace.registration;
   const teamWorkspace = Boolean(registration?.teamContext);
-  const baseNav = teamWorkspace
-    ? [
-        { label: '我的球队', to: '/my-team', icon: UsersRound, planned: false },
-        { label: '球员预约', to: '/players', icon: UserRound, planned: false },
-      ]
-    : primaryNav.map((item) =>
-        registration && item.to === '/roadmap/teams'
-          ? { ...item, to: '/teams', planned: false }
-          : registration && item.to === '/roadmap/registration'
-            ? { ...item, to: '/registration', planned: false }
-            : registration && item.to === '/roadmap/broadcast'
-              ? { ...item, to: '/broadcast', planned: false }
-              : registration && item.to === '/roadmap/schedule'
-                ? { ...item, to: '/scheduling', planned: false }
-                : item,
-      );
-  const mainNav =
-    registration && !teamWorkspace
-      ? [
-          ...baseNav.slice(0, 4),
-          { label: '记分与赛果', to: '/scoring', icon: ClipboardCheck, planned: false },
-          { label: '排名与观赛', to: '/standings', icon: ChartNoAxesCombined, planned: false },
-          ...baseNav.slice(4),
-        ]
-      : baseNav;
-  const posterNav = workspace.posterStudio
-    ? [...mainNav, { label: '海报制作', to: '/posters', icon: FileText, planned: false }]
-    : mainNav;
-  const nav = workspace.yuwang
-    ? [...posterNav, { label: '场馆预约', to: '/yuwang', icon: CalendarDays, planned: false }]
-    : posterNav;
+  const nav = workspaceNavigation(workspace);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const activeGroup = activeWorkspaceGroup(location.pathname, teamWorkspace);
+  const roleLabel = teamWorkspace
+    ? '球队工作空间'
+    : workspace.role
+      ? {
+          ORG_OWNER: '机构负责人',
+          ORG_ADMIN: '机构管理员',
+          EVENT_MANAGER: '赛事管理员',
+          REVIEWER: '审核员',
+          SCORER: '记录员',
+          STREAMER: '直播员',
+        }[workspace.role]
+      : '工作空间';
   const currentLabel =
-    location.pathname === '/yuwang' || location.pathname.startsWith('/yuwang/')
-      ? '场馆预约'
-      : location.pathname === '/posters' || location.pathname.startsWith('/posters/')
-        ? '海报制作 / 赛程预演'
-        : location.pathname === '/system/storage'
-          ? '系统设置 / 对象存储'
-          : location.pathname === '/system/location'
-            ? '系统设置 / 定位与地图'
-            : location.pathname === '/commerce'
-              ? '套餐、订单与权益'
-              : location.pathname === '/membership'
-                ? '会员与权益'
-                : location.pathname === '/dispatch'
-                  ? '跨城调度'
-                  : location.pathname === '/training'
-                    ? '培训排课'
-                    : location.pathname === '/insurance'
-                      ? '保险运营'
-                      : location.pathname === '/sponsor-commerce'
-                        ? '广告结算'
-                        : location.pathname.endsWith('/groups')
-                          ? '分组积分与淘汰晋级'
-                          : location.pathname.endsWith('/lifecycle')
-                            ? '赛事生命周期'
-                            : location.pathname.endsWith('/knockout')
-                              ? '淘汰赛签位与晋级'
-                              : location.pathname.endsWith('/player-statistics')
-                                ? '球员基础数据榜'
-                                : location.pathname === '/broadcast' ||
-                                    location.pathname.endsWith('/overlay')
-                                  ? '直播与 OBS'
-                                  : location.pathname === '/standings' ||
-                                      location.pathname.endsWith('/standings')
-                                    ? '排名与观赛'
-                                    : location.pathname === '/scoring' ||
-                                        /\/scoring$/.test(location.pathname)
-                                      ? '记分与赛果'
-                                      : location.pathname === '/courts'
-                                        ? '机构场地'
-                                        : location.pathname === '/scheduling' ||
-                                            /\/scheduling(?:\/|$)/.test(location.pathname)
-                                          ? '抽签排赛'
-                                          : location.pathname.startsWith('/entries/')
-                                            ? '报名详情'
-                                            : location.pathname === '/my-team' || teamWorkspace
-                                              ? '我的球队'
-                                              : location.pathname.startsWith('/teams')
-                                                ? '球队与球员'
-                                                : location.pathname === '/registration' ||
-                                                    location.pathname.endsWith('/registration')
-                                                  ? '报名审核'
-                                                  : location.pathname === '/'
-                                                    ? '工作总览'
-                                                    : location.pathname === '/events/new'
-                                                      ? '创建赛事'
-                                                      : location.pathname.startsWith('/events/')
-                                                        ? '赛事详情'
-                                                        : location.pathname === '/events'
-                                                          ? '赛事管理'
-                                                          : (roadmap[
-                                                              location.pathname.split('/')[2] ?? ''
-                                                            ]?.title ?? '页面');
+    location.pathname === '/system'
+      ? '系统管理'
+      : location.pathname === '/applications'
+        ? '更多应用'
+        : location.pathname === '/services'
+          ? '同城服务'
+          : location.pathname === '/yuwang' || location.pathname.startsWith('/yuwang/')
+            ? '场馆预约'
+            : location.pathname === '/posters' || location.pathname.startsWith('/posters/')
+              ? location.pathname.replace(/\/$/, '') === '/posters/tournament'
+                ? new URLSearchParams(location.search).get('view') === 'draw'
+                  ? '抽签舞台'
+                  : '赛程预演'
+                : '海报制作'
+              : location.pathname === '/system/storage'
+                ? '系统设置 / 对象存储'
+                : location.pathname === '/system/location'
+                  ? '系统设置 / 定位与地图'
+                  : location.pathname === '/commerce'
+                    ? '套餐、订单与权益'
+                    : location.pathname === '/membership'
+                      ? '会员与权益'
+                      : location.pathname === '/dispatch'
+                        ? '跨城调度'
+                        : location.pathname === '/training'
+                          ? '培训排课'
+                          : location.pathname === '/insurance'
+                            ? '保险运营'
+                            : location.pathname === '/sponsor-commerce'
+                              ? '广告结算'
+                              : location.pathname.endsWith('/groups')
+                                ? '分组积分与淘汰晋级'
+                                : location.pathname.endsWith('/lifecycle')
+                                  ? '赛事生命周期'
+                                  : location.pathname.endsWith('/knockout')
+                                    ? '淘汰赛签位与晋级'
+                                    : location.pathname.endsWith('/player-statistics')
+                                      ? '球员基础数据榜'
+                                      : location.pathname === '/broadcast' ||
+                                          location.pathname.endsWith('/overlay')
+                                        ? '直播与 OBS'
+                                        : location.pathname === '/standings' ||
+                                            location.pathname.endsWith('/standings')
+                                          ? '排名与观赛'
+                                          : location.pathname === '/scoring' ||
+                                              /\/scoring$/.test(location.pathname)
+                                            ? '记分与赛果'
+                                            : location.pathname === '/courts'
+                                              ? '机构场地'
+                                              : location.pathname === '/scheduling' ||
+                                                  /\/scheduling(?:\/|$)/.test(location.pathname)
+                                                ? '抽签排赛'
+                                                : location.pathname.startsWith('/entries/')
+                                                  ? '报名详情'
+                                                  : location.pathname === '/my-team' ||
+                                                      teamWorkspace
+                                                    ? '我的球队'
+                                                    : location.pathname.startsWith('/teams')
+                                                      ? '球队与球员'
+                                                      : location.pathname === '/registration' ||
+                                                          location.pathname.endsWith(
+                                                            '/registration',
+                                                          )
+                                                        ? '报名审核'
+                                                        : location.pathname === '/'
+                                                          ? '工作台'
+                                                          : location.pathname === '/events/new'
+                                                            ? '创建赛事'
+                                                            : location.pathname.startsWith(
+                                                                  '/events/',
+                                                                )
+                                                              ? '赛事详情'
+                                                              : location.pathname === '/events'
+                                                                ? '赛事管理'
+                                                                : (roadmap[
+                                                                    location.pathname.split(
+                                                                      '/',
+                                                                    )[2] ?? ''
+                                                                  ]?.title ?? '页面');
   useEffect(() => {
     setMenuOpen(false);
     document.title = `${currentLabel} · 小城市篮球`;
@@ -1815,7 +1554,9 @@ function WorkspaceLayout() {
     if (!menuOpen) return;
     if (event.key !== 'Tab') return;
     const controls = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>('a[href],button:not([disabled])'),
+      event.currentTarget.querySelectorAll<HTMLElement>(
+        'a[href]:not([tabindex="-1"]),button:not([disabled]),select:not([disabled]),input:not([disabled]),summary',
+      ),
     );
     const first = controls[0],
       last = controls.at(-1);
@@ -1828,7 +1569,7 @@ function WorkspaceLayout() {
     }
   }
   return (
-    <div className={`app-shell ${api ? 'api-mode' : ''}`}>
+    <div className={`app-shell uir-shell ${api ? 'api-mode' : ''}`}>
       <a className="skip-link" href="#main-content">
         跳转至主要内容
       </a>
@@ -1858,207 +1599,118 @@ function WorkspaceLayout() {
         }}
       >
         <div className="sidebar-brand">
-          <Link to="/" aria-label="小城市篮球工作总览" onClick={() => setMenuOpen(false)}>
-            <BrandMark />
+          <Link
+            to="/"
+            tabIndex={menuOpen ? -1 : undefined}
+            aria-label="小城市篮球工作总览"
+            onClick={() => setMenuOpen(false)}
+          >
             <span>
               <strong>小城市篮球</strong>
-              <small>让热爱，有自己的主场</small>
+              <small>管理工作台</small>
             </span>
           </Link>
+          <span className="uir-drawer-title">后台菜单</span>
           <button
-            className="icon-button sidebar-close"
+            className="sidebar-close"
             ref={closeRef}
             onClick={closeMenu}
             aria-label="关闭导航"
           >
-            <X size={21} />
+            关闭
           </button>
         </div>
-        <div className="org-switcher">
-          {workspace.organizationSwitcher ?? (
-            <>
-              <span className="org-avatar">{Array.from(workspace.organizationName)[0]}</span>
-              <div>
-                <strong>{workspace.organizationName}</strong>
-                <small>{api ? '当前机构' : '示例机构'}</small>
-              </div>
-              <span className="org-demo-label">{api ? '业务服务' : '演示'}</span>
-            </>
-          )}
-        </div>
-        <div className="nav-label">{teamWorkspace ? '领队工作台' : '机构工作台'}</div>
+        <p className="uir-drawer-identity">
+          当前身份：{workspace.userDisplayName} · {roleLabel}
+          {workspace.storageSettings?.platformOperator ? ' · 平台管理员' : ''}
+        </p>
         <nav aria-label="主要导航">
-          {nav.map(({ label, to, icon: Icon, planned }) => {
-            const nestedRegistration =
-              registration &&
-              (/^\/events\/[^/]+\/registration$/.test(location.pathname) ||
-                location.pathname.startsWith('/entries/'));
-            const teamDetail =
-              teamWorkspace && (location.pathname.startsWith('/teams/') || nestedRegistration);
-            const nestedScheduling =
-              registration &&
-              !teamWorkspace &&
-              (location.pathname === '/courts' ||
-                location.pathname === '/scheduling' ||
-                /\/events\/[^/]+\/scheduling(?:\/|$)/.test(location.pathname));
-            const nestedScoring =
-              registration &&
-              !teamWorkspace &&
-              (location.pathname === '/scoring' ||
-                /\/(events|matches)\/[^/]+\/scoring$/.test(location.pathname));
-            const nestedStandings =
-              registration &&
-              !teamWorkspace &&
-              (location.pathname === '/standings' ||
-                /\/events\/[^/]+\/standings$/.test(location.pathname));
-            const nestedOverlay =
-              registration &&
-              !teamWorkspace &&
-              (location.pathname === '/broadcast' ||
-                /^\/matches\/[^/]+\/overlay$/.test(location.pathname));
-            const selected = nestedOverlay
-              ? to === '/broadcast'
-              : nestedStandings
-                ? to === '/standings'
-                : nestedScoring
-                  ? to === '/scoring'
-                  : nestedScheduling
-                    ? to === '/scheduling'
-                    : teamDetail
-                      ? to === '/my-team'
-                      : nestedRegistration
-                        ? to === '/registration'
-                        : to === '/'
-                          ? location.pathname === '/'
-                          : location.pathname === to || location.pathname.startsWith(`${to}/`);
-            return (
-              <Link
-                key={to}
-                to={to}
-                onClick={() => setMenuOpen(false)}
-                aria-current={selected ? 'page' : undefined}
-                className={`nav-item ${selected ? 'active' : ''}`}
-              >
-                <Icon size={19} />
-                <span>{label}</span>
-                {planned && <span className="nav-planned">规划</span>}
-              </Link>
-            );
-          })}
+          <span className="uir-nav-section uir-nav-organization-label">机构</span>
+          <span className="uir-nav-section uir-nav-team-label">球队</span>
+          {nav.some((item) => item.group === 'system') && (
+            <span className="uir-nav-section uir-nav-platform-label">平台</span>
+          )}
+          {nav.map(({ group, label, to, hint }) => (
+            <Link
+              key={group}
+              aria-label={label}
+              to={to}
+              onClick={() => setMenuOpen(false)}
+              aria-current={activeGroup === group ? 'page' : undefined}
+              className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
+            >
+              <span>{label}</span>
+              <small>{hint}</small>
+            </Link>
+          ))}
         </nav>
         <div className="sidebar-bottom">
-          <NavLink
-            className="nav-item"
-            to={
-              registration &&
-              !teamWorkspace &&
-              (workspace.role === 'ORG_OWNER' || workspace.role === 'ORG_ADMIN')
-                ? '/membership'
-                : '/roadmap/plan'
-            }
-            onClick={() => setMenuOpen(false)}
-          >
-            <ChartNoAxesCombined size={19} />
-            <span>{registration && !teamWorkspace ? '会员与权益' : '套餐与用量'}</span>
-          </NavLink>
-          {workspace.mode === 'api' && registration && !teamWorkspace && (
-            <>
-              <NavLink className="nav-item" to="/dispatch" onClick={() => setMenuOpen(false)}>
-                <MapPin size={19} />
-                <span>跨城调度</span>
-              </NavLink>
-              <NavLink className="nav-item" to="/training" onClick={() => setMenuOpen(false)}>
-                <CalendarDays size={19} />
-                <span>培训排课</span>
-              </NavLink>
-              <NavLink className="nav-item" to="/insurance" onClick={() => setMenuOpen(false)}>
-                <ShieldCheck size={19} />
-                <span>保险运营</span>
-              </NavLink>
-              <NavLink
-                className="nav-item"
-                to="/sponsor-commerce"
-                onClick={() => setMenuOpen(false)}
-              >
-                <Tag size={19} />
-                <span>广告结算</span>
-              </NavLink>
-            </>
-          )}
-          <NavLink className="nav-item" to="/roadmap/settings" onClick={() => setMenuOpen(false)}>
-            <Settings2 size={19} />
-            <span>机构设置</span>
-          </NavLink>
-          {workspace.storageSettings?.platformOperator === true && (
-            <>
-              <div className="nav-label">系统设置</div>
-              <NavLink className="nav-item" to="/system/storage" onClick={() => setMenuOpen(false)}>
-                <FolderOpen size={19} />
-                <span>对象存储</span>
-              </NavLink>
-              <NavLink
-                className="nav-item"
-                to="/system/location"
-                onClick={() => setMenuOpen(false)}
-              >
-                <MapPin size={19} />
-                <span>定位与地图</span>
-              </NavLink>
-            </>
-          )}
-          <div className="sidebar-note">
-            <span className="sidebar-note-dot" />
-            <span>办赛工具，正在一步步完善</span>
+          <div className="uir-workspace-context">
+            {workspace.organizationSwitcher ?? (
+              <p>
+                {workspace.organizationName} · {teamWorkspace ? '当前球队' : '当前机构'}
+              </p>
+            )}
           </div>
+          <div className="uir-account-links">
+            <span>{workspace.userDisplayName}</span>
+            {workspace.headerActions}
+          </div>
+          {api && (
+            <a className="uir-mobile-account" href="/account/wechat">
+              <strong>账号与安全</strong>
+              <small>登录与密码</small>
+            </a>
+          )}
         </div>
       </aside>
       <div className="workspace">
         <header className="topbar">
           <div className="topbar-left">
             <button
-              className="icon-button menu-trigger"
+              className="menu-trigger"
               ref={menuButtonRef}
               aria-label="打开导航"
               aria-expanded={menuOpen}
               aria-controls="workspace-navigation"
               onClick={() => setMenuOpen(true)}
             >
-              <Menu size={22} />
+              菜单
             </button>
             <Link className="topbar-home" to="/">
-              {teamWorkspace ? '领队工作台' : '机构工作台'}
+              {workspace.organizationName} / {teamWorkspace ? '球队工作空间' : '机构工作空间'}
             </Link>
-            <ChevronRight size={14} />
-            <span className="breadcrumb-current">{currentLabel}</span>
           </div>
+          <span className="uir-mobile-brand">
+            {location.pathname === '/' ? '小城市篮球' : currentLabel.split(' / ').at(-1)}
+          </span>
           <div className="topbar-right">
-            <span className="demo-badge">
-              <span />
-              {api ? '业务服务' : '演示模式'}
+            <span className="user-profile">
+              {workspace.userDisplayName}
+              <span className="uir-desktop-copy"> · {roleLabel}</span>
             </span>
-            <div className="topbar-divider" />
-            <div className="user-profile">
-              <span className="user-avatar">管</span>
-              <span>{workspace.userDisplayName}</span>
-            </div>
-            {workspace.headerActions}
           </div>
         </header>
-        <div className="demo-notice">
-          <Info size={15} />
-          <span>
-            <strong>{api ? '业务服务 · 数据持久保存' : '演示模式 · Mock 数据'}</strong>
-            <span className="notice-separator">—</span>
-            {api
-              ? '赛事资料刷新后保留。比赛与媒体操作以当前授权为准。'
-              : '本次演示数据保存在内存中，刷新页面后重置。'}
-          </span>
-          <span className="notice-stage">
-            {api ? (teamWorkspace ? '球队报名' : '机构工作台') : '前端演示'}
-          </span>
-        </div>
+        {!api && (
+          <div className="demo-notice">
+            <Info size={15} />
+            <span>
+              <strong>演示模式 · Mock 数据</strong>
+              <span className="notice-separator">—</span>本次演示数据保存在内存中，刷新页面后重置。
+            </span>
+          </div>
+        )}
         <main className="main-content" id="main-content" tabIndex={-1}>
           <Routes>
+            <Route path="/system" element={<WorkspaceHub workspace={workspace} kind="system" />} />
+            <Route
+              path="/applications"
+              element={<WorkspaceHub workspace={workspace} kind="applications" />}
+            />
+            <Route
+              path="/services"
+              element={<WorkspaceHub workspace={workspace} kind="services" />}
+            />
             <Route
               path="/yuwang/*"
               element={
@@ -2445,15 +2097,7 @@ function WorkspaceLayout() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
-        <footer className="workspace-footer">
-          <span>
-            小城市篮球 <span>·</span> 小城市，也有大主场。
-          </span>
-          <span>
-            <ShieldCheck size={13} />
-            {api ? '业务功能已接入，当前为开发验证版本' : '当前为前端演示，尚无真实登录与权限服务'}
-          </span>
-        </footer>
+        {!api && <footer className="workspace-footer">本地演示 · 示例数据</footer>}
       </div>
     </div>
   );

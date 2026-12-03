@@ -190,8 +190,8 @@ async function noOverflow(page: Page) {
     true,
   );
   if (page.viewportSize()!.width <= 430) {
-    const breadcrumb = await page.locator('.breadcrumb-current').boundingBox();
-    expect(breadcrumb!.height).toBeLessThanOrEqual(24);
+    const breadcrumb = await page.locator('.uir-mobile-brand').boundingBox();
+    expect(breadcrumb!.height).toBeLessThanOrEqual(30);
   }
 }
 async function capture(page: Page, info: TestInfo, name: string) {
@@ -205,16 +205,21 @@ test('单选标签与独立明细，退回和拒绝原因门禁', async ({ page 
   const review = page.getByRole('button', { name: '审核所选报名', exact: true });
   await expect(review).toBeDisabled();
   await page
-    .getByRole('heading', { name: '球队报名', exact: true })
+    .getByRole('region', { name: '球队报名审核', exact: true })
     .evaluate((node) => node.scrollIntoView({ block: 'start' }));
   await capture(page, info, 'registration-unselected');
   await page.getByText('石鼓青锋', { exact: true }).click();
   await expect(page.getByRole('radio', { name: '选择石鼓青锋的报名' })).toBeChecked();
   const choice = page.locator('.registration-entry-choice').first();
-  expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const radioSize = await choice.locator('input').boundingBox();
-  expect(radioSize!.height).toBe(20);
-  expect(radioSize!.width).toBe(20);
+  if (page.viewportSize()!.width <= 700) {
+    expect(radioSize!.height).toBe(44);
+    expect(radioSize!.width).toBe(44);
+  } else {
+    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(radioSize!.height).toBe(20);
+    expect(radioSize!.width).toBe(20);
+  }
   await page.getByText('祥山联队', { exact: true }).click();
   await expect(page.getByRole('radio', { name: '选择石鼓青锋的报名' })).not.toBeChecked();
   await expect(page.getByRole('link', { name: '审核所选报名', exact: true })).toHaveAttribute(
@@ -228,9 +233,9 @@ test('单选标签与独立明细，退回和拒绝原因门禁', async ({ page 
   await capture(page, info, 'registration-detail');
   await page.getByRole('button', { name: '退回修改', exact: true }).click();
   await expect(page.getByRole('button', { name: '确认退回修改', exact: true })).toBeDisabled();
-  await page.getByLabel('审核原因', { exact: true }).fill('  ');
+  await page.getByRole('textbox', { name: '审核原因', exact: true }).fill('  ');
   await expect(page.getByRole('button', { name: '确认退回修改', exact: true })).toBeDisabled();
-  await page.getByLabel('审核原因', { exact: true }).fill('请核对号码');
+  await page.getByRole('textbox', { name: '审核原因', exact: true }).fill('请核对号码');
   await expect(page.getByRole('button', { name: '确认退回修改', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: '取消', exact: true }).click();
   expect(writes).toHaveLength(0);
@@ -247,7 +252,7 @@ test('单选标签与独立明细，退回和拒绝原因门禁', async ({ page 
   await expect(page.getByRole('button', { name: '确认拒绝报名', exact: true })).toBeDisabled();
   await confirm.evaluate((node) => node.scrollIntoView({ block: 'start' }));
   await capture(page, info, 'registration-reject-empty');
-  await page.getByLabel('审核原因', { exact: true }).fill('不满足本届报名条件');
+  await page.getByRole('textbox', { name: '审核原因', exact: true }).fill('不满足本届报名条件');
   await page.getByRole('button', { name: '确认拒绝报名', exact: true }).click();
   await expect(page.getByText('报名已拒绝', { exact: true })).toBeVisible();
   expect(writes).toEqual([
@@ -307,9 +312,9 @@ test('手机菜单关闭、焦点返回和路由切换恢复背景滚动', async
   await trigger.click();
   await page
     .getByRole('dialog', { name: '机构工作台导航' })
-    .getByRole('link', { name: '报名审核', exact: true })
+    .getByRole('link', { name: '赛事中心', exact: true })
     .click();
-  await expect(page).toHaveURL('/registration');
+  await expect(page).toHaveURL('/events');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
   await noOverflow(page);

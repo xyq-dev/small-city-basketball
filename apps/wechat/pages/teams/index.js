@@ -3,6 +3,10 @@ const ui = require('../../utils/ui');
 const registration = require('../../utils/registration');
 Page({
   data: {
+    moreOpen: false,
+    teamEntries: [],
+    teamEventsLoading: false,
+    teamEventsError: '',
     teams: [],
     primaryTeam: null,
     organizations: [],
@@ -18,6 +22,9 @@ Page({
     loginRequired: false,
     newName: '',
     uncertain: false,
+  },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
   },
   onLoad() {
     this._alive = true;
@@ -36,8 +43,12 @@ Page({
   },
   async load() {
     if (this.data.busy) return;
+    this._teamEventsGeneration = (this._teamEventsGeneration || 0) + 1;
     this.setData({
       teams: [],
+      teamEntries: [],
+      teamEventsError: '',
+      teamEventsLoading: false,
       primaryTeam: null,
       organizations: [],
       nextCursor: null,
@@ -89,11 +100,70 @@ Page({
           canCreateTeam: result.canCreateTeam,
           loading: false,
         });
+        if (teams[0]) this.loadTeamEvents(teams[0], token);
       }
     } catch (error) {
       if (ui.live(this, token))
         this.setData({ teams: [], loading: false, error: ui.message(error) });
     }
+  },
+  async loadTeamEvents(team, token) {
+    if (!team || !ui.live(this, token)) return;
+    const generation = (this._teamEventsGeneration || 0) + 1;
+    this._teamEventsGeneration = generation;
+    if (!team.canRegister) {
+      this.setData({
+        teamEntries: [],
+        teamEventsError: '当前账号没有球队报名授权，请从球队资料查看已授权内容。',
+        teamEventsLoading: false,
+      });
+      return;
+    }
+    const guard = ui.guard(this),
+      org = this.data.selectedOrg,
+      viewer = this._viewer;
+    // Pagination has its own ui.begin token; only this read's scope or a full
+    // refresh may retire it, even when the refreshed primary team is unchanged.
+    const current = () =>
+      this._alive !== false &&
+      generation === this._teamEventsGeneration &&
+      ui.held(this, guard) &&
+      this._viewer === viewer &&
+      this.data.selectedOrg === org &&
+      this.data.primaryTeam?.id === team.id;
+    this.setData({ teamEntries: [], teamEventsLoading: true, teamEventsError: '' });
+    try {
+      const result = await registration.createRepository(org).events(team.id);
+      if (current())
+        this.setData({
+          teamEventsLoading: false,
+          teamEntries: result.items
+            .filter((row) => row.entry && !['WITHDRAWN', 'REJECTED'].includes(row.entry.status))
+            .map((row) => ({
+              id: row.entry.id,
+              eventName: row.event.name,
+              statusLabel: registration.stateLabel(row.entry.status),
+              eventStatus: registration.stateLabel(row.event.status),
+            })),
+        });
+    } catch (error) {
+      if (current()) this.setData({ teamEventsLoading: false, teamEventsError: ui.message(error) });
+    }
+  },
+  reloadTeamEvents() {
+    this.load();
+  },
+  openEntry(e) {
+    if (
+      this._alive === false ||
+      this.data.busy ||
+      this.data.loading ||
+      this.data.uncertain ||
+      this.data.newName
+    )
+      return;
+    const entry = this.data.teamEntries.find((item) => item.id === e.currentTarget.dataset.id);
+    if (entry) ui.open('entry', { orgId: this.data.selectedOrg, entryId: entry.id });
   },
   async more() {
     if (!this.data.nextCursor || this.data.loading || this.data.busy) return;
@@ -140,15 +210,39 @@ Page({
     if (!this.data.busy && !this.data.uncertain) this.setData({ newName: '' });
   },
   team(e) {
+    if (
+      this._alive === false ||
+      this.data.busy ||
+      this.data.loading ||
+      this.data.uncertain ||
+      this.data.newName
+    )
+      return;
     ui.open('team', { orgId: this.data.selectedOrg, teamId: e.currentTarget.dataset.id });
   },
   events(e) {
+    if (
+      this._alive === false ||
+      this.data.busy ||
+      this.data.loading ||
+      this.data.uncertain ||
+      this.data.newName
+    )
+      return;
     ui.open('registration-events', {
       orgId: this.data.selectedOrg,
       teamId: e.currentTarget.dataset.id,
     });
   },
   invitation() {
+    if (
+      this._alive === false ||
+      this.data.busy ||
+      this.data.loading ||
+      this.data.uncertain ||
+      this.data.newName
+    )
+      return;
     ui.open('invitation');
   },
   openTeamEntry(e) {

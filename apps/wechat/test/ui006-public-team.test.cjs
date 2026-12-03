@@ -48,7 +48,9 @@ test('UI006 public and team pages use native Figma page structure', () => {
   for (const page of ['watch', 'local', 'teams']) {
     const wxml = source(page, 'wxml');
     assert.match(wxml, /<scb-nav\b/, page + ': main navigation remains available');
-    assert.match(wxml, /figma-page__content--nav/, page + ': bottom navigation clearance');
+    assert.match(wxml, /uir01-content/, page + ': UIR01 content reserves navigation clearance');
+    const shared = fs.readFileSync(path.join(root, 'styles/uir01-core.wxss'), 'utf8');
+    assert.match(shared, /\.uir01-content[^}]*padding:16px 16px 100px/s);
   }
   assert.match(source('media', 'wxml'), /figma-page__content--actions/);
   assert.doesNotMatch(source('media', 'wxml'), /<scb-nav\b/);
@@ -156,4 +158,23 @@ test('UI006 assigned routes render native templates at 320, 390 and 430 widths',
       assert.doesNotMatch(preview.phone, /https:\/\/www\.figma\.com\/api\/mcp\/asset\//, route);
     }
   }
+});
+
+// UIR01 splits the member list and its read-only team detail into separate views.
+// Returning must preserve the original binding history rather than hide ended memberships.
+test('UIR01 member detail returns to the same active and ended binding list without a request', () => {
+  const fixture = require('../../../tests/mini-program/fixtures/c19-memberships-readonly.json');
+  const h = loadPage({ root, route: fixture.route });
+  h.page.setData(structuredClone(fixture.data));
+  const detail = buildPreview({ root, route: fixture.route, data: h.page.data }).phone;
+  assert.match(detail, /只读长期成员名称/);
+  assert.match(detail, /合成队友/);
+  assert.doesNotMatch(detail, /合成旧队/);
+  h.page.closeTeam();
+  const list = buildPreview({ root, route: fixture.route, data: h.page.data }).phone;
+  assert.match(list, /合成青锋/);
+  assert.match(list, /合成旧队/);
+  assert.match(list, /本人已退出/);
+  assert.equal(h.page.data.team, null);
+  assert.equal(h.wx.calls.filter((call) => call.type === 'request').length, 0);
 });

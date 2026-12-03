@@ -164,6 +164,75 @@ describe('后台海报工作室', () => {
     expect(screen.getAllByLabelText(/比分$/)).toHaveLength(2);
   });
 
+  it.each(['多场预告', '多场战报', '多日赛程（单张）'])(
+    '%s 的快捷编辑、完整预览和两类复制内容使用同一场次数据',
+    async (mode) => {
+      const user = userEvent.setup();
+      const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      const { container } = render(studio());
+      fireEvent.change(screen.getByLabelText('快捷主队'), { target: { value: '单场独立队' } });
+      await user.selectOptions(screen.getByLabelText('快捷模板'), 'pre-multi');
+      if (mode !== '多场预告') {
+        await user.click(within(screen.getByText('呈现方式').parentElement!).getByRole('combobox'));
+        await user.click(screen.getByRole('option', { name: mode }));
+      }
+      const preview = screen.getByLabelText('基础信息结构预览');
+      expect(screen.getByLabelText('快捷主队')).toHaveValue('青锋队');
+      fireEvent.change(screen.getByLabelText('快捷主队'), { target: { value: '山城一队' } });
+      fireEvent.change(screen.getByLabelText('快捷客队'), { target: { value: '河畔一队' } });
+      fireEvent.change(screen.getByLabelText('快捷比赛日期'), { target: { value: '2027-02-03' } });
+      fireEvent.change(screen.getByLabelText('快捷比赛时间'), { target: { value: '18:20' } });
+      expect(preview).toHaveTextContent('山城一队');
+      expect(preview).toHaveTextContent('河畔一队');
+      expect(preview).toHaveTextContent('2027年2月3日');
+      expect(preview).toHaveTextContent('18:20');
+      expect(screen.getAllByLabelText('球队名称 *')[0]).toHaveValue('山城一队');
+      expect(screen.getByLabelText('第一场比赛日期 *')).toHaveValue('2027-02-03');
+      await user.selectOptions(screen.getByLabelText('快捷场次'), 'match-2');
+      fireEvent.change(screen.getByLabelText('快捷主队'), { target: { value: '山城二队' } });
+      fireEvent.change(screen.getByLabelText('快捷客队'), { target: { value: '河畔二队' } });
+      fireEvent.change(screen.getByLabelText('快捷比赛日期'), { target: { value: '2027-02-12' } });
+      fireEvent.change(screen.getByLabelText('快捷比赛时间'), { target: { value: '20:45' } });
+      expect(preview).toHaveTextContent('第二场 / 共 2 场');
+      expect(preview).toHaveTextContent('山城二队');
+      expect(preview).toHaveTextContent('河畔二队');
+      expect(preview).toHaveTextContent('2027年2月12日');
+      expect(preview).toHaveTextContent('20:45');
+      if (mode === '多场战报') expect(preview).toHaveTextContent('56 : 100');
+      await user.selectOptions(screen.getByLabelText('快捷场次'), 'match-1');
+      fireEvent.change(screen.getByLabelText('快捷比赛日期'), { target: { value: '2027-02-04' } });
+      expect(screen.getByLabelText('第二场比赛日期 *')).toHaveValue('2027-02-12');
+      const fullPreview = container.querySelector('.scbp-poster-preview')!;
+      expect(fullPreview).toHaveTextContent('山城一队');
+      expect(fullPreview).toHaveTextContent('河畔二队');
+      expect(fullPreview).toHaveTextContent('18:20');
+      expect(fullPreview).toHaveTextContent('20:45');
+      for (const label of ['复制图片提示词', '复制视频提示词']) {
+        await user.click(screen.getByRole('button', { name: label }));
+        const text = copy.mock.calls.at(-1)?.[0] ?? '';
+        for (const value of [
+          '山城一队',
+          '河畔一队',
+          '山城二队',
+          '河畔二队',
+          '2027年2月4日',
+          '2027年2月12日',
+          '18:20',
+          '20:45',
+        ])
+          expect(text).toContain(value);
+        for (const obsolete of ['单场独立队', '青锋队', '青年队', '渔网杯外援', '恒讯队'])
+          expect(text).not.toContain(obsolete);
+      }
+      await user.selectOptions(screen.getByLabelText('快捷场次'), 'match-2');
+      await user.click(screen.getByRole('button', { name: '删除第二场' }));
+      expect(screen.getByLabelText('快捷主队')).toHaveValue('山城一队');
+      expect(preview).toHaveTextContent('第一场 / 共 1 场');
+      await user.selectOptions(screen.getByLabelText('快捷模板'), 'pre-single');
+      expect(screen.getByLabelText('快捷主队')).toHaveValue('单场独立队');
+    },
+  );
+
   it('切换账号或机构完整重挂载，不读取原站草稿，回到原身份恢复其草稿', () => {
     localStorage.setItem('yuwang-poster-studio:draft:v1', 'invalid legacy data');
     const { rerender } = render(studio());

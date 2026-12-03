@@ -1,0 +1,102 @@
+[
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B01-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-shell-B01-B07真实接口合同的合成数据布局、B04入口与B12键盘闭环-independent-1440/dashboard-ready.png",
+    "sha256": "dd06f4ce1dfb2b809bd1d69125df5c8eaa081cb4e9534c252d4e0a093b2d47f1"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B02-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-flows-B02-B10-草稿冲突与发布确认-independent-1440/b02-draft.png",
+    "sha256": "526b7e3d4b29f41361cbbe9f849f86187349a55d2c623e4c9994699c1f8a8588"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B03-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-admin-tools-B03-and--d9506-over-the-original-operation-independent-390/b03-default.png",
+    "sha256": "884a8cfa83b3dc4756f94a0ed8f5475e1aee089d0d85f09927be317e233df28f"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B04-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-shell-B01-B07真实接口合同的合成数据布局、B04入口与B12键盘闭环-independent-1440/system-hub.png",
+    "sha256": "54ff02d0456cb6f7b37be1c84c0d405d064ec36fb056ede608c76cdde6f04b88"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/tests-e2e-uir01-admin-tool-50ed7-tes-share-real-draft-values-independent-1440/b05-editor.png",
+    "sha256": "a5f50c9ca708ba3f85c7a484618c8539772e922cc7b8e16acf59fb651530fcbf"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/tests-e2e-uir01-admin-tool-50ed7-tes-share-real-draft-values-independent-390/b05-editor.png",
+    "sha256": "e65cb19d0968cd9f8f345c7f42edda1aac53e3bd99028c336ec5adfd2cd4288f"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-430.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/tests-e2e-uir01-admin-tool-50ed7-tes-share-real-draft-values-independent-430/b05-editor.png",
+    "sha256": "6ff492dde8a6ee2be2129e8fae9fe4c5ef81315a3e2577bb278cffe77be9a0a8"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B06-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-flows-B06-球队档案真实搜索与入口-independent-1440/b06-team-directory.png",
+    "sha256": "8ead3149712ebc4f587927aac6822d2b66f7649542c1c4f290dfde23b660efac"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B07-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-shell-B01-B07真实接口合同的合成数据布局、B04入口与B12键盘闭环-independent-390/dashboard-ready.png",
+    "sha256": "90d2879bd4818ff877ebe919834e94a54cb37af4c5f8c778aa709b5bbbd5ceef"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B08-B13-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-admin-tools-B08-and--d4d30-tely-from-failed-Amap-draft-independent-1440/b08-b13-failed.png",
+    "sha256": "b6d1c857aa6cf97d80d27018e5856516e542e2f873133b11a97e686aa0e8a686"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B08-B13-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-admin-tools-B08-and--d4d30-tely-from-failed-Amap-draft-independent-390/b08-b13-failed.png",
+    "sha256": "1db36ac89b076a449f3e9e7fe0eb23a03cb2e740ddaeaa6ad8314ceb523f425a"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B09-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/tests-e2e-uir01-flows-B09-单选详情与原因门禁-independent-390/b09-detail-actions.png",
+    "sha256": "4aebe4f566774f03bffd205c8b94de2cc7349c6e6f3cfc72191638fc7ee1ab69"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B09-320.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/tests-e2e-uir01-flows-B09-单选详情与原因门禁-independent-320/b09-detail-actions.png",
+    "sha256": "5f21f71575ea56b8b0a8695331a90a3ec5c3d2da678e62abb2b7448f2015769b"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B10-1440.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-flows-B02-B10-草稿冲突与发布确认-independent-1440/b10-publish-confirm.png",
+    "sha256": "a913e76bce994947821b55c5a34a99149fb7effae75cde14d904a70fdaad306b"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B10-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-flows-B02-B10-草稿冲突与发布确认-independent-390/b10-publish-confirm.png",
+    "sha256": "ae5ed3f33367b8dafdf0b686726bbcb0f6f059808856a3546e5793b0b3168d78"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B11-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-admin-tools-B03-and--d9506-over-the-original-operation-independent-390/b11-unknown.png",
+    "sha256": "363d0cce1d29b08d4ac2eb4619d3b309bdf5bf923e9bd52308b99b3a93659187"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B12-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-shell-B01-B07真实接口合同的合成数据布局、B04入口与B12键盘闭环-independent-390/drawer-ready.png",
+    "sha256": "0ef6390187c2646a4949856c4b889ee61442c56e481674c1cb2b6db02c89d981"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B12-320.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-final/uir01-shell-B01-B07真实接口合同的合成数据布局、B04入口与B12键盘闭环-independent-320/drawer-ready.png",
+    "sha256": "3d7390597a3b556a55609bffbc7468e7231f22ea1048c679d341f9918e727119"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B08-dirty-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/docs-evidence-UIR01-COMPLE-beb04--独立-B08-已通过旧版本不会在未保存修改后被误启用-independent-390/location-dirty-no-write.png",
+    "sha256": "795b83140d7f04a29d58651b4be78e49e30e69a85a8c8eac66eadb0ffd4f1b8e"
+  },
+  {
+    "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B12-denied-390.png",
+    "source": "/workspace/scratch/62df5b551299/uir01-independent-delta/docs-evidence-UIR01-COMPLE-1d46d-B12-机构负责人直达平台设置仍被拒绝且不读取平台配置-independent-390/location-denied-no-read.png",
+    "sha256": "98377d2782d35e53fc3ecf34d24b1f8e82537a440707a603007c9ff7371b373c"
+  }
+]

@@ -3,8 +3,8 @@
   "route": "pages/memberships/index",
   "state": "synthetic-populated",
   "designSource": "C19_CONTRACTS; actual Page/view helpers with synthetic test data",
-  "expectText": ["只读长期成员名称", "合成队友", "本人已退出", "本人绑定"],
-  "expectEnabled": ["查看球队", "退出球队 明确确认后结束该关系"],
+  "expectText": ["只读长期成员名称", "合成队友", "本人", "返回本人绑定", "不展示他人联系方式"],
+  "expectEnabled": ["返回本人绑定"],
   "expectAbsentText": ["保存成员", "管理球队"],
   "data": {
     "items": [

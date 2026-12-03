@@ -1,5 +1,5 @@
-<view class="scb-ui-page account-rebuild">
-  <scb-header mode="{{figmaState==='account-wechat' ? '' : 'account'}}" title="{{figmaState==='account-wechat' ? '微信登录状态' : '我的'}}" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
+<view class="scb-ui-page account-rebuild uir01-page">
+  <scb-header mode="uir01" back="{{!!figmaState}}" title="{{figmaState==='account-wechat' ? '微信登录状态' : '我的'}}" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
 
   <scroll-view class="account-scroll" scroll-y enhanced show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
     <view class="account-content {{figmaState ? 'account-content--state' : ''}}">
@@ -11,30 +11,36 @@
 
     <block wx:elif="{{loading && loginPhase!=='wechat'}}">
       <view class="account-sr-only" role="status">正在核对当前账号</view>
-      <figma-skeleton rows="3"/><figma-skeleton rows="2"/>
+      <figma-skeleton mode="uir01" rows="3"/><figma-skeleton mode="uir01" rows="2"/>
     </block>
 
     <block wx:elif="{{loginPhase==='wechat'}}">
-      <figma-feedback type="pending" title="正在核对登录结果" body="完成微信步骤后，仍需核对应用账号会话；请勿重复提交。" disabled="{{uiPreview}}"/>
+      <figma-feedback mode="uir01" type="pending" title="正在核对登录结果" body="完成微信步骤后，仍需核对应用账号会话；请勿重复提交。" disabled="{{uiPreview}}"/>
       <button class="account-pill is-wechat" disabled="{{uiPreview || (true)}}"><view class="account-spinner" aria-hidden="true"/>正在登录</button>
     </block>
 
     <block wx:else>
-      <figma-feedback wx:if="{{message}}" type="{{messageTone==='error' ? 'error' : messageTone==='success' ? 'success' : 'pending'}}" title="{{messageTone==='error' ? '操作未完成' : messageTone==='success' ? '操作已完成' : '请留意'}}" body="{{message}}" disabled="{{uiPreview}}"/>
+      <figma-feedback mode="uir01" wx:if="{{message}}" type="{{messageTone==='error' ? 'error' : messageTone==='success' ? 'success' : 'pending'}}" title="{{messageTone==='error' ? '操作未完成' : messageTone==='success' ? '操作已完成' : '请留意'}}" body="{{message}}" disabled="{{uiPreview}}"/>
 
       <block wx:if="{{user && !securityOpen}}">
-        <view class="account-summary"><view class="account-summary__icon"><figma-icon name="account" size="25"/></view><view class="account-summary__copy"><view class="account-summary__eyebrow">本人账号</view><view class="account-summary__name">{{user.displayName || '未填写显示名称'}}</view><view class="account-summary__subtitle">本人信息与服务入口</view></view></view>
-
-        <view class="account-section">
-          <view class="account-section__title">我的服务</view>
-          <view class="account-grid">
-            <button class="account-grid__item" data-page="participant-materials" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon name="registration" size="20"/><view class="account-grid__title">我的报名</view><view class="account-grid__subtitle">本届资料与进度</view></button>
-            <button class="account-grid__item" data-page="teams" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon name="teams" size="20"/><view class="account-grid__title">我的球队</view><view class="account-grid__subtitle">成员与球队授权</view></button>
-            <button class="account-grid__item" bindtap="toggleOrders" disabled="{{uiPreview || (busy)}}"><figma-icon name="booking" size="20"/><view class="account-grid__title">我的预约</view><view class="account-grid__subtitle">球员及同城服务</view></button>
-            <button class="account-grid__item" data-page="follows" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon name="follow" size="20"/><view class="account-grid__title">我的关注</view><view class="account-grid__subtitle">赛事更新</view></button>
-          </view>
+        <view class="uir01-card account-profile">
+          <view class="account-profile__identity"><view class="account-profile__initial">{{user.displayName ? user.displayName[0] : '我'}}</view><view class="account-profile__copy"><view class="account-profile__name">{{user.displayName || '未填写显示名称'}}</view><view class="uir01-card__meta">{{roleSummary || (teamCount ? '已授权球队账号' : '个人账号')}}</view></view></view>
+          <view class="account-profile__links"><button data-page="participant-materials" bindtap="go" disabled="{{uiPreview || busy}}">我的报名</button><button bindtap="toggleOrders" disabled="{{uiPreview || busy}}">我的预约</button><button data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}">我的订单</button></view>
         </view>
-
+        <view class="uir01-menu">
+          <button class="uir01-menu-row" data-page="teams" bindtap="go" disabled="{{uiPreview || busy}}"><text>我的球队</text><text class="uir01-menu-row__hint">球队工作台</text></button>
+          <button class="uir01-menu-row" data-page="follows" bindtap="go" disabled="{{uiPreview || busy}}"><text>关注与收藏</text><text class="uir01-menu-row__hint">查看</text></button>
+          <button class="uir01-menu-row" data-page="performance" bindtap="go" disabled="{{uiPreview || busy}}"><text>比赛记录</text><text class="uir01-menu-row__hint">授权数据</text></button>
+          <button class="uir01-menu-row" data-page="messages" bindtap="go" disabled="{{uiPreview || busy}}"><text>消息通知</text><text class="uir01-menu-row__hint">查看</text></button>
+        </view>
+        <view class="uir01-menu">
+          <button class="uir01-menu-row" data-page="event-service" bindtap="go" disabled="{{uiPreview || busy}}"><text>办赛服务</text><text class="uir01-menu-row__hint">试排与采购</text></button>
+          <button class="uir01-menu-row" data-page="all-services" bindtap="go" disabled="{{uiPreview || busy}}"><text>更多服务</text><text class="uir01-menu-row__hint">查看全部</text></button>
+          <button class="uir01-menu-row" bindtap="showSecurity" disabled="{{uiPreview || busy}}"><text>账号与隐私</text><text class="uir01-menu-row__hint">设置</text></button>
+          <button class="uir01-menu-row" data-page="governance" bindtap="go" disabled="{{uiPreview || busy}}"><text>帮助与反馈</text><text class="uir01-menu-row__hint">联系我们</text></button>
+        </view>
+        <view class="uir01-caption">管理入口按当前身份和服务端权限显示。</view>
+        <button class="uir01-text-action" bindtap="toggleMore" disabled="{{uiPreview || busy}}">{{navigationMoreOpen ? '收起其他服务与工作台' : '其他服务与工作台'}}</button>
         <view wx:if="{{ordersOpen}}" class="account-section account-choice-section">
           <view class="account-section__title">选择订单与预约</view>
           <button class="account-choice-row" data-page="trade-order" bindtap="go" disabled="{{uiPreview || (busy)}}"><view><view class="account-row__title">本人收付款与退款订单</view><view class="account-row__subtitle">报名费、保证金与退款进度</view></view></button>
@@ -43,14 +49,7 @@
           <button class="account-choice-row" data-page="player-center" bindtap="go" disabled="{{uiPreview || (busy)}}"><view><view class="account-row__title">本人球员中心</view><view class="account-row__subtitle">查看收到的预约</view></view></button>
         </view>
 
-        <view class="account-section account-list-section">
-          <view class="account-section__title">常用服务</view>
-          <button class="account-list-row" data-page="participant-materials" bindtap="go" disabled="{{uiPreview || (busy)}}"><view><view class="account-row__title">本人资料与授权</view><view class="account-row__subtitle">个人资料与公开授权</view></view></button>
-          <button class="account-list-row" data-page="messages" bindtap="go" disabled="{{uiPreview || (busy)}}"><view><view class="account-row__title">消息与提醒</view><view class="account-row__subtitle">报名审核与赛程变更</view></view></button>
-          <button class="account-list-row" bindtap="toggleMore" disabled="{{uiPreview || (busy)}}"><view><view class="account-row__title">更多服务与设置</view><view class="account-row__subtitle">账号安全、隐私与帮助</view></view></button>
-        </view>
-
-        <view wx:if="{{roles.length}}" class="account-section account-choice-section">
+        <view wx:if="{{navigationMoreOpen && roles.length}}" class="account-section account-choice-section">
           <view class="account-section__title">角色工作台</view>
           <button class="account-choice-row" data-page="watch" bindtap="go" disabled="{{uiPreview || (busy)}}"><view class="account-choice-row__mark"/><view><view class="account-row__title">赛事工作台</view><view class="account-row__subtitle">仅限当前机构授权</view></view></button>
           <button class="account-choice-row" data-page="scoring-tasks" bindtap="go" disabled="{{uiPreview || (busy)}}"><view class="account-choice-row__mark"/><view><view class="account-row__title">记分与赛果复核</view><view class="account-row__subtitle">只显示被指派或有权管理的比赛</view></view></button>
@@ -113,15 +112,15 @@
         </block>
 
         <button wx:if="{{hasReturn}}" class="account-pill is-navy" bindtap="continue" disabled="{{uiPreview || (busy)}}">继续刚才的操作</button>
-        <view class="account-page-actions"><button class="account-pill is-ghost" bindtap="showSecurity" disabled="{{uiPreview || (busy)}}">设置</button><button class="account-pill is-orange" data-page="participant-materials" bindtap="go" disabled="{{uiPreview || (busy)}}">查看本人资料</button></view>
+        <view wx:if="{{navigationMoreOpen}}" class="account-page-actions"><button class="account-pill is-ghost" bindtap="showSecurity" disabled="{{uiPreview || (busy)}}">设置</button><button class="account-pill is-orange" data-page="participant-materials" bindtap="go" disabled="{{uiPreview || (busy)}}">查看本人资料</button></view>
       </block>
 
       <block wx:elif="{{user}}">
-        <figma-feedback type="{{connected ? 'pending' : 'empty'}}" title="{{connected ? '解绑会退出全部设备会话' : '绑定已有应用账号'}}" body="{{connected ? '请重新验证当前密码。解绑后可使用应用账号重新登录。' : '重新验证当前密码并明确同意绑定，不按昵称或同名自动合并身份。'}}" disabled="{{uiPreview}}"/>
+        <figma-feedback mode="uir01" type="{{connected ? 'pending' : 'empty'}}" title="{{connected ? '解绑会退出全部设备会话' : '绑定已有应用账号'}}" body="{{connected ? '请重新验证当前密码。解绑后可使用应用账号重新登录。' : '重新验证当前密码并明确同意绑定，不按昵称或同名自动合并身份。'}}" disabled="{{uiPreview}}"/>
         <view class="account-section account-security">
           <view class="account-section__title">{{connected ? '微信身份已绑定' : '当前应用账号'}}</view><view class="account-security__name">{{user.displayName}}</view><view class="account-row__subtitle">{{user.email}}</view>
-          <figma-feedback wx:if="{{wechatState==='unknown' && !connected}}" type="error" title="暂时无法核对微信登录状态" body="绑定入口先保持关闭。可以重试核对，或继续使用应用账号。" action-label="重新核对" bind:action="retryWechat" disabled="{{uiPreview}}"/>
-          <figma-feedback wx:elif="{{wechatState==='closed' && !connected}}" type="pending" title="微信登录尚未配置" body="当前无法绑定微信，可以继续使用应用账号。" disabled="{{uiPreview}}"/>
+          <figma-feedback mode="uir01" wx:if="{{wechatState==='unknown' && !connected}}" type="error" title="暂时无法核对微信登录状态" body="绑定入口先保持关闭。可以重试核对，或继续使用应用账号。" action-label="重新核对" bind:action="retryWechat" disabled="{{uiPreview}}"/>
+          <figma-feedback mode="uir01" wx:elif="{{wechatState==='closed' && !connected}}" type="pending" title="微信登录尚未配置" body="当前无法绑定微信，可以继续使用应用账号。" disabled="{{uiPreview}}"/>
           <view class="account-field"><view class="account-field__label">重新验证应用密码</view><input class="account-field__control" data-field="password" value="{{password}}" password disabled="{{busy}}" bindinput="input" maxlength="256" placeholder="请输入当前账号密码"/><view class="account-row__subtitle">仅用于本次绑定或解绑验证</view></view>
           <checkbox-group bindchange="consent"><label class="account-check"><checkbox disabled="{{busy}}" value="yes" checked="{{consent}}"/><view>我明确同意本次微信身份认证或解绑，不按昵称合并账号。</view></label></checkbox-group>
           <view class="account-row__subtitle">微信身份只关联当前账号，不采集微信头像、昵称、手机号或 unionid。</view>
@@ -133,7 +132,7 @@
       </block>
 
       <block wx:else>
-        <view class="account-summary"><view class="account-summary__icon"><figma-icon name="account" size="25"/></view><view class="account-summary__copy"><view class="account-summary__eyebrow">游客访问</view><view class="account-summary__name">小城市篮球</view><view class="account-summary__subtitle">登录后管理报名、球队与预约</view></view></view>
+        <view class="account-summary"><view class="account-summary__icon"><figma-icon mode="uir01" name="account" size="25"/></view><view class="account-summary__copy"><view class="account-summary__eyebrow">游客访问</view><view class="account-summary__name">小城市篮球</view><view class="account-summary__subtitle">登录后管理报名、球队与预约</view></view></view>
 
         <view class="account-section account-choice-section">
           <view class="account-section__title">登录账户</view>
@@ -144,8 +143,8 @@
           <button class="account-choice-row" data-page="account-recovery" bindtap="go" disabled="{{uiPreview || (busy)}}"><view class="account-choice-row__mark"/><view><view class="account-row__title">找回账号</view><view class="account-row__subtitle">通过账号恢复流程核验身份</view></view></button>
         </view>
 
-        <figma-feedback wx:if="{{loginNotice==='unbound'}}" type="pending" title="当前微信尚未绑定应用账号" body="请先登录已有账号，再从隐私与账号中明确绑定。" action-label="使用邮箱登录" bind:action="openEmail" disabled="{{uiPreview}}"/>
-        <figma-feedback wx:elif="{{loginNotice==='failed'}}" type="error" title="本次登录尚未完成" body="未建立应用会话，可以重新发起或选择邮箱登录。" action-label="重新发起" bind:action="retryWechat" disabled="{{uiPreview}}"/>
+        <figma-feedback mode="uir01" wx:if="{{loginNotice==='unbound'}}" type="pending" title="当前微信尚未绑定应用账号" body="请先登录已有账号，再从隐私与账号中明确绑定。" action-label="使用邮箱登录" bind:action="openEmail" disabled="{{uiPreview}}"/>
+        <figma-feedback mode="uir01" wx:elif="{{loginNotice==='failed'}}" type="error" title="本次登录尚未完成" body="未建立应用会话，可以重新发起或选择邮箱登录。" action-label="重新发起" bind:action="retryWechat" disabled="{{uiPreview}}"/>
 
         <view class="account-section account-confirm-section">
           <view class="account-section__title">阅读并确认</view>
@@ -167,15 +166,15 @@
 
         <view class="account-section account-guest-section">
           <view class="account-section__title">游客可浏览</view>
-          <view class="account-grid"><button class="account-grid__item" data-page="watch" bindtap="go" disabled="{{uiPreview}}"><figma-icon name="event" size="20"/><view class="account-grid__title">公开赛事</view><view class="account-grid__subtitle">赛程、比分与结果</view></button><button class="account-grid__item" data-page="local" bindtap="go" disabled="{{uiPreview}}"><figma-icon name="workbench" size="20"/><view class="account-grid__title">同城服务</view><view class="account-grid__subtitle">按浏览城市查看供给</view></button><button class="account-grid__item" data-page="public-archives" bindtap="go" disabled="{{uiPreview}}"><figma-icon name="teams" size="20"/><view class="account-grid__title">球队广场</view><view class="account-grid__subtitle">获授权的公开档案</view></button></view>
+          <view class="account-grid"><button class="account-grid__item" data-page="watch" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="20"/><view class="account-grid__title">公开赛事</view><view class="account-grid__subtitle">赛程、比分与结果</view></button><button class="account-grid__item" data-page="local" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="workbench" size="20"/><view class="account-grid__title">同城服务</view><view class="account-grid__subtitle">按浏览城市查看供给</view></button><button class="account-grid__item" data-page="public-archives" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="teams" size="20"/><view class="account-grid__title">球队广场</view><view class="account-grid__subtitle">获授权的公开档案</view></button></view>
         </view>
 
         <view class="account-page-actions"><button class="account-pill is-ghost" data-page="account-recovery" bindtap="go" disabled="{{uiPreview || (busy)}}">找回账号</button><button class="account-pill is-orange" bindtap="openEmail" disabled="{{uiPreview || (busy)}}">邮箱登录</button></view>
       </block>
     </block>
-    <button wx:if="{{!figmaState && !loading && loginPhase!=='wechat' && !securityOpen}}" class="account-section account-list-row" data-page="all-services" bindtap="go" disabled="{{uiPreview || busy}}"><view><view class="account-row__title">全部服务</view><view class="account-row__subtitle">赛事、球队、球员与同城服务</view></view></button>
+    <button wx:if="{{!figmaState && !loading && loginPhase!=='wechat' && !securityOpen && !user}}" class="account-section account-list-row" data-page="all-services" bindtap="go" disabled="{{uiPreview || busy}}"><view><view class="account-row__title">全部服务</view><view class="account-row__subtitle">赛事、球队、球员与同城服务</view></view></button>
     </view>
   </scroll-view>
   <view wx:if="{{figmaState==='account-wechat'}}" class="account-state-actions"><button class="account-pill is-ghost" disabled="{{uiPreview}}">重新核对登录状态</button><button class="account-pill is-orange" disabled="{{uiPreview}}">使用邮箱登录</button></view>
-  <scb-nav wx:if="{{!figmaState}}" active="Account" disabled="{{uiPreview || (busy)}}"/>
+  <scb-nav mode="uir01" wx:if="{{!figmaState}}" active="Account" disabled="{{uiPreview || (busy)}}"/>
 </view>

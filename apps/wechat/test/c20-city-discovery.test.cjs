@@ -48,6 +48,8 @@ function device({ storage = new Map(), request = () => reply() } = {}) {
         globals: { getApp: () => app, getCurrentPages: () => [{}, {}] },
       });
       h.page.onLoad?.({});
+      // Keep this fixture on its explicit one-stage region/paging scenario.
+      if (name === 'watch') h.page.setData({ 'dir.group': 'LIVE' });
       h.page.onShow?.();
       return h;
     },
@@ -58,11 +60,11 @@ test('first visit: anonymous events and dismissible city guide', async () => {
   const d = device({ request: () => reply([row('a'), row('b'), row('c'), row('d')]) });
   const h = d.open('home');
   await h.flush();
-  assert.equal(h.page.data.publicEvents.length, 3);
+  assert.equal(h.page.data.publicEvents.length, 1);
   assert.equal(h.page.data.citySelection.guide, true);
   assert.equal(h.page.data.citySelection.label, '全国');
   const calls = d.wx.calls.filter((c) => c.type === 'request');
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter((call) => call.url.includes('/public/directory')).length, 1);
   assert.match(calls[0].url, /\/v1\/public\/directory\?status=LIVE&limit=20$/);
   assert.equal(
     Object.keys(calls[0].header).some((k) => k.toLowerCase() === 'cookie'),
@@ -71,8 +73,8 @@ test('first visit: anonymous events and dismissible city guide', async () => {
   assert.equal(h.requireLocal('utils/api.js').getClient().hasSession(), false);
   const html = buildPreview({ root, route: h.page.route, data: h.page.data }).phone;
   assert.match(html, /合成公开赛事a/);
-  assert.match(html, /搜赛事、球队、球员/);
-  assert.match(html, /让热爱，有主场。/);
+  assert.match(html, /搜索赛事、球队、球场/);
+  assert.match(html, /让热爱，有主场/);
   assert.equal(
     d.wx.calls.some((call) => /getLocation|getFuzzyLocation/.test(call.type)),
     false,

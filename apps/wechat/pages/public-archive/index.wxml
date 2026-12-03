@@ -1,7 +1,18 @@
-<scb-header title="篮球公开档案" disabled="{{loading}}"/>
-<view class="figma-page archive-page">
+<scb-header mode="{{kind==='TEAM' || archive.kind==='TEAM' ? 'uir01' : ''}}" title="{{archive.kind==='TEAM' ? '球队详情' : '篮球公开档案'}}" disabled="{{loading}}"/>
+<view class="figma-page archive-page {{kind==='TEAM' || archive.kind==='TEAM' ? 'archive-page--team' : ''}}">
   <view class="figma-page__content figma-page__content--actions">
-    <view class="figma-summary figma-summary--navy"><view class="figma-summary__icon"><figma-icon name="team-archive" size="{{25}}"/></view><view class="figma-summary__copy"><view class="figma-eyebrow">{{archive ? '公开档案' : '公开跨届榜单'}}</view><view class="figma-title">{{archive ? archive.displayName : (kind==='PLAYER' ? '球员公开档案' : '球队公开档案')}}</view><view class="figma-subtitle">{{archive ? (archive.locationLabel ? archive.locationLabel + '   获准公开的跨届记录' : '仅统计当前有效的跨届授权记录') : '独立公开授权 · 当前有效来源'}}</view></view></view>
+    <view wx:if="{{archive.kind!=='TEAM'}}" class="figma-summary figma-summary--navy"><view class="figma-summary__icon"><figma-icon name="team-archive" size="{{25}}"/></view><view class="figma-summary__copy"><view class="figma-eyebrow">{{archive ? '公开档案' : '公开跨届榜单'}}</view><view class="figma-title">{{archive ? archive.displayName : (kind==='PLAYER' ? '球员公开档案' : '球队公开档案')}}</view><view class="figma-subtitle">{{archive ? (archive.locationLabel ? archive.locationLabel + '   获准公开的跨届记录' : '仅统计当前有效的跨届授权记录') : '独立公开授权 · 当前有效来源'}}</view></view></view>
+    <block wx:if="{{archive.kind==='TEAM'}}">
+      <view class="team-public-caption">访客 · 仅展示当前有效授权的公开资料</view>
+      <view class="team-public-notice"><view class="team-public-notice__title">{{archive.displayName}}</view><view class="team-public-notice__body">{{archive.locationLabel || '公开球队档案'}}。不列出私密成员，不展示联系方式；当前公开页不授予球队管理权限。</view></view>
+      <view class="team-public-heading"><text>公开资料</text><text>私密成员已隐藏</text></view>
+      <view class="team-public-notice"><view class="team-public-notice__title">有效授权记录</view><view class="team-public-notice__body">已确认 {{archive.confirmedMatchCount}} 场 · 统计样本 {{archive.recordedMatchCount}} 场</view></view>
+      <view class="team-public-caption">长期成员与本届名单按权限隐藏，不在访客页展示。</view>
+      <button class="team-public-action" bindtap="joinWithCode">使用加入码加入球队</button>
+      <view class="team-public-caption">使用领队提供的有效加入码，加入码决定目标球队。</view>
+      <button class="team-public-action team-public-action--disabled" disabled="{{true}}">管理长期成员</button>
+      <view class="team-public-caption">公开档案不包含管理权限。成员关系和管理权限需分别核验。</view>
+    </block>
     <view class="archive-tabs"><button class="archive-tab {{archive || kind==='PLAYER' ? 'is-active' : ''}}" data-kind="PLAYER" bindtap="kind" disabled="{{!!archive}}">{{archive ? '公开主页' : '球员'}}</button><button class="archive-tab {{!archive && kind==='TEAM' ? 'is-active' : ''}}" bindtap="secondaryTab">{{archive ? '跨届榜单' : '球队'}}</button></view>
     <view wx:if="{{loading}}" class="figma-section"><figma-skeleton rows="{{5}}"/></view>
     <figma-feedback wx:if="{{error}}" type="error" title="公开档案读取失败" body="{{error}}" action-label="重新读取" bind:action="load"/>

@@ -3486,3 +3486,304 @@ textarea {
   container-name: scb-poster-layout;
   min-width: 0;
 }
+
+/* UIR01 B05: keep the complete tool below a focused content/preview pair. */
+.scbp-studio-shell {
+  min-height: 0;
+  color: #132c49;
+}
+.scbp-topbar {
+  height: auto;
+  padding: 0;
+  color: #132c49;
+  background: transparent;
+  border: 0;
+}
+.scbp-uir-heading h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 42px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.scbp-uir-heading p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 21px;
+}
+.scbp-studio-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 16px 0;
+  border: 0;
+}
+.scbp-studio-tools a {
+  min-width: 120px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+  background: white;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 400;
+}
+.scbp-studio-tools a[aria-current] {
+  color: white;
+  background: #132c49;
+  border-color: #132c49;
+}
+.scbp-studio-main {
+  width: 100%;
+  margin: 0;
+  padding: 0 0 24px;
+}
+.scbp-uir-editor {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.scbp-uir-content {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  min-width: 0;
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+}
+.scbp-uir-content h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 700;
+}
+.scbp-uir-content label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #132c49;
+  font-size: 13px;
+}
+.scbp-uir-content input,
+.scbp-uir-content select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: #132c49;
+  font-size: 14px;
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+}
+.scbp-uir-date {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.scbp-uir-hint {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 18px;
+  margin: 0;
+}
+.scbp-uir-copy {
+  display: grid;
+  gap: 8px;
+}
+.scbp-uir-copy .scbp-copy-button {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.scbp-uir-copy .scbp-poster-copy-button {
+  background: #ff6b2d;
+  border-color: #ff6b2d;
+  color: #132c49;
+}
+.scbp-uir-copy .scbp-video-copy-button {
+  background: white;
+  border: 1px solid #e1e7ef;
+  color: #132c49;
+}
+.scbp-uir-copy button:disabled {
+  background: #eaf0f7;
+  color: #64748b;
+  opacity: 1;
+}
+.scbp-uir-error {
+  color: #b53333;
+  font-size: 13px;
+  margin: 0;
+}
+.scbp-uir-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 580px;
+  padding: 24px 16px;
+  background: #132c49;
+  color: white;
+  border-radius: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.scbp-uir-preview > span {
+  font-size: 13px;
+  color: #c1cddd;
+}
+.scbp-uir-preview h2 {
+  color: white;
+  font-size: 36px;
+  line-height: 1.5;
+  font-weight: 700;
+  margin: 0;
+}
+.scbp-uir-preview p {
+  margin: 0;
+  color: white;
+  font-size: 20px;
+  line-height: 30px;
+}
+.scbp-uir-preview .scbp-uir-theme {
+  color: #ff6b2d;
+}
+.scbp-uir-preview strong {
+  color: white;
+  font-size: 40px;
+  line-height: 1.4;
+}
+.scbp-uir-preview b {
+  color: #ff6b2d;
+  font-size: 52px;
+  line-height: 1.2;
+}
+.scbp-uir-preview small {
+  color: #c1cddd;
+  font-size: 12px;
+  line-height: 20px;
+  max-width: 480px;
+}
+.scbp-uir-detail-title {
+  font-size: 20px;
+  margin: 32px 0 16px;
+  color: #132c49;
+}
+.scbp-draft-bar {
+  border-color: #e1e7ef;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.scbp-workspace {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.scbp-template-panel {
+  grid-column: 1 / -1;
+}
+.scbp-template-panel .scbp-template-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.scbp-template-panel .scbp-template-option {
+  width: 100%;
+  min-width: 0;
+}
+.scbp-panel {
+  border-radius: 12px;
+  border-color: #e1e7ef;
+  box-shadow: none;
+}
+.scbp-studio-scope-notice {
+  margin-top: 16px;
+}
+@container scb-poster-layout (max-width: 850px) {
+  .scbp-uir-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scbp-uir-preview {
+    min-height: 520px;
+  }
+  .scbp-uir-heading h1 {
+    font-size: 24px;
+    line-height: 36px;
+  }
+  .scbp-uir-preview h2 {
+    font-size: 28px;
+  }
+  .scbp-uir-preview strong {
+    font-size: 32px;
+  }
+  .scbp-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scbp-template-panel .scbp-template-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scbp-studio-tools a {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .scbp-uir-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scbp-uir-content {
+    padding: 16px;
+  }
+  .scbp-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scbp-template-panel .scbp-template-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.scbp-uir-content .scbp-uir-inline {
+  position: relative;
+  display: block;
+  height: 44px;
+}
+.scbp-uir-inline > span {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+  font-size: 12px;
+  pointer-events: none;
+}
+.scbp-uir-content .scbp-uir-inline input,
+.scbp-uir-content .scbp-uir-inline select {
+  height: 44px;
+  padding-left: 72px;
+}
+.scbp-uir-date {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* Use the admin's shipped font for the UIR01 controls, leaving poster template typography intact. */
+.scbp-uir-heading,
+.scbp-studio-tools,
+.scbp-uir-editor,
+.scbp-uir-detail-title {
+  font-family: 'SCB UI SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}

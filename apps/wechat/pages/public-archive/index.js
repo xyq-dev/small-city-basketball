@@ -71,6 +71,9 @@ Page({
       url: '/pages/public-archive/index?key=' + api.publicId(e.currentTarget.dataset.key),
     });
   },
+  joinWithCode() {
+    if (this.data.archive?.kind === 'TEAM' && !this.data.loading) ui.open('team-join');
+  },
   rankings() {
     this.key = null;
     this.load();

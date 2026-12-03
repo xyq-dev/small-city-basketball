@@ -19,18 +19,14 @@ const crlfToLf = (bytes) => {
 const assetIdentity = (bytes) =>
   crypto.createHash('sha256').update(crlfToLf(bytes)).digest('hex').toUpperCase();
 
-test('home binds the Figma jersey while the bottom Teams destination keeps its teams icon', () => {
+test('UIR01 home uses the design quick icons separately from the Teams bottom destination', () => {
   const home = read('pages/home/index.wxml');
-  const navigation = read('components/navigation/index.js');
-  const shortcut = home.match(/<button[^>]*data-page="teams"[\s\S]*?<\/button>/)?.[0] || '';
-
-  assert.match(shortcut, /<figma-icon name="jersey" size="26"\/>/);
-  assert.match(shortcut, /<view>我的球队<\/view>/);
-  assert.doesNotMatch(shortcut, /<figma-icon name="teams"/);
+  for (const icon of ['event', 'court', 'player', 'camera'])
+    assert.match(home, new RegExp('<figma-icon mode="uir01" name="' + icon + '" size="24"'));
+  assert.match(home, /<scb-nav mode="uir01" active="Home"/);
   assert.match(
-    navigation,
-    /\{ key: 'Teams', label: '球队', icon: 'teams' \}/,
-    'bottom navigation must not inherit the homepage jersey asset',
+    read('components/navigation/index.js'),
+    /key: 'Teams', label: '球队', icon: 'teams'/,
   );
 });
 
@@ -102,14 +98,13 @@ test('home header identity treats CRLF as LF and still rejects path or color cha
   assert.notEqual(assetIdentity(colorChanged), brand.sha256);
 });
 
-test('featured event card keeps node 35:102 geometry without truncating longer status text', () => {
-  const styles = read('pages/home/index.wxss');
-  assert.match(styles, /\.home-rebuild \.home-event-card[^}]*border-radius:14px/s);
-  assert.match(styles, /\.home-event-card__image[^}]*border-radius:8px/s);
-  assert.match(styles, /\.home-event-card__name[^}]*font-size:17px[^}]*line-height:23px/s);
+test('UIR01 event card uses a full width 12px surface and wrapping status/title', () => {
+  const styles = read('styles/uir01-core.wxss');
+  assert.match(styles, /\.uir01-card\s*\{[^}]*width:100%[^}]*border-radius:12px/s);
   assert.match(
     styles,
-    /\.home-event-card__status[^}]*min-width:58px[^}]*height:20px[^}]*padding:0 8px[^}]*border-radius:5px[^}]*font-size:11px[^}]*line-height:15px/s,
+    /\.uir01-card__title\s*\{[^}]*font-size:20px[^}]*line-height:30px[^}]*overflow-wrap:anywhere/s,
   );
-  assert.doesNotMatch(styles, /\.home-event-card__status[^}]*(?:^|[;{]\s*)width:58px/s);
+  assert.match(styles, /\.uir01-card__status\s*\{[^}]*font-size:12px[^}]*line-height:18px/s);
+  assert.doesNotMatch(styles, /\.uir01-card__status\s*\{[^}]*white-space:nowrap/s);
 });

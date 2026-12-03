@@ -4,6 +4,7 @@ const events = require('../../utils/events');
 const directory = require('../../utils/directory');
 const cities = require('../../utils/city-preference');
 const localServices = require('../../utils/local-services');
+const publicResults = require('../../utils/public-results');
 const figmaPreview = require('../../utils/figma-preview');
 
 const privateEvents = {
@@ -16,6 +17,10 @@ const privateEvents = {
 Page({
   data: {
     uiPreview: false,
+    moreOpen: false,
+    featuredMatch: null,
+    scheduleLoading: false,
+    scheduleError: '',
     contentHeight: 608,
     sponsorVisible: false,
     value: '',
@@ -138,18 +143,14 @@ Page({
           info.safeArea && Number.isFinite(info.safeArea.bottom)
             ? Math.max(0, screenHeight - info.safeArea.bottom)
             : 0;
-        const bottomSpace = Math.max(8, 12 - Math.max(0, statusBarHeight - 44));
-        const capsuleRow =
-          info.windowWidth <= 360
-            ? menu && Number.isFinite(menu.bottom)
-              ? Math.max(44, Math.ceil(menu.bottom - statusBarHeight + 5))
-              : 44
-            : 0;
         const headerHeight =
           Number.isFinite(this._headerHeight) && this._headerHeight > 0
             ? this._headerHeight
-            : statusBarHeight + capsuleRow + 44 + 8 + 44 + bottomSpace;
-        contentHeight = Math.max(320, info.windowHeight - headerHeight - 50 - safeBottom);
+            : statusBarHeight + 50;
+        contentHeight = Math.max(
+          320,
+          info.windowHeight - headerHeight - 62 - Math.max(14, safeBottom),
+        );
       }
     } catch {
       /* The platform draws the real status bar and capsule. */
@@ -180,6 +181,9 @@ Page({
     this.setData({
       citySelection: selection,
       publicEvents: [],
+      featuredMatch: null,
+      scheduleError: '',
+      scheduleLoading: false,
       publicLoading: true,
       publicLoaded: false,
       publicError: '',
@@ -191,13 +195,53 @@ Page({
       });
       if (current())
         this.setData({
-          publicEvents: result.items.slice(0, 3),
+          publicEvents: result.items.slice(0, 1),
           publicLoading: false,
           publicLoaded: true,
         });
+      if (current() && result.items.length) this.loadSchedule(result.items[0].publicEventId, load);
     } catch (error) {
       if (current()) this.setData({ publicLoading: false, publicError: directory.failure(error) });
     }
+  },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
+  },
+  async loadSchedule(id, generation) {
+    const current = () => this._alive !== false && !this._hidden && generation === this._publicLoad;
+    this.setData({ scheduleLoading: true, featuredMatch: null, scheduleError: '' });
+    try {
+      const matches = await api.allSchedule(api.getClient(), id);
+      const sorted = matches
+        .slice()
+        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+      const next =
+        sorted.find((m) => Date.parse(m.startsAt) >= Date.now()) || sorted[sorted.length - 1];
+      if (current())
+        this.setData({
+          scheduleLoading: false,
+          featuredMatch: next
+            ? {
+                ...publicResults.match(next),
+                eventId: id,
+                startLabel: api.publicTime(next.startsAt),
+              }
+            : null,
+        });
+    } catch (error) {
+      if (current()) this.setData({ scheduleLoading: false, scheduleError: ui.message(error) });
+    }
+  },
+  reloadSchedule() {
+    const first = this.data.publicEvents[0];
+    if (first && !this.uiPreview) this.loadSchedule(first.publicEventId, this._publicLoad);
+  },
+  openFeaturedMatch() {
+    if (this.uiPreview || !this.data.featuredMatch) return;
+    ui.open('match', {
+      event: api.publicId(this.data.featuredMatch.eventId),
+      match: api.publicId(this.data.featuredMatch.publicMatchId),
+    });
   },
   openPublicEvent(e) {
     if (this.uiPreview) {

@@ -6,27 +6,19 @@ const { loadPage, loadComponent } = require('./helpers/native-page.cjs');
 const { buildPreview } = require('./helpers/native-preview.cjs');
 const root = path.resolve(__dirname, '..');
 
-test('UI006 home expands the new Figma header, exact assets and no second native title bar', () => {
+test('UIR01 home uses the light shared chrome, four service shortcuts and no second native title bar', () => {
   const preview = buildPreview({ root, route: 'pages/home/index', width: 390, height: 844 });
   assert.match(preview.phone, /<header class="mini-custom-status"/);
   assert.doesNotMatch(preview.phone, /<header class="mini-native-bar"/);
-  assert.match(preview.phone, /搜赛事、球队、球员/);
-  assert.ok(
-    preview.assets.some((asset) => asset.path === 'assets/home/header-brandmark-35-41.svg'),
-  );
-  assert.ok(preview.assets.some((asset) => asset.path === 'assets/home/hero.jpg'));
-  assert.equal(
-    preview.assets.some((asset) => /court-night|home-slogan|homepage-reference/.test(asset.path)),
-    false,
-  );
-  assert.match(preview.phone, /让热爱，有主场/);
-  assert.match(preview.phone, /看赛事/);
-  assert.match(preview.phone, /球队档案/);
-  assert.doesNotMatch(preview.phone, /每一场|都值得被看见|示意图/);
+  assert.match(preview.phone, /搜索赛事、球队、球场/);
+  for (const name of ['event', 'court', 'player', 'camera'])
+    assert.ok(preview.assets.some((asset) => asset.path === `assets/uir01/icons/${name}.svg`));
+  for (const text of ['让热爱，有主场', '看赛事', '找球场', '找球员', '图片视频', '全部 8 项服务'])
+    assert.ok(preview.phone.includes(text), text);
   assert.ok(preview.assets.every((asset) => !/approved-six-screen|design\/C11/.test(asset.path)));
-  const classic = buildPreview({ root, route: 'pages/watch/index' });
-  assert.match(classic.phone, /<header class="mini-custom-status"/);
-  assert.doesNotMatch(classic.phone, /<header class="mini-native-bar"/);
+  const events = buildPreview({ root, route: 'pages/watch/index' });
+  assert.match(events.phone, /<header class="mini-custom-status"/);
+  assert.doesNotMatch(events.phone, /<header class="mini-native-bar"/);
 });
 
 test('custom-header respects pending-operation locks and actual status/capsule geometry', () => {
@@ -81,7 +73,7 @@ test('home header reports one chrome height and refreshes it after a narrow resi
     safeArea: { bottom: 810 },
   });
   page.page.headerLayout({ detail: { height: 196 } });
-  assert.equal(page.page.data.contentHeight, 564);
+  assert.equal(page.page.data.contentHeight, 552);
 });
 
 test('home position shortcuts pass only finite positions, while rebuilt extensions retain original entries', () => {
@@ -90,6 +82,8 @@ test('home position shortcuts pass only finite positions, while rebuilt extensio
   assert.equal(h.wx.calls.length, 0);
   h.page.position({ currentTarget: { dataset: { position: 'PG' } } });
   assert.ok(h.wx.calls.some((call) => call.url === '/pages/players/index?position=PG'));
+  assert.equal(h.page.data.moreOpen, false);
+  h.page.toggleMore();
   const preview = buildPreview({ root, route: 'pages/home/index', data: h.page.data });
   assert.match(preview.phone, /按位置找球员/);
   assert.match(preview.phone, /查看我的预约/);
@@ -132,45 +126,20 @@ test('Figma tabs and fixed actions are isolated from legacy global button spacin
   assert.doesNotMatch(header, /\.figma-header__title\s*\{[^}]*position:absolute/s);
 });
 
-test('the five audited Figma corrections stay scoped to their intended surfaces', () => {
+test('UIR01 main routes opt into the shared light header and five-item navigation without altering legacy chrome', () => {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-  const local = read('pages/local/index.wxss');
-  const watch = read('pages/watch/index.wxml');
-  const teams = read('pages/teams/index.wxml');
-  const account = read('pages/account/index.wxml');
-  const accountStyles = read('pages/account/index.wxss');
+  for (const page of ['home', 'watch', 'local', 'teams', 'account']) {
+    const source = read(`pages/${page}/index.wxml`);
+    assert.match(source, /<scb-header[^>]*mode="uir01"/, page);
+    assert.match(source, /<scb-nav[^>]*mode="uir01"/, page);
+  }
   const navigation = read('components/navigation/index.wxml');
-  const navigationStyles = read('components/navigation/index.wxss');
-  const home = read('pages/home/index.wxss');
-
+  assert.match(navigation, /62\+\(safeBottom>14 \? safeBottom : 14\)/);
+  assert.match(navigation, /height:\{\{50\+safeBottom\}\}px/);
+  const styles = read('components/navigation/index.wxss');
+  assert.match(styles, /\.figma-nav--uir01/);
   assert.match(
-    local,
-    /\.local-rebuild \.local-tabs > \.local-tab[^}]*width:auto[^}]*margin:0[^}]*padding:0 4px[^}]*box-sizing:border-box/s,
+    read('styles/uir01-core.wxss'),
+    /\.uir01-section-title[^}]*font-size:18px[^}]*line-height:28px/s,
   );
-  assert.match(local, /\.local-rebuild \.local-tabs > \.local-tab::after[^}]*border:0/s);
-  assert.match(
-    watch,
-    /^<scb-header mode="{{figmaState==='watch-empty' \? '' : 'account'}}" title="{{figmaState==='watch-empty' \? '暂无公开赛事' : '赛事'}}"/,
-  );
-  assert.match(teams, /^<scb-header mode="account" title="球队"/);
-  assert.match(
-    account,
-    /account-list-row account-legal-row[^>]*bindtap="openAgreement"[^>]*><view class="account-legal-row__mark"[^>]*\/>/s,
-  );
-  assert.match(
-    accountStyles,
-    /\.account-legal-row > \.account-legal-row__mark[^}]*width:18px[^}]*height:18px[^}]*border-radius:3px/s,
-  );
-  assert.match(navigation, /<figma-icon[^>]*size="23"\/>/);
-  assert.match(navigationStyles, /\.figma-nav__item[^}]*font-size:11px[^}]*line-height:16px/s);
-  assert.match(navigationStyles, /\.figma-nav__label\s*\{[^}]*height:16px/s);
-  assert.match(
-    navigationStyles,
-    /\.figma-nav__label\s*\{[^}]*font-size:11px[^}]*font-weight:400[^}]*line-height:16px/s,
-  );
-  assert.match(
-    navigationStyles,
-    /\.figma-nav__item\.is-active \.figma-nav__label\s*\{[^}]*font-weight:700/s,
-  );
-  assert.match(home, /\.home-section__title[^}]*font-size:20px[^}]*line-height:27px/s);
 });

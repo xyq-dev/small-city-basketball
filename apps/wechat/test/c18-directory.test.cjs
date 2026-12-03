@@ -94,6 +94,8 @@ function device(routes, organizations = []) {
       const client = h.requireLocal('utils/api.js').getClient();
       if (signIn) await client.request('/v1/auth/session');
       h.page.onLoad(query);
+      // These regression cases explicitly exercise the LIVE directory; ALL aggregation is covered in uir01-core.test.cjs.
+      if (route === 'pages/watch/index') h.page.setData({ 'dir.group': 'LIVE' });
       if (h.page.onShow) h.page.onShow();
       await h.flush();
       return { ...h, client };
@@ -220,7 +222,7 @@ test('signed-out viewers can browse; empty groups and city filters say so', asyn
   );
   preview = buildPreview({ root, route: 'pages/watch/index', data: p.page.data });
   assert.match(preview.phone, /合成春季联赛/);
-  assert.match(preview.phone, /历史赛事/);
+  assert.match(preview.phone, /已结束/);
   p.page.openDirectory(tap({ id: pid('h') }));
   assert.ok(
     d.wx.calls.some(
@@ -276,6 +278,7 @@ test('a slow reply for an older filter never overwrites the newer one', async ()
   });
   const h = loadPage({ root, route: 'pages/watch/index', wx: d.wx });
   h.page.onLoad({});
+  h.page.setData({ 'dir.group': 'LIVE' });
   h.page.onShow();
   await ticks();
   assert.equal(h.page.data.dir.loading, true);
@@ -664,7 +667,11 @@ test('an empty directory is empty, a failure stays a failure, and rows are not a
   const listed = device((key) => {
     if (key === 'GET /v1/public/directory?status=LIVE&limit=20')
       return page([row('a', '合成冬季杯'), row('b', '合成夏季杯')]);
-    if (key === 'GET /v1/public/directory?status=UPCOMING&limit=20') return page([]);
+    if (
+      key === 'GET /v1/public/directory?status=UPCOMING&limit=20' ||
+      key === 'GET /v1/public/directory?status=HISTORY&limit=20'
+    )
+      return page([]);
     return null;
   });
   const listedPage = await listed.open('pages/watch/index', {});
@@ -684,7 +691,7 @@ test('an empty directory is empty, a failure stays a failure, and rows are not a
   );
   listedPage.page.resetDirGroup();
   await listedPage.flush();
-  assert.equal(listedPage.page.data.dir.group, 'LIVE');
+  assert.equal(listedPage.page.data.dir.group, 'ALL');
   assert.equal(
     listed.state.publicCalls.some((call) => call.url.includes('status=LIVE')),
     true,

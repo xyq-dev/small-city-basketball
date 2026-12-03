@@ -3,7 +3,7 @@
   "route": "pages/account/index",
   "state": "synthetic-populated",
   "designSource": "C19_CONTRACTS; actual Page/view helpers with synthetic test data",
-  "expectText": ["查看本人资料", "我的报名", "我的球队", "本人资料与授权"],
+  "expectText": ["账号与隐私", "我的报名", "我的球队", "管理入口按当前身份和服务端权限显示。"],
   "expectAbsentText": ["机构管理", "私有赛季管理", "建队申请审批", "赛事工作台", "记分与赛果复核"],
   "data": {
     "loading": false,

@@ -13,6 +13,7 @@ Page({
     items: [],
     selectedId: '',
     team: null,
+    teamLoading: false,
     loading: false,
     busy: false,
     uncertain: false,
@@ -35,7 +36,7 @@ Page({
   },
   async load() {
     if (this.data.busy) return;
-    this.setData({ loading: true, error: '', items: [], team: null });
+    this.setData({ loading: true, error: '', items: [], team: null, teamLoading: false });
     ui.begin(this);
     const session = await ui.session(this, PATH);
     if (!this._alive) return;
@@ -62,21 +63,24 @@ Page({
     const item = this.data.items.find((m) => m.bindingId === e.currentTarget.dataset.id);
     if (!item || item.status !== 'ACTIVE' || this.data.busy) return;
     const token = ui.begin(this);
-    this.setData({ team: null, error: '' });
+    this.setData({ team: null, teamLoading: true, error: '' });
     try {
       const team = await tm.createRepository().membershipTeam(item.bindingId);
-      if (ui.live(this, token)) this.setData({ team });
+      if (ui.live(this, token)) this.setData({ team, teamLoading: false });
     } catch (error) {
-      if (ui.live(this, token)) this.setData({ error: ui.message(error) });
+      if (ui.live(this, token)) this.setData({ teamLoading: false, error: ui.message(error) });
     }
   },
   closeTeam() {
-    this.setData({ team: null });
+    ui.begin(this);
+    this.setData({ team: null, teamLoading: false });
   },
   select(e) {
     const item = this.data.items.find((value) => value.bindingId === e.currentTarget.dataset.id);
-    if (!this.data.busy && item && item.status === 'ACTIVE')
-      this.setData({ selectedId: item.bindingId, team: null });
+    if (!this.data.busy && item && item.status === 'ACTIVE') {
+      ui.begin(this);
+      this.setData({ selectedId: item.bindingId, team: null, teamLoading: false });
+    }
   },
   openSelected() {
     if (!this.data.selectedId) return;

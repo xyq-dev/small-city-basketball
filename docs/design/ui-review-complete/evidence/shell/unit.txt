@@ -1,0 +1,14 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @small-city-basketball/admin@0.1.0 test
+> vitest run src/App.test.tsx src/RuntimeApp.test.tsx src/workspace/WorkDashboard.test.tsx --reporter=dot
+
+
+ RUN  v5.0.5 /workspace/scratch/62df5b551299/uir-full-shell/apps/admin
+
+····································
+
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+   Start at  01:41:47
+   Duration  8.21s (tests 63%, environment 21%, import 7%, transform 7%, worker 2%)

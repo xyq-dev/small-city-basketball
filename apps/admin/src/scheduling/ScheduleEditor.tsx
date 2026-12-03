@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCheck, LockKeyhole, Save, Search, X } from 'lucide-react';
 import type {
   CourtData,
@@ -42,6 +42,7 @@ export function ScheduleEditor({
   historical,
   eventDates,
   ownerKey,
+  onPhaseChange,
 }: {
   revision: ScheduleRevisionData;
   courts: CourtData[];
@@ -52,6 +53,7 @@ export function ScheduleEditor({
   historical: boolean;
   eventDates: { name: string; startDate: string; endDate: string };
   ownerKey: string;
+  onPhaseChange?: (phase: 'draft' | 'conflicts' | 'confirming') => void;
 }) {
   const original = useMemo(
     () =>
@@ -85,6 +87,10 @@ export function ScheduleEditor({
     validation.expectedRevisionVersion === revision.version &&
     !dirty;
   const conflicts = publishConflicts.length ? publishConflicts : (validation?.conflicts ?? []);
+  const phase = confirming && valid ? 'confirming' : conflicts.length ? 'conflicts' : 'draft';
+  useEffect(() => {
+    onPhaseChange?.(phase);
+  }, [onPhaseChange, phase]);
   const participants = new Map(revision.participants.map((item) => [item.entryId, item.teamName]));
   const assigned = allocations.filter((item) => item.courtId && item.localStart).length;
   const versions = {
@@ -175,6 +181,8 @@ export function ScheduleEditor({
     setRound(String(fixture.roundNo));
     window.requestAnimationFrame(() => {
       const card = cards.current[key];
+      const fields = card?.querySelector('details');
+      if (fields) fields.open = true;
       card?.scrollIntoView?.({ block: 'center' });
       card?.focus({ preventScroll: true });
     });
@@ -194,9 +202,14 @@ export function ScheduleEditor({
   const starts = revision.fixtures.flatMap((item) => (item.startsAt ? [item.startsAt] : [])).sort();
   const ends = revision.fixtures.flatMap((item) => (item.endsAt ? [item.endsAt] : [])).sort();
   return (
-    <>
-      <PolicySummary policy={revision.policy} courts={courts} />
-      <section className="panel sc-panel">
+    <div
+      className={`uir-schedule-editor ${conflicts.length ? 'has-conflicts' : ''} ${confirming && valid ? 'is-confirming' : ''}`}
+    >
+      <details className="uir-secondary-section uir-policy-details">
+        <summary>排赛规则与可用时间窗口</summary>
+        <PolicySummary policy={revision.policy} courts={courts} />
+      </details>
+      <section className="panel sc-panel uir-schedule-table">
         <div className="section-heading">
           <div>
             <h2>{published ? '原始发布快照' : historical ? '历史对阵与安排' : '按轮安排比赛'}</h2>
@@ -234,67 +247,79 @@ export function ScheduleEditor({
           </div>
         )}
         {canEdit && (
-          <AutoScheduleSuggestions
-            revision={revision}
-            courts={courts}
-            allocations={allocations}
-            eventDates={eventDates}
-            disabled={action.busy || serverPreviewing}
-            onBusyChange={setSuggesting}
-            onAdopt={(suggestions) => {
-              const proposed = new Map(suggestions.map((item) => [item.fixtureKey, item]));
-              setAllocations((previous) =>
-                previous.map((item) => {
-                  const suggestion = proposed.get(item.fixtureKey);
-                  return !item.courtId && !item.localStart && suggestion
-                    ? {
-                        fixtureKey: item.fixtureKey,
-                        courtId: suggestion.courtId,
-                        localStart: localInput(suggestion.startsAt),
-                      }
-                    : item;
-                }),
-              );
-              setValidation(undefined);
-              setPublishConflicts([]);
-              setConfirming(false);
-              setError('');
-              action.clear();
-            }}
-          />
+          <details className="uir-secondary-section uir-suggestion-tools">
+            <summary>生成排赛建议</summary>
+            <AutoScheduleSuggestions
+              revision={revision}
+              courts={courts}
+              allocations={allocations}
+              eventDates={eventDates}
+              disabled={action.busy || serverPreviewing}
+              onBusyChange={setSuggesting}
+              onAdopt={(suggestions) => {
+                const proposed = new Map(suggestions.map((item) => [item.fixtureKey, item]));
+                setAllocations((previous) =>
+                  previous.map((item) => {
+                    const suggestion = proposed.get(item.fixtureKey);
+                    return !item.courtId && !item.localStart && suggestion
+                      ? {
+                          fixtureKey: item.fixtureKey,
+                          courtId: suggestion.courtId,
+                          localStart: localInput(suggestion.startsAt),
+                        }
+                      : item;
+                  }),
+                );
+                setValidation(undefined);
+                setPublishConflicts([]);
+                setConfirming(false);
+                setError('');
+                action.clear();
+              }}
+            />
+          </details>
         )}
         {canEdit && (
-          <ServerOptimizationPreview
-            revision={revision}
-            courts={courts}
-            allocations={allocations}
-            eventDates={eventDates}
-            api={api}
-            ownerKey={ownerKey}
-            dirty={dirty}
-            disabled={action.busy || suggesting || action.conflict}
-            onBusyChange={setServerPreviewing}
-            onReload={onReload}
-            onAdopt={(suggestions) => {
-              const proposed = new Map(suggestions.map((item) => [item.fixtureKey, item]));
-              setAllocations((previous) =>
-                previous.map((item) => {
-                  const suggestion = proposed.get(item.fixtureKey)!;
-                  return {
-                    fixtureKey: item.fixtureKey,
-                    courtId: suggestion.courtId ?? '',
-                    localStart: localInput(suggestion.startsAt),
-                  };
-                }),
-              );
-              setValidation(undefined);
-              setPublishConflicts([]);
-              setConfirming(false);
-              setError('');
-              action.clear();
-            }}
-          />
+          <details className="uir-secondary-section uir-suggestion-tools">
+            <summary>服务端优化建议与恢复</summary>
+            <ServerOptimizationPreview
+              revision={revision}
+              courts={courts}
+              allocations={allocations}
+              eventDates={eventDates}
+              api={api}
+              ownerKey={ownerKey}
+              dirty={dirty}
+              disabled={action.busy || suggesting || action.conflict}
+              onBusyChange={setServerPreviewing}
+              onReload={onReload}
+              onAdopt={(suggestions) => {
+                const proposed = new Map(suggestions.map((item) => [item.fixtureKey, item]));
+                setAllocations((previous) =>
+                  previous.map((item) => {
+                    const suggestion = proposed.get(item.fixtureKey)!;
+                    return {
+                      fixtureKey: item.fixtureKey,
+                      courtId: suggestion.courtId ?? '',
+                      localStart: localInput(suggestion.startsAt),
+                    };
+                  }),
+                );
+                setValidation(undefined);
+                setPublishConflicts([]);
+                setConfirming(false);
+                setError('');
+                action.clear();
+              }}
+            />
+          </details>
         )}
+        <div className="uir-schedule-column-head" aria-hidden="true">
+          <span>日期 / 时间</span>
+          <span>比赛双方</span>
+          <span>轮次 / 场地</span>
+          <span>操作</span>
+        </div>
         {revision.rounds
           .filter(
             (item) =>
@@ -334,10 +359,16 @@ export function ScheduleEditor({
                         }}
                         tabIndex={-1}
                       >
+                        <div className="uir-fixture-time">
+                          {allocation.localStart
+                            ? allocation.localStart.replace('T', ' ').slice(5, 16)
+                            : '尚未安排'}
+                        </div>
                         <div className="sc-fixture-heading">
                           <span>{label}</span>
                           <strong>
-                            {allocation.courtId && allocation.localStart ? '已安排' : '未分配'}
+                            {courts.find((court) => court.id === allocation.courtId)?.name ??
+                              '未分配'}
                           </strong>
                         </div>
                         <div className="sc-matchup">
@@ -346,7 +377,13 @@ export function ScheduleEditor({
                           <strong>{participants.get(fixture.awayEntryId) ?? '已冻结球队'}</strong>
                         </div>
                         {canEdit ? (
-                          <>
+                          <details
+                            className="uir-allocation-details"
+                            open={!fixture.courtId || !fixture.startsAt || undefined}
+                          >
+                            <summary>
+                              调整时间<span className="uir-visually-hidden"> · {label}</span>
+                            </summary>
                             <div className="sc-allocation-fields">
                               <label>
                                 比赛场地
@@ -401,7 +438,7 @@ export function ScheduleEditor({
                                 取消分配
                               </button>
                             </div>
-                          </>
+                          </details>
                         ) : (
                           <div className="sc-readonly-allocation">
                             <span>
@@ -437,7 +474,7 @@ export function ScheduleEditor({
         )}
       </section>
       {(canValidate || conflicts.length > 0 || validation) && (
-        <section className="panel sc-panel">
+        <section className="panel sc-panel uir-schedule-check">
           <div className="section-heading">
             <div>
               <h2>赛程冲突检查</h2>
@@ -528,54 +565,40 @@ export function ScheduleEditor({
         </section>
       )}
       {confirming && valid && (
-        <section className="sc-confirm" aria-label="正式发布确认">
+        <section className="sc-confirm" aria-label="正式发布确认" aria-busy={action.busy}>
+          {action.busy && (
+            <div className="uir-selection-notice" role="status">
+              正在发布，请勿重复提交。结果以服务器回执为准。
+            </div>
+          )}
+          <div className="uir-selection-notice">
+            <strong>发布后将成为正式赛程</strong>
+            <p>请确认以下条件均已满足。保存草稿与发布分开。</p>
+          </div>
+          <div className="uir-publish-condition">
+            <span>报名冻结</span>
+            <strong>{revision.participants.length} 支球队已冻结</strong>
+            <span>已完成</span>
+          </div>
+          <div className="uir-publish-condition">
+            <span>冲突校验</span>
+            <strong>当前草稿未发现阻止项</strong>
+            <span>通过</span>
+          </div>
+          <div className="uir-publish-condition">
+            <span>显式发布</span>
+            <strong>确认后才会写入正式赛程</strong>
+            <span>待确认</span>
+          </div>
           <h2>确认发布这份赛程？</h2>
           <p>
             本次发布：<strong>{eventDates.name}</strong> · 赛程版本 v{revision.version}
             （赛事 v{revision.eventVersion}）。
           </p>
-          <p>本次安排已保存，且当前版本的冲突检查已通过。修改安排后须重新保存和检查。</p>
+
           <p>
             收费模式下，首次正式发布优先使用本届已购软件权益；否则会消耗本机构会员1届额度。
             后续轮次不重复扣额，已激活赛事不因会员到期中断。最终资格与额度由服务端在发布时核对。
-          </p>
-          <div className="sc-confirm-summary">
-            <span>
-              <strong>{revision.participants.length}</strong>支冻结球队
-            </span>
-            <span>
-              {revision.algorithmVersion === 'SE_SEEDED_V1' ? (
-                <strong>淘汰赛首轮</strong>
-              ) : revision.algorithmVersion === 'GK_BALANCED_V1' ? (
-                <strong>{revision.groupConfig?.groupCount}组组内循环</strong>
-              ) : (
-                <>
-                  <strong>{revision.rounds.length}</strong>轮单循环
-                </>
-              )}
-            </span>
-            <span>
-              <strong>{revision.fixtures.length}</strong>场正式比赛
-            </span>
-            <span>
-              <strong>{new Set(revision.fixtures.map((item) => item.courtId)).size}</strong>
-              个共享场地
-            </span>
-          </div>
-          <p>
-            {timeLabel(starts[0] ?? null)} 至 {timeLabel(ends.at(-1) ?? null)} · 中国标准时间
-          </p>
-          <p>
-            每场占用{revision.policy.slotDurationMinutes}分钟，最少休息
-            {revision.policy.minRestMinutes}分钟，最小日期间隔{revision.policy.minLocalDayGap}
-            天。名单以已冻结版本为准。
-          </p>
-          <p>
-            {revision.algorithmVersion === 'GK_BALANCED_V1'
-              ? '本次只发布组内循环比赛。全部组赛有效独立确认并确定前二顺序后，在分组页显式发布固定交叉淘汰首轮；之后逐轮发布。'
-              : revision.algorithmVersion === 'SE_SEEDED_V1'
-                ? '本次只发布首轮实际比赛。之后须在晋级页核对当前独立确认赛果，再显式发布下一轮。轮空不生成比赛。'
-                : '发布会使赛事进入待开赛状态。发布后本版本只读，不能重新生成或重复发布；符合条件的单场改期由独立记录追踪。'}
           </p>
           <div className="sc-actions">
             <button
@@ -595,8 +618,49 @@ export function ScheduleEditor({
               {action.busy ? '正在发布…' : '确认发布正式赛程'}
             </button>
           </div>
+          <details className="uir-secondary-section">
+            <summary>发布范围与排赛规则</summary>
+            <div className="sc-confirm-summary">
+              <span>
+                <strong>{revision.participants.length}</strong>支冻结球队
+              </span>
+              <span>
+                {revision.algorithmVersion === 'SE_SEEDED_V1' ? (
+                  <strong>淘汰赛首轮</strong>
+                ) : revision.algorithmVersion === 'GK_BALANCED_V1' ? (
+                  <strong>{revision.groupConfig?.groupCount}组组内循环</strong>
+                ) : (
+                  <>
+                    <strong>{revision.rounds.length}</strong>轮单循环
+                  </>
+                )}
+              </span>
+              <span>
+                <strong>{revision.fixtures.length}</strong>场正式比赛
+              </span>
+              <span>
+                <strong>{new Set(revision.fixtures.map((item) => item.courtId)).size}</strong>
+                个共享场地
+              </span>
+            </div>
+            <p>
+              {timeLabel(starts[0] ?? null)} 至 {timeLabel(ends.at(-1) ?? null)} · 中国标准时间
+            </p>
+            <p>
+              每场占用{revision.policy.slotDurationMinutes}分钟，最少休息
+              {revision.policy.minRestMinutes}分钟，最小日期间隔{revision.policy.minLocalDayGap}
+              天。名单以已冻结版本为准。
+            </p>
+            <p>
+              {revision.algorithmVersion === 'GK_BALANCED_V1'
+                ? '本次只发布组内循环比赛。全部组赛有效独立确认并确定前二顺序后，在分组页显式发布固定交叉淘汰首轮；之后逐轮发布。'
+                : revision.algorithmVersion === 'SE_SEEDED_V1'
+                  ? '本次只发布首轮实际比赛。之后须在晋级页核对当前独立确认赛果，再显式发布下一轮。轮空不生成比赛。'
+                  : '发布会使赛事进入待开赛状态。发布后本版本只读，不能重新生成或重复发布；符合条件的单场改期由独立记录追踪。'}
+            </p>
+          </details>
         </section>
       )}
-    </>
+    </div>
   );
 }

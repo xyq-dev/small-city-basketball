@@ -34,6 +34,7 @@ Page({
     loginRequired: false,
     unavailable: false,
     editMode: false,
+    playersOpen: false,
     // C19 player accounts: join codes, bindings and directed claims (managers only).
     codes: [],
     roster: null,
@@ -65,6 +66,7 @@ Page({
         uncertain: false,
         busy: false,
         editMode: false,
+        playersOpen: false,
         codes: [],
         roster: null,
         issuedCode: '',
@@ -165,6 +167,10 @@ Page({
       members[index].name = e.detail.value;
       this.setData({ members, membersDirty: true });
     }
+  },
+  togglePlayers() {
+    if (this.data.busy || this.data.uncertain || !this.data.team?.capabilities.canManage) return;
+    this.setData({ playersOpen: !this.data.playersOpen });
   },
   toggleEdit() {
     if (this.data.busy || this.data.uncertain || !this.data.team?.capabilities.canManage) return;

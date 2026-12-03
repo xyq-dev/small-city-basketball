@@ -5,7 +5,7 @@
   "designSource": "synthetic:platform-alignment",
   "static": true,
   "expectText": [
-    "同城服务",
+    "全部 8 项服务",
     "按位置找球员",
     "查看我的预约",
     "进入本人球员中心",
@@ -38,6 +38,7 @@
         "group": "upcoming",
         "dateLabel": "11/20–11/22"
       }
-    ]
+    ],
+    "moreOpen": true
   }
 }

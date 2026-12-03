@@ -1,0 +1,41 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:57) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:70) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:70) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 20 tests using 1 worker
+
+(node:106) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [uir01-shell-1440] › tests/e2e/uir01-shell.spec.ts:172:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (3.2s)
+  ✓   2 [uir01-shell-1440] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 empty 状态 (4.4s)
+  ✓   3 [uir01-shell-1440] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 error 状态 (2.1s)
+  ✓   4 [uir01-shell-1440] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 loading 状态 (1.7s)
+  ✓   5 [uir01-shell-1440] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 restricted 状态 (3.2s)
+(node:259) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   6 [uir01-shell-390] › tests/e2e/uir01-shell.spec.ts:172:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (4.1s)
+  ✓   7 [uir01-shell-390] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 empty 状态 (1.4s)
+  ✓   8 [uir01-shell-390] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 error 状态 (1.4s)
+  ✓   9 [uir01-shell-390] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 loading 状态 (1.5s)
+  ✓  10 [uir01-shell-390] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 restricted 状态 (3.2s)
+(node:413) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  11 [uir01-shell-320] › tests/e2e/uir01-shell.spec.ts:172:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (4.7s)
+  ✓  12 [uir01-shell-320] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 empty 状态 (1.3s)
+  ✓  13 [uir01-shell-320] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 error 状态 (1.6s)
+  ✓  14 [uir01-shell-320] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 loading 状态 (3.8s)
+  ✓  15 [uir01-shell-320] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 restricted 状态 (3.6s)
+(node:570) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  16 [uir01-shell-430] › tests/e2e/uir01-shell.spec.ts:172:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (4.7s)
+  ✓  17 [uir01-shell-430] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 empty 状态 (3.0s)
+  ✓  18 [uir01-shell-430] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 error 状态 (2.0s)
+  ✓  19 [uir01-shell-430] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 loading 状态 (1.3s)
+  ✓  20 [uir01-shell-430] › tests/e2e/uir01-shell.spec.ts:229:7 › 工作台 restricted 状态 (2.9s)
+
+  20 passed (1.0m)

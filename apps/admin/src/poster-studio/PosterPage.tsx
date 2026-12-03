@@ -2205,6 +2205,7 @@ export default function Home() {
   );
   const [copiedTarget, setCopiedTarget] = useState<'poster' | 'video' | 'all' | null>(null);
   const [matchPreviewPage, setMatchPreviewPage] = useState(0);
+  const [quickMatchId, setQuickMatchId] = useState('');
   const [draftStatus, setDraftStatus] = useState<DraftStatus>({
     kind: 'loading',
     message: '正在恢复本机草稿…',
@@ -2629,6 +2630,21 @@ export default function Home() {
   const isPureCharity = activeTemplate === 'charity-campaign' || activeTemplate === 'sponsor';
   const isCharityReport = activeTemplate === 'charity';
   const isCancelledNotice = activeTemplate === 'change' && form.noticeType === '比赛取消';
+  const quickMatchIndex = Math.max(
+    0,
+    form.matches.findIndex((match) => match.id === quickMatchId),
+  );
+  const quickMatch = form.matches[quickMatchIndex];
+  const quickGame = activeTemplate === 'pre-multi' ? quickMatch : form;
+  const quickShowsScores =
+    showScores || (activeTemplate === 'pre-multi' && form.multiMode === '多场战报');
+  const updateQuickGame = (key: 'date' | 'time' | 'homeTeam' | 'awayTeam', value: string) => {
+    if (activeTemplate === 'pre-multi') {
+      if (quickMatch) updateMatch(quickMatch.id, key, value);
+    } else {
+      update(key, value);
+    }
+  };
   const showTeams = !isPureCharity;
   const basicAvailable = basicInfoAvailability(form, activeTemplate);
   const visible = basicVisibility(form, activeTemplate);
@@ -2644,51 +2660,174 @@ export default function Home() {
   return (
     <div className="scbp-studio-shell">
       <header className="scbp-topbar">
-        <div className="scbp-brand-lockup">
-          <div className="scbp-brand-mark" aria-hidden="true">
-            <span />
-          </div>
-          <div>
-            <p>YUWANG CUP</p>
-            <h1>渔网杯海报／视频提示词生成器</h1>
-          </div>
-        </div>
-        <div className="scbp-topbar-meta">
-          <span className="scbp-status-dot" />
-          {templates.length} 类参考模板 · 图片海报 + Remotion 视频
+        <div className="scbp-uir-heading">
+          <h1>赛事海报工作台</h1>
+          <p>海报制作与赛事预演独立于正式赛程。AI 成图仅供已授权平台管理员使用。</p>
         </div>
       </header>
-
       <nav className="scbp-studio-tools" aria-label="工作台导航">
         <Link to="/posters" aria-current="page">
           海报制作
         </Link>
-        <Link to="/posters/tournament">
-          赛事赛程 <span>排赛预演</span>
+        <Link to="/posters/tournament" aria-label="赛事赛程 · 排赛预演">
+          赛事预演
         </Link>
+        <Link to="/posters/tournament?view=draw">抽签舞台</Link>
       </nav>
-
       <main className="scbp-studio-main">
-        <section className="scbp-intro-row">
-          <div>
-            <span className="scbp-section-kicker">VISUAL PROMPT WORKSPACE</span>
-            <h2>一次填写，生成海报与视频两套提示词</h2>
-          </div>
-          <div className="scbp-steps" aria-label="使用步骤">
+        <section className="scbp-uir-editor" aria-label="海报内容与结构预览">
+          <fieldset className="scbp-uir-content" disabled={!draftRef.current.writable}>
+            <h2>海报内容</h2>
+            <label className="scbp-uir-inline">
+              <span>模板</span>
+              <select
+                aria-label="快捷模板"
+                value={activeTemplate}
+                onChange={(event) => selectTemplate(event.target.value)}
+              >
+                {templates.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="scbp-uir-hint">共 {templates.length} 类模板 · 更多字段与完整预览在下方</p>
+            {basicAvailable.showCompetition && (
+              <label className="scbp-uir-inline">
+                <span>赛事名称</span>
+                <input
+                  aria-label="快捷赛事名称"
+                  value={form.competition}
+                  onChange={(event) => update('competition', event.target.value)}
+                />
+              </label>
+            )}
+            {activeTemplate === 'pre-multi' && (
+              <>
+                <label className="scbp-uir-inline">
+                  <span>编辑场次</span>
+                  <select
+                    aria-label="快捷场次"
+                    value={quickMatch?.id ?? ''}
+                    onChange={(event) => setQuickMatchId(event.target.value)}
+                    disabled={!form.matches.length}
+                  >
+                    {form.matches.map((match, index) => (
+                      <option key={match.id} value={match.id}>
+                        {matchLabel(index)} · {match.homeTeam || '待填主队'} VS{' '}
+                        {match.awayTeam || '待填客队'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="scbp-uir-hint">
+                  快捷区编辑所选比赛，复制包含全部 {form.matches.length}{' '}
+                  场。完整赛程与分张预览在下方。
+                </p>
+              </>
+            )}
+            {!isPureCharity && quickGame && (
+              <>
+                <div className="scbp-uir-date">
+                  <label className="scbp-uir-inline">
+                    <span>日期</span>
+                    <input
+                      type="date"
+                      aria-label="快捷比赛日期"
+                      value={quickGame.date}
+                      onChange={(event) => updateQuickGame('date', event.target.value)}
+                    />
+                  </label>
+                  <label className="scbp-uir-inline">
+                    <span>时间</span>
+                    <input
+                      type="time"
+                      aria-label="快捷比赛时间"
+                      value={quickGame.time}
+                      onChange={(event) => updateQuickGame('time', event.target.value)}
+                    />
+                  </label>
+                </div>
+                <label className="scbp-uir-inline">
+                  <span>主队</span>
+                  <input
+                    aria-label="快捷主队"
+                    value={quickGame.homeTeam}
+                    onChange={(event) => updateQuickGame('homeTeam', event.target.value)}
+                  />
+                </label>
+                <label className="scbp-uir-inline">
+                  <span>客队</span>
+                  <input
+                    aria-label="快捷客队"
+                    value={quickGame.awayTeam}
+                    onChange={(event) => updateQuickGame('awayTeam', event.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            {basicAvailable.showVenue && (
+              <label className="scbp-uir-inline">
+                <span>场地</span>
+                <input
+                  aria-label="快捷比赛场地"
+                  value={form.venue}
+                  onChange={(event) => update('venue', event.target.value)}
+                />
+              </label>
+            )}
+            <div className="scbp-uir-copy" role="group" aria-label="分别复制图片与视频提示词">
+              <Button
+                disabled={Boolean(promptError)}
+                onClick={() => copyPrompt('poster')}
+                className="scbp-copy-button scbp-poster-copy-button"
+              >
+                {copiedTarget === 'poster' ? '图片已复制 ✓' : '复制图片提示词'}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={Boolean(promptError)}
+                onClick={() => copyPrompt('video')}
+                className="scbp-copy-button scbp-video-copy-button"
+              >
+                {copiedTarget === 'video' ? '视频已复制 ✓' : '复制视频提示词'}
+              </Button>
+            </div>
+            {promptError && (
+              <p role="alert" className="scbp-uir-error">
+                {promptError}
+              </p>
+            )}
+            <p className="scbp-uir-hint">本设备草稿 · 按账号与机构隔离</p>
+          </fieldset>
+          <div className="scbp-uir-preview" aria-label="基础信息结构预览">
             <span>
-              <b>1</b>选择类型
+              结构预览 · {selected.name}
+              {activeTemplate === 'pre-multi' && quickMatch
+                ? ` · ${matchLabel(quickMatchIndex)} / 共 ${form.matches.length} 场`
+                : ''}
             </span>
-            <i />
-            <span>
-              <b>2</b>填写信息
-            </span>
-            <i />
-            <span>
-              <b>3</b>分别复制
-            </span>
+            {visible.showCompetition && <h2>{form.competition}</h2>}
+            {visible.showTheme && <p className="scbp-uir-theme">{form.theme}</p>}
+            {!isPureCharity && quickGame && (
+              <>
+                <p>
+                  {scheduleDate(quickGame.date)} {quickGame.time}
+                </p>
+                <strong>{quickGame.homeTeam}</strong>
+                <b>{quickShowsScores ? `${quickGame.homeScore} : ${quickGame.awayScore}` : 'VS'}</b>
+                <strong>{quickGame.awayTeam}</strong>
+              </>
+            )}
+            {isPureCharity && (
+              <strong>{activeTemplate === 'sponsor' ? form.sponsorName : '一场球 · 一份爱'}</strong>
+            )}
+            {visible.showVenue && <p>{form.venue}</p>}
+            <small>用于核对基础信息，不代表生成图片。模板完整内容见下方预览。</small>
           </div>
         </section>
-
+        <h2 className="scbp-uir-detail-title">模板、样式与完整生成内容</h2>
         <section
           className={`scbp-draft-bar${draftStatus.kind.endsWith('error') ? ' scbp-has-error' : ''}`}
           aria-label="本机草稿"
@@ -3610,29 +3749,6 @@ export default function Home() {
                   count={imagePosterCount}
                   disabledReason={promptError}
                 />
-
-                <div
-                  className="scbp-prompt-copy-row"
-                  role="group"
-                  aria-label="分别复制图片与视频提示词"
-                >
-                  <Button
-                    variant="outline"
-                    disabled={Boolean(promptError)}
-                    onClick={() => copyPrompt('poster')}
-                    className="scbp-copy-button scbp-poster-copy-button"
-                  >
-                    {copiedTarget === 'poster' ? '图片已复制 ✓' : '复制图片提示词'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={Boolean(promptError)}
-                    onClick={() => copyPrompt('video')}
-                    className="scbp-copy-button scbp-video-copy-button"
-                  >
-                    {copiedTarget === 'video' ? '视频已复制 ✓' : '复制视频提示词'}
-                  </Button>
-                </div>
 
                 <article className="scbp-prompt-result prompt-result-poster">
                   <div className="scbp-prompt-heading">

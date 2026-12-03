@@ -158,11 +158,16 @@ test('旧标签页业务请求遇到强制改密403会重读会话', async ({ pa
   await expect(page.getByLabel('切换机构')).toHaveCount(0);
 });
 
-test('普通账号继续使用工作台', async ({ page }) => {
+test('普通账号继续使用工作台', async ({ page, isMobile }) => {
   const state = await syntheticApi(page, { restriction: false });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '设置你的新密码' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '我的赛事', exact: true })).toBeVisible();
-  expect(state.requests.some(({ path }) => path.includes('/orgs/'))).toBe(true);
+  await expect(
+    page.getByRole('heading', {
+      name: isMobile ? '今日工作' : '今天，把比赛安排好',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect.poll(() => state.requests.some(({ path }) => path.includes('/orgs/'))).toBe(true);
   expect(state.requests.some(({ path }) => path === '/v1/auth/change-password')).toBe(false);
 });

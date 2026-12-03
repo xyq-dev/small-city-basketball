@@ -96,6 +96,7 @@
         "message": "当前身份不能查看该机构的赛事"
       }
     ],
-    "truncated": []
+    "truncated": [],
+    "moreOpen": true
   }
 }

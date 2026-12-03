@@ -84,6 +84,7 @@ describe('排时建议与原保存发布流程', () => {
   it('生成只预览，采用只改本地，保存后仍须调用原服务端检查才能发布', async () => {
     const { fetcher } = page();
     const user = userEvent.setup();
+    await user.click(await screen.findByText('生成排赛建议', { selector: 'summary' }));
     await user.click(await screen.findByRole('button', { name: '生成排时建议' }));
     const preview = await screen.findByRole('region', { name: '排时建议预览' });
     expect(preview).toHaveTextContent('建议3场 · 保留0场 · 未排0场');
@@ -162,6 +163,7 @@ describe('排时建议与原保存发布流程', () => {
     input.policy.courtWindows[0]!.endsAt = '2026-12-01T02:00:00.000Z';
     const { fetcher } = page(input);
     const user = userEvent.setup();
+    await user.click(await screen.findByText('生成排赛建议', { selector: 'summary' }));
     await user.click(await screen.findByRole('button', { name: '生成排时建议' }));
     const preview = await screen.findByRole('region', { name: '排时建议预览' });
     expect(preview).toHaveTextContent('建议1场 · 保留0场 · 未排2场');
@@ -184,6 +186,7 @@ describe('排时建议与原保存发布流程', () => {
     });
     const { fetcher } = page();
     const user = userEvent.setup();
+    await user.click(await screen.findByText('生成排赛建议', { selector: 'summary' }));
     await user.click(await screen.findByRole('button', { name: '生成排时建议' }));
     expect(screen.getByRole('button', { name: '保存全部安排' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: '取消计算' }));

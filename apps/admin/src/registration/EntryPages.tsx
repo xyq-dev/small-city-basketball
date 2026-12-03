@@ -25,6 +25,7 @@ import {
 } from './shared';
 import type { RegistrationWorkspace } from './shared';
 import { EntryFilesPanel } from '../media/MediaPanels';
+import { EventContextNav } from './EventContextNav';
 
 export function LeaderHomePage({ context }: { context: RegistrationWorkspace }) {
   const teamContext = context.teamContext;
@@ -168,7 +169,7 @@ function EntryDetailPageContent({ context }: { context: RegistrationWorkspace })
       ? `/events/${resource.data.entry.eventId}/registration`
       : '/registration';
   return (
-    <>
+    <div className="uir-entry-detail">
       <Link className="back-link" to={back}>
         <ChevronLeft size={16} />
         {context.teamContext ? '返回我的球队' : '返回赛事报名'}
@@ -176,8 +177,16 @@ function EntryDetailPageContent({ context }: { context: RegistrationWorkspace })
       <PageHeading
         eyebrow="ENTRY & ROSTER"
         title={resource.data ? `${resource.data.entry.teamName} · 报名名单` : '报名名单'}
-        description="每次保存产生独立名单版本；长期成员变化不会改写已提交的姓名与号码。"
+        description="当前赛事 / 单条审核 · 每届报名快照独立保存"
       />
+      {resource.data && !context.teamContext && (
+        <EventContextNav eventId={resource.data.entry.eventId} active="registration" />
+      )}
+      {action.busy && (
+        <div className="uir-selection-notice" role="status">
+          正在提交本次操作，请勿重复提交。
+        </div>
+      )}
       <ActionNotice action={action} onReload={resource.reload} />
       {resource.loading || resource.error || !resource.data ? (
         <ResourceState {...resource} />
@@ -219,7 +228,7 @@ function EntryDetailPageContent({ context }: { context: RegistrationWorkspace })
       {resource.data && !resource.error && !resource.loading && (
         <EntryFilesPanel context={context} entryId={entryId} />
       )}
-    </>
+    </div>
   );
 }
 const commandLabels: Record<EntryCommandType, string> = {
@@ -453,6 +462,41 @@ function EntryContent({
             ))}
           </div>
         )}
+      </section>
+      <section className="panel registration-form-panel">
+        <div className="section-heading">
+          <div>
+            <h2>
+              <History size={19} />
+              操作记录
+            </h2>
+            <p>记录每次提交、审核与撤回对应的名单版本。</p>
+          </div>
+        </div>
+        {entry.history.length === 0 ? (
+          <p className="registration-muted">尚无提交或审核记录。</p>
+        ) : (
+          <div className="registration-history">
+            {entry.history.map((item) => (
+              <div key={item.id}>
+                <span className="registration-history-dot" />
+                <div>
+                  <strong>{commandLabels[item.type]}</strong>
+                  <time>
+                    {new Date(item.createdAt).toLocaleString('zh-CN', {
+                      timeZone: 'Asia/Shanghai',
+                    })}
+                  </time>
+                  {item.reason && <p>{item.reason}</p>}
+                  <small>操作账号：…{item.actorId.slice(-6)}</small>
+                  {item.rosterRevisionId && <small>对应操作当时已保存的名单</small>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <div className="uir-entry-review-actions">
         <div className="registration-actions registration-entry-actions">
           {cap.canSubmit && (
             <button
@@ -534,7 +578,7 @@ function EntryContent({
             当前名单只读。待审核时不可编辑；已通过名单需先由独立审核人退回修改。冻结后不能再修改或撤回。
           </p>
         )}
-      </section>
+      </div>
       {command && (
         <section className="registration-confirm" aria-label="报名操作确认">
           <h2>确认{commandLabels[command]}？</h2>
@@ -594,39 +638,6 @@ function EntryContent({
           </div>
         </section>
       )}
-      <section className="panel registration-form-panel">
-        <div className="section-heading">
-          <div>
-            <h2>
-              <History size={19} />
-              操作记录
-            </h2>
-            <p>记录每次提交、审核与撤回对应的名单版本。</p>
-          </div>
-        </div>
-        {entry.history.length === 0 ? (
-          <p className="registration-muted">尚无提交或审核记录。</p>
-        ) : (
-          <div className="registration-history">
-            {entry.history.map((item) => (
-              <div key={item.id}>
-                <span className="registration-history-dot" />
-                <div>
-                  <strong>{commandLabels[item.type]}</strong>
-                  <time>
-                    {new Date(item.createdAt).toLocaleString('zh-CN', {
-                      timeZone: 'Asia/Shanghai',
-                    })}
-                  </time>
-                  {item.reason && <p>{item.reason}</p>}
-                  <small>操作账号：…{item.actorId.slice(-6)}</small>
-                  {item.rosterRevisionId && <small>对应操作当时已保存的名单</small>}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
     </>
   );
 }

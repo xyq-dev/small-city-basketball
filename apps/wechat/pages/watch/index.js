@@ -19,6 +19,7 @@ const privateDefaults = {
 Page({
   data: {
     figmaState: '',
+    moreOpen: false,
     value: '',
     error: '',
     directoryFiltersOpen: false,
@@ -27,9 +28,14 @@ Page({
     recentEvents: [],
     ...privateDefaults,
     // Public directory: anonymous and independent of the signed-in account's private list.
-    dir: directory.initialState(),
+    dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
-    dirGroups: directory.GROUPS,
+    dirGroups: [
+      { value: 'ALL', label: '全部' },
+      { value: 'UPCOMING', label: '待开赛' },
+      { value: 'LIVE', label: '进行中' },
+      { value: 'HISTORY', label: '已结束' },
+    ],
     citySelection: { label: '全国', source: '全国浏览', guide: true, warning: '' },
   },
   onLoad() {
@@ -52,6 +58,9 @@ Page({
   onHide() {
     this._dirHidden = true;
     this._dirGen = (this._dirGen || 0) + 1;
+  },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
   },
   chooseCity() {
     ui.open('city-select');
@@ -115,7 +124,7 @@ Page({
       'dir.loaded': false,
     });
     try {
-      const page = await directory.fetchPage(api.getClient(), { group, ...this._dirSelection });
+      const page = await this.directoryPage(group, this._dirSelection);
       if (gen !== this._dirGen || this._alive === false) return;
       this._dirCursor = page.nextCursor;
       const items = directory.merge([], page.items);
@@ -147,11 +156,7 @@ Page({
     const gen = this._dirGen;
     this.setData({ 'dir.loadingMore': true, 'dir.moreError': '' });
     try {
-      const page = await directory.fetchPage(api.getClient(), {
-        group: d.group,
-        ...this._dirSelection,
-        cursor,
-      });
+      const page = await this.directoryPage(d.group, this._dirSelection, cursor);
       if (gen !== this._dirGen || this._alive === false) return;
       this._dirCursor = page.nextCursor;
       this.setData({
@@ -179,13 +184,39 @@ Page({
       });
     }
   },
+  async directoryPage(group, selection, cursor) {
+    if (group !== 'ALL')
+      return directory.fetchPage(api.getClient(), { group, ...selection, cursor });
+    const groups = directory.GROUPS.filter((item) => !cursor || cursor[item.value]);
+    const pages = await Promise.all(
+      groups.map(async (item) => ({
+        group: item.value,
+        page: await directory.fetchPage(api.getClient(), {
+          group: item.value,
+          ...selection,
+          cursor: cursor && cursor[item.value],
+        }),
+      })),
+    );
+    const next = {},
+      items = [];
+    for (const result of pages) {
+      items.push(...result.page.items);
+      if (result.page.nextCursor) next[result.group] = result.page.nextCursor;
+    }
+    return {
+      items: directory.merge([], items),
+      nextCursor: Object.keys(next).length ? next : null,
+    };
+  },
   resetDirGroup() {
-    if (this.data.dir.group !== 'LIVE') this.setData({ 'dir.group': 'LIVE' });
+    if (this.data.dir.group !== 'ALL') this.setData({ 'dir.group': 'ALL' });
     this.loadDirectory();
   },
   pickDirGroup(e) {
     const group = e.currentTarget.dataset.group;
-    if (!directory.GROUPS.some((g) => g.value === group) || group === this.data.dir.group) return;
+    if (!this.data.dirGroups.some((g) => g.value === group) || group === this.data.dir.group)
+      return;
     this.setData({ 'dir.group': group });
     this.loadDirectory();
   },

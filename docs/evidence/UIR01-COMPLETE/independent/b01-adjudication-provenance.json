@@ -1,0 +1,26 @@
+{
+  "sourceCommit": "338710a726e96c19ccf0aa119935f3d51367a423",
+  "scope": "Author-run Chromium four-width test, root viewed final 320 viewport. Synthetic adjudications, not production.",
+  "images": [
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B01-adjudication-1440.png",
+      "source": "/workspace/scratch/62df5b551299/scb-uir01/test-results/uir01-adjudication-visibility-final/uir01-shell-B01-裁定赛程四宽可见性与待确认边界-uir01-complete-1440/dashboard-adjudication-visible.png",
+      "sha256": "7ce8a851d46f642b68d577327d9cc7e93e38a8cade6893139cd7e374fa0c1fb9"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B01-adjudication-320.png",
+      "source": "/workspace/scratch/62df5b551299/scb-uir01/test-results/uir01-adjudication-visibility-final/uir01-shell-B01-裁定赛程四宽可见性与待确认边界-uir01-complete-320/dashboard-adjudication-visible.png",
+      "sha256": "f6da6ce3a60ef437e576e4f1f248c36267cc8e25c6b53e246f729d01c95b4735"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B01-adjudication-390.png",
+      "source": "/workspace/scratch/62df5b551299/scb-uir01/test-results/uir01-adjudication-visibility-final/uir01-shell-B01-裁定赛程四宽可见性与待确认边界-uir01-complete-390/dashboard-adjudication-visible.png",
+      "sha256": "ca9aaf94514cb35fe38c03d2c5441423967ac40d7b0292812dab24dda10fb394"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B01-adjudication-430.png",
+      "source": "/workspace/scratch/62df5b551299/scb-uir01/test-results/uir01-adjudication-visibility-final/uir01-shell-B01-裁定赛程四宽可见性与待确认边界-uir01-complete-430/dashboard-adjudication-visible.png",
+      "sha256": "b00d6ed4a5b8641cf9c47cc953f841fc3598bc053e8197ed611f8337bedd41d5"
+    }
+  ]
+}

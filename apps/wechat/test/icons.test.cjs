@@ -79,10 +79,13 @@ test('UI006 nationwide navigation keeps five destinations with exact Figma vecto
   ]) {
     const preview = buildPreview({ root, route });
     const files = preview.assets.map((asset) => path.basename(asset.path));
-    for (const name of ['home', 'event', 'local', 'teams', 'account']) {
-      const file = name + (name === active ? '-active' : '') + '.svg';
-      assert.ok(files.includes(file), route + ': ' + file);
-    }
+    for (const name of ['home', 'events', 'local', 'teams', 'account'])
+      assert.ok(files.includes(`nav-${name}.svg`), route + ': ' + name);
+    const current = preview.phone.match(/class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/);
+    assert.equal(
+      current?.[1],
+      active === 'event' ? 'Events' : active[0].toUpperCase() + active.slice(1),
+    );
   }
   const html = fs.readFileSync(path.join(root, 'components/navigation/index.wxml'), 'utf8');
   assert.match(html, /<figma-icon/);
@@ -92,7 +95,7 @@ test('UI006 nationwide navigation keeps five destinations with exact Figma vecto
 
 test('rebuilt home entries use mapped Figma icons; positions keep labels and filters', () => {
   const html = fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8');
-  for (const name of ['name="event"', 'name="player"', 'name="jersey"', 'name="media"', 'hero.jpg'])
+  for (const name of ['name="event"', 'name="player"', 'name="court"', 'name="camera"'])
     assert.match(html, new RegExp(name.replace('.', '\\.')));
   assert.match(html, /data-position="\{\{item\.code\}\}"/);
   const h = loadPage({ root, route: 'pages/home/index' });

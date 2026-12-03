@@ -45,7 +45,7 @@ concurrency:
 jobs:
   admin:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -69,6 +69,8 @@ jobs:
         run: npx playwright test --config=playwright.yuwang.config.ts
       - name: Verify UIR01 registration, scheduling and mobile navigation
         run: npx playwright test --config=playwright.uir01-admin.config.ts
+      - name: Verify complete UIR01 shell and workflows at four widths
+        run: npx playwright test --config=playwright.uir01-complete.config.ts
       - name: Verify restricted first-password flow on desktop and mobile
         run: npx playwright test --config=playwright.first-password.config.ts
       - name: Verify native compatibility evidence files

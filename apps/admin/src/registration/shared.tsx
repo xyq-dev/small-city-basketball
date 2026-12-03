@@ -22,6 +22,7 @@ export function message(cause: unknown) {
 }
 export function useResource<T>(read: () => Promise<T>) {
   const [data, setData] = useState<T>();
+  const [errorStatus, setErrorStatus] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -33,6 +34,7 @@ export function useResource<T>(read: () => Promise<T>) {
     if (!keep) {
       setLoading(true);
       setError('');
+      setErrorStatus(undefined);
       setData(undefined);
     }
     void read()
@@ -43,7 +45,10 @@ export function useResource<T>(read: () => Promise<T>) {
         }
       })
       .catch((cause) => {
-        if (active && !keep) setError(message(cause));
+        if (active && !keep) {
+          setError(message(cause));
+          setErrorStatus(cause instanceof ApiError ? cause.status : undefined);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -56,6 +61,7 @@ export function useResource<T>(read: () => Promise<T>) {
     data,
     loading,
     error,
+    errorStatus,
     reload: () => {
       preserve.current = false;
       setRevision((n) => n + 1);
@@ -116,10 +122,12 @@ export function useAction() {
 export function ResourceState({
   loading,
   error,
+  errorStatus,
   reload,
 }: {
   loading: boolean;
   error: string;
+  errorStatus?: number;
   reload: () => void;
 }) {
   if (loading)
@@ -132,7 +140,13 @@ export function ResourceState({
   return (
     <div className="panel registration-state" role="alert">
       <AlertCircle size={25} />
-      <h2>暂时无法读取</h2>
+      <h2>
+        {errorStatus === 403
+          ? '当前账号没有访问权限'
+          : errorStatus === 401
+            ? '请先登录'
+            : '暂时无法读取'}
+      </h2>
       <p>{error || '资料不可用或没有访问权限。'}</p>
       <button className="button button-secondary" onClick={reload}>
         <RefreshCw size={16} />
