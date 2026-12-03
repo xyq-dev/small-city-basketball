@@ -1,0 +1,11 @@
+{
+  "name": "uir01-booking-empty",
+  "route": "pages/local-bookings/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": null,
+  "expectText": [
+    "暂无当前可访问订单"
+  ],
+  "data": {}
+}

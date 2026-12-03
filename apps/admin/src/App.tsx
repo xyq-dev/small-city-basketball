@@ -1785,8 +1785,27 @@ function WorkspaceLayout() {
   }, [location.pathname, currentLabel]);
   useEffect(() => {
     if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
+    const mobile = window.matchMedia?.('(max-width: 860px)');
+    const onViewportChange = () => {
+      if (!mobile?.matches) setMenuOpen(false);
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    mobile?.addEventListener('change', onViewportChange);
+    window.addEventListener('keydown', onEscape);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      mobile?.removeEventListener('change', onViewportChange);
+      window.removeEventListener('keydown', onEscape);
+    };
   }, [menuOpen]);
   function closeMenu() {
     setMenuOpen(false);
@@ -1794,10 +1813,6 @@ function WorkspaceLayout() {
   }
   function trapMenu(event: ReactKeyboardEvent<HTMLElement>) {
     if (!menuOpen) return;
-    if (event.key === 'Escape') {
-      closeMenu();
-      return;
-    }
     if (event.key !== 'Tab') return;
     const controls = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>('a[href],button:not([disabled])'),
@@ -1826,6 +1841,7 @@ function WorkspaceLayout() {
         />
       )}
       <aside
+        id="workspace-navigation"
         className={`sidebar ${menuOpen ? 'is-open' : ''}`}
         aria-label="机构工作台导航"
         role={menuOpen ? 'dialog' : undefined}
@@ -2004,6 +2020,7 @@ function WorkspaceLayout() {
               ref={menuButtonRef}
               aria-label="打开导航"
               aria-expanded={menuOpen}
+              aria-controls="workspace-navigation"
               onClick={() => setMenuOpen(true)}
             >
               <Menu size={22} />

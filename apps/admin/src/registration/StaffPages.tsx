@@ -181,6 +181,8 @@ function RegistrationContent({
   const [insurance, setInsurance] = useState(data.rules?.requireInsurance ?? false);
   const [validation, setValidation] = useState('');
   const [command, setCommand] = useState<RegistrationCommandType>();
+  const [selectedEntryId, setSelectedEntryId] = useState('');
+  const selectedEntry = entries.find((entry) => entry.id === selectedEntryId);
   const capabilities = data.capabilities;
   const rulesDirty =
     Number(minPlayers) !== (data.rules?.minPlayers ?? 5) ||
@@ -466,18 +468,54 @@ function RegistrationContent({
             <p>领队接受邀请后，从“我的球队”选择可报名赛事。</p>
           </div>
         ) : (
-          <div className="registration-entry-list">
-            {entries.map((entry) => (
-              <Link to={`/entries/${entry.id}`} key={entry.id} className="registration-entry-row">
-                <div>
-                  <h3>{entry.teamName}</h3>
-                  <p>{entry.latestReviewReason || '尚无审核意见'}</p>
+          <>
+            <fieldset className="registration-entry-list">
+              <legend>选择一条报名，再进入明细核对和审核</legend>
+              {entries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`registration-entry-row ${selectedEntryId === entry.id ? 'is-selected' : ''}`}
+                >
+                  <label className="registration-entry-choice">
+                    <input
+                      type="radio"
+                      name="review-entry"
+                      aria-label={`选择${entry.teamName}的报名`}
+                      checked={selectedEntryId === entry.id}
+                      onChange={() => setSelectedEntryId(entry.id)}
+                    />
+                    <span>
+                      <strong>{entry.teamName}</strong>
+                      <span>{entry.latestReviewReason || '尚无审核意见'}</span>
+                    </span>
+                  </label>
+                  <EntryBadge status={entry.status} />
+                  <Link
+                    to={`/entries/${entry.id}`}
+                    className="registration-link-text"
+                    aria-label={`查看${entry.teamName}的报名明细`}
+                  >
+                    查看明细 →
+                  </Link>
                 </div>
-                <EntryBadge status={entry.status} />
-                <span className="registration-link-text">查看名单 →</span>
-              </Link>
-            ))}
-          </div>
+              ))}
+            </fieldset>
+            <div className="registration-review-selection">
+              <p role="status">
+                {selectedEntry ? `已选择 1 条：${selectedEntry.teamName}` : '尚未选择报名'}
+                <span>进入明细后，按当前报名状态和账号权限显示可用操作。</span>
+              </p>
+              {selectedEntry ? (
+                <Link className="button button-primary" to={`/entries/${selectedEntry.id}`}>
+                  审核所选报名
+                </Link>
+              ) : (
+                <button className="button button-primary" disabled>
+                  审核所选报名
+                </button>
+              )}
+            </div>
+          </>
         )}
       </section>
       {data.freeze && (

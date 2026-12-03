@@ -251,6 +251,9 @@ function EntryContent({
   const [validation, setValidation] = useState('');
   const [command, setCommand] = useState<EntryCommandType>();
   const [reason, setReason] = useState('');
+  const reasonRequired = command === 'REQUEST_CHANGES' || command === 'REJECT';
+  const reasonValid =
+    !reasonRequired || (reason.trim().length > 0 && Array.from(reason.trim()).length <= 500);
   const players = (team?.members ?? [])
     .filter((member) => Object.hasOwn(selection, member.id))
     .map((member) => ({ memberId: member.id, jerseyNo: selection[member.id] ?? '' }));
@@ -291,10 +294,7 @@ function EntryContent({
   }
   function confirmCommand() {
     if (!command) return;
-    if (
-      (command === 'REQUEST_CHANGES' || command === 'REJECT') &&
-      (!reason.trim() || Array.from(reason.trim()).length > 500)
-    ) {
+    if (!reasonValid) {
       setValidation('退回或拒绝原因需为1–500个字符。');
       return;
     }
@@ -536,8 +536,12 @@ function EntryContent({
         )}
       </section>
       {command && (
-        <section className="registration-confirm">
+        <section className="registration-confirm" aria-label="报名操作确认">
           <h2>确认{commandLabels[command]}？</h2>
+          <p>
+            本次仅处理 <strong>{entry.teamName}</strong> 的报名名单 v{entry.version}， 当前状态为{' '}
+            <EntryBadge status={entry.status} />。
+          </p>
           <p>
             {command === 'SUBMIT'
               ? '将提交上方已保存名单，等待独立审核。提交后不能直接编辑。'
@@ -549,18 +553,24 @@ function EntryContent({
                     ? '领队将收到原因，并可保存新版本后重新提交。'
                     : '拒绝后本届报名结束，不能重新创建同队报名。'}
           </p>
-          {(command === 'REQUEST_CHANGES' || command === 'REJECT') && (
-            <label>
-              审核原因
-              <textarea
-                value={reason}
-                maxLength={500}
-                rows={3}
-                disabled={action.busy}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="请写明需要修改或无法通过的原因"
-              />
-            </label>
+          {reasonRequired && (
+            <>
+              <label>
+                审核原因
+                <textarea
+                  value={reason}
+                  maxLength={500}
+                  rows={3}
+                  disabled={action.busy}
+                  aria-describedby="entry-review-reason-help"
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="请写明需要修改或无法通过的原因"
+                />
+              </label>
+              <p id="entry-review-reason-help" className="registration-hint">
+                退回或拒绝原因需为1–500个字符，填写后才能确认。
+              </p>
+            </>
           )}
           <div className="registration-actions">
             <button
@@ -576,7 +586,7 @@ function EntryContent({
             </button>
             <button
               className="button button-primary"
-              disabled={action.busy || (command === 'SUBMIT' && dirty)}
+              disabled={action.busy || !reasonValid || (command === 'SUBMIT' && dirty)}
               onClick={confirmCommand}
             >
               {action.busy ? '正在处理…' : `确认${commandLabels[command]}`}

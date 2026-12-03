@@ -325,6 +325,28 @@ p {
   color: #32475d;
   font-weight: 550;
 }
+@media (max-width: 430px) {
+  .api-mode .topbar {
+    gap: 12px;
+  }
+  .api-mode .topbar-left {
+    flex: 1;
+    min-width: 0;
+  }
+  .api-mode .topbar-home,
+  .api-mode .topbar-left > svg {
+    display: none;
+  }
+  .api-mode .breadcrumb-current {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .api-mode .menu-trigger,
+  .api-mode .topbar-right {
+    flex-shrink: 0;
+  }
+}
 .topbar-right {
   display: flex;
   align-items: center;

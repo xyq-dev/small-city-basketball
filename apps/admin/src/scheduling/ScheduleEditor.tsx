@@ -50,7 +50,7 @@ export function ScheduleEditor({
   onReload: () => void;
   published: boolean;
   historical: boolean;
-  eventDates: { startDate: string; endDate: string };
+  eventDates: { name: string; startDate: string; endDate: string };
   ownerKey: string;
 }) {
   const original = useMemo(
@@ -510,6 +510,13 @@ export function ScheduleEditor({
             <p>
               发布后将锁定本次安排，生成{revision.fixtures.length}场正式比赛。此版本将只读保留。
             </p>
+            <p>
+              {dirty
+                ? '安排有未保存修改，请先保存，再重新检查冲突。'
+                : !valid
+                  ? '当前版本须通过冲突检查，才能进入发布确认。'
+                  : '当前版本检查通过，请继续核对发布对象和影响。'}
+            </p>
           </div>
           <button
             className="button button-primary"
@@ -523,6 +530,11 @@ export function ScheduleEditor({
       {confirming && valid && (
         <section className="sc-confirm" aria-label="正式发布确认">
           <h2>确认发布这份赛程？</h2>
+          <p>
+            本次发布：<strong>{eventDates.name}</strong> · 赛程版本 v{revision.version}
+            （赛事 v{revision.eventVersion}）。
+          </p>
+          <p>本次安排已保存，且当前版本的冲突检查已通过。修改安排后须重新保存和检查。</p>
           <p>
             收费模式下，首次正式发布优先使用本届已购软件权益；否则会消耗本机构会员1届额度。
             后续轮次不重复扣额，已激活赛事不因会员到期中断。最终资格与额度由服务端在发布时核对。

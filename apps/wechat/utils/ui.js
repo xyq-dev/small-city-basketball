@@ -2,6 +2,7 @@ const api = require('./api');
 const routes = {};
 for (const key of [
   'home',
+  'all-services',
   'search',
   'live-studio',
   'media-jobs',

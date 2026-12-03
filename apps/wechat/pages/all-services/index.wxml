@@ -1,0 +1,11 @@
+<scb-header title="全部服务"/>
+<view class="figma-page services-page">
+  <view class="figma-page__content">
+    <view class="services-intro">找到比赛、球队与身边的篮球服务</view>
+    <button wx:for="{{items}}" wx:key="key" class="service-row" data-key="{{item.key}}" bindtap="open">
+      <view class="service-icon"><figma-icon name="{{item.icon}}" size="24"/></view>
+      <view class="service-copy"><view class="service-title">{{item.title}}</view><view class="service-description">{{item.description}}</view></view>
+      <view class="service-arrow" aria-hidden="true"><figma-icon name="chevron-left" size="16"/></view>
+    </button>
+  </view>
+</view>

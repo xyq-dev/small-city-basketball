@@ -1,0 +1,15 @@
+{
+  "name": "uir01-team-unavailable",
+  "route": "pages/team/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": "41:279",
+  "expectText": [
+    "当前无法访问球队管理资料",
+    "查看公开球队档案"
+  ],
+  "data": {
+    "unavailable": true,
+    "error": "当前账号无法读取此球队资料。"
+  }
+}

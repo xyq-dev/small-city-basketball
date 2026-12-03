@@ -99,6 +99,14 @@
   border-radius: 12px;
   margin-top: 16px;
 }
+.yuwang-close .button-primary:disabled {
+  background: #eaf0f7;
+  color: #64748b;
+  border-color: #eaf0f7;
+  box-shadow: none;
+  opacity: 1;
+  filter: none;
+}
 .yuwang-workspace .yuwang-check {
   display: flex;
   align-items: center;

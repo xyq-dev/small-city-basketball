@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -55,6 +55,92 @@ afterEach(() => {
 });
 
 describe('真实页面的服务失败与恢复', () => {
+  it('移动导航锁定背景滚动，Escape与遮罩关闭后返回焦点，进入页面后恢复滚动', async () => {
+    const repository = createMemoryEventRepository({ seed: [draft], latencyMs: 0 });
+    document.body.style.overflow = 'auto';
+    renderAt('/events', repository);
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: '打开导航' });
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-controls', 'workspace-navigation');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(document.body.style.overflow).toBe('hidden');
+    await waitFor(() => expect(screen.getByRole('button', { name: '关闭导航' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '机构工作台导航' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).toBe('auto');
+    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: '关闭导航遮罩' }));
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).toBe('auto');
+    await user.click(trigger);
+    const navigation = screen.getByRole('dialog', { name: '机构工作台导航' });
+    await user.click(within(navigation).getByRole('link', { name: '小城市篮球工作总览' }));
+    expect(window.location.pathname).toBe('/');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(document.body.style.overflow).toBe('auto');
+    document.body.style.overflow = '';
+  });
+
+  it('移动导航在卸载或恢复桌面视口时释放滚动锁', async () => {
+    let viewportChanged: (() => void) | undefined;
+    const media = {
+      matches: true,
+      addEventListener: vi.fn((_type: string, listener: () => void) => {
+        viewportChanged = listener;
+      }),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => media),
+    );
+    const repository = createMemoryEventRepository({ seed: [draft], latencyMs: 0 });
+    const mounted = renderAt('/events', repository);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '打开导航' }));
+    expect(document.body.style.overflow).toBe('hidden');
+    act(() => {
+      media.matches = false;
+      viewportChanged?.();
+    });
+    expect(screen.queryByRole('dialog', { name: '机构工作台导航' })).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+    await user.click(screen.getByRole('button', { name: '打开导航' }));
+    mounted.unmount();
+    expect(document.body.style.overflow).toBe('');
+    expect(media.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+  });
+
+  it('移动导航焦点尚未移入抽屉时Escape也能关闭并恢复滚动', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    document.body.style.overflow = 'auto';
+    renderAt('/events', createMemoryEventRepository({ seed: [draft], latencyMs: 0 }));
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: '打开导航' });
+    await user.click(trigger);
+    expect(trigger).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: '机构工作台导航' })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '机构工作台导航' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).toBe('auto');
+    const laterEscape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(laterEscape);
+    expect(laterEscape.defaultPrevented).toBe(false);
+    document.body.style.overflow = '';
+  });
+
   it('赛事列表读取失败时显示错误，重试后显示返回的数据', async () => {
     const repository = createMemoryEventRepository({ seed: [draft], latencyMs: 0 });
     const list = vi

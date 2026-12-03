@@ -41,6 +41,10 @@
   "requiredPrivateInfos": ["getLocation"],
   "subpackages": [
     {
+      "root": "pages/all-services",
+      "pages": ["index"]
+    },
+    {
       "root": "pages/city-select",
       "pages": ["index"]
     },

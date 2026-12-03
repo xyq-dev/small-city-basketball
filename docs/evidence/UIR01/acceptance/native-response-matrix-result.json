@@ -1,0 +1,62 @@
+{
+  "cases": 8,
+  "passed": 8,
+  "results": [
+    {
+      "name": "missing result fields",
+      "expectedPending": true,
+      "actualPending": true,
+      "pass": true,
+      "resolved": true
+    },
+    {
+      "name": "invalid resource UUID",
+      "expectedPending": true,
+      "actualPending": true,
+      "pass": true,
+      "resolved": true
+    },
+    {
+      "name": "invalid version",
+      "expectedPending": true,
+      "actualPending": true,
+      "pass": true,
+      "resolved": true
+    },
+    {
+      "name": "unexpected response field",
+      "expectedPending": true,
+      "actualPending": true,
+      "pass": true,
+      "resolved": true
+    },
+    {
+      "name": "HTTP408",
+      "expectedPending": true,
+      "actualPending": true,
+      "pass": true,
+      "resolved": true
+    },
+    {
+      "name": "HTTP503",
+      "expectedPending": true,
+      "actualPending": true,
+      "pass": true,
+      "resolved": true
+    },
+    {
+      "name": "HTTP403",
+      "expectedPending": false,
+      "actualPending": false,
+      "pass": true,
+      "resolved": false
+    },
+    {
+      "name": "HTTP409",
+      "expectedPending": false,
+      "actualPending": false,
+      "pass": true,
+      "resolved": false
+    }
+  ]
+}

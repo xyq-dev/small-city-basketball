@@ -1,0 +1,48 @@
+[
+  {
+    "mode": "write",
+    "pending": {
+      "version": 1,
+      "actorId": "10000000-0000-4000-8000-000000000001",
+      "path": "/v1/local-bookings/30000000-0000-4000-8000-000000000001/commands",
+      "method": "POST",
+      "body": {
+        "expectedVersion": 1,
+        "type": "CANCEL",
+        "reason": "临时安排变化需要取消",
+        "commandId": "0739db49-9c75-4ee5-85b4-a3d372e977a1"
+      },
+      "label": "取消预约"
+    },
+    "message": "结果尚未确认，请先查询回执或重试原操作；不会创建第二个请求。",
+    "error": "服务器回执格式无效，请按原操作编号核对结果。",
+    "selectedId": "30000000-0000-4000-8000-000000000001",
+    "selectedStatus": "HELD",
+    "postCount": 1,
+    "originalId": "0739db49-9c75-4ee5-85b4-a3d372e977a1",
+    "lastId": "0739db49-9c75-4ee5-85b4-a3d372e977a1"
+  },
+  {
+    "mode": "receipt",
+    "pending": {
+      "version": 1,
+      "actorId": "10000000-0000-4000-8000-000000000001",
+      "path": "/v1/local-bookings/30000000-0000-4000-8000-000000000001/commands",
+      "method": "POST",
+      "body": {
+        "expectedVersion": 1,
+        "type": "CANCEL",
+        "reason": "临时安排变化需要取消",
+        "commandId": "622c10c8-8bd5-40fd-8d52-72637265f9cd"
+      },
+      "label": "取消预约"
+    },
+    "message": "结果尚未确认，请先查询回执或重试原操作；不会创建第二个请求。",
+    "error": "原操作回执与预约不一致，请继续核对原操作。",
+    "selectedId": "30000000-0000-4000-8000-000000000001",
+    "selectedStatus": "HELD",
+    "postCount": 1,
+    "originalId": "622c10c8-8bd5-40fd-8d52-72637265f9cd",
+    "lastId": "622c10c8-8bd5-40fd-8d52-72637265f9cd"
+  }
+]

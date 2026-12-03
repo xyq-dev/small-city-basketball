@@ -32,6 +32,7 @@ Page({
     error: '',
     message: '',
     loginRequired: false,
+    unavailable: false,
     editMode: false,
     // C19 player accounts: join codes, bindings and directed claims (managers only).
     codes: [],
@@ -102,6 +103,7 @@ Page({
       members: [],
       loading: true,
       error: '',
+      unavailable: false,
       loginRequired: false,
     });
     ui.begin(this);
@@ -128,8 +130,16 @@ Page({
       }
     } catch (error) {
       if (ui.live(this, token))
-        this.setData({ team: null, loading: false, error: ui.message(error) });
+        this.setData({
+          team: null,
+          loading: false,
+          unavailable: [403, 404].includes(error.status),
+          error: ui.message(error),
+        });
     }
+  },
+  openPublicArchive() {
+    if (!this.data.busy) ui.open('public-archive', { kind: 'TEAM' });
   },
   async refresh() {
     if (this.data.busy) return;
