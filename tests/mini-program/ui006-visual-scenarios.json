@@ -2,9 +2,9 @@
   {
     "name": "home",
     "route": "pages/home/index",
-    "figmaNode": "35:38",
+    "figmaNode": "3:138",
     "fixture": "ui002-root-home-public.json",
-    "expectText": ["让热爱，有主场。", "城市篮球邀请赛", "精选赛事", "同城服务"],
+    "expectText": ["让热爱，有主场", "城市篮球邀请赛", "本地赛事", "全部 8 项服务"],
     "data": {
       "citySelection": { "label": "高州", "city": "高州", "source": "本次隔离夹具", "guide": false, "warning": "", "mode": "REGION" },
       "publicEvents": [
@@ -14,7 +14,7 @@
           "dateLabel": "11.08—11.22",
           "venueName": "高州体育中心",
           "displayCity": "广东 · 高州",
-          "statusLabel": "报名中"
+          "statusLabel": "进行中"
         }
       ]
     }
@@ -22,7 +22,7 @@
   {
     "name": "watch",
     "route": "pages/watch/index",
-    "figmaNode": "36:53",
+    "figmaNode": "3:216",
     "fixture": "c18-watch-directory.json",
     "expectText": ["城市篮球邀请赛", "滨江秋季联赛", "公开招募", "最近观看"],
     "data": {
@@ -48,9 +48,9 @@
   {
     "name": "local",
     "route": "pages/local/index",
-    "figmaNode": "36:54",
+    "figmaNode": "3:328",
     "fixture": "ui002-root-local-listed.json",
-    "expectText": ["高州篮球服务", "滨江体育馆 · 主场", "城北篮球公园", "地图找服务"],
+    "expectText": ["同城服务", "滨江体育馆 · 主场", "城北篮球公园", "地图"],
     "data": {
       "selection": { "mode": "REGION", "label": "高州", "city": "高州", "source": "广东高州", "regionId": "00000000-0000-4000-8000-000000000003", "catalogVersion": "synthetic-figma-v1" },
       "kind": "COURT",
@@ -61,17 +61,17 @@
       "error": "",
       "message": "",
       "items": [
-        { "id": "00000000-0000-4000-8000-000000000004", "kind": "COURT", "title": "滨江体育馆 · 主场", "address": "高州", "distanceLabel": "室内木地板" },
-        { "id": "00000000-0000-4000-8000-000000000005", "kind": "COURT", "title": "城北篮球公园", "address": "高州", "distanceLabel": "室外灯光场" }
+        { "id": "00000000-0000-4000-8000-000000000004", "kind": "COURT", "title": "滨江体育馆 · 主场", "address": "体育中心路", "distanceLabel": "未计算距离" },
+        { "id": "00000000-0000-4000-8000-000000000005", "kind": "COURT", "title": "城北篮球公园", "address": "江南街道", "distanceLabel": "未计算距离" }
       ]
     }
   },
   {
     "name": "teams",
     "route": "pages/teams/index",
-    "figmaNode": "36:55",
+    "figmaNode": "3:408",
     "fixture": "c10-team-teams-ready.json",
-    "expectText": ["城北篮球队", "球队身份", "球队主页与成员", "本届赛事报名"],
+    "expectText": ["城北篮球队", "我的球队", "球队资料", "报名赛事"],
     "data": {
       "organizations": [{ "id": "c1000000-0000-4000-8000-000000000002", "name": "示例篮球协会", "role": "ORG_ADMIN" }],
       "orgIndex": 0,
@@ -91,9 +91,9 @@
   {
     "name": "account-signed",
     "route": "pages/account/index",
-    "figmaNode": "36:56",
+    "figmaNode": "3:474",
     "fixture": "c10-account-home.json",
-    "expectText": ["陈一鸣", "我的报名", "我的球队", "我的预约", "我的关注", "角色工作台"],
+    "expectText": ["陈一鸣", "我的报名", "我的球队", "我的预约", "关注与收藏", "其他服务与工作台"],
     "data": {
       "user": { "id": "11111111-1111-4111-8111-111111111111", "displayName": "陈一鸣", "email": "synthetic@example.test" },
       "roles": [{ "id": "synthetic-role", "text": "示例篮球协会 · 赛事工作人员" }]
@@ -174,7 +174,7 @@
   {
     "name": "event",
     "route": "pages/event/index",
-    "figmaNode": "36:60",
+    "figmaNode": "3:279",
     "fixture": "ui006-event-detail-ready.json",
     "data": {
       "event": { "name": "城市篮球邀请赛", "dateLabel": "2026.11.01—11.15", "venueName": "高州" },

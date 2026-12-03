@@ -312,7 +312,8 @@ test('all account and planned visual fixtures expand real WXML and retain disabl
             !/^assets[\\/]approved-ui[\\/]icon-[a-z-]+\.png$/.test(asset.path) &&
             !/^assets[\\/]ui002[\\/][^\\/]+\.svg$/.test(asset.path) &&
             !accountBrand.test(asset.path) &&
-            !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path),
+            !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path) &&
+            !/^assets[\\/]uir01[\\/](?:icons[\\/])?[a-z-]+\.svg$/.test(asset.path),
         ),
         [],
         name,

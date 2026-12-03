@@ -4,7 +4,13 @@
   "state": "ready",
   "designSource": "synthetic:platform-alignment",
   "static": true,
-  "expectText": ["我的赛事", "合成青锋杯 · 冬季赛", "球队档案", "按位置找球员", "查看我的预约"],
+  "expectText": [
+    "我的赛事",
+    "合成青锋杯 · 冬季赛",
+    "按位置找球员",
+    "查看我的预约",
+    "全部 8 项服务"
+  ],
   "data": {
     "signedIn": true,
     "eventsLoading": false,
@@ -32,6 +38,7 @@
         "group": "upcoming",
         "dateLabel": "11/20–11/22"
       }
-    ]
+    ],
+    "moreOpen": true
   }
 }

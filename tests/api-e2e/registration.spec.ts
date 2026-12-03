@@ -28,6 +28,14 @@ async function read<T>(request: APIRequestContext, path: string) {
   expect(response.ok(), `${path}: HTTP ${response.status()}`).toBe(true);
   return (await response.json()).data as T;
 }
+async function openRegistrationSettings(page: Page) {
+  const summary = page.locator('summary').filter({ hasText: '报名规则与名单冻结' });
+  await expect(summary).toBeVisible();
+  const details = summary.locator('..');
+  if ((await details.getAttribute('open')) === null) await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+}
+
 async function confirm(page: Page, label: string, confirmation: string) {
   await page.getByRole('button', { name: label, exact: true }).click();
   await page.getByRole('button', { name: confirmation, exact: true }).click();
@@ -140,17 +148,40 @@ test('领队邀请、关闭后的名单补交、独立审核、冻结与撤权�
     ).toBeVisible();
     const openMenu = page.getByRole('button', { name: '打开导航', exact: true });
     if (await openMenu.isVisible()) await openMenu.click();
-    await expect(page.getByRole('link', { name: '报名审核', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expect(page.getByRole('link', { name: '赛事管理', exact: true })).not.toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const primaryNavigation = page.getByRole('navigation', { name: '主要导航', exact: true });
+    const eventCenter = primaryNavigation.getByRole('link', { name: '赛事中心', exact: true });
+    await expect(eventCenter).toHaveAttribute('href', '/events');
+    await expect(eventCenter).toHaveAttribute('aria-current', 'page');
+    await expect(
+      primaryNavigation.getByRole('link', { name: '工作台', exact: true }),
+    ).not.toHaveAttribute('aria-current', 'page');
     const closeMenu = page.getByRole('button', { name: '关闭导航', exact: true });
     if (await closeMenu.isVisible()) await closeMenu.click();
+    const eventNavigation = page.getByRole('navigation', {
+      name: '当前赛事工作区',
+      exact: true,
+      includeHidden: true,
+    });
+    // Mobile B09 omits the secondary tab row; its links still retain the
+    // selected event and active section without becoming another primary item.
+    const registrationTab = eventNavigation.getByRole('link', {
+      name: '报名审核',
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(registrationTab).toHaveAttribute('href', `/events/${event.id}/registration`);
+    await expect(registrationTab).toHaveAttribute('aria-current', 'page');
+    const overviewTab = eventNavigation.getByRole('link', {
+      name: '概览',
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(overviewTab).toHaveAttribute('href', `/events/${event.id}`);
+    await expect(overviewTab).not.toHaveAttribute('aria-current', 'page');
+    if ((page.viewportSize()?.width ?? 1440) <= 700) await expect(eventNavigation).toBeHidden();
+    else await expect(eventNavigation).toBeVisible();
     progress('registration workspace ready');
+    await openRegistrationSettings(page);
     await page.getByLabel('最少参赛人数', { exact: true }).fill('2');
     await page.getByLabel('最多参赛人数', { exact: true }).fill('3');
     await page.getByLabel('0 与 00 为不同球衣号码', { exact: false }).check();
@@ -226,6 +257,7 @@ test('领队邀请、关闭后的名单补交、独立审核、冻结与撤权�
     await page.getByRole('button', { name: '确认退回修改', exact: true }).click();
     await expect(page.getByText('报名已退回修改', { exact: true })).toBeVisible();
     await page.goto(`/events/${event.id}/registration`);
+    await openRegistrationSettings(page);
     await confirm(page, '关闭报名', '确认关闭');
     await expect(page.getByText('报名已关闭', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '冻结参赛名单', exact: true })).toHaveCount(0);
@@ -245,6 +277,7 @@ test('领队邀请、关闭后的名单补交、独立审核、冻结与撤权�
     await confirm(page, '审核通过', '确认审核通过');
     await expect(page.getByText('报名已审核通过', { exact: true })).toBeVisible();
     await page.goto(`/events/${event.id}/registration`);
+    await openRegistrationSettings(page);
     await confirm(page, '冻结参赛名单', '确认冻结');
     await expect(page.getByRole('heading', { name: '冻结快照', exact: true })).toBeVisible();
     progress('registration frozen');

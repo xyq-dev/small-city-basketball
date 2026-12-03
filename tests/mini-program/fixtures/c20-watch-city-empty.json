@@ -24,10 +24,12 @@
       "done": true,
       "error": "",
       "moreError": ""
-    }
+    },
+    "moreOpen": true,
+    "directoryEmpty": true
   },
-  "expectText": ["合成二十字超长城市名称仅供界面测试使用", "浏览全国赛事", "最近观看", "浏览范围"],
+  "expectText": ["合成二十字超长城市名称仅供界面测试使用", "查看全国赛事", "最近观看", "浏览范围"],
   "expectAbsentText": ["本地区及下辖地区"],
-  "expectVisible": ["button[data-mini-bindtap=\"chooseCity\"]"],
-  "expectEnabled": ["浏览全国赛事"]
+  "expectVisible": ["button.watch-field-action[data-mini-bindtap=\"chooseCity\"]"],
+  "expectEnabled": ["查看全国赛事"]
 }

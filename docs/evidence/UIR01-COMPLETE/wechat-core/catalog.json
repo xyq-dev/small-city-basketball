@@ -1,0 +1,583 @@
+[
+  {
+    "name": "U01-home",
+    "route": "pages/home/index",
+    "figmaNode": "3:138",
+    "data": {
+      "contentHeight": 674,
+      "citySelection": {
+        "label": "高州",
+        "mode": "NATIONWIDE"
+      },
+      "publicEvents": [
+        {
+          "publicEventId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "name": "青锋杯篮球赛",
+          "displayCity": "广东高州",
+          "venueName": "石鼓文化体育中心",
+          "statusLabel": "进行中",
+          "dateLabel": "12/05–12/12",
+          "formatLabel": "分组循环接淘汰",
+          "group": "live"
+        }
+      ],
+      "publicLoaded": true,
+      "featuredMatch": {
+        "publicMatchId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "eventId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "startLabel": "12月5日 周六 · 19:30",
+        "dayKey": "2026-12-05",
+        "home": {
+          "teamName": "石鼓青锋"
+        },
+        "away": {
+          "teamName": "沙田青年"
+        },
+        "score": {
+          "home": 68,
+          "away": 62
+        },
+        "statusLabel": "已完赛",
+        "courtName": "石鼓文化体育中心"
+      }
+    },
+    "expectText": [
+      "让热爱，有主场",
+      "青锋杯篮球赛",
+      "近期赛程"
+    ]
+  },
+  {
+    "name": "U02-watch",
+    "route": "pages/watch/index",
+    "figmaNode": "3:216",
+    "data": {
+      "citySelection": {
+        "label": "高州"
+      },
+      "dir": {
+        "loaded": true,
+        "done": true,
+        "group": "ALL",
+        "items": [
+          {
+            "publicEventId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "name": "青锋杯篮球赛",
+            "displayCity": "广东高州",
+            "venueName": "石鼓文化体育中心",
+            "statusLabel": "进行中",
+            "dateLabel": "12/05–12/12",
+            "formatLabel": "分组循环接淘汰",
+            "group": "live"
+          },
+          {
+            "publicEventId": "fffffffffffffffffffffffffffffffffffffffffff",
+            "name": "石鼓冬季篮球赛",
+            "displayCity": "广东高州",
+            "venueName": "石鼓文化体育中心",
+            "statusLabel": "待开赛",
+            "dateLabel": "12/05–12/12",
+            "formatLabel": "分组循环接淘汰",
+            "group": "upcoming"
+          },
+          {
+            "publicEventId": "ggggggggggggggggggggggggggggggggggggggggggg",
+            "name": "高州篮球邀请赛",
+            "displayCity": "广东高州",
+            "venueName": "城区体育馆",
+            "statusLabel": "已结束",
+            "dateLabel": "12/05–12/12",
+            "formatLabel": "分组循环接淘汰",
+            "group": "finished"
+          }
+        ]
+      }
+    },
+    "expectText": [
+      "青锋杯篮球赛",
+      "高州篮球邀请赛",
+      "已结束"
+    ]
+  },
+  {
+    "name": "U03-event",
+    "route": "pages/event/index",
+    "figmaNode": "3:279",
+    "data": {
+      "event": {
+        "publicEventId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "name": "青锋杯篮球赛",
+        "displayCity": "广东高州",
+        "venueName": "石鼓文化体育中心",
+        "statusLabel": "进行中",
+        "dateLabel": "12/05–12/12",
+        "formatLabel": "分组循环接淘汰",
+        "group": "live"
+      },
+      "matches": [
+        {
+          "publicMatchId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "eventId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "startLabel": "12月5日 周六 · 19:30",
+          "dayKey": "2026-12-05",
+          "home": {
+            "teamName": "石鼓青锋"
+          },
+          "away": {
+            "teamName": "沙田青年"
+          },
+          "score": {
+            "home": 68,
+            "away": 62
+          },
+          "statusLabel": "已完赛",
+          "courtName": "石鼓文化体育中心"
+        },
+        {
+          "publicMatchId": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "eventId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "startLabel": "20:15 · B组",
+          "dayKey": "2026-12-05",
+          "home": {
+            "teamName": "镇江篮协"
+          },
+          "away": {
+            "teamName": "高州长青"
+          },
+          "score": null,
+          "statusLabel": "待开赛",
+          "courtName": "石鼓文化体育中心"
+        }
+      ],
+      "matchDates": [
+        {
+          "key": "2026-12-05",
+          "label": "12/05 周六"
+        },
+        {
+          "key": "2026-12-07",
+          "label": "12/07 周一"
+        },
+        {
+          "key": "2026-12-09",
+          "label": "12/09 周三"
+        }
+      ],
+      "selectedDay": "2026-12-05",
+      "publicTeams": [
+        {
+          "key": "0",
+          "name": "合成球队0"
+        },
+        {
+          "key": "1",
+          "name": "合成球队1"
+        },
+        {
+          "key": "2",
+          "name": "合成球队2"
+        },
+        {
+          "key": "3",
+          "name": "合成球队3"
+        },
+        {
+          "key": "4",
+          "name": "合成球队4"
+        },
+        {
+          "key": "5",
+          "name": "合成球队5"
+        },
+        {
+          "key": "6",
+          "name": "合成球队6"
+        },
+        {
+          "key": "7",
+          "name": "合成球队7"
+        }
+      ],
+      "follow": {
+        "state": "none",
+        "busy": false
+      }
+    },
+    "expectText": [
+      "赛事介绍",
+      "青锋杯篮球赛",
+      "石鼓青锋"
+    ]
+  },
+  {
+    "name": "U04-local",
+    "route": "pages/local/index",
+    "figmaNode": "3:328",
+    "data": {
+      "selection": {
+        "label": "高州"
+      },
+      "loaded": true,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "title": "石鼓文化体育中心",
+          "address": "石鼓镇"
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "title": "高州室内篮球馆",
+          "address": "高州市区"
+        }
+      ]
+    },
+    "expectText": [
+      "友谊赛邀约",
+      "石鼓文化体育中心"
+    ]
+  },
+  {
+    "name": "U05-teams",
+    "route": "pages/teams/index",
+    "figmaNode": "3:408",
+    "data": {
+      "primaryTeam": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "orgId": "22222222-2222-4222-8222-222222222222",
+        "name": "石鼓青锋队",
+        "members": [
+          {
+            "id": "0",
+            "name": "合成球员0"
+          },
+          {
+            "id": "1",
+            "name": "合成球员1"
+          },
+          {
+            "id": "2",
+            "name": "合成球员2"
+          },
+          {
+            "id": "3",
+            "name": "合成球员3"
+          },
+          {
+            "id": "4",
+            "name": "合成球员4"
+          },
+          {
+            "id": "5",
+            "name": "合成球员5"
+          },
+          {
+            "id": "6",
+            "name": "合成球员6"
+          },
+          {
+            "id": "7",
+            "name": "合成球员7"
+          },
+          {
+            "id": "8",
+            "name": "合成球员8"
+          },
+          {
+            "id": "9",
+            "name": "合成球员9"
+          },
+          {
+            "id": "10",
+            "name": "合成球员10"
+          },
+          {
+            "id": "11",
+            "name": "合成球员11"
+          }
+        ],
+        "capabilities": {
+          "canManage": true,
+          "canInvite": true
+        },
+        "canRegister": true
+      },
+      "teams": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "orgId": "22222222-2222-4222-8222-222222222222",
+          "name": "石鼓青锋队",
+          "members": [
+            {
+              "id": "0",
+              "name": "合成球员0"
+            },
+            {
+              "id": "1",
+              "name": "合成球员1"
+            },
+            {
+              "id": "2",
+              "name": "合成球员2"
+            },
+            {
+              "id": "3",
+              "name": "合成球员3"
+            },
+            {
+              "id": "4",
+              "name": "合成球员4"
+            },
+            {
+              "id": "5",
+              "name": "合成球员5"
+            },
+            {
+              "id": "6",
+              "name": "合成球员6"
+            },
+            {
+              "id": "7",
+              "name": "合成球员7"
+            },
+            {
+              "id": "8",
+              "name": "合成球员8"
+            },
+            {
+              "id": "9",
+              "name": "合成球员9"
+            },
+            {
+              "id": "10",
+              "name": "合成球员10"
+            },
+            {
+              "id": "11",
+              "name": "合成球员11"
+            }
+          ],
+          "capabilities": {
+            "canManage": true,
+            "canInvite": true
+          },
+          "canRegister": true
+        }
+      ],
+      "organizations": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "name": "高州石鼓"
+        }
+      ],
+      "selectedOrg": "22222222-2222-4222-8222-222222222222",
+      "teamEntries": [
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "eventName": "青锋杯篮球赛",
+          "statusLabel": "报名已通过",
+          "eventStatus": "比赛进行中"
+        }
+      ]
+    },
+    "expectText": [
+      "石鼓青锋队",
+      "邀请与加入",
+      "青锋杯篮球赛"
+    ]
+  },
+  {
+    "name": "U06-account",
+    "route": "pages/account/index",
+    "figmaNode": "3:474",
+    "data": {
+      "loading": false,
+      "contentHeight": 674,
+      "user": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "displayName": "英群"
+      },
+      "roleSummary": "当前身份：领队"
+    },
+    "expectText": [
+      "英群",
+      "关注与收藏",
+      "帮助与反馈"
+    ]
+  },
+  {
+    "name": "home-loading",
+    "route": "pages/home/index",
+    "data": {
+      "publicLoading": true
+    },
+    "expectText": []
+  },
+  {
+    "name": "home-empty",
+    "route": "pages/home/index",
+    "data": {
+      "publicLoaded": true
+    },
+    "expectText": [
+      "全国暂无进行中赛事"
+    ]
+  },
+  {
+    "name": "home-error",
+    "route": "pages/home/index",
+    "data": {
+      "publicError": "合成网络错误，请重试"
+    },
+    "expectText": [
+      "合成网络错误，请重试"
+    ]
+  },
+  {
+    "name": "watch-loading",
+    "route": "pages/watch/index",
+    "data": {
+      "dir": {
+        "loading": true
+      }
+    },
+    "expectText": []
+  },
+  {
+    "name": "watch-empty",
+    "route": "pages/watch/index",
+    "data": {
+      "dir": {
+        "loaded": true,
+        "done": true
+      },
+      "directoryEmpty": true
+    },
+    "expectText": [
+      "暂无公开赛事"
+    ]
+  },
+  {
+    "name": "watch-error",
+    "route": "pages/watch/index",
+    "data": {
+      "dir": {
+        "error": "合成网络错误，请重试"
+      }
+    },
+    "expectText": [
+      "合成网络错误，请重试"
+    ]
+  },
+  {
+    "name": "event-loading",
+    "route": "pages/event/index",
+    "data": {
+      "loading": true
+    },
+    "expectText": []
+  },
+  {
+    "name": "event-error",
+    "route": "pages/event/index",
+    "data": {
+      "error": "合成网络错误，请重试"
+    },
+    "expectText": [
+      "合成网络错误，请重试"
+    ]
+  },
+  {
+    "name": "event-unavailable",
+    "route": "pages/event/index",
+    "data": {
+      "unavailable": true
+    },
+    "expectText": [
+      "该赛事已停止公开"
+    ]
+  },
+  {
+    "name": "local-loading",
+    "route": "pages/local/index",
+    "data": {
+      "loading": true
+    },
+    "expectText": []
+  },
+  {
+    "name": "local-empty",
+    "route": "pages/local/index",
+    "data": {
+      "loaded": true
+    },
+    "expectText": [
+      "暂无符合条件的已审核供给"
+    ]
+  },
+  {
+    "name": "local-error",
+    "route": "pages/local/index",
+    "data": {
+      "error": "合成网络错误，请重试"
+    },
+    "expectText": [
+      "合成网络错误，请重试"
+    ]
+  },
+  {
+    "name": "teams-loading",
+    "route": "pages/teams/index",
+    "data": {
+      "loading": true
+    },
+    "expectText": []
+  },
+  {
+    "name": "teams-empty",
+    "route": "pages/teams/index",
+    "data": {},
+    "expectText": [
+      "暂无可管理球队"
+    ]
+  },
+  {
+    "name": "teams-error",
+    "route": "pages/teams/index",
+    "data": {
+      "error": "合成网络错误，请重试"
+    },
+    "expectText": [
+      "合成网络错误，请重试"
+    ]
+  },
+  {
+    "name": "teams-signed-out",
+    "route": "pages/teams/index",
+    "data": {
+      "loginRequired": true
+    },
+    "expectText": [
+      "登录后查看我的球队"
+    ]
+  },
+  {
+    "name": "account-loading",
+    "route": "pages/account/index",
+    "data": {
+      "loading": true
+    },
+    "expectText": []
+  },
+  {
+    "name": "account-signed-out",
+    "route": "pages/account/index",
+    "data": {
+      "loading": false,
+      "user": null,
+      "wechatState": "closed"
+    },
+    "expectText": [
+      "微信登录暂未开放"
+    ]
+  }
+]

@@ -95,6 +95,8 @@ function device({ storage = new Map(), request } = {}) {
         globals: { getApp: () => app, getCurrentPages: () => [{}, {}] },
       });
       h.page.onLoad?.(query);
+      // Keep this fixture on its explicit one-stage region/paging scenario.
+      if (name === 'watch') h.page.setData({ 'dir.group': 'LIVE' });
       h.page.onShow?.();
       return h;
     },

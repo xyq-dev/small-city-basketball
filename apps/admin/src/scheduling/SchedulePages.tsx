@@ -31,6 +31,7 @@ import {
   useResource,
 } from '../registration/shared';
 import type { RegistrationWorkspace } from '../registration/shared';
+import { EventContextNav } from '../registration/EventContextNav';
 import { PolicyForm, PolicySummary } from './PolicyForm';
 import { ScheduleEditor } from './ScheduleEditor';
 import { Rescheduling } from './Rescheduling';
@@ -186,6 +187,7 @@ function EventSchedulingContent({
   const action = useAction();
   const [formOpen, setFormOpen] = useState<boolean | undefined>();
   const [reschedulingOpen, setReschedulingOpen] = useState(false);
+  const [phase, setPhase] = useState<'draft' | 'conflicts' | 'confirming'>('draft');
   async function generate(
     policy: SchedulePolicy,
     reason?: string,
@@ -240,11 +242,13 @@ function EventSchedulingContent({
     mayGenerate &&
     (formOpen ?? !revision);
   return (
-    <div className="sc-page">
-      <Link className="back-link" to={historical ? `/events/${eventId}/scheduling` : '/scheduling'}>
-        <ChevronLeft size={16} />
-        {historical ? '返回当前排赛' : '返回抽签排赛'}
-      </Link>
+    <div className="sc-page uir-scheduling-workspace">
+      {historical && (
+        <Link className="back-link" to={`/events/${eventId}/scheduling`}>
+          <ChevronLeft size={16} />
+          返回当前排赛
+        </Link>
+      )}
       <PageHeading
         eyebrow={
           published
@@ -256,12 +260,14 @@ function EventSchedulingContent({
         title={overview?.event.name ?? '赛事排赛'}
         description={
           historical
-            ? '查看当时保存的对阵与时间安排，历史版本不可修改。'
-            : overview?.event.format === 'GROUP_KNOCKOUT'
-              ? '从冻结名单均衡分组，安排组内循环；全部独立确认后每组前二接固定交叉淘汰赛。'
-              : overview?.event.format === 'SINGLE_ELIMINATION'
-                ? '从冻结名单生成固定淘汰赛签位，先安排首轮实际比赛，再逐轮确认和发布。'
-                : '从已冻结参赛名单安排完整单循环，正式发布前逐项检查。'
+            ? '当前赛事 / 历史排赛 · 只读保留'
+            : published
+              ? '当前赛事 / 正式赛程'
+              : phase === 'confirming'
+                ? '当前赛事 / 发布确认 · 显式发布正式赛程'
+                : phase === 'conflicts'
+                  ? '当前赛事 / 赛程草稿 · 发现冲突，不能发布'
+                  : '当前赛事 / 赛程草稿 · 本页操作不会自动发布'
         }
       >
         <button
@@ -272,30 +278,37 @@ function EventSchedulingContent({
           <RefreshCw size={16} />
           重新读取资料
         </button>
+        <Link className="button button-secondary" to="/scheduling">
+          切换赛事
+        </Link>
       </PageHeading>
+      <EventContextNav eventId={eventId} active="scheduling" />
       <ActionNotice action={action} onReload={resource.reload} />
       {resource.loading || resource.error || !data || !overview ? (
         <ResourceState {...resource} />
       ) : (
         <>
-          <section className="sc-event-overview">
-            <div>
-              <span className="status-badge blue">
-                {EVENT_STATUS_LABELS[overview.event.status]}
-              </span>
-              <strong>
-                {overview.freeze?.entryCount ?? 0}
-                <small>支冻结球队</small>
-              </strong>
-              <span>
-                {overview.event.startDate} — {overview.event.endDate}
-              </span>
-            </div>
-            <p>
-              {EVENT_FORMAT_LABELS[overview.event.format]} · 中国标准时间（UTC+8）
-              {overview.freeze ? ` · 报名规则版本 ${overview.freeze.rulesetVersion}` : ''}
-            </p>
-          </section>
+          <details className="uir-secondary-section uir-event-facts">
+            <summary>赛事与冻结名单信息</summary>
+            <section className="sc-event-overview">
+              <div>
+                <span className="status-badge blue">
+                  {EVENT_STATUS_LABELS[overview.event.status]}
+                </span>
+                <strong>
+                  {overview.freeze?.entryCount ?? 0}
+                  <small>支冻结球队</small>
+                </strong>
+                <span>
+                  {overview.event.startDate} — {overview.event.endDate}
+                </span>
+              </div>
+              <p>
+                {EVENT_FORMAT_LABELS[overview.event.format]} · 中国标准时间（UTC+8）
+                {overview.freeze ? ` · 报名规则版本 ${overview.freeze.rulesetVersion}` : ''}
+              </p>
+            </section>
+          </details>
           {!overview.support.supported ? (
             <section className="panel sc-empty">
               <ShieldCheck size={30} />
@@ -516,6 +529,7 @@ function EventSchedulingContent({
                 published={published}
                 historical={historical}
                 eventDates={overview.event}
+                onPhaseChange={setPhase}
               />
             </>
           ) : null}

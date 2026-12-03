@@ -493,4 +493,63 @@ describe('球队与报名真实接口界面', () => {
     expect(screen.getByRole('status')).toHaveTextContent('/teams');
     expect(screen.queryByText('旧请求错误导航')).not.toBeInTheDocument();
   });
+  it('审核筛选清空选择，隐藏资料不产生写入请求', async () => {
+    const entries = [
+      { ...entry, status: 'SUBMITTED', teamName: '待审球队' },
+      { ...entry, id: 'entry-b', status: 'APPROVED', teamName: '通过球队' },
+    ];
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (path) =>
+        String(path).includes('/entries')
+          ? response(entries, 200, { nextCursor: null })
+          : response(registration),
+      );
+    staffPage(workspace(fetcher));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: '选择待审球队的报名' }));
+    expect(screen.getByRole('link', { name: '审核所选报名' })).toHaveAttribute(
+      'href',
+      '/entries/entry-a',
+    );
+    await user.click(screen.getByRole('button', { name: '已通过' }));
+    expect(screen.queryByRole('radio', { name: '选择待审球队的报名' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '选择通过球队的报名' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: '审核所选报名' })).toBeDisabled();
+    expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(
+      true,
+    );
+  });
+
+  it('球队目录只搜索当前返回的球队，空搜索结果不扩大读取范围', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      response([team, { ...team, id: 'team-b', name: '另一队' }], 200, {
+        capabilities: { canCreateTeam: false },
+      }),
+    );
+    render(
+      <MemoryRouter>
+        <TeamsPage context={workspace(fetcher)} />
+      </MemoryRouter>,
+    );
+    const user = userEvent.setup();
+    await screen.findByText('青峰队', { exact: true });
+    await user.type(screen.getByLabelText('搜索球队名称'), '青峰');
+    expect(screen.queryByText('另一队', { exact: true })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '查看球队' })).toHaveAttribute('href', '/teams/team-a');
+    await user.clear(screen.getByLabelText('搜索球队名称'));
+    await user.type(screen.getByLabelText('搜索球队名称'), '不存在');
+    expect(screen.getByText('没有匹配的球队，请更换名称搜索。')).toBeVisible();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '创建球队' })).not.toBeInTheDocument();
+  });
+
+  it('读取权限拒绝单独呈现，不能展示审核表单', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(response({ code: 'FORBIDDEN', message: '没有当前赛事访问权限' }, 403));
+    staffPage(workspace(fetcher));
+    expect(await screen.findByRole('heading', { name: '当前账号没有访问权限' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '审核所选报名' })).not.toBeInTheDocument();
+  });
 });

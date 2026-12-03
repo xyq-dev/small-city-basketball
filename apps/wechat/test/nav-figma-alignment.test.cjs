@@ -48,32 +48,25 @@ test('a successful empty directory is distinct from loading, failure and rows', 
   );
 });
 
-test('the events page binds the live hero and empty state without a sample event', () => {
+test('UIR01 events binds real directory rows and separate loading, error and empty states', () => {
   const page = read('pages/watch/index.wxml');
   const script = read('pages/watch/index.js');
-  const style = read('pages/watch/index.wxss');
+  const style = read('styles/uir01-core.wxss');
   assert.equal(page.includes('城市篮球邀请赛'), false);
-  assert.match(page, /watch-hero__title">\{\{citySelection\.label\}\}公开赛事/);
-  assert.match(page, /wx:if="\{\{directoryEmpty\}\}"/);
+  assert.match(page, /city-label="\{\{!figmaState \? citySelection.label : ''\}\}"/);
+  assert.match(page, /wx:elif="\{\{directoryEmpty\}\}"/);
   assert.match(page, /bindtap="pickDirGroup"/);
-  assert.match(page, /bindtap="resetDirGroup"/);
+  assert.match(page, /bind:action="resetDirGroup"/);
   assert.match(page, /bindtap="clearDirCity"/);
   assert.match(page, /bindtap="chooseCity"/);
   assert.match(script, /directory\.successfulEmpty\(/);
   assert.match(script, /resetDirGroup\(\)/);
   assert.doesNotMatch(script, /items\[0\]/);
-  assert.match(
-    page,
-    /<block wx:else>\s*<view id="watch-directory"[\s\S]*?<\/view>\s*<\/block>\s*<view class="figma-section">\s*<view class="figma-section__title">赛事入口/s,
-  );
-  assert.match(page, /id="watch-private"/);
-  assert.match(page, /id="watch-recent"/);
-  assert.match(page, /id="watch-link-entry"/);
-  assert.match(
-    style,
-    /\.watch-page \.watch-tabs > \.watch-tab[^}]*width:100%[^}]*max-width:100%[^}]*min-width:0[^}]*height:44px[^}]*min-height:44px[^}]*margin:0[^}]*padding:0 4px[^}]*box-sizing:border-box/s,
-  );
-  assert.match(style, /\.watch-page \.watch-tabs > \.watch-tab\.is-active[^}]*background:#123c73/s);
+  assert.ok(page.indexOf('id="watch-directory"') < page.indexOf('赛事入口'));
+  for (const id of ['watch-private', 'watch-recent', 'watch-link-entry'])
+    assert.ok(page.includes(`id="${id}"`), id);
+  assert.match(style, /\.uir01-page \.uir01-tab[^}]*min-height:44px/s);
+  assert.match(style, /\.uir01-page \.uir01-tab\.is-active[^}]*background:#132c49/s);
 });
 
 test('the local active tab wins its own rule and only the local title is 21/30', () => {
@@ -81,14 +74,14 @@ test('the local active tab wins its own rule and only the local title is 21/30',
   const shared = read('styles/figma-pages.wxss');
   assert.match(
     local,
-    /\.local-rebuild \.local-tabs > \.local-tab\.is-active[^}]*background:#123c73[^}]*color:#fff/s,
+    /\.local-rebuild \.local-tabs > \.local-tab\.is-active[^}]*background:#132c49[^}]*color:#fff/s,
   );
   assert.match(
     local,
     /\.local-rebuild \.local-summary \.figma-title[^}]*font-size:21px[^}]*font-weight:700[^}]*line-height:30px/s,
   );
   assert.match(shared, /\.figma-title\s*\{[^}]*font-size:\s*18px[^}]*line-height:\s*26px/s);
-  assert.match(read('pages/local/index.wxml'), /kind === 'COURT' \? 'is-active'/);
+  assert.match(read('pages/local/index.wxml'), /kind==='COURT' \? 'is-selected'/);
   assert.match(read('pages/local/index.js'), /kind: 'COURT'/);
 });
 
@@ -100,7 +93,7 @@ test('the white header uses the Figma 3:39 export and the home header stays sepa
   assert.match(header, /mode==='home'[\s\S]*header-brandmark-35-41\.svg/);
   assert.match(header, /mode==='account'[\s\S]*header-brandmark-3-39\.svg/);
   assert.match(read('components/v3-chrome/index.wxml'), /src="\/assets\/home\/brandmark\.svg"/);
-  assert.match(read('pages/home/index.wxml'), /name="jersey"/);
+  assert.match(read('pages/home/index.wxml'), /mode="uir01" name="event"/);
   assert.match(read('components/navigation/index.wxml'), /name="\{\{item\.icon\}\}"/);
   assert.match(read('components/navigation/index.js'), /icon: 'teams'/);
 });
@@ -123,15 +116,12 @@ test('brand identity treats CRLF as LF and still rejects other asset changes', (
   assert.notEqual(brandIdentity(changed), brandExpected);
 });
 
-test('the teams registration action stays on one line inside the 140px button', () => {
+test('UIR01 team actions remain gated by the current team capability and preserve onboarding destinations', () => {
   const page = read('pages/teams/index.wxml');
-  const style = read('pages/teams/index.wxss');
-  assert.match(page, /class="teams-actions"[\s\S]*选择可报名赛事[\s\S]*进入球队/);
-  assert.match(page, /bindtap="events"/);
-  assert.match(page, /bindtap="team"/);
-  assert.match(style, /\.teams-actions\{[^}]*grid-template-columns:140px/);
-  assert.match(
-    style,
-    /\.teams-page \.teams-actions \.figma-action\{[^}]*padding:0 12px[^}]*white-space:nowrap/,
-  );
+  const style = read('styles/uir01-core.wxss');
+  assert.match(page, /bindtap="events"[^>]*!primaryTeam.canRegister/);
+  assert.match(page, /data-id="\{\{primaryTeam.id\}\}" bindtap="team"/);
+  for (const destination of ['team-request', 'team-join', 'public-archive'])
+    assert.ok(page.includes(`data-page="${destination}"`), destination);
+  assert.match(style, /\.uir01-page \.uir01-menu-row[^}]*min-height:52px/s);
 });

@@ -1,6 +1,6 @@
 import { printTournamentPreview } from '../lib/tournament-print';
 import { scopedPosterStorageKey, usePosterStudio } from '../context';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -239,7 +239,13 @@ export default function TournamentPage() {
   );
   const [moveErrorId, setMoveErrorId] = useState<string | null>(null);
   const [promptCopy, setPromptCopy] = useState<'idle' | 'copying' | 'success' | 'manual'>('idle');
-  const [workspaceView, setWorkspaceView] = useState<'schedule' | 'draw'>('schedule');
+  const [searchParams] = useSearchParams();
+  const [workspaceView, setWorkspaceView] = useState<'schedule' | 'draw'>(
+    searchParams.get('view') === 'draw' ? 'draw' : 'schedule',
+  );
+  useEffect(() => {
+    setWorkspaceView(searchParams.get('view') === 'draw' ? 'draw' : 'schedule');
+  }, [searchParams]);
   const importRef = useRef<HTMLInputElement>(null);
   const rawRef = useRef<string | null>(null);
   const draggingRef = useRef<string | null>(null);

@@ -37,10 +37,11 @@
     "directoryFiltersOpen": false,
     "linkOpen": false,
     "value": "",
-    "error": ""
+    "error": "",
+    "directoryEmpty": true
   },
-  "expectText": ["暂无公开赛事", "当前条件", "浏览全国赛事", "全国选择"],
+  "expectText": ["暂无公开赛事", "查看全国赛事", "切换城市", "清除阶段筛选"],
   "expectAbsentText": ["正在读取公开赛事"],
   "expectVisible": ["button[data-mini-bindtap=\"chooseCity\"]"],
-  "expectEnabled": ["浏览全国赛事"]
+  "expectEnabled": ["查看全国赛事"]
 }

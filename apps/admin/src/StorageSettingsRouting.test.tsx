@@ -41,15 +41,21 @@ afterEach(() => {
 });
 
 describe('platform storage route and navigation', () => {
-  it('shows the system settings menu and actual page to a platform operator with an organization', async () => {
+  it('opens platform storage through the system hub for an authorized operator', async () => {
+    window.history.replaceState({}, '', '/events');
     const { client, fetcher } = clientFor(session(true));
     render(<RuntimeApp mode="api" client={client} />);
+    const system = await screen.findByRole('link', { name: '系统管理' });
+    expect(system).toHaveAttribute('href', '/system');
+    const user = userEvent.setup();
+    await user.click(system);
+    expect(await screen.findByRole('heading', { name: '系统管理与扩展功能' })).toBeVisible();
+    const storage = screen.getByRole('link', { name: '对象存储' });
+    expect(storage).toHaveAttribute('href', '/system/storage');
+    expect(fetcher.mock.calls.some(([path]) => path === '/v1/platform/storage')).toBe(false);
+    await user.click(storage);
     expect(await screen.findByRole('heading', { name: '对象存储' })).toBeVisible();
-    expect(screen.getByRole('link', { name: '对象存储' })).toHaveAttribute(
-      'href',
-      '/system/storage',
-    );
-    expect(screen.getByText('系统设置', { exact: true })).toBeVisible();
+    expect(screen.getByRole('link', { name: '系统管理' })).toHaveAttribute('aria-current', 'page');
     expect(fetcher.mock.calls.some(([path]) => path === '/v1/platform/storage')).toBe(true);
   });
 
@@ -57,6 +63,7 @@ describe('platform storage route and navigation', () => {
     const { client, fetcher } = clientFor(session(false));
     render(<RuntimeApp mode="api" client={client} />);
     expect(await screen.findByRole('heading', { name: '当前身份不能管理对象存储' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: '系统管理' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '对象存储' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/SecretKey/)).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([path]) => path === '/v1/platform/storage')).toBe(false);
@@ -90,9 +97,14 @@ describe('platform storage route and navigation', () => {
     const { client } = clientFor(session(true));
     render(<RuntimeApp mode="api" client={client} />);
     await screen.findByRole('heading', { name: '对象存储' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('link', { name: '系统管理' }));
+    expect(await screen.findByRole('heading', { name: '系统管理与扩展功能' })).toBeVisible();
     const link = screen.getByRole('link', { name: '机构设置' });
     expect(link).toHaveAttribute('href', '/roadmap/settings');
-    await userEvent.setup().click(link);
+    await user.click(link);
+    expect(await screen.findByRole('heading', { name: '机构设置' })).toBeVisible();
+    expect(window.location.pathname).toBe('/roadmap/settings');
     expect(screen.queryByRole('heading', { name: '对象存储' })).not.toBeInTheDocument();
   });
 });

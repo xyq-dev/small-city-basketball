@@ -302,7 +302,7 @@ describe('真实页面的服务失败与恢复', () => {
     const user = await fillValidForm('后台完成的赛事');
     await user.click(screen.getByRole('button', { name: '保存草稿' }));
     expect(create).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole('link', { name: '赛事管理' }));
+    await user.click(screen.getByRole('link', { name: '赛事中心' }));
     expect(await screen.findByRole('heading', { level: 1, name: '赛事管理' })).toBeVisible();
 
     let created!: EventRecord;
@@ -333,7 +333,7 @@ describe('真实页面的服务失败与恢复', () => {
     await user.click(screen.getByRole('button', { name: '保存草稿' }));
     expect(await screen.findByRole('heading', { level: 1, name: eightyEmoji })).toBeVisible();
 
-    await user.click(screen.getByRole('link', { name: '赛事管理' }));
+    await user.click(screen.getByRole('link', { name: '赛事中心' }));
     await user.click(screen.getByRole('link', { name: '创建赛事' }));
     const tooLong = 'A'.repeat(81);
     await fillValidForm(tooLong);
@@ -354,7 +354,7 @@ describe('未知功能路由', () => {
       expect(screen.getByRole('heading', { level: 1, name: '这个页面还没有开场' })).toBeVisible();
       await userEvent.setup().click(screen.getByRole('link', { name: '返回工作总览' }));
       expect(window.location.pathname).toBe('/');
-      expect(screen.getByRole('heading', { level: 1, name: /欢迎回来/ })).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: /今天，把比赛安排好/ })).toBeVisible();
     },
   );
 });

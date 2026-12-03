@@ -489,7 +489,7 @@
 .local-private .cancel-panel { gap: 12px; }
 .local-private .cancel-panel > .figma-section__title { font-size: 20px; line-height: 30px; }
 .local-private .cancel-panel .figma-info { padding: 12px; border-radius: 12px; background: #f5f7fa; color: #152c43; font-size: 15px; line-height: 22px; }
-.local-private .cancel-panel .figma-field-control { border-color: #e1e7ef; border-radius: 16px; font-size: 14px; line-height: 21px; }
+.local-private .cancel-panel .figma-field-control { border-color: #e1e7ef; border-radius: 16px; font-size: 16px; line-height: 24px; }
 .local-private .cancel-panel .figma-check { font-size: 14px; line-height: 20px; }
 .local-private .cancel-panel .figma-action { min-height: 46px; border-radius: 24px; }
 .receipt-panel { display: flex; width: 100%; flex-direction: column; gap: 16px; }

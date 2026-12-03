@@ -5,6 +5,7 @@ const cities = require('../../utils/city-preference');
 const ls = require('../../utils/local-services');
 Page({
   data: {
+    moreOpen: false,
     selection: { label: '全国' },
     kinds: ls.KINDS,
     kind: 'COURT',
@@ -57,6 +58,15 @@ Page({
     pending: null,
     pendingError: '',
     loginRequired: false,
+  },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
+  },
+  clearDistance() {
+    if (this.data.busy || this.data.pending || this.data.pendingError) return;
+    this._point = null;
+    this.setData({ hasOrigin: false, originLabel: '未选择距离起点' });
+    this.load();
   },
   toggleFilters() {
     if (!this.data.busy && !this.data.pending && !this.data.pendingError) {

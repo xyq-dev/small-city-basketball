@@ -72,3 +72,18 @@ test('UIR01 bottom navigation preserves finite routes and native safe-area recov
   h.definition.pageLifetimes.resize.call(h.instance);
   assert.equal(h.instance.data.safeBottom, 34);
 });
+
+// The loading component previously looped over a number, leaving its text column blank.
+test('loading placeholders render real line elements for both configured row counts', () => {
+  const { buildPreview } = require('./helpers/native-preview.cjs');
+  for (const [data, count] of [
+    [{ publicLoading: true, scheduleLoading: false }, 3],
+    [{ publicLoading: false, scheduleLoading: true }, 2],
+  ]) {
+    const preview = buildPreview({ root, route: 'pages/home/index', data });
+    assert.equal(
+      (preview.phone.match(/class="figma-skeleton__line(?:\s+is-short)?\s*"/g) || []).length,
+      count,
+    );
+  }
+});

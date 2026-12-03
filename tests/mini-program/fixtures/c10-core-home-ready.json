@@ -5,7 +5,13 @@
   "figmaNode": "35:38",
   "syntheticData": true,
   "static": true,
-  "expectText": ["让热爱，有主场。", "精选赛事", "同城服务", "按位置找球员", "合成青锋杯篮球邀请赛"],
+  "expectText": [
+    "让热爱，有主场",
+    "本地赛事",
+    "全部 8 项服务",
+    "按位置找球员",
+    "合成青锋杯篮球邀请赛"
+  ],
   "data": {
     "citySelection": {
       "mode": "NATIONWIDE",
@@ -30,7 +36,8 @@
         "displayCity": "合成市",
         "statusLabel": "进行中"
       }
-    ]
+    ],
+    "moreOpen": true
   },
   "primary": true,
   "designSource": "UI006 latest Figma 35:38 and 59:54; synthetic API-shaped success data"

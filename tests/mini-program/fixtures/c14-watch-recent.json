@@ -25,6 +25,7 @@
     "total": 0,
     "teamCount": 0,
     "eventsError": "",
-    "creatable": []
+    "creatable": [],
+    "moreOpen": true
   }
 }

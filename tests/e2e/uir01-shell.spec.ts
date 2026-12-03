@@ -1,0 +1,270 @@
+import { expect, test } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
+import type { LocalBookingData } from '@small-city-basketball/contracts';
+const booking: LocalBookingData = {
+  id: 'booking-a',
+  listingId: 'court-listing-a',
+  slotId: 'slot-a',
+  status: 'CONFIRMED',
+  version: 2,
+  startsAt: '2099-05-10T11:00:00.000Z',
+  endsAt: '2099-05-10T13:00:00.000Z',
+  holdExpiresAt: null,
+  title: '合成甲馆',
+  kind: 'COURT',
+  address: '合成机构甲场地',
+  location: null,
+  terms: '合成预约条款',
+  reason: null,
+  change: null,
+  paymentStatus: 'NOT_ENABLED',
+  canActAs: 'ADMIN',
+};
+
+test.skip(process.env.SCB_UIR01_SHELL_E2E !== '1', 'Isolated API-mode UIR01 shell harness.');
+const now = '2026-12-03T08:00:00.000Z';
+async function fixture(
+  page: Page,
+  state: 'ready' | 'empty' | 'error' | 'loading' | 'restricted' = 'ready',
+) {
+  await page.clock.setFixedTime(new Date(now));
+  const events =
+    state === 'empty'
+      ? []
+      : [
+          {
+            id: 'event-a',
+            name: '青锋杯',
+            startDate: '2026-12-01',
+            endDate: '2026-12-09',
+            timezone: 'Asia/Shanghai',
+            venueName: '石鼓文化体育中心',
+            format: 'ROUND_ROBIN',
+            status: 'RUNNING',
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+            permissions: { canEditDraft: false },
+          },
+          {
+            id: 'event-b',
+            name: '周末联赛',
+            startDate: '2026-12-01',
+            endDate: '2026-12-09',
+            timezone: 'Asia/Shanghai',
+            venueName: '石鼓文化体育中心',
+            format: 'ROUND_ROBIN',
+            status: 'RUNNING',
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+            permissions: { canEditDraft: false },
+          },
+        ];
+  const matches =
+    state === 'empty'
+      ? []
+      : [
+          {
+            matchId: 'match-a',
+            eventId: 'event-a',
+            eventName: '青锋杯',
+            homeTeamName: '石鼓青锋',
+            awayTeamName: '沙田青年',
+            courtName: '石鼓文化体育中心',
+            startsAt: '2026-12-03T11:30:00.000Z',
+            status: 'SCHEDULED',
+            version: 1,
+            score: null,
+          },
+          {
+            matchId: 'match-b',
+            eventId: 'event-b',
+            eventName: '周末联赛',
+            homeTeamName: '镇江篮协',
+            awayTeamName: '高州长青',
+            courtName: '石鼓文化体育中心',
+            startsAt: '2026-12-03T12:15:00.000Z',
+            status: 'SCHEDULED',
+            version: 1,
+            score: null,
+          },
+          ...['c', 'd'].map((id) => ({
+            matchId: `match-${id}`,
+            eventId: 'event-b',
+            eventName: '周末联赛',
+            homeTeamName: '合成甲队',
+            awayTeamName: '合成乙队',
+            courtName: '石鼓文化体育中心',
+            startsAt: '2026-12-02T12:15:00.000Z',
+            status: 'PENDING_CONFIRMATION',
+            version: 2,
+            score: { home: 12, away: 14 },
+          })),
+        ];
+  await page.route('**/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let data: unknown;
+    if (path === '/v1/auth/session')
+      data = {
+        user: { id: 'user-a', email: 'uir01@example.test', displayName: '英群' },
+        platformOperator: state !== 'restricted',
+        organizations: [
+          {
+            id: 'org-a',
+            name: '石鼓篮球',
+            role: state === 'restricted' ? 'REVIEWER' : 'ORG_OWNER',
+          },
+        ],
+        teamContexts: [],
+      };
+    else if (path === '/v1/auth/capabilities')
+      data = { canRegisterOrganization: false, canRegisterParticipant: false };
+    else if (path === '/v1/orgs/org-a/events') {
+      if (state === 'loading') return;
+      if (state === 'error') {
+        await route.fulfill({
+          status: 503,
+          json: { error: { code: 'UNAVAILABLE', message: '隔离用例：服务读取失败' } },
+        });
+        return;
+      }
+      data = events;
+    } else if (/\/events\/event-[ab]\/registration$/.test(path))
+      data = {
+        event: events[path.includes('event-a') ? 0 : 1],
+        rules: null,
+        freeze: null,
+        counts: {
+          DRAFT: 0,
+          SUBMITTED: path.includes('event-a') ? 3 : 0,
+          APPROVED: 0,
+          CHANGES_REQUESTED: 0,
+          REJECTED: 0,
+          WITHDRAWN: 0,
+        },
+        capabilities: { canManageRules: false, canOpen: false, canClose: false, canFreeze: false },
+      };
+    else if (path === '/v1/orgs/org-a/scoring-matches') data = matches;
+    else if (path === '/v1/orgs/org-a/local-services/bookings')
+      data = {
+        items:
+          state === 'empty'
+            ? []
+            : [
+                {
+                  ...booking,
+                  title: '石鼓文化体育中心晚场',
+                  startsAt: '2026-12-03T12:00:00.000Z',
+                  endsAt: '2026-12-03T14:00:00.000Z',
+                },
+              ],
+        limit: 200,
+      };
+    else {
+      await route.fulfill({
+        status: 404,
+        json: { error: { code: 'HARNESS_NOT_FOUND', message: `未配置合成接口 ${path}` } },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        data,
+        meta: {
+          requestId: 'synthetic-shell-review',
+          nextCursor: null,
+          capabilities: { canCreateEvent: state !== 'restricted' },
+        },
+      },
+    });
+  });
+}
+async function capture(page: Page, info: TestInfo, name: string) {
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('700 28px "SCB UI SC"'))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.screenshot({ path: info.outputPath(`${name}.png`), animations: 'disabled' });
+}
+test('B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环', async ({ page }, info) => {
+  await fixture(page);
+  await page.goto('/');
+  for (const font of ['scb-ui-regular.woff2', 'scb-ui-bold.woff2']) {
+    const response = await page.request.get(`/fonts/${font}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('font');
+  }
+  await expect(page.getByLabel('待审核报名：3')).toBeVisible();
+  await expect(page.getByLabel('待确认赛果：2')).toBeVisible();
+  await expect(page.getByText('石鼓青锋 VS 沙田青年', { exact: true })).toBeVisible();
+  await capture(page, info, 'dashboard-ready');
+  if (page.viewportSize()!.width === 1440) {
+    expect((await page.locator('.sidebar').boundingBox())!.width).toBe(224);
+    expect((await page.locator('.topbar').boundingBox())!.height).toBe(72);
+    expect((await page.locator('.main-content').boundingBox())!.x).toBe(224);
+    await expect(page.getByRole('navigation', { name: '主要导航' }).getByRole('link')).toHaveCount(
+      7,
+    );
+  } else {
+    const trigger = page.getByRole('button', { name: '打开导航' });
+    await trigger.click();
+    const drawer = page.getByRole('dialog', { name: '机构工作台导航' });
+    await expect(drawer).toBeVisible();
+    await expect(page.getByRole('button', { name: '关闭导航', exact: true })).toBeFocused();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+    await expect.poll(async () => (await drawer.boundingBox())?.x).toBe(0);
+    await capture(page, info, 'drawer-ready');
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('link', { name: /账号与安全/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: '关闭导航', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+    await trigger.click();
+    await page
+      .getByRole('button', { name: '关闭导航遮罩' })
+      .click({ position: { x: page.viewportSize()!.width - 5, y: 200 } });
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+  }
+  await page
+    .getByRole('navigation', { name: '主要导航' })
+    .getByRole('link', { name: '系统管理', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { name: '系统管理与扩展功能' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '对象存储', exact: true })).toHaveAttribute(
+    'href',
+    '/system/storage',
+  );
+  await expect(page.getByRole('link', { name: '定位与地图', exact: true })).toHaveAttribute(
+    'href',
+    '/system/location',
+  );
+  await expect(page.getByRole('link', { name: '跨城调度', exact: true })).toHaveAttribute(
+    'href',
+    '/dispatch',
+  );
+  await capture(page, info, 'system-hub');
+});
+for (const state of ['empty', 'error', 'loading', 'restricted'] as const)
+  test(`工作台 ${state} 状态`, async ({ page }, info) => {
+    await fixture(page, state);
+    await page.goto('/');
+    if (state === 'empty') await expect(page.getByLabel('待审核报名：0')).toBeVisible();
+    if (state === 'error') {
+      await expect(page.getByRole('alert')).toContainText('服务读取失败');
+      await expect(page.getByRole('button', { name: '重新加载', exact: true })).toBeVisible();
+    }
+    if (state === 'loading') await expect(page.getByRole('status')).toContainText('正在读取工作台');
+    if (state === 'restricted') {
+      await expect(page.getByLabel('待审核报名：3')).toBeVisible();
+      await expect(page.getByRole('link', { name: '创建赛事', exact: true })).toHaveCount(0);
+      await page.goto('/system');
+      await expect(page.getByText('当前账号没有平台配置权限')).toBeVisible();
+      await expect(page.getByRole('link', { name: '对象存储', exact: true })).toHaveCount(0);
+    }
+    await capture(page, info, `dashboard-${state}`);
+  });

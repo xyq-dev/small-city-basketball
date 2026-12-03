@@ -1,13 +1,9 @@
 {
   "environment": "isolated synthetic fixture; current native WXML/WXSS compatibility renderer; not WeChat runtime",
   "screenshotScope": "phone iframe only; deviceScaleFactor 1; filenames and report widths are the measured iframe viewport",
-  "generatedAt": "2026-12-03T09:42:24.516Z",
+  "generatedAt": "2026-12-03T09:54:29.483Z",
   "catalog": "docs/evidence/UIR01-COMPLETE/wechat-detail/scenarios.json",
-  "widths": [
-    320,
-    390,
-    430
-  ],
+  "widths": [320, 390, 430],
   "cases": [
     {
       "name": "uir01-all-services",
@@ -857,7 +853,7 @@
       "width": 320,
       "scrollWidth": 320,
       "clientWidth": 320,
-      "scrollHeight": 1022,
+      "scrollHeight": 1076,
       "clientHeight": 844,
       "screenshotPixelWidth": 320,
       "screenshotPixelHeight": 844,
@@ -871,7 +867,7 @@
       "width": 390,
       "scrollWidth": 390,
       "clientWidth": 390,
-      "scrollHeight": 1005,
+      "scrollHeight": 1059,
       "clientHeight": 844,
       "screenshotPixelWidth": 390,
       "screenshotPixelHeight": 844,
@@ -885,7 +881,7 @@
       "width": 430,
       "scrollWidth": 430,
       "clientWidth": 430,
-      "scrollHeight": 1005,
+      "scrollHeight": 1059,
       "clientHeight": 844,
       "screenshotPixelWidth": 430,
       "screenshotPixelHeight": 844,
@@ -897,5 +893,17 @@
     "viewports": 63,
     "screenshots": 126,
     "overflowFailures": 0
+  },
+  "sourceHeadAtCaptureStart": "eca398f18a522a3886dfed35e77d187ad8e39015",
+  "sourceManifest": "integrated-source-manifest.json",
+  "notes": [
+    "All 21 scenarios were freshly rendered from the integrated root workspace.",
+    "Chromium compatibility renderer; not a WeChat runtime or real API interaction test."
+  ],
+  "cancelInputRecheck": {
+    "generatedAt": "2026-12-03T10:01:44.271Z",
+    "viewports": 9,
+    "screenshots": 18,
+    "change": "cancel textarea 16px/24px; min 44px feedback target"
   }
 }

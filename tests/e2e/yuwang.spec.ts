@@ -137,7 +137,7 @@ test('current organization courts, actual controls and custom 20:15 remain usabl
 }, info) => {
   const commands = await fixture(page);
   await page.goto('/yuwang');
-  await expect(page.getByRole('heading', { name: '场馆预约', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '同城服务管理', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: court.title, exact: true })).toBeVisible();
   await expect(page.getByText('开放配置', { exact: true })).toBeVisible();
   await expect(page.getByText('暂无场地预约。')).toHaveCount(0);

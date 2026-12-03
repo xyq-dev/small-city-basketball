@@ -79,3 +79,81 @@ it('keeps save, test and activation separate and stores no key', async () => {
   expect(seen[0]).not.toHaveProperty('confirmCloudTest');
   expect(localStorage.length).toBe(0);
 });
+
+it('keeps failed detection visible after refresh and never enables a failed draft', async () => {
+  const failed = {
+    ...snapshot,
+    draft: {
+      version: 1,
+      provider: 'AMAP',
+      signatureEnabled: false,
+      webKeyConfigured: true,
+      privateKeyConfigured: false,
+    },
+    test: {
+      id: 'failed-test',
+      configVersion: 1,
+      status: 'FAILED',
+      checks: [],
+      completedAt: null,
+      message: '高德 Key 无效或已回收',
+    },
+  };
+  const { client } = clientFor((path, init) =>
+    path.endsWith('/tests')
+      ? {
+          commandId: body(init).commandId,
+          kind: 'TEST',
+          status: 'FAILED',
+          configVersion: 1,
+          testId: 'failed-test',
+          error: { code: 'INVALID_KEY', message: '高德 Key 无效或已回收' },
+        }
+      : failed,
+  );
+  render(<LocationSettingsPage client={client} userId="operator-a" platformOperator />);
+  await screen.findByText('当前配置检测失败，无法启用');
+  expect(screen.getByRole('button', { name: '启用配置' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '检测配置' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('高德 Key 无效或已回收'));
+  expect(screen.getByRole('button', { name: '启用配置' })).toBeDisabled();
+  expect(screen.getByText('沿用环境中的腾讯配置')).toBeVisible();
+});
+
+it('cannot test or activate the previous passing version while provider or key edits are unsaved', async () => {
+  const passed = {
+    ...snapshot,
+    version: 1,
+    draft: {
+      version: 1,
+      provider: 'AMAP',
+      signatureEnabled: false,
+      webKeyConfigured: true,
+      privateKeyConfigured: false,
+    },
+    test: {
+      id: 'passed-test',
+      configVersion: 1,
+      status: 'PASSED',
+      checks: [],
+      completedAt: null,
+      message: '检测通过',
+    },
+  };
+  const { client, request } = clientFor(() => passed);
+  render(<LocationSettingsPage client={client} userId="operator-a" platformOperator />);
+  await waitFor(() => expect(screen.getByRole('button', { name: '启用配置' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('radio', { name: '腾讯地图' }));
+  expect(screen.getByRole('button', { name: '启用配置' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '检测配置' })).toBeDisabled();
+  expect(
+    screen.getByText('当前表单有未保存修改。请先保存草稿，再检测并启用新的版本。'),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('radio', { name: '高德地图' }));
+  expect(screen.getByRole('button', { name: '启用配置' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: '更换密钥' }));
+  expect(screen.getByRole('button', { name: '启用配置' })).toBeDisabled();
+  expect(
+    request.mock.calls.filter(([, init]) => init?.method && init.method !== 'GET'),
+  ).toHaveLength(0);
+});

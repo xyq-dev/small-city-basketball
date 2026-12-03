@@ -90,11 +90,11 @@ test('integrated primary action palette keeps dark text on orange and WeChat gre
   const buttonCss = fs.readFileSync(path.join(root, 'components/figma-button/index.wxss'), 'utf8');
   assert.match(
     accountCss,
-    /\.account-pill\.is-wechat\s*\{[^}]*background:\s*#07c160;\s*color:\s*#18283f/,
+    /\.account-pill\.is-wechat\s*\{[^}]*background:\s*#07c160;\s*color:\s*#152c43/,
   );
   assert.match(
     accountCss,
-    /\.account-pill\.is-orange\s*\{[^}]*background:\s*#f28c28;\s*color:\s*#18283f/,
+    /\.account-pill\.is-orange\s*\{[^}]*background:\s*#ff6b2d;\s*color:\s*#152c43/,
   );
   assert.match(
     sharedCss,
@@ -239,7 +239,7 @@ test('local review source preserves the exact booking id and opens that order', 
 
 test('integrated touch targets, long actions and event read failures retain their distinct states', () => {
   const styles = [
-    ['pages/home/index.wxss', /\.home-rebuild \.home-event-card\s*\{[^}]*min-height:\s*96px/],
+    ['styles/uir01-core.wxss', /\.uir01-page \.uir01-quick-item\s*\{[^}]*min-height:\s*62px/],
     [
       'pages/account/index.wxss',
       /\.account-check,\s*\.account-confirm-row\s*\{[^}]*min-height:\s*55px/,

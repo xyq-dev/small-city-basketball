@@ -9,7 +9,7 @@
 .join-page .figma-title, .join-page .figma-section__title { color: #132c49; font-size: 18px; line-height: 27px; }
 .join-page .figma-summary--navy { background: #eaf0f7; color: #132c49; }
 .join-page .figma-summary--navy .figma-eyebrow, .join-page .figma-summary--navy .figma-subtitle { color: #64748b; }
-.join-page .figma-field-control { border-color: #e1e7ef; border-radius: 8px; font-size: 14px; }
+.join-page .figma-field-control { border-color: #e1e7ef; border-radius: 8px; font-size: 16px; }
 .join-page .section-primary, .join-page .section-ghost, .join-page .figma-action { min-height: 44px; border-color: #e1e7ef; border-radius: 8px; font-size: 14px; font-weight: 700; }
 .join-page .section-primary, .join-page .figma-action--orange { background: #ff6b2d; color: #132c49; }
 .join-page .section-primary[disabled], .join-page .section-ghost[disabled] { background: #eaf0f7; color: #64748b; }

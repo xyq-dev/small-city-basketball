@@ -135,6 +135,7 @@ it('有未保存手工输入时禁用服务端预演，原本地建议仍可用'
   expect(screen.getByRole('button', { name: '服务端补排预演' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '全稿均衡预演' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '生成排时建议' })).toBeEnabled();
+  await user.click(screen.getByText('服务端优化建议与恢复', { selector: 'summary' }));
   expect(screen.getByText(/当前有未保存安排/)).toBeVisible();
   expect(fetcher.mock.calls.some(([path]) => String(path).endsWith('/optimization-preview'))).toBe(
     false,

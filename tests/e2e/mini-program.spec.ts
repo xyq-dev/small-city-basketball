@@ -453,11 +453,20 @@ async function attachScreen(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path: target, contentType: 'image/png' });
 }
 
-// Check the rebuilt UI006 screens against their shared visual tokens. The
-// historical C11 fixtures still exercise the same data, not the retired DOM.
+// Check UIR01 main screens against their current design tokens. Historical C11
+// fixtures exercise current data paths, not retired UI006 geometry. Other UI006
+// routes retain their original geometry checks below.
 async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: number) {
   const groups: Record<string, string> = {
     'initial-home': 'home',
+    'initial-watch': 'watch',
+    'initial-local': 'local',
+    'initial-teams': 'teams',
+    'initial-account': 'account',
+    'ui002-root-watch-directory': 'watch',
+    'ui002-root-teams-managed': 'teams',
+    'ui002-root-account-personal': 'account',
+    'ui002-root-account-workbench': 'account',
     'c10-core-home-ready': 'home',
     'c11-home-ready': 'home',
     'ui002-root-home-public': 'home',
@@ -474,6 +483,14 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   };
   const group = groups[scenario.name];
   if (!group) return null;
+  const uir01Nodes: Record<string, string> = {
+    home: '3:138',
+    watch: '3:216',
+    local: '3:328',
+    teams: '3:408',
+    account: '3:474',
+  };
+  const uir01 = Boolean(uir01Nodes[group]);
   const metrics = await frame.evaluate(() => {
     const measure = (selector: string) => {
       const element = document.querySelector(selector);
@@ -506,11 +523,25 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       duplicateNativeHeader: document.querySelectorAll('.mini-native-bar').length,
       statusBars: document.querySelectorAll('.mini-custom-status').length,
       hero: measure('.home-hero'),
-      homeSearch: measure('.figma-header__search'),
-      homeQuick: measure('.home-quick'),
+      homeSearch: measure('.uir01-search'),
+      homeQuick: measure('.uir01-quick'),
+      quickItems: document.querySelectorAll('.uir01-quick > button').length,
+      heroTitle: measure('.home-hero .uir01-hero__title'),
+      uir01Root: measure('.uir01-page'),
+      uir01Content: measure('.uir01-content,.account-content'),
+      uir01Title: measure('.figma-header__uir01-title'),
+      uir01Tabs: measure('.uir01-tabs'),
+      uir01Tab: measure('.uir01-tab'),
+      uir01Card: measure('.uir01-card'),
+      uir01MenuRow: measure('.uir01-menu-row'),
+      localSearch: measure('.local-search-bar'),
+      accountProfile: measure('.account-profile'),
+      accountName: measure('.account-profile__name'),
+      navItems: document.querySelectorAll('.figma-nav--uir01 > button').length,
+      navIcon: measure('.figma-nav__uir01-icon'),
+      navLabel: measure('.figma-nav--uir01 .figma-nav__label'),
       homeNav: measure('.figma-nav'),
       homeSelectedNav: measure('.figma-nav__item.is-active'),
-      homeMark: measure('.figma-header__brand img,.figma-header__brand image'),
       content: measure('.figma-page__content'),
       summary: measure('.figma-summary'),
       section: measure('.figma-section'),
@@ -540,22 +571,82 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(Math.abs(photo.ratio - photo.naturalRatio)).toBeLessThan(0.01);
     else expect(photo.objectFit).toBe('cover');
   }
-  if (group === 'home') {
-    expect(metrics.header?.height).toBe(width <= 360 ? 196 : 152);
-    expect(metrics.homeSearch?.x).toBe(16);
-    expect(metrics.homeSearch?.width).toBe(width - 32);
-    expect(metrics.homeSearch?.height).toBe(44);
-    expect(metrics.homeSearch?.radius).toBe(22);
-    expect(metrics.homeSearch?.background).toBe('rgb(255, 255, 255)');
-    expect(metrics.hero?.x).toBe(0);
-    expect(metrics.hero?.width).toBe(width);
-    expect(metrics.hero?.radius).toBe(0);
-    expect(metrics.hero?.height).toBe(204);
-    expect(metrics.homeQuick?.height).toBe(152);
-    expect(metrics.homeMark?.width).toBe(28);
-    expect(metrics.homeMark?.height).toBe(28);
-    expect(metrics.homeNav?.height).toBe(50);
-    expect(metrics.homeSelectedNav?.color).toBe('rgb(18, 60, 115)');
+  if (uir01) {
+    // Compatibility fixtures have the Figma 44px status inset and no native
+    // bottom safe area: 44 + 44 + 6 header; 62 + 14 bottom navigation.
+    // Device-specific insets remain separately covered by native component tests.
+    expect(metrics.header?.height).toBe(94);
+    expect(metrics.header?.background).toBe('rgb(255, 255, 255)');
+    expect(metrics.uir01Title?.fontSize).toBe(21);
+    expect(metrics.uir01Title?.lineHeight).toBe(32);
+    expect(metrics.uir01Title?.color).toBe('rgb(19, 44, 73)');
+    expect(metrics.uir01Root?.background).toBe('rgb(245, 247, 250)');
+    expect(metrics.uir01Content?.padding).toBe(16);
+    expect(metrics.homeNav?.x).toBe(0);
+    expect(metrics.homeNav?.y).toBe(844 - 76);
+    expect(metrics.homeNav?.width).toBe(width);
+    expect(metrics.homeNav?.height).toBe(76);
+    expect(metrics.navItems).toBe(5);
+    expect(metrics.homeSelectedNav?.height).toBe(62);
+    expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 240, 232)');
+    expect(metrics.homeSelectedNav?.color).toBe('rgb(100, 116, 139)');
+    expect(metrics.navIcon?.width).toBe(24);
+    expect(metrics.navIcon?.height).toBe(24);
+    expect(metrics.navLabel?.fontSize).toBe(12);
+    expect(metrics.navLabel?.lineHeight).toBe(18);
+    if (group === 'home' || group === 'watch') {
+      expect(metrics.homeSearch?.x).toBe(16);
+      expect(metrics.homeSearch?.width).toBe(width - 32);
+      expect(metrics.homeSearch?.height).toBe(44);
+      expect(metrics.homeSearch?.radius).toBe(8);
+      expect(metrics.homeSearch?.background).toBe('rgb(255, 255, 255)');
+    }
+    if (group === 'home') {
+      expect(metrics.hero?.x).toBe(16);
+      expect(metrics.hero?.width).toBe(width - 32);
+      expect(metrics.hero?.radius).toBe(12);
+      expect(metrics.hero?.height).toBe(152);
+      expect(metrics.hero?.background).toBe('rgb(19, 44, 73)');
+      expect(metrics.heroTitle?.fontSize).toBe(28);
+      expect(metrics.heroTitle?.lineHeight).toBe(42);
+    }
+    if (group === 'home' || group === 'local') {
+      expect(metrics.homeQuick?.x).toBe(16);
+      expect(metrics.homeQuick?.width).toBe(width - 32);
+      expect(metrics.homeQuick?.height).toBe(62);
+      expect(metrics.quickItems).toBe(4);
+    }
+    if (group === 'watch' || group === 'local' || group === 'teams') {
+      expect(metrics.uir01Tabs?.x).toBe(16);
+      expect(metrics.uir01Tabs?.width).toBe(width - 32);
+      expect(metrics.uir01Tabs?.height).toBe(44);
+      expect(metrics.uir01Tab?.height).toBe(44);
+      expect(metrics.uir01Tab?.radius).toBe(8);
+      expect(metrics.uir01Tab?.fontSize).toBe(13);
+      expect(metrics.uir01Tab?.lineHeight).toBe(20);
+    }
+    if (group === 'local') {
+      expect(metrics.localSearch?.x).toBe(16);
+      expect(metrics.localSearch?.width).toBe(width - 32);
+      expect(metrics.localSearch?.height).toBe(46); // 44px field + two 1px borders
+      expect(metrics.localSearch?.radius).toBe(8);
+    }
+    if (metrics.uir01Card) {
+      expect(metrics.uir01Card.x).toBe(16);
+      expect(metrics.uir01Card.width).toBe(width - 32);
+      expect(metrics.uir01Card.radius).toBe(12);
+      expect(metrics.uir01Card.padding).toBe(16);
+    }
+    if (metrics.uir01MenuRow) {
+      expect(metrics.uir01MenuRow.height).toBeGreaterThanOrEqual(52);
+      expect(metrics.uir01MenuRow.fontSize).toBe(14);
+      expect(metrics.uir01MenuRow.lineHeight).toBe(22);
+    }
+    if (group === 'account' && scenario.data.user) {
+      expect(metrics.accountProfile?.radius).toBe(12);
+      expect(metrics.accountName?.fontSize).toBe(24);
+      expect(metrics.accountName?.lineHeight).toBe(36);
+    }
   } else {
     const pagePadding = width <= 360 ? 12 : 16;
     const cardPadding = width <= 360 ? 12 : 14;
@@ -599,10 +690,9 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     fs.readFileSync(path.resolve(__dirname, '../mini-program/ui006-route-map.json'), 'utf8'),
   ) as Array<{ route: string; figmaNode: string }>;
   return {
-    source:
-      group === 'home'
-        ? 'latest:UI006:35:38/59:54'
-        : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
+    source: uir01
+      ? `latest:UIR01:${uir01Nodes[group]}`
+      : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
     group,
     ...metrics,
   };
@@ -754,13 +844,13 @@ test.describe('原生 WXML/WXSS 静态兼容布局（非微信运行时或真机
           'custom scb-header and native navigation must not coexist',
         ).toBe(false);
         if (scenario.name === 'c10-team-team-ready') {
-          const roster = frame
-            .locator('.figma-section')
-            .filter({ has: frame.getByText('球队名册', { exact: true }) });
-          const members = roster.locator('.figma-row');
+          const members = frame.locator('.member-summary');
           await expect(members).toHaveCount(3);
-          const clippedLabels = await members.locator('.figma-status').evaluateAll((labels) =>
+          const membershipLabels = members.locator('.member-summary__copy > .team-caption');
+          await expect(membershipLabels).toHaveText(['长期成员', '长期成员', '长期成员']);
+          const clippedLabels = await members.locator('.team-caption').evaluateAll((labels) =>
             labels
+              .filter((label) => Boolean(label.textContent?.trim()))
               .filter((label) => {
                 const style = getComputedStyle(label);
                 const range = document.createRange();
@@ -776,7 +866,7 @@ test.describe('原生 WXML/WXSS 静态兼容布局（非微信运行时或真机
               })
               .map((label) => label.textContent),
           );
-          expect(clippedLabels, 'member status labels must fit on one line').toEqual([]);
+          expect(clippedLabels, 'member captions must fit on one line').toEqual([]);
         }
         await attachScreen(page, testInfo, 'native-top.png');
         const designGeometry = await checkDesignGeometry(frame, scenario, width);

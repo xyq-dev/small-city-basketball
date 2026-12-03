@@ -72,6 +72,8 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
   const [reason, setReason] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
   const [orderId, setOrderId] = useState('');
+  const [filterDate, setFilterDate] = useState('');
+  const [serviceTab, setServiceTab] = useState('球场与场地');
   const mounted = useRef(true);
   const actionLock = useRef(false);
   const readGeneration = useRef(0);
@@ -274,20 +276,93 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
   }
   const blocked = busy || !!pending || !!storageError || loading || needsRefresh;
   const order = bookings?.find((value) => value.id === orderId);
+  const visibleSlots =
+    detail?.slots.filter(
+      (slot) =>
+        !filterDate ||
+        new Date(slot.startsAt).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }) ===
+          filterDate,
+    ) ?? [];
+  const scrollTo = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <div className="yuwang-workspace">
       <div className="page-heading">
         <div>
-          <h1>场馆预约</h1>
+          <h1>同城服务管理</h1>
           <p>管理当前机构的场地开放时段，核对预约与服务条款。</p>
         </div>
-        <Link className="button button-secondary" to="/courts">
-          管理机构场地
-        </Link>
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={() => {
+            setServiceTab('球场与场地');
+            requestAnimationFrame(() => scrollTo('yuwang-bookings'));
+          }}
+        >
+          查看预约记录
+        </button>
       </div>
-      <p className="panel yuwang-note">
-        场地时段以北京时间显示。线上付款尚未开通，预约状态不表示已付款。
-      </p>
+      <div className="yuwang-service-tabs" role="group" aria-label="同城服务类别">
+        {['球场与场地', '裁判', '记录员', '直播摄影', '友谊赛邀约'].map((name) => (
+          <button
+            type="button"
+            key={name}
+            className={serviceTab === name ? 'is-selected' : ''}
+            aria-pressed={serviceTab === name}
+            onClick={() => setServiceTab(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {!loading && serviceTab === '球场与场地' && courts && courts.length > 0 && (
+        <div className="yuwang-toolbar">
+          <label htmlFor="yuwang-court">
+            选择场地供给
+            <select
+              id="yuwang-court"
+              value={selected}
+              disabled={busy || !!pending}
+              onChange={(e) => setSelected(e.target.value)}
+            >
+              {courts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title} · {labels[c.status] ?? c.status}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            筛选日期
+            <input
+              type="date"
+              value={filterDate}
+              onChange={(event) => setFilterDate(event.target.value)}
+            />
+          </label>
+          <button
+            className="button button-primary"
+            type="button"
+            disabled={blocked || !detail?.capabilities.canManage}
+            onClick={() => scrollTo('yuwang-new-slot')}
+          >
+            新增开放时段
+          </button>
+        </div>
+      )}
+      <div className="panel yuwang-note">
+        <strong>
+          {serviceTab === '球场与场地'
+            ? '当前页：本机构球场与开放时段'
+            : `${serviceTab}：机构管理暂未接入`}
+        </strong>
+        <p>
+          {serviceTab === '球场与场地'
+            ? '人员服务统一后台仍为整合提案，已有小程序服务入口继续保留。'
+            : '此类别的小程序服务入口继续保留；本页目前只提供已接通的球场与预约管理，不显示模拟业务结果。'}
+        </p>
+      </div>
       {notice && (
         <p role="status" className="panel yuwang-note">
           {notice}
@@ -346,27 +421,16 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
           正在读取机构场地与预约…
         </p>
       )}
-      {!loading && courts && (
-        <section className="panel yuwang-section">
-          <h2>机构场地供给</h2>
+      {!loading && serviceTab === '球场与场地' && courts && (
+        <section className="panel yuwang-section yuwang-court-section">
+          <h2>开放时段</h2>
           {!courts.length ? (
             <p>当前没有场地供给。请先建立机构场地，并在同城服务中完善供给与审核。</p>
           ) : (
             <>
-              <label htmlFor="yuwang-court">选择场地供给</label>
-              <select
-                id="yuwang-court"
-                value={selected}
-                disabled={busy || !!pending}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                {courts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title} · {labels[c.status] ?? c.status}
-                  </option>
-                ))}
-              </select>
-              <p>最多展示最近 200 项可管理供给中的场地。审核状态与是否已发布分别核对。</p>
+              <p className="yuwang-secondary">
+                最多展示最近 200 项可管理供给中的场地。审核状态与是否已发布分别核对。
+              </p>
             </>
           )}
           {detailLoading && <p role="status">正在读取场地时段…</p>}
@@ -384,27 +448,39 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
           )}
           {detail && (
             <>
-              <h3>{detail.listing.title}</h3>
-              <p>{detail.listing.address}</p>
-              <p>
-                {labels[detail.listing.status]} · {detail.listing.published ? '已发布' : '未发布'}
-              </p>
-              <details>
-                <summary>查看当前服务条款</summary>
-                <p className="yuwang-terms">{detail.terms || '未填写服务条款'}</p>
-              </details>
-              <h3>已配置时段</h3>
+              <div className="yuwang-listing-heading">
+                <div>
+                  <h3>{detail.listing.title}</h3>
+                  <p>{detail.listing.address}</p>
+                  <p>
+                    {labels[detail.listing.status]} ·{' '}
+                    {detail.listing.published ? '已发布' : '未发布'}
+                  </p>
+                </div>
+                <details className="yuwang-service-terms">
+                  <summary>查看当前服务条款</summary>
+                  <p className="yuwang-terms">{detail.terms || '未填写服务条款'}</p>
+                </details>
+              </div>
               <p>“开放”仅表示时段配置未关闭，不代表没有预约或冲突；提交时会核对实际占用。</p>
-              {!detail.slots.length ? (
-                <p>尚未配置开放时段。</p>
+              {!visibleSlots.length ? (
+                <p className="yuwang-empty">
+                  {filterDate
+                    ? '该日期没有已配置时段，可更换日期或清空筛选。'
+                    : '尚未配置开放时段。'}
+                </p>
               ) : (
-                <ul className="yuwang-slots">
-                  {detail.slots.map((s) => (
+                <ul className="yuwang-slots yuwang-time-slots">
+                  {visibleSlots.map((s) => (
                     <li key={s.id}>
                       <div>
-                        <strong>{time(s.startsAt)}</strong>
-                        <span>至 {time(s.endsAt)}</span>
-                        <span>{s.status === 'OPEN' ? '开放配置' : '已关闭'}</span>
+                        <span>
+                          {time(s.startsAt)} 至 {time(s.endsAt)}
+                        </span>
+                        <strong>{detail.listing.title}</strong>
+                        <span className="yuwang-slot-status">
+                          {s.status === 'OPEN' ? '开放配置' : '已关闭'}
+                        </span>
                       </div>
                       {s.status === 'OPEN' && detail.capabilities.canManage && (
                         <button
@@ -427,6 +503,11 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
               {closing && (
                 <section className="yuwang-close" aria-label="确认关闭时段">
                   <h3>核对关闭影响</h3>
+                  <p className="yuwang-close-condition">
+                    {reason && acknowledged
+                      ? '原因已选择，且已确认影响'
+                      : '请选择关闭原因并确认影响'}
+                  </p>
                   <p>
                     {time(closing.startsAt)} 至 {time(closing.endsAt)}
                   </p>
@@ -481,7 +562,7 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
                 </section>
               )}
               {detail.capabilities.canManage && (
-                <form onSubmit={openSlot} className="yuwang-form">
+                <form id="yuwang-new-slot" onSubmit={openSlot} className="yuwang-form">
                   <h3>新增开放时段</h3>
                   <p>
                     自定义时段不受晚场参考限制，不改变赛事排程。供给需审核通过、已发布、经营方已确认且资格有效；保存时会再次核对。
@@ -561,8 +642,8 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
           )}
         </section>
       )}
-      {!loading && bookings && (
-        <section className="panel yuwang-section">
+      {!loading && serviceTab === '球场与场地' && bookings && (
+        <section id="yuwang-bookings" className="panel yuwang-section">
           <h2>机构场地预约</h2>
           <p>显示当前机构最近 200 条场地预约；仅显示当前机构的预约资料。</p>
           {!bookings.length ? (
@@ -606,6 +687,17 @@ function CourtWorkspace({ client, organizationId, recoveryScope }: Props) {
           )}
         </section>
       )}
+      <footer className="yuwang-footer">
+        <p>场地时段以北京时间显示。线上付款尚未开通，预约状态不表示已付款。</p>
+        <div className="yuwang-actions">
+          <Link className="button button-secondary" to="/services">
+            全部同城服务
+          </Link>
+          <Link className="button button-secondary" to="/courts">
+            管理机构场地
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

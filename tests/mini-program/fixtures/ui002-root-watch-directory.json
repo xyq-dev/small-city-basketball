@@ -55,7 +55,8 @@
         "value": "HISTORY",
         "label": "历史赛事"
       }
-    ]
+    ],
+    "moreOpen": true
   },
-  "expectText": ["公开赛事", "合成青锋杯", "高州", "进行中"]
+  "expectText": ["搜索赛事名称", "合成青锋杯", "高州", "进行中"]
 }

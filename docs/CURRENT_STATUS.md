@@ -1,8 +1,12 @@
 # 当前状态
 
-## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；IN_PROGRESS）
+## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；IMPLEMENTED / LOCAL_VERIFIED；远端门禁待验）
 
-用户要求补齐 Figma 全部适用界面，包括此前遗漏的七类后台导航。基于 main `ac34e0ce94c7180afe74d75dc5721f6b34d07020`，实施分支 `feat/uir01-complete-figma`。覆盖 U01–U09、B01–B13 及状态，保留原功能和权限；不据草图删除 F01–F12 或伪造未接入能力。共享原生头部/底栏首批回归 16 项通过；页面仍在实施与截图核验，未验收、合并或部署。[任务](tasks/UIR01-COMPLETE.md) · [交接](handoffs/UIR01-COMPLETE.md)。
+用户要求补齐 Figma 全部适用界面。基于 main `ac34e0ce94c7180afe74d75dc5721f6b34d07020`，实施分支 `feat/uir01-complete-figma`；产品源码锁定 `c37be94d3c01debd705360ff5a596f9bed5346b1`。U01–U09、B01–B13、S00 适用状态已实现，七组后台导航已替换，保留真实路由和权限；132 个 Figma 顶层记录均已归类。
+
+本地后台单测952、原生1686（另1 Windows跳过）、全浏览器1629（0失败，1685明确跳过）、1614套三宽布局证据检查通过；四宽后台76和独立76+20通过。独立视觉与契约审查无剩余已确认阻塞。类型、格式和构建已通过。最终实施PR须以同一HEAD的完整必需CI及适用复审为合并门禁；本节不预报合并或生产成功。完整结果见[本地验证](evidence/UIR01-COMPLETE/LOCAL_TESTS.md)、[独立验收](evidence/UIR01-COMPLETE/independent/README.md)、[契约复审](evidence/UIR01-COMPLETE/CONTRACT_REVIEW.md)、[任务](tasks/UIR01-COMPLETE.md)与[交接](handoffs/UIR01-COMPLETE.md)。
+
+无API源码、共享契约或Migration变更；001–054未改，本机未执行数据库集成，需隔离CI补足。Figma播放器、微信真机、Safari和生产未验，未部署或上传小程序。F01–F12删停、批量审核、统一人员后台及新增支付不由静态稿自动授权。
 
 ## UIR01 V2.1（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
 
