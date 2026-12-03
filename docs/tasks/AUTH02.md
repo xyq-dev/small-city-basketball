@@ -1,6 +1,6 @@
 # AUTH02 — 六位起且含英文大小写的新密码策略
 
-2026-12-03 Asia/Shanghai；REVIEW / BRANCH_ONLY。负责人：本会话Codex root。
+2026-12-03 Asia/Shanghai；DONE / MAIN（代码及隔离验收；生产待发布）。负责人：本会话Codex root。
 
 实际目录 `/workspace/scratch/7ac4ead1fd7e/scb-password-policy`，新checkout开工干净，远端xyq-dev/small-city-basketball。最新main和本分支基线为 `428ca59fcd53334c0e3aa4fa6c9faaf08934f077`，分支 `fix/new-password-six-mixed-case`。旧scratch经过环境维护回收，未依赖其文件或历史分支状态。
 
@@ -27,3 +27,15 @@ root负责API及共享规范、任务、Git；前端实施只负责Admin/小程�
 CI280：admin/production/account-security成功；API主组678通过、1失败，后续原生HTTP/重启/API浏览器因前置失败未执行。唯一失败为security.integration旧注册正例仅含12个emoji，违反用户新要求的英文大小写；实现行为正确，但该旧正例漏同步。现已改为含Aa的128码点合法Unicode、129码点/5码点及单大小写负例，并增加六字母注册登录正例，保留越权字段负例。只修改此测试及记录，不放松校验。正执行真实PG定向复验，之后提交同PR并以新精确head重新CI；旧三成功不拼接为新head全通过。
 
 修复后真实PG18.6定向 `security.integration.test.ts` 21/21通过，服务器已停止；格式和diff检查通过。下一步推送仅测试/文档补丁并等待新head完整CI。
+
+## 新head CI检查点 2026-12-03T12:03:49+08:00
+
+修正后head `5f98c59a4c164a98c10c11cbd9da61566052d25f`，测试merge `91feb5c542d1cd7538332105e3b54b857fb10de2`，tree均5e83ed0a0323d990d966c758f45740092f66d125。新CI281 / 47030810299中admin、production、account-security完成SUCCESS且结束日志已读；API主集成仍在运行。旧CI280失败记录保留，不拼接不同head。当前只增加本地文档进度，未改受检应用代码；生产未操作。
+
+## CI收尾检查点 2026-12-03T12:19:03+08:00
+
+同head 5f98c59的CI281中，API主集成组、原生页面真实HTTP及PG重启步骤已成功，正执行最后的真实API桌面/手机浏览器流程；该作业尚未最终完成。其余三作业SUCCESS。此处仅本地记录进度，最终合并后归档同步，不改变远端受检应用树。
+
+## 最终整合
+
+PR61已正常merge为a08568dc0265e054e33bc7b7f1bf525bfc8fd0ba。最终source5f98c59、测试merge91feb5c及实际merge tree均为5e83ed0a0323d990d966c758f45740092f66d125，已实际读取核对。CI281四作业全部SUCCESS，完成日志已读；任务远端分支UI deleted及精确ref404，本地核对祖先后删除，本地main已快进。此前CI280失败及本地检查点保留为历史，不覆盖最终结果。完整[证据](../evidence/AUTH02/CI_REVIEW.md)与[发布](../handoffs/AUTH02_DEPLOY.md)已整理；本轮生产未执行。

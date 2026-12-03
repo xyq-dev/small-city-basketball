@@ -1,5 +1,13 @@
 # 当前状态
 
+## AUTH02（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待发布）
+
+新设置密码统一为6–128个Unicode码点，包含英文大写A–Z和小写a–z各至少一个，不强制数字/符号，保留原文。API注册/初始化/重置/改密/维护/seed，以及Admin和小程序相关入口、文案均已同步；登录和当前密码仍1–128，旧凭据继续核对原哈希。无新Migration，001–054、ACL、哈希、限流、会话撤销和首次改密标记逻辑保持。
+
+[PR61](https://github.com/xyq-dev/small-city-basketball/pull/61)正常merge为 `a08568dc0265e054e33bc7b7f1bf525bfc8fd0ba`。最终source5f98c59的[CI281](https://github.com/xyq-dev/small-city-basketball/actions/runs/47030810299)四作业全部SUCCESS，结束日志已读取：API1515/admin936、主PG679、runtime22、原生真实HTTP22、真实API桌面12/手机12、首次改密专用10及完整恢复通过。source/测试merge/实际merge tree相同，任务远端和本地分支已删除。首CI280遗漏旧纯emoji正例导致1项失败，修正测试后完整复验，不拼接不同head；见[证据](evidence/AUTH02/CI_REVIEW.md)。
+
+六张双尺寸运行截图已实看并归档，手机新提示自然换两行；沿用原布局，AUTH01旧Figma/PNG保留且文案修订有说明。没有生产部署、真实账号/密码重置或生产Migration执行；Hermes按固定SHA和[部署说明](handoffs/AUTH02_DEPLOY.md)仅更新224小城市篮球，保留现有管理员凭据，FF API保持独立。
+
 ## AUTH01（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待执行）
 
 管理员临时密码首次登录强制改密已完成：服务器维护工具可为唯一现有账号设置admin别名、随机临时密码及持久标记，保留身份/机构/角色；受限会话不返回业务上下文，服务端拒绝业务访问，改密成功撤销旧会话并要求重新登录。新增054默认false，001–053未改，既有普通账号不受打标。

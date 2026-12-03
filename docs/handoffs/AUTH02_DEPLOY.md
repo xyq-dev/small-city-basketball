@@ -18,7 +18,7 @@ AUTH02没有新增Migration、ACL或数据库结构变更；001–054及权限�
 
 1. 对固定SHA源码核验差异、CI及文档；发布前保留当前API/db-tools镜像、静态目录、软链接和私有配置快照，确认可用空间及没有其他构建冲突。禁止全局prune、覆盖版本标签或留下后台构建。
 2. 按既有流程用独立版本标签构建API、db-tools与静态产物。现网Caddy直出静态、web容器禁用的方式保持。显式指定项目、env和绝对Compose路径，仅更新本项目必要服务，避免触发provision/migrate依赖。
-3. API ready后发布同SHA静态目录并原子切换web-current；核验运行镜像/构建来源及实际静态hash。若schema本来54，本次回退只涉及该兼容schema的API/静态，不回滚数据库或凭据。
+3. 确认全部API实例使用目标SHA且ready后，发布同SHA静态目录并原子切换web-current；核验运行镜像/构建来源及实际静态hash。若schema本来54，本次回退只涉及该兼容schema的API/静态，不回滚数据库或凭据。
 
 ## 验收和报告
 

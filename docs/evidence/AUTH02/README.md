@@ -1,6 +1,6 @@
 # AUTH02 新密码策略证据
 
-2026-12-03 Asia/Shanghai；当前分支fix/new-password-six-mixed-case，待最终同head CI与合并。生产没有操作，本文不是上线凭证。
+2026-12-03 Asia/Shanghai；DONE / MAIN；PR61已合并，任务分支已删除，最终精确版本与CI见 [CI_REVIEW](CI_REVIEW.md)。生产没有操作，本文不是上线凭证。
 
 ## 实现和本地检查
 
@@ -20,10 +20,12 @@
 
 ## 未执行
 
-生产部署、生产账号改名/重置及用户本人设置最终密码未执行；不操作FF API。下一步为完成精确head CI及合并核验，再按 [发布交接](../../handoffs/AUTH02_DEPLOY.md) 部署固定版本。
+生产部署、生产账号改名/重置及用户本人设置最终密码未执行；不操作FF API。后续按 [发布交接](../../handoffs/AUTH02_DEPLOY.md) 部署固定版本。
 
 ## CI280失败与修复 2026-12-03T11:50:20+08:00
 
 CI280：admin/production/account-security成功；API主组678通过、1失败，后续原生HTTP/重启/API浏览器因前置失败未执行。唯一失败为security.integration旧注册正例仅含12个emoji，违反用户新要求的英文大小写；实现行为正确，但该旧正例漏同步。现已改为含Aa的128码点合法Unicode、129码点/5码点及单大小写负例，并增加六字母注册登录正例，保留越权字段负例。只修改此测试及记录，不放松校验。正执行真实PG定向复验，之后提交同PR并以新精确head重新CI；旧三成功不拼接为新head全通过。
 
 修复后真实PG18.6定向 `security.integration.test.ts` 21/21通过，服务器已停止；格式和diff检查通过。下一步推送仅测试/文档补丁并等待新head完整CI。
+
+最终同head CI281四作业全部SUCCESS；旧CI280失败与修复记录仅为历史。实际版本、作业ID及tree核验见 [CI_REVIEW](CI_REVIEW.md)。
