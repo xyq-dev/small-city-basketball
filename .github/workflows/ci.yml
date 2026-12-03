@@ -65,6 +65,8 @@ jobs:
       - run: npm run test:e2e
       - name: Verify integrated poster studio on desktop and mobile
         run: npx playwright test --config=playwright.poster-studio.config.ts
+      - name: Verify approved poster V2 responsive layouts
+        run: npx playwright test --config=playwright.poster02.config.ts
       - name: Verify integrated court workspace on desktop and mobile
         run: npx playwright test --config=playwright.yuwang.config.ts
       - name: Verify UIR01 registration, scheduling and mobile navigation

@@ -1,0 +1,154 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "card": {
+    "x": 256,
+    "y": 205,
+    "width": 420,
+    "height": 802,
+    "bottom": 1007,
+    "fontSize": 16
+  },
+  "fields": [
+    {
+      "id": "competition-choice",
+      "type": "text",
+      "value": "青锋杯篮球赛",
+      "label": "赛事名称",
+      "x": 273,
+      "y": 346,
+      "width": 386,
+      "height": 44,
+      "bottom": 390,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "type": "date",
+      "value": "2026-12-20",
+      "label": "比赛日期 *",
+      "x": 273,
+      "y": 424,
+      "width": 187,
+      "height": 44,
+      "bottom": 468,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "type": "time",
+      "value": "19:30",
+      "label": "开赛时间",
+      "x": 472,
+      "y": 424,
+      "width": 187,
+      "height": 44,
+      "bottom": 468,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "type": "text",
+      "value": "石鼓青锋",
+      "label": "球队名称 *",
+      "x": 273,
+      "y": 503,
+      "width": 290,
+      "height": 44,
+      "bottom": 547,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "type": "text",
+      "value": "红色",
+      "label": "球服／队名字色 *",
+      "x": 575,
+      "y": 503,
+      "width": 84,
+      "height": 44,
+      "bottom": 547,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "type": "text",
+      "value": "沙田青年",
+      "label": "球队名称 *",
+      "x": 273,
+      "y": 577,
+      "width": 290,
+      "height": 44,
+      "bottom": 621,
+      "fontSize": 16
+    },
+    {
+      "id": "",
+      "type": "text",
+      "value": "蓝色",
+      "label": "球服／队名字色 *",
+      "x": 575,
+      "y": 577,
+      "width": 84,
+      "height": 44,
+      "bottom": 621,
+      "fontSize": 16
+    },
+    {
+      "id": "poster-venue",
+      "type": "text",
+      "value": "石鼓文化体育中心",
+      "label": "比赛地点",
+      "x": 273,
+      "y": 660,
+      "width": 386,
+      "height": 44,
+      "bottom": 704,
+      "fontSize": 16
+    }
+  ],
+  "venue": {
+    "x": 273,
+    "y": 660,
+    "width": 386,
+    "height": 44,
+    "bottom": 704,
+    "fontSize": 16
+  },
+  "actions": {
+    "x": 257,
+    "y": 929,
+    "width": 418,
+    "height": 77,
+    "bottom": 1006,
+    "fontSize": 16
+  },
+  "sectionButtons": [
+    {
+      "x": 273,
+      "y": 267,
+      "width": 123.328125,
+      "height": 44,
+      "bottom": 311,
+      "fontSize": 14
+    },
+    {
+      "x": 404.328125,
+      "y": 267,
+      "width": 123.34375,
+      "height": 44,
+      "bottom": 311,
+      "fontSize": 14
+    },
+    {
+      "x": 535.671875,
+      "y": 267,
+      "width": 123.328125,
+      "height": 44,
+      "bottom": 311,
+      "fontSize": 14
+    }
+  ]
+}

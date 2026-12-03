@@ -1,0 +1,27 @@
+{
+  "sourceHead": "84198962f87fa60a6fea1f8f08c66a7e3c460e9d",
+  "sourceTree": "e08fff08233cdbdba7f036c8d7857a1784063055",
+  "result": "12 passed,2 failed,18 planned skips; 390/430 venue overlapped by fixed action area",
+  "files": [
+    {
+      "file": "390-editor-layout.json",
+      "sha256": "b833c54780ae97982186f683154d5eaa4b4a8ac8795fc6cb0b26dde1b6179e96",
+      "bytes": 2378
+    },
+    {
+      "file": "390-editor.png",
+      "sha256": "a7f5898c1abcbe1289c1b585679aeee3195bd685ef85bfd0ae80d2e8057c9fef",
+      "bytes": 68854
+    },
+    {
+      "file": "430-editor-layout.json",
+      "sha256": "83eeb4ed5634256232b575dd76cef37519b3499885388526b7c7e97cd1ba7079",
+      "bytes": 2324
+    },
+    {
+      "file": "430-editor.png",
+      "sha256": "bf1fddb06caa89d11fca0357c9acca81f41d37a24049a63424800821d7e92a86",
+      "bytes": 70692
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # 当前状态
 
+## POSTER02（2026-12-03 Asia/Shanghai；REVIEW / BRANCH_ONLY；未部署）
+
+用户已确认[海报V2](design/poster02/README.md)并授权设计、实现/验证、PR合并main及本任务分支清理。31个可编辑Figma视图、统一编辑/12模板/样式输出、AI确认与快照、赛程与抽签已在PR67整合；手机仅后台响应式H5。管理端本地981项、专项92项通过；四宽与1024/旧海报/UIR的实际run及保留的视觉失败见[最终候选证据](evidence/POSTER02/FINAL_VISUAL_QA.md)。窄屏原生日期/时间裁切已修复，最后五宽单run16通过/24计划跳过；[最终布局证据](evidence/POSTER02/NATIVE_CONTROL_QA.md)与独立源码复核已完成。完整同HEAD CI和合并尚待完成，不能标DONE。
+
+不修改API/契约/依赖锁/Migration/小程序，不操作生产、账号或付费AI；USER01与UIR02保持。详见[任务](tasks/POSTER02.md)和[交接](handoffs/POSTER02.md)。
+
 ## UIR02（2026-12-03 Asia/Shanghai；DESIGN_REVIEW；后台 + 手机H5优先）
 
 用户最新范围：“小城市篮球的ui，先设计后台管理和手机端h5，微信小程序暂时不设计”。后续UI设计和开发排期以此为准；既有UIR01合并成果保留，暂停小程序新增设计、修改和发布，不从旧任务的全稿范围继续扩展小程序。

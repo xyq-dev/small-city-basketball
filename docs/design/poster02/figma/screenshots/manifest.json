@@ -1,0 +1,47 @@
+{
+  "source": "Figma get_screenshot final selected response",
+  "images": [
+    {
+      "file": "ai-unknown-mobile.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 45294,
+      "sha256": "fab6197c9a2a8c9e0f06aabcc74cea6c78ddf153d9f35bf0113bce8bb9c2910c"
+    },
+    {
+      "file": "draw-desktop.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 45619,
+      "sha256": "98d822c42370a6a288483a4f9d2f0d1b2d891c0d94e3936cde9d90ab50be93f8"
+    },
+    {
+      "file": "editor-desktop.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 105611,
+      "sha256": "c19680a9e31148daa4d5300867756153daed239c91ed611aeb7f39c312e47d65"
+    },
+    {
+      "file": "editor-mobile.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 49282,
+      "sha256": "de2c03c91c3f6cb96913ccf786bd26bb927985ab51871a68b61e9c4cdb319b5c"
+    },
+    {
+      "file": "schedule-mobile.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 51861,
+      "sha256": "81bb65175a44d26befe8533f727f4f74d1a02260ac2060c75e86b57a4c81a024"
+    },
+    {
+      "file": "templates-desktop.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 87335,
+      "sha256": "4b302ffe36377e0f04b5e6f197c6fb5bee5319ac3bdf6e99a6842468133828e0"
+    }
+  ]
+}

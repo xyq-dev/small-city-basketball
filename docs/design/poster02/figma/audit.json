@@ -1,0 +1,704 @@
+{
+  "fileKey": "dQmc6uKRnOLxNp63wR7dil",
+  "pageId": "25:539",
+  "frames": [
+    {
+      "id": "26:539",
+      "name": "PS01 · 海报内容 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 19,
+        "FRAME": 32,
+        "VECTOR": 4,
+        "TEXT": 49,
+        "RECTANGLE": 2
+      },
+      "textNodesInspected": 49,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 88
+    },
+    {
+      "id": "26:630",
+      "name": "PS01 · 海报内容 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "INSTANCE": 9,
+        "FRAME": 21,
+        "VECTOR": 3,
+        "TEXT": 26,
+        "RECTANGLE": 2
+      },
+      "textNodesInspected": 26,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 48
+    },
+    {
+      "id": "26:680",
+      "name": "PS04 · 核对与输出 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "TEXT": 15,
+        "FRAME": 4,
+        "INSTANCE": 3
+      },
+      "textNodesInspected": 15,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 20
+    },
+    {
+      "id": "31:646",
+      "name": "PS02 · 更换模板 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 23,
+        "FRAME": 11,
+        "VECTOR": 4,
+        "TEXT": 43
+      },
+      "textNodesInspected": 43,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 74
+    },
+    {
+      "id": "31:728",
+      "name": "PS02 · 更换模板 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 5,
+        "INSTANCE": 15,
+        "VECTOR": 3,
+        "TEXT": 33
+      },
+      "textNodesInspected": 33,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 51
+    },
+    {
+      "id": "31:785",
+      "name": "PS03 · 样式与素材 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 16,
+        "FRAME": 11,
+        "VECTOR": 4,
+        "TEXT": 29
+      },
+      "textNodesInspected": 29,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 50
+    },
+    {
+      "id": "31:846",
+      "name": "PS03 · 样式与素材 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 9,
+        "INSTANCE": 8,
+        "VECTOR": 3,
+        "TEXT": 19
+      },
+      "textNodesInspected": 19,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 31
+    },
+    {
+      "id": "31:886",
+      "name": "PS05 · 提示词输出 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 15,
+        "FRAME": 10,
+        "VECTOR": 4,
+        "TEXT": 27
+      },
+      "textNodesInspected": 27,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 49
+    },
+    {
+      "id": "31:943",
+      "name": "PS05 · 提示词输出 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 8,
+        "INSTANCE": 7,
+        "VECTOR": 3,
+        "TEXT": 17
+      },
+      "textNodesInspected": 17,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 30
+    },
+    {
+      "id": "31:979",
+      "name": "PS06 · AI成图 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 15,
+        "FRAME": 11,
+        "VECTOR": 4,
+        "TEXT": 28
+      },
+      "textNodesInspected": 28,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 48
+    },
+    {
+      "id": "31:1038",
+      "name": "PS06 · AI成图 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 9,
+        "INSTANCE": 7,
+        "VECTOR": 3,
+        "TEXT": 18
+      },
+      "textNodesInspected": 18,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 29
+    },
+    {
+      "id": "31:1076",
+      "name": "PS07 · 赛事设置与分组 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 17,
+        "FRAME": 12,
+        "VECTOR": 4,
+        "TEXT": 29
+      },
+      "textNodesInspected": 29,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 51
+    },
+    {
+      "id": "31:1139",
+      "name": "PS07 · 赛事设置与分组 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 10,
+        "INSTANCE": 9,
+        "VECTOR": 3,
+        "TEXT": 19
+      },
+      "textNodesInspected": 19,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 32
+    },
+    {
+      "id": "31:1185",
+      "name": "PS08 · 赛程与比分 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 18,
+        "FRAME": 9,
+        "VECTOR": 4,
+        "TEXT": 32
+      },
+      "textNodesInspected": 32,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 56
+    },
+    {
+      "id": "31:1249",
+      "name": "PS08 · 赛程与比分 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 7,
+        "INSTANCE": 10,
+        "VECTOR": 3,
+        "TEXT": 22
+      },
+      "textNodesInspected": 22,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 37
+    },
+    {
+      "id": "31:1292",
+      "name": "PS09 · 导出与备份 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 16,
+        "FRAME": 7,
+        "VECTOR": 4,
+        "TEXT": 24
+      },
+      "textNodesInspected": 24,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 44
+    },
+    {
+      "id": "31:1344",
+      "name": "PS09 · 导出与备份 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 5,
+        "INSTANCE": 8,
+        "VECTOR": 3,
+        "TEXT": 14
+      },
+      "textNodesInspected": 14,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 25
+    },
+    {
+      "id": "31:1375",
+      "name": "PS10 · 抽签准备 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 12,
+        "FRAME": 8,
+        "VECTOR": 4,
+        "TEXT": 25
+      },
+      "textNodesInspected": 25,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 42
+    },
+    {
+      "id": "31:1425",
+      "name": "PS10 · 抽签准备 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 6,
+        "INSTANCE": 4,
+        "VECTOR": 3,
+        "TEXT": 15
+      },
+      "textNodesInspected": 15,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 23
+    },
+    {
+      "id": "31:1454",
+      "name": "PS11 · 抽签揭晓 / 大屏",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "FRAME": 5,
+        "INSTANCE": 4,
+        "TEXT": 11
+      },
+      "textNodesInspected": 11,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 20
+    },
+    {
+      "id": "31:1475",
+      "name": "PS11 · 抽签揭晓 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 5,
+        "INSTANCE": 4,
+        "TEXT": 11
+      },
+      "textNodesInspected": 11,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 20
+    },
+    {
+      "id": "31:1496",
+      "name": "PS12 · 共享状态与恢复动作",
+      "width": 1200,
+      "height": 892,
+      "descendantCounts": {
+        "TEXT": 38,
+        "FRAME": 16,
+        "INSTANCE": 24
+      },
+      "textNodesInspected": 38,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 78
+    },
+    {
+      "id": "32:1130",
+      "name": "PS07B · 球队与分组 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 26,
+        "FRAME": 9,
+        "VECTOR": 4,
+        "TEXT": 36
+      },
+      "textNodesInspected": 36,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 68
+    },
+    {
+      "id": "32:1206",
+      "name": "PS07B · 球队与分组 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 6,
+        "INSTANCE": 18,
+        "VECTOR": 3,
+        "TEXT": 26
+      },
+      "textNodesInspected": 26,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 48
+    },
+    {
+      "id": "32:1260",
+      "name": "PS08B · 排名与晋级 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 13,
+        "FRAME": 7,
+        "VECTOR": 4,
+        "TEXT": 27
+      },
+      "textNodesInspected": 27,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 44
+    },
+    {
+      "id": "32:1312",
+      "name": "PS08B · 排名与晋级 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 5,
+        "INSTANCE": 5,
+        "VECTOR": 3,
+        "TEXT": 17
+      },
+      "textNodesInspected": 17,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 25
+    },
+    {
+      "id": "32:1343",
+      "name": "PS09B · 确认导入备份 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 14,
+        "FRAME": 9,
+        "VECTOR": 4,
+        "TEXT": 25
+      },
+      "textNodesInspected": 25,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 43
+    },
+    {
+      "id": "32:1396",
+      "name": "PS09B · 确认导入备份 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 7,
+        "INSTANCE": 6,
+        "VECTOR": 3,
+        "TEXT": 15
+      },
+      "textNodesInspected": 15,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 24
+    },
+    {
+      "id": "32:1428",
+      "name": "PS06B · AI部分完成与结果未知 / 桌面",
+      "width": 1440,
+      "height": 900,
+      "descendantCounts": {
+        "INSTANCE": 13,
+        "FRAME": 7,
+        "VECTOR": 4,
+        "TEXT": 23
+      },
+      "textNodesInspected": 23,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 40
+    },
+    {
+      "id": "32:1476",
+      "name": "PS06B · AI部分完成与结果未知 / 手机H5",
+      "width": 390,
+      "height": 844,
+      "descendantCounts": {
+        "FRAME": 5,
+        "INSTANCE": 5,
+        "VECTOR": 3,
+        "TEXT": 13
+      },
+      "textNodesInspected": 13,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 21
+    },
+    {
+      "id": "40:1337",
+      "name": "PS12B · 加载空白与控件语义",
+      "width": 1200,
+      "height": 722,
+      "descendantCounts": {
+        "TEXT": 26,
+        "FRAME": 11,
+        "INSTANCE": 16
+      },
+      "textNodesInspected": 26,
+      "imageFilledNodes": [],
+      "wrongFonts": [],
+      "unstyledTexts": [],
+      "horizontalTextOverflow": [],
+      "boundVariableNodes": 53
+    }
+  ],
+  "components": [
+    {
+      "id": "25:561",
+      "name": "POSTER02/Button/primary"
+    },
+    {
+      "id": "25:563",
+      "name": "POSTER02/Button/secondary"
+    },
+    {
+      "id": "25:565",
+      "name": "POSTER02/Button/danger"
+    },
+    {
+      "id": "25:567",
+      "name": "POSTER02/Field"
+    },
+    {
+      "id": "25:571",
+      "name": "POSTER02/NavItem"
+    },
+    {
+      "id": "25:573",
+      "name": "POSTER02/TemplateCard"
+    },
+    {
+      "id": "25:576",
+      "name": "POSTER02/MatchRow"
+    },
+    {
+      "id": "25:580",
+      "name": "POSTER02/StatusCard"
+    },
+    {
+      "id": "28:592",
+      "name": "POSTER02/Sidebar"
+    },
+    {
+      "id": "28:605",
+      "name": "POSTER02/Header"
+    },
+    {
+      "id": "28:609",
+      "name": "POSTER02/MobileHeader"
+    },
+    {
+      "id": "30:624",
+      "name": "POSTER02/DateTimeField"
+    },
+    {
+      "id": "30:633",
+      "name": "POSTER02/TeamField/red"
+    },
+    {
+      "id": "30:640",
+      "name": "POSTER02/TeamField/blue"
+    },
+    {
+      "id": "31:1181",
+      "name": "POSTER02/MobileMatchCard"
+    },
+    {
+      "id": "32:1126",
+      "name": "POSTER02/GroupTeamRow"
+    },
+    {
+      "id": "40:1335",
+      "name": "POSTER02/Button/disabled"
+    }
+  ],
+  "textStyles": [
+    {
+      "id": "S:9dad3a9cdc7a721ad6c5d104577cc5d4dd945e98,",
+      "name": "POSTER02/14/Regular"
+    },
+    {
+      "id": "S:b54c1d2216f53d7471f414de57bd3278b2346d5d,",
+      "name": "POSTER02/14/Medium"
+    },
+    {
+      "id": "S:3ce8303e13f0f46d8e191dcf6ddc565af6a7d37e,",
+      "name": "POSTER02/16/Regular"
+    },
+    {
+      "id": "S:195e561ced4bec2eda1718e099ad53a48522402b,",
+      "name": "POSTER02/16/Medium"
+    },
+    {
+      "id": "S:add6bd75c8aaf49c9718becc42a63d0f6c6b14e8,",
+      "name": "POSTER02/16/Bold"
+    },
+    {
+      "id": "S:f26a9ed88dc79d7713e8b945bbaee03b4fd13f31,",
+      "name": "POSTER02/18/Medium"
+    },
+    {
+      "id": "S:756fd7e35e5674eae78ba97ce7524fa9c9d26515,",
+      "name": "POSTER02/18/Bold"
+    },
+    {
+      "id": "S:56c234316c135fb2fdf2ebca5be6d066563fd4ac,",
+      "name": "POSTER02/20/Bold"
+    },
+    {
+      "id": "S:8b0d197b454d9de0bef32c183870e5f5daed6fba,",
+      "name": "POSTER02/24/Bold"
+    },
+    {
+      "id": "S:d2c22a556d205a6c929815673d142233f5a1f8cc,",
+      "name": "POSTER02/28/Bold"
+    },
+    {
+      "id": "S:36645fbcaf79b0f5798ad90bcc04aa69b067df9e,",
+      "name": "POSTER02/32/Bold"
+    },
+    {
+      "id": "S:e90374a9f99663b06522df3c7df3e695615d534c,",
+      "name": "POSTER02/40/Bold"
+    },
+    {
+      "id": "S:3c3c51d3b70e6deb43505d67f2d16b75f54e8c98,",
+      "name": "POSTER02/14/Bold"
+    },
+    {
+      "id": "S:149c6c9bf010b06f62ca01e10a13964632b46cee,",
+      "name": "POSTER02/18/Regular"
+    }
+  ],
+  "preservedPages": [
+    {
+      "id": "0:1",
+      "name": "POSTER01 v1 · 页面与状态"
+    },
+    {
+      "id": "10:553",
+      "name": "YUWANG01 v1 · 场馆预约"
+    },
+    {
+      "id": "18:568",
+      "name": "AUTH01 v1 · 首次强制改密"
+    }
+  ],
+  "notVerified": ["Figma prototype player", "Safari/WeChat/runtime", "pixel-perfect equality"]
+}
