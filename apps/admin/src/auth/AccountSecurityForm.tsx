@@ -36,7 +36,8 @@ export function AccountSecurityForm({
     const currentLength = Array.from(currentPassword).length;
     if (currentLength < 1 || currentLength > 128)
       next.currentPassword = `${currentLabel}需为1–128个字符`;
-    if (!validNewPassword(newPassword)) next.newPassword = '新密码需为12–128个字符';
+    if (!validNewPassword(newPassword))
+      next.newPassword = '新密码需为6–128个字符，且包含英文大写和小写字母';
     else if (newPassword === currentPassword) next.newPassword = `新密码不能与${currentLabel}相同`;
     if (!confirmPassword || confirmPassword !== newPassword)
       next.confirmPassword = '两次输入的新密码不一致';
@@ -93,7 +94,7 @@ export function AccountSecurityForm({
         <>
           <h3 id="runtime-security-title">账号安全 → 修改密码</h3>
           <p className="runtime-profile-copy">
-            新密码需为12–128个字符。修改成功后，所有设备都需重新登录。
+            新密码需为6–128个字符，且包含英文大写和小写字母。修改成功后，所有设备都需重新登录。
           </p>
         </>
       )}
@@ -128,7 +129,7 @@ export function AccountSecurityForm({
         />
         {firstLogin && (
           <p className="runtime-first-password-hint">
-            新密码需为12–128个字符，且不能与临时密码相同。
+            新密码需为6–128个字符，且包含英文大写和小写字母，不能与临时密码相同。
           </p>
         )}
         {error && (

@@ -1,0 +1,98 @@
+{
+  "task": "AUTH02",
+  "captured_at_utc": "2026-12-03T03:21:48.449798+00:00",
+  "checkout_head": "549bc89163af8bf220b328f5065cb5119299ac77",
+  "source_state": "Uncommitted AUTH02 working tree; source hashes below identify the tested files.",
+  "command": "PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium npx playwright test --config playwright.first-password.config.ts",
+  "browser": "Chromium 158.0.8127.0",
+  "result": {
+    "passed": 10,
+    "failed": 0,
+    "duration_seconds": 11.9
+  },
+  "api": "All /v1 responses are synthetic Playwright interceptions; this is not a real PostgreSQL/API integration run.",
+  "checks": [
+    "Six-letter ASCII mixed-case password passes without requiring digits or symbols.",
+    "Five characters, lowercase-only and uppercase-only are rejected before any change-password request.",
+    "Deep links, refresh, wrong current password, successful change then normal sign-in, sign-out and ordinary account behavior."
+  ],
+  "visual_review": {
+    "desktop": "1440×900 default, error and success inspected. Existing two-column layout preserved; policy hint remains on one line. No overlap or horizontal overflow observed.",
+    "mobile": "390×844 default, error and success inspected. Longer policy hint wraps naturally to two lines and moves later content down about 22px. Default and error sign-out remain visible. Success reuses the existing taller sign-in layout, whose lower explanatory content continues below the viewport. No overlap or horizontal overflow observed.",
+    "scope": "No new Figma work, layout changes or AUTH01 evidence replacement."
+  },
+  "vite_4191_closed_after_run": true,
+  "screenshots": [
+    {
+      "file": "desktop-required.png",
+      "viewport": [
+        1440,
+        900
+      ],
+      "state": "required",
+      "sha256": "5c5914852e0bb9933e65312ebbc3d2ccd8a5d798cceec6ea6f938fd2234b9276",
+      "visually_reviewed": true
+    },
+    {
+      "file": "desktop-error.png",
+      "viewport": [
+        1440,
+        900
+      ],
+      "state": "error",
+      "sha256": "658f2e3996872ef02699ab6d5297957e430b7934e178881582eec16c30de29a4",
+      "visually_reviewed": true
+    },
+    {
+      "file": "desktop-success.png",
+      "viewport": [
+        1440,
+        900
+      ],
+      "state": "success",
+      "sha256": "aa61af3e2eec0bb1e4cf54f518037475dcfcf3f9105f4dc13ba105d49f0a88aa",
+      "visually_reviewed": true
+    },
+    {
+      "file": "mobile-required.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "required",
+      "sha256": "635c645477b2bd6ef54d89db2e858d4a05754346ded86978df18add262b3227b",
+      "visually_reviewed": true
+    },
+    {
+      "file": "mobile-error.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "error",
+      "sha256": "05132d916c671b566f446bd977de2c02f6723bcfa3f8ce584ddc4e906f7c5af6",
+      "visually_reviewed": true
+    },
+    {
+      "file": "mobile-success.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "success",
+      "sha256": "d4020b6b46b142c8aac3a6af422aeeff4cf227fd1b32cb446f067cc6db3d9147",
+      "visually_reviewed": true
+    }
+  ],
+  "source_sha256": {
+    "apps/admin/src/auth/PasswordField.tsx": "1c1b7a3d16cf1b659c0c703de031c911b0d17629b731c5c430c1c6c5304681a9",
+    "apps/admin/src/RuntimeApp.tsx": "fe4cc9d2c6b73435ad13febeb8e4d1cfd04a9ea61f21f9b2962a5b5f3f72c624",
+    "apps/admin/src/auth/SetupPage.tsx": "46d4f76198d3b86b6ec08c47e3d3b473093ecd963653f1f556c94565ff0c4551",
+    "apps/admin/src/auth/AccountSecurityForm.tsx": "e8c616f39fc5d9fd625ba75f147c780da86b66083a03b38129925ce350fa109d",
+    "apps/wechat/utils/password-policy.js": "804df40c7d274672bd014a5c7040b8e7454560700d54a0a17727e5f5a9414214",
+    "apps/wechat/pages/account/index.js": "26892c96b1a44db6367e536611ef8a3fd53831307678c742fdeea36ff67f6856",
+    "apps/wechat/pages/account-recovery/index.js": "c66b46bf7bf5f5b0b55f232edb0dc1f5ae22f01bf28684e04cb96cd72c54c32f",
+    "apps/wechat/pages/account-recovery/index.wxml": "f72991f70b573efde39e028ad475a445d824a9ed5d268f23991fbb886dbdad48",
+    "tests/e2e/first-password-change.spec.ts": "f0bed2900393d88697f7ce00e88d9fd56aa9b732c0dc3d27a9df78b3c0a9818f"
+  }
+}

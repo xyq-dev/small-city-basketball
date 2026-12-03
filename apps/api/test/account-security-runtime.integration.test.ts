@@ -304,7 +304,7 @@ describe('account security through actual PostgreSQL runtime identity', () => {
         origin: ORIGIN,
         body: {
           email: 'before-setup@example.test',
-          password: privatePassword(),
+          password: 'Aa' + privatePassword(),
           displayName: '初始化前测试',
           organizationName: '初始化前机构',
         },
@@ -313,7 +313,7 @@ describe('account security through actual PostgreSQL runtime identity', () => {
       expect(before.body.error.code).toBe('SETUP_REQUIRED');
       const link = await issueInitializationLink(migrator, { enabled: true, appOrigin: ORIGIN });
       const token = new URLSearchParams(new URL(link.link).hash.slice(1)).get('token');
-      const password = privatePassword(),
+      const password = 'Aa' + privatePassword(),
         email = `runtime-owner-${randomUUID()}@example.test`;
       const setupBody = {
         token,
@@ -366,7 +366,7 @@ describe('account security through actual PostgreSQL runtime identity', () => {
       data(first);
       data(second);
       const cookies = [sessionCookie(first), sessionCookie(second)],
-        replacement = privatePassword();
+        replacement = 'Aa' + privatePassword();
       const changed = await call(api, 'post', '/v1/auth/change-password', {
         origin: ORIGIN,
         cookie: cookies[0],

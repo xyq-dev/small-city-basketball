@@ -19,7 +19,7 @@ describe('account recovery privacy and provider boundary', () => {
       'player@example.test',
     );
     expect(
-      parseRecoveryConsume({ clientRequestId: id, token, newPassword: 'synthetic-password-123' })
+      parseRecoveryConsume({ clientRequestId: id, token, newPassword: 'Synthetic-password-123' })
         .token,
     ).toBe(token);
     expect(() =>

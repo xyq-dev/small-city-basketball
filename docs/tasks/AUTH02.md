@@ -1,6 +1,6 @@
 # AUTH02 — 六位起且含英文大小写的新密码策略
 
-2026-12-03 Asia/Shanghai；IN_PROGRESS / BRANCH_ONLY。负责人：本会话Codex root。
+2026-12-03 Asia/Shanghai；REVIEW / BRANCH_ONLY。负责人：本会话Codex root。
 
 实际目录 `/workspace/scratch/7ac4ead1fd7e/scb-password-policy`，新checkout开工干净，远端xyq-dev/small-city-basketball。最新main和本分支基线为 `428ca59fcd53334c0e3aa4fa6c9faaf08934f077`，分支 `fix/new-password-six-mixed-case`。旧scratch经过环境维护回收，未依赖其文件或历史分支状态。
 
@@ -13,3 +13,7 @@
 root负责API及共享规范、任务、Git；前端实施只负责Admin/小程序对应入口和测试；安全复核只读，不同实施者不写共享文件。
 
 验收：5/6/128/129码点、仅大写/仅小写/数字/emoji、无数字符号的合法六字母、混合Unicode及空格原文；前后端一致。登录旧凭据不变；首次改密错误保持标记及会话、成功清标撤销旧会话。执行相关单测、typecheck/build/格式、真实PG和同head CI；未执行项如实标注。
+
+## 实施检查点
+
+中心校验、Admin/微信现有入口、规则提示及合成夹具已完成；登录/当前密码/哈希/限流/会话撤销/054/ACL未改。API源码1515、admin936、前端定向69、微信定向37、脚本19、专用双尺寸浏览器10通过；typecheck/build/format通过。真实PG七文件54项及解析六文件47项通过，独立最终只读安全审查无P1/P2。截图及来源见 [证据](../evidence/AUTH02/README.md)，部署说明已写；尚未合并，不操作生产。

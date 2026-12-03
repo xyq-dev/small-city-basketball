@@ -108,8 +108,8 @@ test('首次初始化链接与本人改密通过真实 HTTPS 页面和数据库�
   observe(page);
   const suffix = randomBytes(10).toString('hex');
   const email = `security-browser-${suffix}@example.test`;
-  const oldPassword = randomBytes(24).toString('base64url');
-  const newPassword = randomBytes(24).toString('base64url');
+  const oldPassword = 'Aa' + randomBytes(24).toString('base64url');
+  const newPassword = 'Aa' + randomBytes(24).toString('base64url');
   const invalidPassword = randomBytes(24).toString('base64url');
   secrets.push(oldPassword, newPassword, invalidPassword);
   const issue = async () => {
