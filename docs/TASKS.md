@@ -4,6 +4,13 @@
 
 [UI V2与效果图](design/poster02/README.md)、[功能矩阵](design/poster02/FUNCTIONS.md)、[页面交接](design/poster02/PAGES.md)及[手册](POSTER_STUDIO.md)按任务重排；设计预览待确认，代码TODO。仅`docs/poster-studio-redesign`文档分支，不合并为已确认、不改业务/旧Figma/原接口或权限，不部署/执行Migration/付费。详见[任务](tasks/POSTER02.md)、[接续](handoffs/POSTER02.md)。
 
+
+## UIR02（2026-12-03 Asia/Shanghai；DESIGN_REVIEW；后台 + 手机H5优先）
+
+用户最新范围：“小城市篮球的ui，先设计后台管理和手机端h5，微信小程序暂时不设计”。后续UI设计和开发排期以此为准；既有UIR01合并成果保留，暂停小程序新增设计、修改和发布，不从旧任务的全稿范围继续扩展小程序。
+
+手机H5按普通用户端规划：首页、赛事、同城、球队、我的；后台沿用七组导航及现有权限。当前已在会话交付后台工作台、H5首页两张藏蓝/橙色方向稿，合成示例数据，供用户确认；不是整套完成、可编辑Figma或运行截图。确认视觉后补齐适用页面/状态，再整理Figma组件、素材、尺寸和交互；新H5应用/路由/登录与接口适配须核验后另实施。本轮未改业务代码、测试/构建/部署/Migration均未执行。见[任务](tasks/UIR02.md)与[交接](handoffs/UIR02.md)。
+
 ## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
 
 [PR #66](https://github.com/xyq-dev/small-city-basketball/pull/66) 已正常合并为 `653c379cb93efd8b058be15cede5e5765a325eb9`。Figma 已画且适用的 U01–U09、B01–B13 与共享状态完成，后台实际替换为工作台、赛事中心、球队与球员、同城服务、海报工具、更多应用、系统管理七组导航；132个顶层记录已归类，旧功能路由和权限保留。未决定的F01–F12删停、批量审核、统一人员后台、新支付没有据图擅自实施。

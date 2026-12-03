@@ -1,7 +1,7 @@
 # POSTER02 · 海报工具UI与功能文档重排
 
 - 日期：2026-12-03 Asia/Shanghai；负责人/集成人Codex `/root`。
-- 当前状态：IN_PROGRESS / LOCAL_ONLY；设计预览待用户确认，业务实施TODO。
+- 当前状态：REVIEW / BRANCH_ONLY；设计预览待用户确认，业务实施TODO。
 - 实际目录：`/workspace/scratch/7ac4ead1fd7e/scb-poster-redesign`；远端`https://github.com/xyq-dev/small-city-basketball.git`。
 - 基线：开工最新main `1640a63b9cd045400843652603d86944846c7440`；分支`docs/poster-studio-redesign`，独立worktree，创建时干净。
 - 原`scb-password-policy`仍在`docs/user-permissions-design`/`c58ce791`且未改，USER01与其他UI分支未接管。
@@ -18,6 +18,6 @@
 
 已核对最新源码、路由、依赖、主题与UIR设计；已读取设计库固定提交5010f570及其锁定上游相关资料。功能只读协作者完成独立盘点，root独立整合；生成桌面/手机概念图并修正手机AI说明，未以图替代实际功能。
 
-已完成：新增文档格式、链接/UTF-8、PNG签名/尺寸/hash、候选色对计算及独立功能规则复核；修正TS02既有点选交换/顺序按钮的记录。远端同步及回读待执行。未执行应用/浏览器/数据库测试、未连接新Figma、未运行Impeccable/搜索检测器、未生产或付费调用。Migration未编写/未执行。
+已完成：新增文档格式、链接/UTF-8、PNG签名/尺寸/hash、候选色对计算及独立功能规则复核；修正TS02既有点选交换/顺序按钮的记录。首批远端分支与PR已创建；最终head和main变化需在补记后回读。未执行应用/浏览器/数据库测试、未连接新Figma、未运行Impeccable/搜索检测器、未生产或付费调用。Migration未编写/未执行。
 
-下一步同步设计分支与PR；待用户确认视觉再建立可编辑Figma和后续实现任务。见[交接](../handoffs/POSTER02.md)。
+首批提交`c1e6ecd9321fb2be5df93ae4e1cc525615ac187e`已同步并创建[PR67](https://github.com/xyq-dev/small-city-basketball/pull/67)（base=main、open、非Draft、未合并）。发布期间main新增`b523f22`的UIR02范围文档，应用代码未变；本分支正常整合该提交并保留两条任务索引，不覆盖并发记录。此补记最终提交以PR head为准。下一步审阅设计；待用户确认视觉再建立可编辑Figma和后续实现任务。见[交接](../handoffs/POSTER02.md)。
