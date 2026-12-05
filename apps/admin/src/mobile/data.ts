@@ -30,7 +30,10 @@ export const phases: Record<string, string> = {
   UPCOMING: '即将开始',
   HISTORY: '历史赛事',
 };
-export function useRead<T>(key: string, loader: (signal: AbortSignal) => Promise<T>) {
+export function useRead<T>(
+  key: string,
+  loader: (signal: AbortSignal, renew: () => void) => Promise<T>,
+) {
   const [revision, setRev] = useState(0),
     stamp = JSON.stringify([key, revision]);
   const [v, set] = useState<{ stamp: string; data?: T; error?: string }>();
@@ -38,14 +41,20 @@ export function useRead<T>(key: string, loader: (signal: AbortSignal) => Promise
     if (!key) return;
     const ac = new AbortController();
     let live = true;
-    const timer = setTimeout(() => {
-      if (live) {
-        live = false;
-        ac.abort();
-        set({ stamp, error: '读取超时，请重试。' });
-      }
-    }, 12000);
-    loader(ac.signal)
+    let timer: ReturnType<typeof setTimeout>;
+    const renew = () => {
+      if (!live) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (live) {
+          live = false;
+          ac.abort();
+          set({ stamp, error: '读取超时，请重试。' });
+        }
+      }, 12000);
+    };
+    renew();
+    loader(ac.signal, renew)
       .then(
         (data) => {
           if (live) set({ stamp, data });
@@ -226,13 +235,36 @@ export async function details(type: string, key: string, s: AbortSignal) {
   if (d.publicKey !== key) invalid();
   return {
     title: str(d.displayName),
-    body: join(d.locationLabel),
+    body: d.kind === 'PLAYER' ? '球员档案' : d.kind === 'TEAM' ? '球队档案' : '',
     note: '仅展示已公开的统计。',
     heading: '公开记录',
     lines: [
-      ['来源赛事', d.sourceEventCount],
+      ['授权来源', d.authorizedSourceCount],
       ['已确认比赛', d.confirmedMatchCount],
       ['记录得分', d.recordedMatchCount ? d.points : null],
     ].map(([k, v]) => k + ' · ' + (typeof v === 'number' ? v : '未统计')),
   };
+}
+
+export async function readPages(
+  query: Query,
+  cursor: string,
+  limit: number,
+  signal: AbortSignal,
+  renew: () => void,
+) {
+  const seen = new Set<string>();
+  let next = cursor,
+    count = 0;
+  const rows: Row[] = [];
+  do {
+    if (signal.aborted || seen.has(next)) throw new Error('读取已停止');
+    seen.add(next);
+    renew();
+    const result = await page(query, next, signal);
+    rows.push(...result.rows);
+    next = result.next;
+    count++;
+  } while (count < limit && next);
+  return { rows, next, count };
 }
