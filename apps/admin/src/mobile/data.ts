@@ -226,11 +226,11 @@ export async function details(type: string, key: string, s: AbortSignal) {
   if (d.publicKey !== key) invalid();
   return {
     title: str(d.displayName),
-    body: join(d.locationLabel),
+    body: d.kind === 'PLAYER' ? '球员档案' : d.kind === 'TEAM' ? '球队档案' : '',
     note: '仅展示已公开的统计。',
     heading: '公开记录',
     lines: [
-      ['来源赛事', d.sourceEventCount],
+      ['授权来源', d.authorizedSourceCount],
       ['已确认比赛', d.confirmedMatchCount],
       ['记录得分', d.recordedMatchCount ? d.points : null],
     ].map(([k, v]) => k + ' · ' + (typeof v === 'number' ? v : '未统计')),

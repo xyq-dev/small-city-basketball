@@ -46,3 +46,7 @@ H5 使用浏览器交互夹具。微信为原生文件经静态兼容渲染。�
 [业务页面参考](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=94-2) 汇集其余 70 个微信路由和 8 个 H5 业务首屏，按功能分组。文字、容器和图标可单独编辑。它们取自合成夹具或初始状态，每个路由保留一张首屏。主分区另含可点击的观赛、选城等去向。
 
 [动态规范](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=95-462) · [赛事条目](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=95-489) · [操作状态](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=95-499)
+
+## 详情返回
+
+从同城列表或搜索结果进入站内详情时，按当前历史条目和筛选条件记下已读页数、所选条目和视口位置。返回后从第一页重新读取，按服务端新游标继续，原条目仍在时恢复焦点和位置。若内容撤回则展示最新列表，读取失败可重试或从第一页开始。最多保留 20 个位置，限当前应用内存，不缓存业务行或私有球队。公开档案展示接口的授权来源数，缺少得分样本时显示“未统计”。

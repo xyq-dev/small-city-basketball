@@ -221,3 +221,64 @@ test('滚动收拢底栏和标题，下拉可关闭面板', async ({ page }) => 
   await page.mouse.up();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+for (const type of ['local', 'search']) {
+  test(type + ' 详情返回恢复分页、焦点和位置，重新核验结果', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 540 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let round = 0,
+      reads = 0;
+    const local = type === 'local';
+    await page.route('**/v1/public/**', async (r) => {
+      const u = new URL(r.request().url()),
+        second =
+          local && r.request().method() === 'POST'
+            ? r.request().postDataJSON()?.cursor
+            : u.searchParams.get('cursor');
+      let data: unknown;
+      if (u.pathname.includes('archives/'))
+        data = {
+          publicKey: 'item15',
+          kind: 'TEAM',
+          displayName: '合成条目15',
+          authorizedSourceCount: 3,
+          confirmedMatchCount: 4,
+          recordedMatchCount: 0,
+          points: null,
+        };
+      else if (u.pathname.includes('local-listings/'))
+        data = { listing: { ...listing, id: 'item15' }, slots: [], terms: '合成约定' };
+      else {
+        if (second) expect(second).toBe('page' + round);
+        reads++;
+        const items = Array.from({ length: 10 }, (_, i) => {
+          const k = i + (second ? 10 : 0);
+          const title = '合成条目' + k;
+          return local
+            ? { id: 'item' + k, title, kind: 'COURT' }
+            : { publicKey: 'item' + k, displayName: title, kind: 'TEAM' };
+        });
+        data = { items, nextCursor: second ? null : 'page' + round };
+      }
+      await r.fulfill({ json: { data, meta: { requestId: 'test' } } });
+    });
+    await page.goto(local ? '/m/local' : '/m/search?q=test');
+    await page.getByRole('button', { name: '加载更多' }).click();
+    const target = page.getByRole('link', { name: /合成条目15/ });
+    await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const y = (await target.boundingBox())!.y;
+    await target.click();
+    await expect(page.locator('#cs-title')).toHaveText(local ? '服务详情' : '公开档案');
+    if (!local) {
+      await expect(page.getByText('授权来源 · 3')).toBeVisible();
+      await expect(page.getByText('记录得分 · 未统计')).toBeVisible();
+    }
+    const before = reads;
+    round++;
+    await page.goBack();
+    await expect(target).toBeFocused();
+    await expect(page.locator('.cs-card')).toHaveCount(20);
+    expect(reads - before).toBeGreaterThanOrEqual(2);
+    expect(Math.abs((await target.boundingBox())!.y - y)).toBeLessThan(6);
+  });
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -79,13 +79,82 @@ function Wait({ r }: { r: { error?: string; reload: () => void } }) {
     </div>
   );
 }
+// Bounded return points for public drill-downs. Store positions only,
+// never rows, credentials or private team data. Revalidate against fresh cursors.
+type ReturnPoint = { filter: string; count: number; href: string; top: number };
+const ReturnContext = createContext<Map<string, ReturnPoint> | null>(null);
+async function readPages(query: Query, cursor: string, limit: number, signal: AbortSignal) {
+  const seen = new Set<string>();
+  let next = cursor,
+    count = 0;
+  const rows: Row[] = [];
+  do {
+    if (signal.aborted || seen.has(next)) throw new Error('读取已停止');
+    seen.add(next);
+    const result = await page(query, next, signal);
+    rows.push(...result.rows);
+    next = result.next;
+    count++;
+  } while (count < limit && next);
+  return { rows, next, count };
+}
 function Feed({ query, empty, hint }: { query: Query; empty: string; hint: string }) {
+  const loc = useLocation(),
+    point = useContext(ReturnContext),
+    filter = JSON.stringify(query);
+  const [back, setBack] = useState(() =>
+    point?.get(loc.key)?.filter === filter ? point.get(loc.key) : undefined,
+  );
+  const root = useRef<HTMLDivElement>(null),
+    restored = useRef(false);
   const [cursor, setCursor] = useState(''),
+    [pages, setPages] = useState(0),
     [prior, setPrior] = useState<Row[]>([]);
-  const r = useRead(JSON.stringify([query, cursor]), (s) => page(query, cursor, s)),
+  const limit = cursor ? 1 : back?.count || 1;
+  const r = useRead(JSON.stringify([query, cursor, limit]), (s) =>
+      readPages(query, cursor, limit, s),
+    ),
     rows = [...new Map([...prior, ...(r.data?.rows ?? [])].map((x) => [x.id, x])).values()];
+  useEffect(() => {
+    if (!back || !r.data || restored.current) return;
+    restored.current = true;
+    const a = Array.from(root.current?.querySelectorAll('a') || []).find(
+      (el) => el.getAttribute('href') === back.href,
+    );
+    if (a) {
+      a.focus({ preventScroll: true });
+      window.scrollTo(0, a.getBoundingClientRect().top + window.scrollY - back.top);
+    }
+  }, [back, r.data]);
   return (
-    <div className="cs-feed">
+    <div
+      className="cs-feed"
+      ref={root}
+      onClickCapture={(e) => {
+        if (
+          !point ||
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey ||
+          e.button !== 0 ||
+          (query.type !== 'local' && query.type !== 'search')
+        )
+          return;
+        const a = e.target instanceof Element ? e.target.closest('a') : null;
+        const href = a?.getAttribute('href');
+        if (a && href?.startsWith('/m/')) {
+          point.delete(loc.key);
+          if (point.size >= 20) point.delete(point.keys().next().value!);
+          point.set(loc.key, {
+            filter,
+            count: pages + (r.data?.count || 0),
+            href,
+            top: a.getBoundingClientRect().top,
+          });
+        }
+      }}
+    >
       {rows.map((x) => {
         const info = (
           <>
@@ -106,9 +175,20 @@ function Feed({ query, empty, hint }: { query: Query; empty: string; hint: strin
         );
       })}
       {!r.data ? <Wait r={r} /> : !rows.length && <Notice title={empty} body={hint} />}
+      {!cursor && back && limit > 1 && r.error && (
+        <button
+          onClick={() => {
+            point?.delete(loc.key);
+            setBack(undefined);
+          }}
+        >
+          从第一页重新读取
+        </button>
+      )}
       {r.data?.next && (
         <button
           onClick={() => {
+            setPages(pages + r.data!.count);
             setPrior(rows);
             setCursor(r.data!.next);
           }}
@@ -660,9 +740,12 @@ function Court() {
   );
 }
 export default function Mobile() {
+  const [point] = useState(() => new Map<string, ReturnPoint>());
   return (
     <BrowserRouter>
-      <Court />
+      <ReturnContext.Provider value={point}>
+        <Court />
+      </ReturnContext.Provider>
     </BrowserRouter>
   );
 }
