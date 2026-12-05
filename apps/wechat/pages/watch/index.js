@@ -17,6 +17,7 @@ const privateDefaults = {
   creatable: [],
 };
 Page({
+  onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     figmaState: '',
     moreOpen: false,

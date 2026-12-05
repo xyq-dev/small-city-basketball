@@ -15,6 +15,7 @@ const privateEvents = {
   eventsError: '',
 };
 Page({
+  dockScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     uiPreview: false,
     moreOpen: false,

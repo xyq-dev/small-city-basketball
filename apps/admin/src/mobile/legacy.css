@@ -1,0 +1,31 @@
+@media (max-width: 700px) {
+  :is(.watch-shell, .booking-app) {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  }
+  .watch-shell :is(.watch-hero, .watch-match-card, .panel),
+  .booking-app .bk-panel {
+    border-radius: 22px;
+  }
+  .watch-shell :is(.watch-tabs, .button),
+  .booking-app :is(.bk-button, .bk-bottom-nav) {
+    border-radius: 24px;
+  }
+  :is(.watch-shell, .booking-app) :is(button, a) {
+    transition: transform 0.16s ease-out;
+  }
+  :is(.watch-shell, .booking-app) :is(button, a):active {
+    transform: scale(0.98);
+  }
+  :is(.watch-shell .watch-tabs, .booking-app .bk-bottom-nav) {
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.watch-shell, .booking-app) :is(button, a) {
+    transition: none;
+  }
+  :is(.watch-shell, .booking-app) :is(button, a):active {
+    transform: none;
+  }
+}

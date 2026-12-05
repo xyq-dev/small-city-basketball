@@ -1,0 +1,528 @@
+body:has(.courtside) {
+  margin: 0;
+  background: #f1f4f9;
+  min-width: 0;
+}
+.courtside {
+  --ink: #132c49;
+  --sub: #526277;
+  --card: #fff;
+  --base: #f1f4f9;
+  --line: #dbe2eb;
+  --rail: #e2e8f0;
+  --glass: #f8fafd;
+  --on: #ffe6d6;
+  --tint: #964311;
+  --ease: cubic-bezier(0.22, 0.85, 0.24, 1);
+  color: var(--ink);
+  background: var(--base);
+  font:
+    400 1rem/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+  min-height: 100vh;
+  isolation: isolate;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+.courtside * {
+  box-sizing: border-box;
+}
+.courtside :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+  letter-spacing: normal;
+  font-family: inherit;
+}
+.courtside h1 {
+  font-size: 2rem;
+  line-height: 1.24;
+  font-weight: 760;
+  outline: none;
+}
+.courtside h2 {
+  font-size: 1.23rem;
+  line-height: 1.4;
+  font-weight: 720;
+}
+.courtside h3 {
+  font-size: 1.08rem;
+  line-height: 1.45;
+}
+.courtside p {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+.courtside :is(button, input, select) {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.courtside :is(a, button) {
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: transform 0.18s var(--ease);
+  cursor: pointer;
+}
+.courtside :is(a, button):active {
+  transform: scale(0.97);
+}
+.courtside :is(button, input, a, select):focus-visible {
+  outline: 3px solid #3083d1;
+  outline-offset: 2px;
+}
+.courtside small {
+  font-weight: 700;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+}
+.cs-top,
+.courtside main {
+  width: 100%;
+  max-width: 540px;
+  margin: auto;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+.cs-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: env(safe-area-inset-top);
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--glass);
+}
+.cs-top > span,
+.cs-top button,
+.cs-label a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cs-top > span {
+  font-weight: 730;
+}
+.cs-top i {
+  width: 20px;
+  height: 20px;
+  display: block;
+  background: url('/courtside/court-edition.svg') -9px -3px/30px 31px;
+  border-radius: 100%;
+}
+.cs-top button,
+.cs-sheet header button {
+  min-width: 44px;
+  border-radius: 25px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  justify-content: center;
+}
+.cs-top button[aria-haspopup] {
+  margin-left: auto;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  max-width: 48%;
+}
+.cs-top button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.courtside main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-block: 10px calc(110px + env(safe-area-inset-bottom));
+  animation: cs-arrive 0.24s var(--ease);
+}
+.cs-lead small {
+  display: block;
+  color: var(--sub);
+}
+.cs-lead small:before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  height: 3px;
+  margin: 0 8px 3px 0;
+  background: #ff793d;
+  border-radius: 2px;
+}
+.cs-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 26px;
+  background: linear-gradient(115deg, #10233b, #254669);
+  color: white;
+  min-height: 158px;
+}
+.cs-hero img {
+  position: absolute;
+  z-index: -1;
+  width: min(44%, 160px);
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.cs-hero small {
+  color: #ffc394;
+  font-size: 0.6rem;
+}
+.cs-hero h2 {
+  font-size: clamp(1.4rem, 7vw, 1.75rem);
+  margin: 7px 0;
+  max-width: 68%;
+}
+.cs-hero p {
+  color: #dee8f5;
+  font-size: 0.75rem;
+  max-width: 65%;
+}
+.cs-hero b {
+  display: block;
+  margin-top: 20px;
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  color: #ccdaec;
+}
+.cs-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.cs-quick a,
+.cs-dock a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-weight: 650;
+  font-size: 0.76rem;
+}
+.cs-quick a {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  min-height: 67px;
+}
+.cs-quick img,
+.cs-dock img {
+  width: 24px;
+  height: 24px;
+}
+.cs-find,
+.cs-select {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 14px;
+  min-height: 46px;
+  border-radius: 24px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.courtside .cs-find {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+.cs-find input {
+  flex: 1;
+  font-size: 1rem;
+}
+.cs-select select {
+  margin-left: auto;
+  max-width: 64%;
+  background: var(--card);
+}
+.cs-label,
+.cs-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cs-label a {
+  font-size: 0.8rem;
+  min-height: 44px;
+  gap: 3px;
+}
+.cs-segment,
+.cs-dock {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: stretch;
+  padding: 4px;
+  border-radius: 32px;
+  background: var(--rail);
+}
+.cs-segment:before,
+.cs-dock:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 25px;
+  background: var(--card);
+  transform: translateX(calc(var(--index) * 100%));
+  transition: transform 0.32s cubic-bezier(0.24, 0.85, 0.27, 1.05);
+}
+.cs-segment button,
+.cs-dock a {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.cs-segment button {
+  font-size: 0.85rem;
+}
+.cs-segment button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.cs-feed,
+.cs-block {
+  display: grid;
+  gap: 10px;
+}
+.cs-card,
+.cs-note,
+.cs-block,
+.cs-loading {
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  padding: 18px;
+  background: var(--card);
+}
+.cs-card,
+.cs-note {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.cs-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.cs-card small,
+.cs-block small {
+  color: var(--tint);
+  letter-spacing: 0.05em;
+}
+.cs-card h3 {
+  margin: 5px 0;
+}
+.cs-card > svg {
+  flex-shrink: 0;
+}
+.cs-glyph {
+  flex: none;
+  color: var(--tint);
+  background: var(--on);
+  padding: 10px;
+  border-radius: 16px;
+  display: grid;
+}
+.cs-note button,
+.cs-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+}
+.cs-loading {
+  color: var(--sub);
+  background: linear-gradient(110deg, var(--card) 30%, var(--rail), var(--card) 66%);
+  background-size: 220% 100%;
+  animation: cs-load 1s linear 3;
+}
+.cs-block label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.85rem;
+}
+.cs-block input {
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0 12px;
+  width: 100%;
+}
+.cs-block .cs-primary {
+  background: #ff955d;
+  color: #132c49;
+  border-radius: 24px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+.cs-block a {
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.cs-dock {
+  position: fixed;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: min(calc(100% - 32px), 460px);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  border-radius: 40px;
+  min-height: 66px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    0 7px 25px #132c4920;
+  transition: width 0.28s var(--ease);
+}
+.cs-dock:before {
+  width: calc((100% - 8px) / 5);
+  background: var(--on);
+  border-radius: 40px;
+}
+.cs-dock a {
+  font-size: 0.7rem;
+  min-height: 50px;
+  gap: 1px;
+}
+.cs-dock a[aria-current] {
+  font-weight: 800;
+}
+.compact .cs-dock {
+  width: min(calc(100% - 56px), 410px);
+}
+.courtside:has(input:focus) .cs-dock {
+  visibility: hidden;
+}
+.cs-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 530px);
+  max-width: 100%;
+  max-height: 82vh;
+  max-height: 82dvh;
+  border-radius: 30px 30px 0 0;
+  background: var(--glass);
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: 0 18px max(20px, env(safe-area-inset-bottom));
+}
+.cs-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: cs-sheet 0.3s var(--ease);
+}
+.cs-sheet::backdrop {
+  background: #09172866;
+}
+.cs-grip {
+  height: 24px;
+  flex: none;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.cs-grip:before {
+  content: '';
+  width: 38px;
+  height: 5px;
+  background: var(--sub);
+  border-radius: 8px;
+}
+.cs-sheet section {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cs-sheet section > button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  min-height: 52px;
+}
+@keyframes cs-arrive {
+  from {
+    opacity: 0.6;
+    transform: translateY(5px);
+  }
+}
+@keyframes cs-sheet {
+  from {
+    transform: translateY(24%);
+    opacity: 0.5;
+  }
+}
+@keyframes cs-load {
+  to {
+    background-position: -220% 0;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  body:has(.courtside) {
+    background: #101923;
+  }
+  .courtside {
+    color-scheme: dark;
+    --ink: #f4f7ff;
+    --sub: #bfccdd;
+    --card: #202f40;
+    --base: #101923;
+    --line: #3c4c60;
+    --rail: #152437;
+    --glass: #202f40;
+    --on: #583821;
+    --tint: #ffb581;
+  }
+  .cs-dock img,
+  .cs-quick img {
+    filter: brightness(0) invert(1);
+  }
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .courtside :is(.cs-top, .cs-dock, .cs-sheet) {
+    background: color-mix(in srgb, var(--glass) 88%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .courtside :is(.cs-top, .cs-dock, .cs-sheet) {
+    background: var(--glass);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .courtside a[aria-current],
+  .cs-segment button[aria-pressed='true'] {
+    text-decoration: underline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courtside *,
+  .courtside *:before {
+    animation: none !important;
+    transition: none !important;
+  }
+  .courtside :is(a, button):active {
+    transform: none;
+  }
+  .compact .cs-dock {
+    width: min(calc(100% - 32px), 460px);
+  }
+}

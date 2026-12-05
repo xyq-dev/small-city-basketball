@@ -131,6 +131,7 @@ function page(name, request, options = {}) {
       definition = value;
     },
     require(value) {
+      if (value.endsWith('/dock-scroll')) return require('../utils/dock-scroll');
       if (value.endsWith('/api')) return { getClient: () => client };
       if (value.endsWith('/ui')) return ui;
       if (value.endsWith('/registration')) return adapter;

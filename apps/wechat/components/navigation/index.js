@@ -7,6 +7,7 @@ const destinations = {
 };
 Component({
   properties: {
+    compact: { type: Boolean, value: false },
     active: { type: String, value: 'Home' },
     // Kept for caller compatibility; every page renders the same icon bar.
     variant: { type: String, value: 'premium' },

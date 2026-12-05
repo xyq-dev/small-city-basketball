@@ -2,6 +2,7 @@
 <button wx:if="{{!figmaState && (mapVisible || filtersOpen)}}" class="local-state-back" style="top:{{stateBackTop}}px" catchtap="closeLocalState" aria-label="返回同城列表"/>
 <view class="scb-ui-page figma-page local-rebuild uir01-page">
   <view class="figma-page__content uir01-content {{figmaState || mapVisible || filtersOpen ? 'figma-page__content--actions' : 'figma-page__content--nav'}}">
+    <view wx:if="{{!figmaState && !mapVisible && !filtersOpen}}" class="court-lead"><view class="court-index">NEIGHBORHOOD　/　03</view><view class="court-title">同城服务</view></view>
     <block wx:if="{{figmaState==='local-map'}}">
       <view class="map-frame"><image class="local-map-preview" src="/assets/figma/local-map-preview.svg" mode="scaleToFill" aria-label="示意地图底图及两个服务点"/></view>
       <view class="map-tabs" role="tablist"><button>列表</button><button class="is-active">地图</button></view>
@@ -103,5 +104,5 @@
   <view wx:elif="{{figmaState==='local-location'}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost">调整距离起点</button><button class="figma-action figma-action--orange">手动选择城市</button></view>
   <view wx:elif="{{mapVisible}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="cityList" disabled="{{busy}}">返回城市列表</button><button class="figma-action figma-action--orange" bindtap="searchThisArea" disabled="{{busy || viewportBusy}}">{{viewportBusy ? '搜索中…' : '搜索此区域'}}</button></view>
   <view wx:elif="{{filtersOpen}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="locate" disabled="{{locationBusy}}">{{locationBusy ? '定位中…' : '调整距离起点'}}</button><button class="figma-action figma-action--orange" bindtap="chooseCity" disabled="{{busy}}">手动选择城市</button></view>
-  <scb-nav mode="uir01" wx:if="{{!figmaState && !mapVisible && !filtersOpen}}" active="Local" disabled="{{busy}}"/>
+  <scb-nav mode="uir01" wx:if="{{!figmaState && !mapVisible && !filtersOpen}}" active="Local" disabled="{{busy}}" compact="{{dockCompact}}"/>
 </view>

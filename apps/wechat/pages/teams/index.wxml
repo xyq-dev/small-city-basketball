@@ -1,5 +1,6 @@
 <scb-header mode="uir01" title="球队" back="{{false}}" disabled="{{busy || loading || uncertain || newName!==''}}"/>
 <view class="figma-page teams-page uir01-page"><view class="uir01-content">
+    <view class="court-lead"><view class="court-index">TEAM ROOM　/　04</view><view class="court-title">我的球队</view></view>
   <view class="uir01-tabs uir01-tabs--two"><button class="uir01-tab is-active" bindtap="load" disabled="{{busy || loading || uncertain || newName!==''}}">我的球队</button><button class="uir01-tab" data-page="public-archive" bindtap="openTeamEntry" disabled="{{busy || loading || uncertain || newName!==''}}">找球队</button></view>
   <figma-feedback mode="uir01" wx:if="{{error}}" type="error" title="暂时无法读取球队" body="{{error}}" action-label="重新读取" bind:action="load"/>
   <figma-feedback mode="uir01" wx:if="{{message}}" type="pending" title="操作结果待核对" body="{{message}}"/>
@@ -45,4 +46,4 @@
 
   </block>
 </view></view>
-<scb-nav mode="uir01" active="Teams" disabled="{{busy || loading || uncertain || newName!==''}}"/>
+<scb-nav mode="uir01" active="Teams" disabled="{{busy || loading || uncertain || newName!==''}}" compact="{{dockCompact}}"/>

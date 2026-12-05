@@ -13,3 +13,14 @@
 .figma-nav--uir01 .figma-nav__item.is-active { background:#fff0e8; color:#64748b; font-weight:400; }
 .figma-nav--uir01 .figma-nav__label, .figma-nav--uir01 .figma-nav__item.is-active .figma-nav__label { height:18px; color:#64748b; font-size:12px; font-weight:400; line-height:18px; }
 .figma-nav__uir01-icon { display:block; width:24px; height:24px; flex:none; }
+
+/* Keep safe area outside the visible material. */
+.figma-nav--uir01 { left:16px;right:16px;max-width:460px;margin:auto;background:transparent;transition:left .28s ease-out,right .28s ease-out; }
+.figma-nav--uir01::before { content:"";position:absolute;top:0;left:-3px;right:-3px;height:62px;border-radius:34px;background:rgba(249,251,255,.94);border:1px solid #dbe2eb;box-shadow:0 6px 23px rgba(19,44,73,.15);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px); }
+.figma-nav--uir01.court-compact {left:26px;right:26px;}
+.figma-nav--uir01 .figma-nav__item { position:relative;height:54px;min-height:54px;margin-top:5px;gap:1px;border-radius:28px;background:transparent; }
+.figma-nav--uir01 .figma-nav__item.is-active {background:#ffe6d6;animation:court-select .22s ease-out;}
+.figma-nav--uir01 .figma-nav__item.is-active .figma-nav__label {color:#132c49;font-weight:700;}
+@keyframes court-select {from{opacity:.65;transform:scale(.95);}to{opacity:1;transform:scale(1);}}
+@media (prefers-reduced-motion:reduce){.figma-nav--uir01.court-compact{left:16px;right:16px;}.figma-nav--uir01{transition:none;}.figma-nav--uir01 .figma-nav__item.is-active{animation:none;}}
+@media (prefers-reduced-transparency:reduce){.figma-nav--uir01::before{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;}}
