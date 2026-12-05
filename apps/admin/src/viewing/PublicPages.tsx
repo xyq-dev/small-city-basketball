@@ -89,6 +89,7 @@ function WatchHeader({ publicEventId }: { publicEventId?: string }) {
 function WatchFooter() {
   return (
     <footer className="watch-footer">
+      <a href="/m/events">浏览公开赛事</a>
       <span>小城市篮球 · 每一场热爱，都值得被看见。</span>
       <span>主办方显式公开的有限资料 · 实际直播导播另行验收</span>
     </footer>

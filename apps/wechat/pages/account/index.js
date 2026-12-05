@@ -34,6 +34,7 @@ function roleView(session) {
   };
 }
 Page({
+  dockScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     uiPreview: false,
     figmaState: '',

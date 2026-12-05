@@ -1,4 +1,4 @@
-<view wx:if="{{mode==='uir01'}}" class="figma-nav figma-nav--uir01" style="height:{{62+(safeBottom>14 ? safeBottom : 14)}}px;padding-bottom:{{safeBottom>14 ? safeBottom : 14}}px" role="navigation">
+<view wx:if="{{mode==='uir01'}}" class="figma-nav figma-nav--uir01 {{compact ? 'court-compact' : ''}}" style="height:{{62+(safeBottom>14 ? safeBottom : 14)}}px;padding-bottom:{{safeBottom>14 ? safeBottom : 14}}px" role="navigation">
   <button wx:for="{{items}}" wx:key="key" class="figma-nav__item {{(active==='Video'?'Events':active)===item.key ? 'is-active' : ''}}" data-key="{{item.key}}" bindtap="go" disabled="{{disabled}}" aria-label="{{item.label}}">
     <image class="figma-nav__uir01-icon" src="{{item.uirIcon}}" mode="aspectFit" aria-hidden="true"/>
     <view class="figma-nav__label">{{item.label}}</view>

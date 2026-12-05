@@ -1,5 +1,9 @@
 # 任务看板
 
+## MOBILE27 · 城市球场双端界面
+
+[PR 68](https://github.com/xyq-dev/small-city-basketball/pull/68) 跟踪五栏 H5 与小程序公共界面。见[设计](design/mobile27/README.md)和[交接](handoffs/MOBILE27.md)。合并与检查以 PR 状态为准，生产与微信发布独立进行。
+
 ## POSTER02（2026-12-04 Asia/Shanghai；DONE / MAIN；未部署）
 
 [PR67](https://github.com/xyq-dev/small-city-basketball/pull/67)已正常合并为 `cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`。海报V2完成单一编辑/结构预览、12模板、样式/素材、提示词与AI确认/原快照恢复、赛程/抽签和备份导出；31个可编辑Figma视图、17组件/18变量/14文字样式已归档。手机为后台响应式H5，其他UIR02范围保持。

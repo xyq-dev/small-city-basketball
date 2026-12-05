@@ -4,6 +4,7 @@ const ui = require('../../utils/ui');
 const cities = require('../../utils/city-preference');
 const ls = require('../../utils/local-services');
 Page({
+  onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     moreOpen: false,
     selection: { label: '全国' },

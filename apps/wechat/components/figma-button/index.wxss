@@ -10,3 +10,4 @@
 .figma-button__spinner { width:18px; height:18px; flex:none; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:figma-spin .8s linear infinite; }
 .figma-button__label { min-width:0; }
 @keyframes figma-spin { to { transform:rotate(360deg); } }
+button.figma-button {border-radius:24px;}

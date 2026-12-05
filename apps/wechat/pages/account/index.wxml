@@ -1,8 +1,9 @@
 <view class="scb-ui-page account-rebuild uir01-page">
   <scb-header mode="uir01" back="{{!!figmaState}}" title="{{figmaState==='account-wechat' ? '微信登录状态' : '我的'}}" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
 
-  <scroll-view class="account-scroll" scroll-y enhanced show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
+  <scroll-view class="account-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
     <view class="account-content {{figmaState ? 'account-content--state' : ''}}">
+    <view wx:if="{{!figmaState}}" class="court-lead"><view class="court-index">PLAYER ID　/　05</view><view class="court-title">个人中心</view></view>
     <block wx:if="{{figmaState==='account-wechat'}}">
       <view class="account-state-hero"><view class="account-state-hero__title">按实际微信状态提供入口</view><view class="account-state-hero__body">未开放、读取失败、登录中、未绑定、失败分别处理。</view></view>
       <view class="account-section account-state-section"><view class="account-section__title">登录能力</view><view class="account-state-row"><view class="account-state-dot"/><view class="account-state-copy"><view class="account-row__title">微信登录暂未开放</view><view class="account-row__subtitle">可以使用已有应用账号登录。</view></view><view class="account-status">未开放</view></view><view class="account-state-row"><view class="account-state-dot"/><view class="account-state-copy"><view class="account-row__title">暂时无法核对微信登录状态</view><view class="account-row__subtitle">恢复连接后可重试。</view></view><view class="account-status is-error">读取失败</view></view></view>
@@ -176,5 +177,5 @@
     </view>
   </scroll-view>
   <view wx:if="{{figmaState==='account-wechat'}}" class="account-state-actions"><button class="account-pill is-ghost" disabled="{{uiPreview}}">重新核对登录状态</button><button class="account-pill is-orange" disabled="{{uiPreview}}">使用邮箱登录</button></view>
-  <scb-nav mode="uir01" wx:if="{{!figmaState}}" active="Account" disabled="{{uiPreview || (busy)}}"/>
+  <scb-nav mode="uir01" wx:if="{{!figmaState}}" active="Account" disabled="{{uiPreview || (busy)}}" compact="{{dockCompact}}"/>
 </view>
