@@ -7,3 +7,6 @@
 
 .figma-skeleton--uir01 { border-radius:12px; }
 .figma-skeleton--uir01 .figma-skeleton__media, .figma-skeleton--uir01 .figma-skeleton__line { background:#e1e7ef; }
+.figma-skeleton {border-radius:22px;animation:court-pulse 1s ease-in-out 3;}
+@keyframes court-pulse {50%{opacity:.66;}}
+@media (prefers-reduced-motion:reduce){.figma-skeleton {animation:none;}}

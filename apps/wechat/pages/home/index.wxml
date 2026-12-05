@@ -1,15 +1,16 @@
 <view class="scb-ui-page home-rebuild uir01-page">
   <scb-header mode="uir01" show-city="{{true}}" title="小城市篮球" back="{{false}}" city-label="{{citySelection.label}}" bind:city="chooseCity" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
-  <scroll-view class="home-scroll" scroll-y enhanced show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
+  <scroll-view class="home-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
   <view class="uir01-content home-content">
-    <button class="uir01-search" bindtap="openSearch" disabled="{{uiPreview}}">搜索赛事、球队、球场</button>
-    <view class="uir01-hero home-hero"><view class="uir01-hero__title">让热爱，有主场</view><view class="uir01-hero__meta">在小城市，把每一场球打精彩。</view><view class="home-hero__city">{{citySelection.label}}</view></view>
+    <view class="court-lead"><view class="court-index">COURTSIDE　/　01</view><view class="court-title">球场首页</view></view>
+    <view class="uir01-hero home-hero"><image class="court-art" aria-hidden="true" mode="aspectFit" src="/assets/uir01/court-edition.svg"/><view class="court-overline">●　COURTSIDE　/　城市球场</view><view class="uir01-hero__title">让热爱，有主场</view><view class="uir01-hero__meta">在小城市，把每一场球打精彩。</view><view class="home-hero__city">{{citySelection.label}}</view></view>
     <view class="uir01-quick" aria-label="快捷入口">
       <button class="uir01-quick-item" bindtap="openEvents" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="24"/><view>看赛事</view></button>
       <button class="uir01-quick-item" bindtap="openCourt" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="court" size="24"/><view>找球场</view></button>
       <button class="uir01-quick-item" bindtap="openPlayers" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="player" size="24"/><view>找球员</view></button>
       <button class="uir01-quick-item" data-page="media" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="camera" size="24"/><view>图片视频</view></button>
     </view>
+    <button class="uir01-search" bindtap="openSearch" disabled="{{uiPreview}}">搜索赛事、球队、球场</button>
     <figma-feedback mode="uir01" wx:if="{{citySelection.warning}}" type="pending" title="地区目录暂不可用" body="{{citySelection.warning}}" action-label="重新选择" bind:action="chooseCity"/>
     <view class="uir01-section-head"><view class="uir01-section-title">本地赛事</view><button class="uir01-text-action" data-page="all-services" bindtap="go" disabled="{{uiPreview}}">全部 8 项服务</button></view>
     <figma-skeleton mode="uir01" wx:if="{{publicLoading}}" rows="3"/>
@@ -43,5 +44,5 @@
 
   </view>
   </scroll-view>
-  <scb-nav mode="uir01" active="Home" disabled="{{uiPreview}}"/>
+  <scb-nav mode="uir01" active="Home" disabled="{{uiPreview}}" compact="{{dockCompact}}"/>
 </view>

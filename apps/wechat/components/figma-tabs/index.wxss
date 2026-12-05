@@ -3,3 +3,4 @@
 .figma-tab::after { border:0; }
 .figma-tab.is-active { background:#123c73; color:#ffffff; box-shadow:none; }
 .figma-tab[disabled] { background:transparent; color:#7c8ea5; opacity:1; }
+.figma-tabs .figma-tab {border-radius:24px;}

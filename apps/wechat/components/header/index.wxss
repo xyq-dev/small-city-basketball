@@ -45,3 +45,10 @@ button.figma-header__uir01-city { display:flex; flex:none; align-items:center; j
   .figma-header__city { width:58px; min-width:58px; max-width:58px; }
   .figma-header__search { width:calc(100% - 24px); margin-right:12px; margin-left:12px; }
 }
+
+.figma-header--uir01 { background:rgba(246,248,252,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px); }
+.figma-header--uir01 .figma-header__uir01-title {font-family:-apple-system,"PingFang SC",sans-serif;font-size:17px;}
+.figma-header--uir01 button.figma-header__uir01-city,.figma-header--uir01 button.figma-header__back {border-radius:25px;background:#fff;color:#132c49;}
+.figma-header--uir01 button.figma-header__uir01-city {padding:0 10px;max-width:35%;}
+@media (prefers-reduced-transparency:reduce){.figma-header--uir01{background:#f6f8fc;backdrop-filter:none;-webkit-backdrop-filter:none;}}
+.figma-header .figma-header__detail-row button.figma-header__back {border-radius:24px;background-color:rgba(147,170,193,.16);}

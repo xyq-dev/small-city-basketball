@@ -1,0 +1,36 @@
+page .uir01-page,page .figma-page,page .scb-ui-page,page .home-scroll,page .account-scroll { background:#f1f4f9; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
+.court-lead{color:#132c49;padding:2px 0 4px;}
+.court-index{font-size:10px;line-height:16px;letter-spacing:1.2px;color:#526277;font-weight:700;}
+.court-index::before{content:"";display:inline-block;width:20px;height:3px;margin:0 8px 3px 0;border-radius:3px;background:#ff793d;}
+.court-title{font-size:32px;font-weight:700;line-height:40px;}
+page .uir01-page .home-hero {position:relative;overflow:hidden;gap:5px;min-height:158px;padding:18px;border-radius:26px;background:linear-gradient(115deg,#10233b,#254669);}
+.court-art {position:absolute;right:-6px;top:0;width:44%;max-width:160px;height:158px;}
+.court-overline {font-size:10px;letter-spacing:1px;font-weight:700;line-height:18px;color:#ffc394;}
+page .home-hero .uir01-hero__title {font-size:26px;line-height:38px;max-width:68%;}
+page .home-hero .uir01-hero__meta,page .home-hero .home-hero__city {color:#dee8f5;font-size:12px;max-width:64%;}
+page .home-hero .home-hero__city {margin-top:7px;}
+page .uir01-page .uir01-quick {gap:8px;}
+page .uir01-page .uir01-quick-item {border:1px solid #dbe2eb;border-radius:20px;color:#132c49;min-height:67px;}
+page .uir01-page .uir01-search,page .uir01-page .uir01-tab,page .figma-page .figma-action,page .page .chip,page .page button.primary {border-radius:24px;}
+page .uir01-page .uir01-card,page .uir01-page .uir01-menu,page .figma-page .figma-section,page .figma-page .figma-summary,page .page .card {border-radius:22px;}
+page .uir01-menu .uir01-menu-row:first-child {border-top-left-radius:22px;border-top-right-radius:22px;}
+page .uir01-menu .uir01-menu-row:last-child {border-bottom-left-radius:22px;border-bottom-right-radius:22px;}
+page .figma-page input.figma-input,page input.field {border-radius:14px;}
+page button:active {opacity:.84;}
+.court-lead {animation:court-arrive .24s ease-out;}
+@keyframes court-arrive{from{opacity:.65;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+@media (prefers-reduced-motion:reduce){.court-lead{animation:none;}}
+@media (max-width:350px){page .home-hero .uir01-hero__title{font-size:22px;}}
+page .uir01-page .home-hero { background-color:#132c49; }
+page .uir01-page .local-search-bar {border-radius:24px;}
+page .uir01-page .account-profile,page .uir01-page .account-section,page .uir01-page .teams-hero {border-radius:22px;}
+page .figma-page .figma-action-bar,page .page .action-bar {background-color:rgba(250,252,255,.96);-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);}
+page .uir01-page .uir01-quick-item,page .uir01-page .uir01-card,page .figma-page .figma-action {transition:transform .16s ease-out;}
+page .uir01-quick-item:active,page .uir01-card:active,page .figma-action:active {transform:scale(.98);}
+@media (prefers-reduced-motion:reduce){page .uir01-page .uir01-quick-item,page .uir01-page .uir01-card,page .figma-page .figma-action {transition:none;transform:none;}}
+@media (prefers-reduced-transparency:reduce){page .figma-page .figma-action-bar,page .page .action-bar {background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;}}
+@media (max-width:350px) {
+ .uir01-page .home-hero .uir01-hero__title {font-size:22px;max-width:72%;}
+ .uir01-page .home-hero .uir01-hero__meta {max-width:72%;}
+ .uir01-page .home-hero .court-art {width:39%;}
+}

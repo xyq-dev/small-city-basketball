@@ -1,6 +1,7 @@
 <scb-header mode="uir01" show-city="{{true}}" title="{{figmaState==='watch-empty' ? '暂无公开赛事' : '赛事'}}" back="{{!!figmaState}}" city-label="{{!figmaState ? citySelection.label : ''}}" bind:city="chooseCity"/>
 <view class="figma-page watch-page uir01-page">
   <view class="uir01-content">
+    <view wx:if="{{!figmaState}}" class="court-lead"><view class="court-index">GAME DAY　/　02</view><view class="court-title">赛事日历</view></view>
     <block wx:if="{{figmaState==='watch-empty'}}">
       <view class="watch-state-intro"><view class="figma-section__title">暂无公开赛事</view><view class="watch-state-intro__body">目前所选条件下没有已发布赛事，可切换地区或清除筛选。</view></view>
       <view class="figma-section"><view class="figma-section__title">当前条件</view><view class="watch-state-row"><view class="watch-state-dot"/><view class="figma-row__copy"><view class="figma-row__title">浏览地区</view><view class="figma-row__subtitle">广东 · 高州</view></view><view class="figma-status figma-status--orange">已选</view></view><view class="watch-state-row"><view class="watch-state-dot"/><view class="figma-row__copy"><view class="figma-row__title">赛事阶段</view><view class="figma-row__subtitle">进行中</view></view><view class="figma-status figma-status--orange">已选</view></view></view>
@@ -81,4 +82,4 @@
   </view>
   <view wx:if="{{figmaState==='watch-empty'}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="clearDirCity">查看全国赛事</button><button class="figma-action figma-action--orange" bindtap="chooseCity">切换浏览城市</button></view>
 </view>
-<scb-nav wx:if="{{!figmaState}}" mode="uir01" active="Events"/>
+<scb-nav wx:if="{{!figmaState}}" mode="uir01" active="Events" compact="{{dockCompact}}"/>
