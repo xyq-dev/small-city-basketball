@@ -40,3 +40,9 @@ H5 使用浏览器交互夹具。微信为原生文件经静态兼容渲染。�
 ![H5 五栏](./h5.webp)
 
 ![小程序五栏兼容预览](./wx-compat.webp)
+
+## 补充设计索引
+
+[业务页面参考](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=94-2) 汇集其余 70 个微信路由和 8 个 H5 业务首屏，按功能分组。文字、容器和图标可单独编辑。它们取自合成夹具或初始状态，每个路由保留一张首屏。主分区另含可点击的观赛、选城等去向。
+
+[动态规范](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=95-462) · [赛事条目](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=95-489) · [操作状态](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=95-499)
