@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError, createApiClient, createAuthApi } from '../api/client';
-import { details, kinds, page, phases, regions, useRead } from './data';
+import { details, kinds, readPages, phases, regions, useRead } from './data';
 import type { Query, Region, Row } from './data';
 import './mobile.css';
 
@@ -83,21 +83,6 @@ function Wait({ r }: { r: { error?: string; reload: () => void } }) {
 // never rows, credentials or private team data. Revalidate against fresh cursors.
 type ReturnPoint = { filter: string; count: number; href: string; top: number };
 const ReturnContext = createContext<Map<string, ReturnPoint> | null>(null);
-async function readPages(query: Query, cursor: string, limit: number, signal: AbortSignal) {
-  const seen = new Set<string>();
-  let next = cursor,
-    count = 0;
-  const rows: Row[] = [];
-  do {
-    if (signal.aborted || seen.has(next)) throw new Error('读取已停止');
-    seen.add(next);
-    const result = await page(query, next, signal);
-    rows.push(...result.rows);
-    next = result.next;
-    count++;
-  } while (count < limit && next);
-  return { rows, next, count };
-}
 function Feed({ query, empty, hint }: { query: Query; empty: string; hint: string }) {
   const loc = useLocation(),
     point = useContext(ReturnContext),
@@ -111,8 +96,8 @@ function Feed({ query, empty, hint }: { query: Query; empty: string; hint: strin
     [pages, setPages] = useState(0),
     [prior, setPrior] = useState<Row[]>([]);
   const limit = cursor ? 1 : back?.count || 1;
-  const r = useRead(JSON.stringify([query, cursor, limit]), (s) =>
-      readPages(query, cursor, limit, s),
+  const r = useRead(JSON.stringify([query, cursor, limit]), (s, renew) =>
+      readPages(query, cursor, limit, s, renew),
     ),
     rows = [...new Map([...prior, ...(r.data?.rows ?? [])].map((x) => [x.id, x])).values()];
   useEffect(() => {
