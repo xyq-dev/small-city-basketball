@@ -484,11 +484,11 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   const group = groups[scenario.name];
   if (!group) return null;
   const uir01Nodes: Record<string, string> = {
-    home: '3:138',
-    watch: '3:216',
-    local: '3:328',
-    teams: '3:408',
-    account: '3:474',
+    home: '92:358',
+    watch: '92:459',
+    local: '92:489',
+    teams: '92:576',
+    account: '92:616',
   };
   const uir01 = Boolean(uir01Nodes[group]);
   const metrics = await frame.evaluate(() => {
@@ -576,19 +576,19 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     // bottom safe area: 44 + 44 + 6 header; 62 + 14 bottom navigation.
     // Device-specific insets remain separately covered by native component tests.
     expect(metrics.header?.height).toBe(94);
-    expect(metrics.header?.background).toBe('rgb(255, 255, 255)');
-    expect(metrics.uir01Title?.fontSize).toBe(21);
+    expect(metrics.header?.background).toBe('rgba(246, 248, 252, 0.96)');
+    expect(metrics.uir01Title?.fontSize).toBe(17);
     expect(metrics.uir01Title?.lineHeight).toBe(32);
     expect(metrics.uir01Title?.color).toBe('rgb(19, 44, 73)');
-    expect(metrics.uir01Root?.background).toBe('rgb(245, 247, 250)');
+    expect(metrics.uir01Root?.background).toBe('rgb(241, 244, 249)');
     expect(metrics.uir01Content?.padding).toBe(16);
-    expect(metrics.homeNav?.x).toBe(0);
+    expect(metrics.homeNav?.x).toBe(16);
     expect(metrics.homeNav?.y).toBe(844 - 76);
-    expect(metrics.homeNav?.width).toBe(width);
+    expect(metrics.homeNav?.width).toBe(width - 32);
     expect(metrics.homeNav?.height).toBe(76);
     expect(metrics.navItems).toBe(5);
-    expect(metrics.homeSelectedNav?.height).toBe(62);
-    expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 240, 232)');
+    expect(metrics.homeSelectedNav?.height).toBe(54);
+    expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 230, 214)');
     expect(metrics.homeSelectedNav?.color).toBe('rgb(100, 116, 139)');
     expect(metrics.navIcon?.width).toBe(24);
     expect(metrics.navIcon?.height).toBe(24);
@@ -598,22 +598,22 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.homeSearch?.x).toBe(16);
       expect(metrics.homeSearch?.width).toBe(width - 32);
       expect(metrics.homeSearch?.height).toBe(44);
-      expect(metrics.homeSearch?.radius).toBe(8);
+      expect(metrics.homeSearch?.radius).toBe(24);
       expect(metrics.homeSearch?.background).toBe('rgb(255, 255, 255)');
     }
     if (group === 'home') {
       expect(metrics.hero?.x).toBe(16);
       expect(metrics.hero?.width).toBe(width - 32);
-      expect(metrics.hero?.radius).toBe(12);
-      expect(metrics.hero?.height).toBe(152);
+      expect(metrics.hero?.radius).toBe(26);
+      expect(metrics.hero?.height).toBe(158);
       expect(metrics.hero?.background).toBe('rgb(19, 44, 73)');
-      expect(metrics.heroTitle?.fontSize).toBe(28);
-      expect(metrics.heroTitle?.lineHeight).toBe(42);
+      expect(metrics.heroTitle?.fontSize).toBe(width <= 350 ? 22 : 26);
+      expect(metrics.heroTitle?.lineHeight).toBe(38);
     }
     if (group === 'home' || group === 'local') {
       expect(metrics.homeQuick?.x).toBe(16);
       expect(metrics.homeQuick?.width).toBe(width - 32);
-      expect(metrics.homeQuick?.height).toBe(62);
+      expect(metrics.homeQuick?.height).toBe(67);
       expect(metrics.quickItems).toBe(4);
     }
     if (group === 'watch' || group === 'local' || group === 'teams') {
@@ -621,7 +621,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.uir01Tabs?.width).toBe(width - 32);
       expect(metrics.uir01Tabs?.height).toBe(44);
       expect(metrics.uir01Tab?.height).toBe(44);
-      expect(metrics.uir01Tab?.radius).toBe(8);
+      expect(metrics.uir01Tab?.radius).toBe(24);
       expect(metrics.uir01Tab?.fontSize).toBe(13);
       expect(metrics.uir01Tab?.lineHeight).toBe(20);
     }
@@ -629,12 +629,12 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.localSearch?.x).toBe(16);
       expect(metrics.localSearch?.width).toBe(width - 32);
       expect(metrics.localSearch?.height).toBe(46); // 44px field + two 1px borders
-      expect(metrics.localSearch?.radius).toBe(8);
+      expect(metrics.localSearch?.radius).toBe(24);
     }
     if (metrics.uir01Card) {
       expect(metrics.uir01Card.x).toBe(16);
       expect(metrics.uir01Card.width).toBe(width - 32);
-      expect(metrics.uir01Card.radius).toBe(12);
+      expect(metrics.uir01Card.radius).toBe(22);
       expect(metrics.uir01Card.padding).toBe(16);
     }
     if (metrics.uir01MenuRow) {
@@ -643,7 +643,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.uir01MenuRow.lineHeight).toBe(22);
     }
     if (group === 'account' && scenario.data.user) {
-      expect(metrics.accountProfile?.radius).toBe(12);
+      expect(metrics.accountProfile?.radius).toBe(22);
       expect(metrics.accountName?.fontSize).toBe(24);
       expect(metrics.accountName?.lineHeight).toBe(36);
     }
@@ -656,10 +656,10 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     expect(metrics.summary?.x).toBe(pagePadding);
     expect(metrics.summary?.width).toBe(width - pagePadding * 2);
     expect(metrics.summary?.height).toBeGreaterThanOrEqual(92);
-    expect(metrics.summary?.radius).toBe(16);
+    expect(metrics.summary?.radius).toBe(22);
     expect(metrics.summary?.padding).toBe(cardPadding);
     expect(metrics.section?.padding).toBe(cardPadding);
-    expect(metrics.section?.radius).toBe(16);
+    expect(metrics.section?.radius).toBe(22);
     expect(metrics.sectionTitle?.fontSize).toBe(17);
     expect(metrics.sectionTitle?.lineHeight).toBe(24);
     expect(metrics.tabs?.height).toBe(48);
@@ -691,7 +691,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   ) as Array<{ route: string; figmaNode: string }>;
   return {
     source: uir01
-      ? `latest:UIR01:${uir01Nodes[group]}`
+      ? `latest:MOBILE27:${uir01Nodes[group]}`
       : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
     group,
     ...metrics,

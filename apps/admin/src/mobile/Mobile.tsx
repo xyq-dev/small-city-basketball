@@ -167,11 +167,21 @@ function RegionSheet({
           e.currentTarget.setPointerCapture(e.pointerId);
           y.current = e.clientY;
         }}
+        onPointerMove={(e) => {
+          if (
+            y.current !== null &&
+            ref.current &&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches
+          )
+            ref.current.style.translate = '0 ' + Math.max(0, e.clientY - y.current) + 'px';
+        }}
         onPointerUp={(e) => {
+          if (ref.current) ref.current.style.translate = '';
           if (y.current != null && e.clientY - y.current > 60) close();
           y.current = null;
         }}
         onPointerCancel={() => {
+          if (ref.current) ref.current.style.translate = '';
           y.current = null;
         }}
       />
@@ -229,7 +239,7 @@ function Quick() {
       {[
         ['看赛事', 'event', '/m/events'],
         ['找球场', 'court', '/m/local?kind=COURT'],
-        ['找球员', 'player', '/players'],
+        ['找球员', 'player', '/m/search?kind=PLAYER'],
         ['同城服务', 'local', '/m/local'],
       ].map(([label, icon, to]) => (
         <Action key={label} to={to}>
@@ -338,6 +348,7 @@ function Detail({ kind, id }: { kind: string; id: string }) {
 function Find() {
   const [p, update] = useSearchParams(),
     term = p.get('q') || '',
+    kind = p.get('kind') === 'PLAYER' ? 'PLAYER' : p.get('kind') === 'TEAM' ? 'TEAM' : 'ALL',
     [q, set] = useState(term);
   return (
     <>
@@ -345,7 +356,7 @@ function Find() {
         className="cs-find"
         onSubmit={(e) => {
           e.preventDefault();
-          update(q.trim() ? { q: q.trim() } : {}, { replace: true });
+          update({ q: q.trim(), kind }, { replace: true });
         }}
       >
         <Search size={18} />
@@ -358,11 +369,14 @@ function Find() {
         />
         <button>搜索</button>
       </form>
-      <p>在全部地区搜索公开赛事、球队和球员。</p>
+      <p>
+        在全部地区搜索公开
+        {kind === 'PLAYER' ? '球员' : kind === 'TEAM' ? '球队' : '赛事、球队和球员'}。
+      </p>
       {term && (
         <Feed
-          key={term}
-          query={{ type: 'search', term }}
+          key={kind + term}
+          query={{ type: 'search', term, kind }}
           empty="没有匹配的记录"
           hint="换个关键词试试。"
         />
@@ -409,12 +423,17 @@ function Personal({ teams }: { teams: boolean }) {
   useEffect(() => {
     const refresh = () => r.reload();
     window.addEventListener('cs-session', refresh);
-    window.addEventListener('focus', refresh);
+    const refocus = () => {
+      if (r.data) refresh();
+    };
+    window.addEventListener('pageshow', refocus);
+    window.addEventListener('focus', refocus);
     return () => {
       window.removeEventListener('cs-session', refresh);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refocus);
+      window.removeEventListener('focus', refocus);
     };
-  }, []);
+  }, [r.data]);
   const u = r.data,
     orgId = u?.organizations.find((x) => x.id === org)?.id || u?.organizations[0]?.id;
   return (
@@ -490,6 +509,7 @@ function Personal({ teams }: { teams: boolean }) {
           <small>SCB　/　MEMBER</small>
           <h2>{u.user.displayName}</h2>
           <Link to="/m/teams">我的球队</Link>
+          <a href="/players">球员预约市场</a>
           <a href="/player-bookings">我的球员预约</a>
           <a href="/player-data">球员数据</a>
           <button disabled={busy} onClick={() => void submit()}>
@@ -548,6 +568,12 @@ function Court() {
     return () => window.removeEventListener('scroll', scroll);
   }, []);
   useEffect(() => {
+    document
+      .querySelector('meta[name="viewport"]')
+      ?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute('content', '小城市篮球 · 城市球场');
     document.title = title + ' · 小城市篮球';
     window.scrollTo(0, 0);
     document.getElementById('cs-title')?.focus({ preventScroll: true });
@@ -567,7 +593,7 @@ function Court() {
         )}
         <span>
           <i />
-          小城市篮球
+          <b key={compact ? title : 'brand'}>{compact ? title : '小城市篮球'}</b>
         </span>
         {showRegion && (
           <button

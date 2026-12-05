@@ -112,7 +112,20 @@ for (const width of [320, 390, 430]) {
                 publicEvents: [{ ...event, statusLabel: '进行中' }],
                 contentHeight: 684,
               }
-            : {},
+            : key === 'watch'
+              ? {
+                  dir: {
+                    group: 'ALL',
+                    items: [{ ...event, statusLabel: '进行中', dateLabel: event.startDate }],
+                    loaded: true,
+                    done: true,
+                  },
+                }
+              : key === 'local'
+                ? { items: [listing], loaded: true }
+                : key === 'teams'
+                  ? { loginRequired: true }
+                  : { contentHeight: 674 },
       });
       await page.setContent(view.phone);
       await expect(page.locator('.court-title')).toBeVisible();
@@ -185,4 +198,26 @@ test('深色、错误恢复、地区选择可关闭并归还焦点', async ({ pa
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await expect(page.locator('.courtside')).toHaveCSS('color-scheme', 'dark');
+});
+
+test('滚动收拢底栏和标题，下拉可关闭面板', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 480 });
+  await fixture(page);
+  await page.goto('/m');
+  await expect(page.getByText(event.name)).toBeVisible();
+  const bar = page.locator('.cs-dock');
+  await page.evaluate(() => window.scrollTo(0, 150));
+  await expect(page.locator('.cs-top b')).toHaveText('球场首页');
+  await expect(bar).toHaveCSS('width', '334px');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(bar).toHaveCSS('width', '358px');
+  await page.getByRole('button', { name: '全部地区' }).click();
+  await expect(page.getByText('高州市')).toBeVisible();
+  const grip = page.locator('.cs-grip');
+  await grip.hover();
+  const b = (await grip.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(b.x + 80, b.y + 100, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

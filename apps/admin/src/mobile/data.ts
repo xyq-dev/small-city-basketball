@@ -160,7 +160,7 @@ export async function page(q: Query, cursor: string, s: AbortSignal) {
       url: '/m/local/' + id(x.id),
     });
   } else if (q.type === 'search') {
-    params.set('kind', 'ALL');
+    params.set('kind', q.kind || 'ALL');
     params.set('q', q.term || '');
     const d = dict((await read('public/search?' + params, s)).data);
     data = d.items;

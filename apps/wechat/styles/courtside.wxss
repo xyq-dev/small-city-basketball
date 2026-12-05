@@ -21,3 +21,16 @@ page button:active {opacity:.84;}
 @keyframes court-arrive{from{opacity:.65;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
 @media (prefers-reduced-motion:reduce){.court-lead{animation:none;}}
 @media (max-width:350px){page .home-hero .uir01-hero__title{font-size:22px;}}
+page .uir01-page .home-hero { background-color:#132c49; }
+page .uir01-page .local-search-bar {border-radius:24px;}
+page .uir01-page .account-profile,page .uir01-page .account-section,page .uir01-page .teams-hero {border-radius:22px;}
+page .figma-page .figma-action-bar,page .page .action-bar {background-color:rgba(250,252,255,.96);-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);}
+page .uir01-page .uir01-quick-item,page .uir01-page .uir01-card,page .figma-page .figma-action {transition:transform .16s ease-out;}
+page .uir01-quick-item:active,page .uir01-card:active,page .figma-action:active {transform:scale(.98);}
+@media (prefers-reduced-motion:reduce){page .uir01-page .uir01-quick-item,page .uir01-page .uir01-card,page .figma-page .figma-action {transition:none;transform:none;}}
+@media (prefers-reduced-transparency:reduce){page .figma-page .figma-action-bar,page .page .action-bar {background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;}}
+@media (max-width:350px) {
+ .uir01-page .home-hero .uir01-hero__title {font-size:22px;max-width:72%;}
+ .uir01-page .home-hero .uir01-hero__meta {max-width:72%;}
+ .uir01-page .home-hero .court-art {width:39%;}
+}

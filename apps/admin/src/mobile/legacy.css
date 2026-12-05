@@ -29,3 +29,39 @@
     transform: none;
   }
 }
+@media (max-width: 700px) {
+  .watch-shell .watch-tabs {
+    padding: 4px;
+    background: #e5ebf2;
+    gap: 2px;
+  }
+  .watch-shell .watch-tabs button {
+    border: 0;
+    border-radius: 24px;
+  }
+  .watch-shell .watch-tabs button[aria-selected='true'] {
+    background: white;
+    box-shadow: 0 2px 6px #192e4714;
+  }
+  .booking-app .bk-bottom-nav {
+    left: 10px;
+    right: 10px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    padding: 4px;
+    border-radius: 36px;
+    box-shadow: 0 5px 22px #132c491c;
+  }
+  .booking-app .bk-bottom-nav a {
+    border-radius: 25px;
+  }
+  .booking-app .bk-bottom-nav a[aria-current='page'] {
+    background: #ffe6d6;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .booking-app .bk-bottom-nav {
+    background: white;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

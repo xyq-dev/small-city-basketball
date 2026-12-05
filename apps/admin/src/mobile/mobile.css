@@ -526,3 +526,6 @@ body:has(.courtside) {
     width: min(calc(100% - 32px), 460px);
   }
 }
+.cs-top b {
+  animation: cs-arrive 0.18s ease-out;
+}
