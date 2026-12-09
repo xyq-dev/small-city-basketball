@@ -101,7 +101,7 @@ export function TemplateChooser({
               );
             })}
             {!matches.length && (
-              <div className="scbp-template-empty" role="status">
+              <div className="scbp-template-empty scbp-state-empty" role="status">
                 <p>没有找到匹配的模板</p>
                 <Button type="button" variant="outline" onClick={() => setQuery('')}>
                   清空搜索

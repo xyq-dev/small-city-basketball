@@ -4677,9 +4677,13 @@ textarea {
   }
 }
 
-/* PS-R2: Mobile bottom dock layout */
+/* PS-R2: dock stays off desktop, off the output section, and off review mode.
+   Output keeps 生成提示词 in .scbp-editor-actions at every width. */
+.scbp-editor-v2 .scbp-mobile-dock {
+  display: none;
+}
 @media (max-width: 700px) {
-  .scbp-editor-v2 .scbp-mobile-dock {
+  .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing) .scbp-mobile-dock {
     position: fixed;
     left: 0;
     right: 0;
@@ -4709,10 +4713,10 @@ textarea {
     color: white;
     border: 1px solid var(--navy);
   }
-  .scbp-editor-v2:has(.scbp-mobile-dock) main {
+  .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing) main {
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
-  .scbp-editor-v2:has(.scbp-mobile-dock) .scbp-editor-actions {
+  .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing) .scbp-editor-actions {
     display: none;
   }
 }

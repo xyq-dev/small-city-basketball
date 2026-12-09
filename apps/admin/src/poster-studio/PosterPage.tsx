@@ -2692,6 +2692,11 @@ export default function Home() {
           {previewExpanded ? '还原' : '放大'}
         </Button>
       </div>
+      {backgroundStatus.kind === 'loading' && (
+        <div className="scbp-skeleton-preview" role="status" aria-label="预览加载中">
+          背景图处理中，生成已暂停
+        </div>
+      )}
 
       {activeTemplate === 'pre-multi' && !isSchedule && (
         <div className="scbp-match-pagination" aria-label="多场海报翻页">
@@ -3948,7 +3953,7 @@ export default function Home() {
                     : '提示词待更新；复制时会使用当前内容'}
                 </div>
                 {copyFailure && (
-                  <div className="scbp-copy-recovery" role="alert">
+                  <div className="scbp-copy-recovery scbp-state-error" role="alert">
                     <strong>未能复制，请选取下面的文本手动复制</strong>
                     <Textarea
                       aria-label="手动复制提示词"
