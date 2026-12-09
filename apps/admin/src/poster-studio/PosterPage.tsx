@@ -2161,8 +2161,25 @@ function SchedulePreview({ matches }: { matches: MatchEntry[] }) {
   );
 }
 
+function useNarrowViewport(maxWidth: number) {
+  const query = `(max-width: ${maxWidth}px)`;
+  const matchesNow = () =>
+    typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false;
+  const [matches, setMatches] = useState(matchesNow);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
 export default function Home() {
   const { scopeKey, portalContainer } = usePosterStudio();
+  const narrowViewport = useNarrowViewport(700);
   const draftStorageKey = scopedPosterStorageKey(draftStorageBaseKey, scopeKey);
   const [activeTemplate, setActiveTemplateState] = useState<TemplateId>('pre-single');
   const [form, setFormState] = useState<FormState>(initialForm);
@@ -2692,6 +2709,11 @@ export default function Home() {
           {previewExpanded ? '还原' : '放大'}
         </Button>
       </div>
+      {backgroundStatus.kind === 'loading' && (
+        <div className="scbp-skeleton-preview" role="status" aria-label="预览加载中">
+          背景图处理中，生成已暂停
+        </div>
+      )}
 
       {activeTemplate === 'pre-multi' && !isSchedule && (
         <div className="scbp-match-pagination" aria-label="多场海报翻页">
@@ -3948,7 +3970,7 @@ export default function Home() {
                     : '提示词待更新；复制时会使用当前内容'}
                 </div>
                 {copyFailure && (
-                  <div className="scbp-copy-recovery" role="alert">
+                  <div className="scbp-copy-recovery scbp-state-error" role="alert">
                     <strong>未能复制，请选取下面的文本手动复制</strong>
                     <Textarea
                       aria-label="手动复制提示词"
@@ -4045,10 +4067,29 @@ export default function Home() {
                   {promptError}
                 </p>
               )}
-              <div className="scbp-editor-actions">
+              <div
+                className={
+                  narrowViewport && editorSection !== 'output' && !mobileReview
+                    ? 'scbp-editor-actions scbp-mobile-dock'
+                    : 'scbp-editor-actions'
+                }
+              >
                 <Button type="button" onClick={generate} disabled={Boolean(promptError)}>
                   生成提示词
                 </Button>
+                {narrowViewport && editorSection !== 'output' && !mobileReview && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="scbp-dock-output"
+                    onClick={() => {
+                      setEditorSection('output');
+                      setMobileReview(false);
+                    }}
+                  >
+                    输出
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"

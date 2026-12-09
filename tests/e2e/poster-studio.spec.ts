@@ -83,6 +83,7 @@ async function editorSection(page: Page, name: '内容' | '样式与素材' | '�
 test('海报编辑、下拉弹层、预览与提示词；无密钥不生成图片', async ({ page }, testInfo) => {
   const requests = await syntheticSession(page);
   const pageErrors: string[] = [];
+  const isMobile = page.viewportSize()!.width < 700;
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/posters');
   await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
@@ -125,8 +126,12 @@ test('海报编辑、下拉弹层、预览与提示词；无密钥不生成图�
     ),
   ).toHaveLength(0);
   await editorSection(page, '内容');
-  if (page.viewportSize()!.width < 860)
-    await page.getByRole('button', { name: '核对预览', exact: true }).click();
+  if (isMobile) {
+    await page
+      .locator('.scbp-mobile-dock')
+      .getByRole('button', { name: '核对预览', exact: true })
+      .click();
+  }
   await page.getByLabel('结构预览').scrollIntoViewIfNeeded();
   await expect(page.getByLabel('结构预览')).toContainText('合成青锋队');
   await noOverflow(page);
@@ -245,4 +250,170 @@ test('排赛随机分配、备份导出、抽签揭晓和返回海报', async ({
     timeout: 15_000,
   });
   expect(requests.some((request) => request.method !== 'GET')).toBe(false);
+});
+
+test('PS-R2: 移动端390底部停靠栏显示和交互', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'poster-mobile', 'Mobile viewport only');
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  const dock = page.locator('.scbp-mobile-dock');
+  await expect(dock).toBeVisible();
+  const outputBtn = dock.getByRole('button', { name: '输出', exact: true });
+  const reviewBtn = dock.getByRole('button', { name: '核对预览', exact: true });
+  await expect(outputBtn).toBeVisible();
+  await expect(reviewBtn).toBeVisible();
+  const dockBox = await dock.boundingBox();
+  expect(dockBox).not.toBeNull();
+  expect(dockBox!.height).toBeGreaterThanOrEqual(70);
+  expect(dockBox!.height).toBeLessThanOrEqual(100);
+  await noOverflow(page);
+  await reviewBtn.click();
+  await expect(page.getByLabel('结构预览')).toBeVisible();
+  await capture(page, testInfo, 'mobile-dock-review');
+});
+
+test('PS-R2: 桌面端提示词生成和复制功能', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'poster-mobile', 'Desktop viewport only');
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await editorSection(page, '输出');
+  await page.getByRole('button', { name: '生成提示词', exact: true }).click();
+  await expect(page.getByLabel('生成的图片海报提示词')).toHaveValue(/青锋队/);
+  await noOverflow(page);
+  await capture(page, testInfo, 'desktop-output-section');
+});
+
+test('PS-R2: 模板选择对话框', async ({ page }, testInfo) => {
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByRole('button', { name: '更换模板', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const templateItems = page.locator('.scbp-template-card');
+  await expect(templateItems.first()).toBeVisible();
+  expect(await templateItems.count()).toBeGreaterThanOrEqual(10);
+  await noOverflow(page);
+  await capture(page, testInfo, 'template-selection');
+});
+
+test('PS-R2: 输出区生成按钮在桌面和手机都可操作', async ({ page }, testInfo) => {
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  const mobile = testInfo.project.name === 'poster-mobile';
+  const dock = page.locator('.scbp-mobile-dock');
+  const generate = page.getByRole('button', { name: '生成提示词', exact: true });
+  if (mobile) {
+    await expect(dock).toBeVisible();
+    await expect(generate).toBeHidden();
+  } else {
+    await expect(dock).toBeHidden();
+    await expect(generate).toBeVisible();
+  }
+  await editorSection(page, '输出');
+  await expect(dock).toBeHidden();
+  await expect(generate).toBeVisible();
+  await expect(generate).toBeEnabled();
+  await generate.click();
+  await expect(page.getByLabel('生成的图片海报提示词')).toHaveValue(/青锋队/);
+  await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
+  await expect(page.getByRole('button', { name: '图片已复制 ✓', exact: true })).toBeVisible();
+  await generate.scrollIntoViewIfNeeded();
+  const shot = mobile ? 'mobile-390-output.png' : 'desktop-1440-output.png';
+  await page.screenshot({
+    path: `docs/design/ps-r2/previews/${shot}`,
+    animations: 'disabled',
+  });
+});
+
+test('PS-R2: 首屏截图', async ({ page }, testInfo) => {
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  const shot =
+    testInfo.project.name === 'poster-mobile' ? 'mobile-390-editor.png' : 'desktop-1440-editor.png';
+  await page.screenshot({
+    path: `docs/design/ps-r2/previews/${shot}`,
+    animations: 'disabled',
+  });
+  await noOverflow(page);
+});
+
+test('PS-R2: 搜索无模板时显示虚线空状态', async ({ page }) => {
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByRole('button', { name: '更换模板', exact: true }).click();
+  await page.getByLabel('搜索海报模板').fill('没有这个模板');
+  const empty = page.locator('.scbp-template-empty');
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText('没有找到匹配的模板');
+  await expect(empty).toHaveClass(/scbp-state-empty/);
+  expect(await empty.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe(
+    'dashed',
+  );
+});
+
+test('PS-R2: 复制失败提供手动复制', async ({ page }) => {
+  await syntheticSession(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error('Clipboard access denied');
+        },
+      },
+    });
+    document.execCommand = () => false;
+  });
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await editorSection(page, '输出');
+  await page.getByRole('button', { name: '生成提示词', exact: true }).click();
+  await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
+  const recovery = page.locator('.scbp-copy-recovery');
+  await expect(recovery).toBeVisible();
+  await expect(recovery).toContainText('未能复制，请选取下面的文本手动复制');
+  await expect(recovery.getByLabel('手动复制提示词')).toHaveValue(/青锋队/);
+});
+
+test('PS-R2: 背景处理中禁用生成并显示骨架', async ({ page }, testInfo) => {
+  await syntheticSession(page);
+  await page.addInitScript(() => {
+    window.createImageBitmap = () => new Promise<ImageBitmap>(() => undefined);
+  });
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await editorSection(page, '样式与素材');
+  await page.locator('#poster-background-file').setInputFiles({
+    name: 'background.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+  });
+  await expect(page.getByText('正在优化背景图…')).toBeVisible();
+  if (testInfo.project.name === 'poster-desktop') {
+    await expect(page.getByLabel('预览加载中')).toBeVisible();
+  }
+  await editorSection(page, '输出');
+  await expect(page.getByRole('button', { name: '生成提示词', exact: true })).toBeDisabled();
+  await expect(page.getByRole('alert')).toContainText('背景图正在处理，请稍候。');
 });
