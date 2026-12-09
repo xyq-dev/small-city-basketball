@@ -2161,8 +2161,25 @@ function SchedulePreview({ matches }: { matches: MatchEntry[] }) {
   );
 }
 
+function useNarrowViewport(maxWidth: number) {
+  const query = `(max-width: ${maxWidth}px)`;
+  const matchesNow = () =>
+    typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false;
+  const [matches, setMatches] = useState(matchesNow);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
 export default function Home() {
   const { scopeKey, portalContainer } = usePosterStudio();
+  const narrowViewport = useNarrowViewport(700);
   const draftStorageKey = scopedPosterStorageKey(draftStorageBaseKey, scopeKey);
   const [activeTemplate, setActiveTemplateState] = useState<TemplateId>('pre-single');
   const [form, setFormState] = useState<FormState>(initialForm);
@@ -4101,22 +4118,24 @@ export default function Home() {
           </Button>
         </div>
       </main>
-      <div className="scbp-mobile-dock">
-        <Button
-          type="button"
-          variant="outline"
-          className="scbp-dock-output"
-          onClick={() => {
-            setEditorSection('output');
-            setMobileReview(false);
-          }}
-        >
-          输出
-        </Button>
-        <Button type="button" className="scbp-dock-review" onClick={review}>
-          核对预览
-        </Button>
-      </div>
+      {narrowViewport && editorSection !== 'output' && !mobileReview && (
+        <div className="scbp-mobile-dock">
+          <Button
+            type="button"
+            variant="outline"
+            className="scbp-dock-output"
+            onClick={() => {
+              setEditorSection('output');
+              setMobileReview(false);
+            }}
+          >
+            输出
+          </Button>
+          <Button type="button" className="scbp-dock-review" onClick={review}>
+            核对预览
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
