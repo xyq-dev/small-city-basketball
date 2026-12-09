@@ -4096,6 +4096,22 @@ export default function Home() {
           </Button>
         </div>
       </main>
+      <div className="scbp-mobile-dock">
+        <Button
+          type="button"
+          variant="outline"
+          className="scbp-dock-output"
+          onClick={() => {
+            setEditorSection('output');
+            setMobileReview(false);
+          }}
+        >
+          输出
+        </Button>
+        <Button type="button" className="scbp-dock-review" onClick={review}>
+          核对预览
+        </Button>
+      </div>
     </div>
   );
 }

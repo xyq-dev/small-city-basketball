@@ -4676,3 +4676,126 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* PS-R2: Mobile bottom dock layout */
+@media (max-width: 700px) {
+  .scbp-editor-v2 .scbp-mobile-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 76px;
+    background: white;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 10;
+  }
+  .scbp-editor-v2 .scbp-mobile-dock .scbp-dock-output {
+    flex: 0 0 88px;
+    min-height: 44px;
+    font-size: 12px;
+    background: white;
+    color: var(--navy);
+    border: 1px solid var(--line);
+  }
+  .scbp-editor-v2 .scbp-mobile-dock .scbp-dock-review {
+    flex: 1;
+    min-height: 44px;
+    font-size: 14px;
+    background: var(--navy);
+    color: white;
+    border: 1px solid var(--navy);
+  }
+  .scbp-editor-v2:has(.scbp-mobile-dock) main {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .scbp-editor-v2:has(.scbp-mobile-dock) .scbp-editor-actions {
+    display: none;
+  }
+}
+
+/* PS-R2: Three-state visual indicators */
+.scbp-state-empty {
+  border: 1px dashed var(--line) !important;
+  color: var(--muted);
+  background: white;
+}
+.scbp-state-empty::before {
+  content: '';
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  background: var(--paper);
+  border-radius: 50%;
+}
+.scbp-state-loading {
+  border-color: #c9daf0 !important;
+  background: #f3f7fc !important;
+  color: var(--navy);
+}
+.scbp-state-error {
+  border-color: #f0c2c5 !important;
+  background: #fff6f6 !important;
+  color: #d63a42;
+}
+
+/* PS-R2: Skeleton preview placeholder */
+.scbp-skeleton-preview {
+  animation: scbp-skeleton-pulse 1.5s ease-in-out infinite;
+  background: linear-gradient(90deg, #e8edf2 25%, #f5f7fa 50%, #e8edf2 75%);
+  background-size: 200% 100%;
+  border-radius: 12px;
+  min-height: 280px;
+}
+@keyframes scbp-skeleton-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* PS-R2: States display area in preview panel (desktop only) */
+.scbp-states-display {
+  display: none;
+}
+@media (min-width: 970px) {
+  .scbp-states-display {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .scbp-states-display .scbp-state-card {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: white;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .scbp-states-display .scbp-state-card strong {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .scbp-states-display .scbp-state-card.is-empty {
+    border-style: dashed;
+    color: var(--muted);
+  }
+  .scbp-states-display .scbp-state-card.is-loading {
+    border-color: #c9daf0;
+    background: #f3f7fc;
+    color: var(--navy);
+  }
+  .scbp-states-display .scbp-state-card.is-error {
+    border-color: #f0c2c5;
+    background: #fff6f6;
+    color: #d63a42;
+  }
+}

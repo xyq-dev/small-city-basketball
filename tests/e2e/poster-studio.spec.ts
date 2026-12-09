@@ -246,3 +246,84 @@ test('排赛随机分配、备份导出、抽签揭晓和返回海报', async ({
   });
   expect(requests.some((request) => request.method !== 'GET')).toBe(false);
 });
+
+test('PS-R2: 移动端390底部停靠栏显示和交互', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'poster-mobile', 'Mobile viewport only');
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  const dock = page.locator('.scbp-mobile-dock');
+  await expect(dock).toBeVisible();
+  const outputBtn = dock.getByRole('button', { name: '输出', exact: true });
+  const reviewBtn = dock.getByRole('button', { name: '核对预览', exact: true });
+  await expect(outputBtn).toBeVisible();
+  await expect(reviewBtn).toBeVisible();
+  const dockBox = await dock.boundingBox();
+  expect(dockBox).not.toBeNull();
+  expect(dockBox!.height).toBeGreaterThanOrEqual(70);
+  expect(dockBox!.height).toBeLessThanOrEqual(100);
+  await noOverflow(page);
+  await reviewBtn.click();
+  await expect(page.getByLabel('结构预览')).toBeVisible();
+  await capture(page, testInfo, 'mobile-dock-review');
+});
+
+test('PS-R2: 复制失败显示手动复制回退区域', async ({ page }, testInfo) => {
+  await syntheticSession(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error('Clipboard access denied');
+        },
+      },
+    });
+  });
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await editorSection(page, '输出');
+  await page.getByRole('button', { name: '生成提示词', exact: true }).click();
+  await page.getByRole('button', { name: '复制图片提示词', exact: true }).click();
+  const recoveryArea = page.locator('.scbp-copy-recovery');
+  await expect(recoveryArea).toBeVisible();
+  await expect(recoveryArea.getByText('未能复制')).toBeVisible();
+  const textarea = recoveryArea.getByRole('textbox');
+  await expect(textarea).toBeVisible();
+  await expect(textarea).toHaveValue(/青锋队/);
+  await noOverflow(page);
+  await capture(page, testInfo, 'copy-failure-recovery');
+});
+
+test('PS-R2: 加载状态按钮禁用', async ({ page }) => {
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByLabel('球队名称 *', { exact: true }).first().clear();
+  const generateBtn = page.getByRole('button', { name: '生成提示词', exact: true });
+  await expect(generateBtn).toBeDisabled();
+  await page.getByLabel('球队名称 *', { exact: true }).first().fill('测试球队');
+  await expect(generateBtn).toBeEnabled();
+});
+
+test('PS-R2: 空状态模板选择引导', async ({ page }, testInfo) => {
+  await syntheticSession(page);
+  await page.goto('/posters');
+  await expect(page.getByRole('button', { name: '更换模板', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByRole('button', { name: '更换模板', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const templateGrid = page.locator('.scbp-template-grid');
+  await expect(templateGrid).toBeVisible();
+  const templateItems = templateGrid.locator('.scbp-template-option');
+  expect(await templateItems.count()).toBeGreaterThanOrEqual(10);
+  await noOverflow(page);
+  await capture(page, testInfo, 'template-selection');
+});
