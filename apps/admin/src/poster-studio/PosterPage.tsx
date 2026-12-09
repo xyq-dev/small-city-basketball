@@ -4067,10 +4067,29 @@ export default function Home() {
                   {promptError}
                 </p>
               )}
-              <div className="scbp-editor-actions">
+              <div
+                className={
+                  narrowViewport && editorSection !== 'output' && !mobileReview
+                    ? 'scbp-editor-actions scbp-mobile-dock'
+                    : 'scbp-editor-actions'
+                }
+              >
                 <Button type="button" onClick={generate} disabled={Boolean(promptError)}>
                   生成提示词
                 </Button>
+                {narrowViewport && editorSection !== 'output' && !mobileReview && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="scbp-dock-output"
+                    onClick={() => {
+                      setEditorSection('output');
+                      setMobileReview(false);
+                    }}
+                  >
+                    输出
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -4118,24 +4137,6 @@ export default function Home() {
           </Button>
         </div>
       </main>
-      {narrowViewport && editorSection !== 'output' && !mobileReview && (
-        <div className="scbp-mobile-dock">
-          <Button
-            type="button"
-            variant="outline"
-            className="scbp-dock-output"
-            onClick={() => {
-              setEditorSection('output');
-              setMobileReview(false);
-            }}
-          >
-            输出
-          </Button>
-          <Button type="button" className="scbp-dock-review" onClick={review}>
-            核对预览
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

@@ -4677,24 +4677,26 @@ textarea {
   }
 }
 
-/* PS-R2: dock stays off desktop, off the output section, and off review mode.
-   Output keeps 生成提示词 in .scbp-editor-actions at every width. */
-.scbp-editor-v2 .scbp-mobile-dock {
-  display: none;
-}
+/* PS-R2: the phone content/style action row is the 76px dock.
+   It stays in layout so the venue field remains above it. Output keeps
+   生成提示词 in the same row, without the dock class, at every width. */
 @media (max-width: 700px) {
-  .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing) .scbp-mobile-dock {
+  .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing)
+    .scbp-editor-actions.scbp-mobile-dock {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
+    box-sizing: border-box;
     height: 76px;
     background: white;
     border-top: 1px solid var(--line);
+    border-radius: 0;
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 8px;
-    padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 14px 18px;
     z-index: 10;
   }
   .scbp-editor-v2 .scbp-mobile-dock .scbp-dock-output {
@@ -4705,19 +4707,13 @@ textarea {
     color: var(--navy);
     border: 1px solid var(--line);
   }
-  .scbp-editor-v2 .scbp-mobile-dock .scbp-dock-review {
+  .scbp-editor-v2 .scbp-mobile-dock .scbp-mobile-review {
     flex: 1;
     min-height: 44px;
     font-size: 14px;
-    background: var(--navy);
-    color: white;
-    border: 1px solid var(--navy);
   }
   .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing) main {
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-  }
-  .scbp-editor-v2:not([data-editor-section='output']):not(.is-reviewing) .scbp-editor-actions {
-    display: none;
   }
 }
 
