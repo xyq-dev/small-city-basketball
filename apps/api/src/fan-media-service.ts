@@ -1,0 +1,1151 @@
+import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import sharp from 'sharp';
+import { ApiError, notFound } from './errors.js';
+import { invalid } from './validation.js';
+import { StandingsService } from './standings-service.js';
+import type { FanObjectStore } from './fan-media-store.js';
+import {
+  FAN_MEDIA_DEFAULTS,
+  assetUsableFor,
+  assertSha,
+  expectedPartLength,
+  orientationOf,
+  parseFanAssetInput,
+  parseFanCommand,
+  partPlan,
+  routeId,
+  sha256Hex,
+  sniffFanMedia,
+  zipStored,
+} from './fan-media-domain.js';
+import type { AssetFacts, ConsentFacts, FanPurpose } from './fan-media-domain.js';
+
+type Row = Record<string, any>;
+type StoreResolver = (client: PoolClient) => Promise<FanObjectStore>;
+const REVIEW = ['approve', 'return', 'reject', 'adopt', 'clear_people', 'block_people'] as const;
+
+function settingsFrom(row?: Row) {
+  const base = FAN_MEDIA_DEFAULTS;
+  if (!row) return { ...base, configured: false };
+  return {
+    imageMaxBytes: Number(row.image_max_bytes),
+    videoMaxBytes: Number(row.video_max_bytes),
+    maxFilesPerBatch: Number(row.max_files_per_batch),
+    orgQuotaBytes: Number(row.org_quota_bytes),
+    retentionDays: Number(row.retention_days),
+    promoDays: Number(row.promo_days),
+    commercialDays: Number(row.commercial_days),
+    termsVersion: String(row.terms_version),
+    termsPromo: String(row.terms_promo),
+    termsCommercial: String(row.terms_commercial),
+    configured: true,
+  };
+}
+function consentDto(row?: Row) {
+  if (!row) return null;
+  return {
+    purpose: row.purpose as FanPurpose,
+    status: row.status as string,
+    brand: row.brand as string,
+    channels: row.channels as string[],
+    termsVersion: row.terms_version as string,
+    grantedAt: row.granted_at,
+    expiresAt: row.expires_at,
+    withdrawnAt: row.withdrawn_at,
+  };
+}
+function mustRow(row: Row | null): Row {
+  if (!row) throw notFound();
+  return row;
+}
+function assetDto(row: Row, consents: Row[]) {
+  return {
+    id: row.id,
+    batchId: row.batch_id,
+    orgId: row.org_id,
+    eventId: row.event_id,
+    matchId: row.match_id,
+    kind: row.kind,
+    category: row.category,
+    filename: row.filename,
+    contentType: row.content_type,
+    byteLength: Number(row.byte_length),
+    sha256: row.sha256,
+    width: row.width,
+    height: row.height,
+    durationMs: row.duration_ms,
+    orientation: row.orientation,
+    highlights: row.highlights,
+    caption: row.caption,
+    creditName: row.credit_name,
+    displayName: row.display_name,
+    note: row.note,
+    status: row.status,
+    reviewNote: row.review_note,
+    minorDepicted: row.minor_depicted,
+    identifiablePeople: row.identifiable_people,
+    peopleClearance: row.people_clearance,
+    bytesReceived: Number(row.bytes_received),
+    capturedAt: row.captured_at,
+    homeTeamName: row.home_team_name,
+    awayTeamName: row.away_team_name,
+    eventName: row.event_name,
+    publicEventId: row.public_event_id,
+    publicMatchId: row.public_match_id,
+    createdAt: row.created_at,
+    purgedAt: row.purged_at,
+    promo: consentDto(consents.find((item) => item.purpose === 'promo')),
+    commercial: consentDto(consents.find((item) => item.purpose === 'commercial')),
+  };
+}
+const ASSET_FROM = `FROM fan_media_assets a
+  JOIN fan_media_batches b ON b.id=a.batch_id
+  JOIN events e ON e.id=a.event_id`;
+const ASSET_COLS = `SELECT a.*, b.display_name, b.note, b.captured_at, b.home_team_name, b.away_team_name, b.public_event_id, b.public_match_id, e.name AS event_name`;
+
+export class FanMediaService extends StandingsService {
+  constructor(
+    pool: ConstructorParameters<typeof StandingsService>[0],
+    options: ConstructorParameters<typeof StandingsService>[1],
+    private readonly stores: StoreResolver,
+  ) {
+    super(pool, options);
+  }
+
+  private async consents(c: PoolClient, assetId: string) {
+    return (await c.query<Row>('SELECT * FROM fan_media_consents WHERE asset_id=$1', [assetId]))
+      .rows;
+  }
+  private async one(c: PoolClient, where: string, values: unknown[]) {
+    return (await c.query<Row>(`${ASSET_COLS} ${ASSET_FROM} ${where}`, values)).rows[0] ?? null;
+  }
+  private facts(row: Row, consent: Row | undefined, now: Date) {
+    const asset: AssetFacts = {
+      status: row.status,
+      peopleClearance: row.people_clearance,
+      minorDepicted: row.minor_depicted,
+      identifiablePeople: row.identifiable_people,
+      purgedAt: row.purged_at ? new Date(row.purged_at) : null,
+    };
+    const grant: ConsentFacts | undefined = consent
+      ? {
+          purpose: consent.purpose,
+          status: consent.status,
+          expiresAt: new Date(consent.expires_at),
+          brand: consent.brand,
+        }
+      : undefined;
+    return assetUsableFor(asset, grant, now);
+  }
+  private async role(c: PoolClient, orgId: string, eventId: string, userId: string) {
+    const membership = (
+      await c.query<Row>(
+        `SELECT role FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'`,
+        [orgId, userId],
+      )
+    ).rows[0];
+    if (membership && ['ORG_OWNER', 'ORG_ADMIN'].includes(membership.role)) return 'admin' as const;
+    const staff = (
+      await c.query<Row>(
+        `SELECT role FROM event_staff WHERE org_id=$1 AND event_id=$2 AND user_id=$3 AND status='ACTIVE'`,
+        [orgId, eventId, userId],
+      )
+    ).rows[0];
+    if (staff && ['EVENT_MANAGER', 'REVIEWER'].includes(staff.role)) return 'review' as const;
+    if (membership && ['EVENT_MANAGER', 'REVIEWER'].includes(membership.role))
+      return 'review' as const;
+    if (staff?.role === 'STREAMER' || membership?.role === 'STREAMER') return 'edit' as const;
+    return null;
+  }
+  private async requireEventStaff(
+    c: PoolClient,
+    orgId: string,
+    eventId: string,
+    userId: string,
+    edit = false,
+  ) {
+    const org = await c.query(
+      `SELECT id FROM organizations WHERE id=$1 AND status='ACTIVE' FOR SHARE`,
+      [orgId],
+    );
+    if (!org.rowCount) throw notFound();
+    const event = await c.query(`SELECT id FROM events WHERE org_id=$1 AND id=$2 FOR SHARE`, [
+      orgId,
+      eventId,
+    ]);
+    if (!event.rowCount) throw notFound();
+    const role = await this.role(c, orgId, eventId, userId);
+    if (!role || (edit && role !== 'admin' && role !== 'review' && role !== 'edit'))
+      throw notFound();
+    if (!edit && role === 'edit') throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
+    return role;
+  }
+
+  async limits(cookie: string | undefined, raw: unknown) {
+    const query = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const publicEventId = typeof query.publicEventId === 'string' ? query.publicEventId : '';
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const { event, pub } = await this.publicAccess(c, publicEventId);
+      const row = (
+        await c.query<Row>('SELECT * FROM fan_media_settings WHERE org_id=$1', [event.org_id])
+      ).rows[0];
+      await this.ensureFreshSession(c, actor);
+      return {
+        ...settingsFrom(row),
+        eventId: event.id,
+        publicationId: pub.id,
+        eventName: event.name,
+      };
+    });
+  }
+
+  async createAsset(cookie: string | undefined, raw: unknown) {
+    const input = parseFanAssetInput(raw);
+    const plan = partPlan(input.byteLength);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await this.rateLimit(`fan-media:${actor.user.id}`, 40, 60);
+      await this.sweep(c, 10);
+      const { event, pub } = await this.publicAccess(c, input.publicEventId);
+      const settings = settingsFrom(
+        (await c.query<Row>('SELECT * FROM fan_media_settings WHERE org_id=$1', [event.org_id]))
+          .rows[0],
+      );
+      const limit = input.kind === 'image' ? settings.imageMaxBytes : settings.videoMaxBytes;
+      if (input.byteLength > limit)
+        invalid(input.kind === 'image' ? '图片超过当前上限' : '视频超过当前上限', {
+          byteLength: `当前上限 ${Math.floor(limit / (1024 * 1024))} MB`,
+        });
+      let matchId: string | null = null;
+      let home: string | null = null;
+      let away: string | null = null;
+      if (input.publicMatchId) {
+        const match = (
+          await c.query<Row>(
+            `SELECT m.id, m.home_team_name, m.away_team_name FROM public_match_links l
+             JOIN published_matches m ON m.org_id=l.org_id AND m.event_id=l.event_id AND m.id=l.match_id
+             WHERE l.org_id=$1 AND l.event_id=$2 AND l.publication_id=$3 AND l.public_match_id=$4`,
+            [event.org_id, event.id, pub.id, input.publicMatchId],
+          )
+        ).rows[0];
+        if (!match) throw notFound();
+        matchId = match.id;
+        home = match.home_team_name;
+        away = match.away_team_name;
+      }
+      const used = Number(
+        (
+          await c.query<Row>(
+            `SELECT COALESCE(SUM(byte_length),0)::text AS used FROM fan_media_assets
+             WHERE org_id=$1 AND purged_at IS NULL AND status <> 'rejected'`,
+            [event.org_id],
+          )
+        ).rows[0]?.used ?? '0',
+      );
+      if (used + input.byteLength > settings.orgQuotaBytes)
+        invalid('主办方的素材存储额度已满', { byteLength: '请稍后再试或联系主办方' });
+      const existing = await this.one(c, 'WHERE a.contributor_id=$1 AND a.client_asset_id=$2', [
+        actor.user.id,
+        input.clientAssetId,
+      ]);
+      if (existing) {
+        const received = (
+          await c.query<Row>(
+            'SELECT part_number FROM fan_media_parts WHERE asset_id=$1 ORDER BY part_number',
+            [existing.id],
+          )
+        ).rows.map((row) => Number(row.part_number));
+        await this.ensureFreshSession(c, actor);
+        return {
+          created: false,
+          data: {
+            ...assetDto(existing, await this.consents(c, existing.id)),
+            ...partPlan(Number(existing.byte_length)),
+            receivedParts: received,
+          },
+        };
+      }
+      let batch = (
+        await c.query<Row>(
+          'SELECT id FROM fan_media_batches WHERE contributor_id=$1 AND client_batch_id=$2',
+          [actor.user.id, input.clientBatchId],
+        )
+      ).rows[0];
+      if (!batch) {
+        const batchId = randomUUID();
+        await c.query(
+          `INSERT INTO fan_media_batches(id,org_id,event_id,match_id,contributor_id,client_batch_id,display_name,note,captured_at,home_team_name,away_team_name,public_event_id,public_match_id)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          [
+            batchId,
+            event.org_id,
+            event.id,
+            matchId,
+            actor.user.id,
+            input.clientBatchId,
+            input.displayName,
+            input.note,
+            input.capturedAt,
+            home,
+            away,
+            input.publicEventId,
+            input.publicMatchId,
+          ],
+        );
+        batch = { id: batchId };
+      }
+      const count = Number(
+        (
+          await c.query<Row>('SELECT count(*)::text AS n FROM fan_media_assets WHERE batch_id=$1', [
+            batch.id,
+          ])
+        ).rows[0]?.n ?? '0',
+      );
+      if (count >= settings.maxFilesPerBatch)
+        invalid('这一批文件数量已达上限', {
+          clientBatchId: `最多 ${settings.maxFilesPerBatch} 个`,
+        });
+      const assetId = randomUUID();
+      const clearance =
+        input.minorDepicted || input.identifiablePeople ? 'pending' : 'not_required';
+      await c.query(
+        `INSERT INTO fan_media_assets(id,batch_id,org_id,event_id,match_id,contributor_id,client_asset_id,kind,category,filename,byte_length,width,height,duration_ms,orientation,highlights,caption,minor_depicted,identifiable_people,credit_name,people_clearance,status)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,'uploading')`,
+        [
+          assetId,
+          batch.id,
+          event.org_id,
+          event.id,
+          matchId,
+          actor.user.id,
+          input.clientAssetId,
+          input.kind,
+          input.category,
+          input.filename,
+          input.byteLength,
+          input.width,
+          input.height,
+          input.durationMs,
+          orientationOf(input.width, input.height),
+          JSON.stringify(input.highlights),
+          input.caption,
+          input.minorDepicted,
+          input.identifiablePeople,
+          input.creditName,
+          clearance,
+        ],
+      );
+      const now = new Date();
+      for (const purpose of ['promo', 'commercial'] as const) {
+        if (purpose === 'promo' ? !input.promoConsent : !input.commercialConsent) continue;
+        const days = purpose === 'promo' ? settings.promoDays : settings.commercialDays;
+        await c.query(
+          `INSERT INTO fan_media_consents(id,asset_id,contributor_id,org_id,event_id,purpose,brand,channels,terms_version,granted_at,expires_at,status)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,'active')`,
+          [
+            randomUUID(),
+            assetId,
+            actor.user.id,
+            event.org_id,
+            event.id,
+            purpose,
+            purpose === 'commercial' ? input.brand : '',
+            JSON.stringify(purpose === 'commercial' ? input.channels : []),
+            settings.termsVersion,
+            now,
+            new Date(now.getTime() + days * 86400000),
+          ],
+        );
+      }
+      await this.audit(
+        c,
+        actor.user.id,
+        event.org_id,
+        'fan_media.created',
+        'fan_media_asset',
+        assetId,
+        {
+          kind: input.kind,
+          byteLength: input.byteLength,
+        },
+      );
+      const row = await this.one(c, 'WHERE a.id=$1', [assetId]);
+      await this.ensureFreshSession(c, actor);
+      return {
+        created: true,
+        data: {
+          ...assetDto(mustRow(row), await this.consents(c, assetId)),
+          ...plan,
+          receivedParts: [] as number[],
+        },
+      };
+    });
+  }
+
+  async putPart(
+    cookie: string | undefined,
+    assetId: string,
+    partRaw: string,
+    body: Buffer,
+    sha: string,
+  ) {
+    const id = routeId(assetId);
+    const partNumber = Number(partRaw);
+    const digest = assertSha(sha);
+    if (!Buffer.isBuffer(body)) invalid('请重新上传这一段');
+    if (sha256Hex(body) !== digest) invalid('这一段内容和校验不一致', { sha256: '请重传这一段' });
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const row = await this.one(c, 'WHERE a.id=$1 AND a.contributor_id=$2 FOR UPDATE OF a', [
+        id,
+        actor.user.id,
+      ]);
+      if (!row || row.status !== 'uploading' || row.purged_at) throw notFound();
+      const length = expectedPartLength(Number(row.byte_length), partNumber);
+      if (body.length !== length) invalid('分段大小不正确', { partNumber: '请按原文件重传这一段' });
+      if (partNumber === 1) {
+        const sniffed = sniffFanMedia(row.kind, body.subarray(0, 32));
+        if (!sniffed)
+          invalid('文件内容与所选类型不符', { kind: '请上传 JPG、PNG、MP4 或 MOV 原文件' });
+        await c.query(
+          'UPDATE fan_media_assets SET content_type=$2, updated_at=clock_timestamp() WHERE id=$1',
+          [id, sniffed],
+        );
+      }
+      const prior = (
+        await c.query<Row>(
+          'SELECT sha256, etag FROM fan_media_parts WHERE asset_id=$1 AND part_number=$2',
+          [id, partNumber],
+        )
+      ).rows[0];
+      if (prior) {
+        if (prior.sha256 !== digest)
+          invalid('这一段已经上传过不同内容', { partNumber: '不能替换已成功的分段' });
+        await this.ensureFreshSession(c, actor);
+        return { partNumber, bytesReceived: Number(row.bytes_received), replayed: true };
+      }
+      const store = await this.stores(c);
+      let key = row.cos_key as string | null;
+      let uploadId = row.upload_id as string | null;
+      let bucket = row.cos_bucket as string | null;
+      let region = row.cos_region as string | null;
+      if (!key || !uploadId) {
+        key = store.keyFor(row.org_id, id);
+        const contentType = row.content_type || (row.kind === 'image' ? 'image/jpeg' : 'video/mp4');
+        uploadId = await store.initiate(key, contentType);
+        bucket = store.bucket;
+        region = store.region;
+        await c.query(
+          `UPDATE fan_media_assets SET cos_bucket=$2, cos_region=$3, cos_key=$4, upload_id=$5, updated_at=clock_timestamp() WHERE id=$1`,
+          [id, bucket, region, key, uploadId],
+        );
+      }
+      const etag = await store.putPart(key, uploadId, partNumber, body);
+      await c.query(
+        `INSERT INTO fan_media_parts(id,asset_id,part_number,sha256,byte_length,etag) VALUES($1,$2,$3,$4,$5,$6)`,
+        [randomUUID(), id, partNumber, digest, body.length, etag],
+      );
+      const received = Number(row.bytes_received) + body.length;
+      await c.query(
+        'UPDATE fan_media_assets SET bytes_received=$2, updated_at=clock_timestamp() WHERE id=$1',
+        [id, received],
+      );
+      await this.ensureFreshSession(c, actor);
+      return { partNumber, bytesReceived: received, replayed: false };
+    });
+  }
+
+  async complete(cookie: string | undefined, assetId: string) {
+    const id = routeId(assetId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const row = await this.one(c, 'WHERE a.id=$1 AND a.contributor_id=$2 FOR UPDATE OF a', [
+        id,
+        actor.user.id,
+      ]);
+      if (!row || row.purged_at) throw notFound();
+      if (row.status !== 'uploading') {
+        await this.ensureFreshSession(c, actor);
+        return assetDto(mustRow(row), await this.consents(c, id));
+      }
+      const plan = partPlan(Number(row.byte_length));
+      const parts = (
+        await c.query<Row>(
+          'SELECT part_number, etag, byte_length FROM fan_media_parts WHERE asset_id=$1 ORDER BY part_number',
+          [id],
+        )
+      ).rows;
+      if (
+        parts.length !== plan.partCount ||
+        parts.some((part, index) => Number(part.part_number) !== index + 1)
+      )
+        invalid('还有分段没有上传成功', { parts: '请重试未完成的分段' });
+      if (!row.cos_key || !row.upload_id || !row.content_type) invalid('文件还没有开始上传');
+      const store = await this.stores(c);
+      await store.complete(
+        row.cos_key,
+        row.upload_id,
+        parts.map((part) => ({ partNumber: Number(part.part_number), etag: part.etag })),
+      );
+      const hashed = await store.hash(row.cos_key);
+      if (hashed.bytes !== Number(row.byte_length)) {
+        await store.delete(row.cos_key);
+        invalid('上传后的文件大小与选择时不一致', { byteLength: '请重新选择原文件' });
+      }
+      const duplicate = (
+        await c.query<Row>(
+          `SELECT id FROM fan_media_assets WHERE org_id=$1 AND sha256=$2 AND id<>$3
+           AND status IN ('pending_review','needs_changes','accepted','adopted')`,
+          [row.org_id, hashed.sha256, id],
+        )
+      ).rows[0];
+      if (duplicate) {
+        await store.delete(row.cos_key);
+        await c.query(
+          `UPDATE fan_media_assets SET status='rejected', review_note='与已入库素材重复', sha256=$2, updated_at=clock_timestamp() WHERE id=$1`,
+          [id, hashed.sha256],
+        );
+        await c.query(
+          `INSERT INTO fan_media_reviews(id,asset_id,org_id,actor_id,action,reason) VALUES($1,$2,$3,$4,'duplicate','与已入库素材重复')`,
+          [randomUUID(), id, row.org_id, actor.user.id],
+        );
+        const rejected = await this.one(c, 'WHERE a.id=$1', [id]);
+        await this.ensureFreshSession(c, actor);
+        return {
+          ...assetDto(mustRow(rejected), await this.consents(c, id)),
+          duplicateOf: duplicate.id,
+        };
+      }
+      let width = row.width as number | null;
+      let height = row.height as number | null;
+      if (row.kind === 'image') {
+        try {
+          const image = await store.read(row.cos_key, Number(row.byte_length));
+          const meta = await sharp(image, { failOn: 'error' }).metadata();
+          width = meta.width ?? null;
+          height = meta.height ?? null;
+        } catch {
+          width = null;
+          height = null;
+        }
+      }
+      await c.query(
+        `UPDATE fan_media_assets SET status='pending_review', sha256=$2, width=$3, height=$4, orientation=$5, updated_at=clock_timestamp() WHERE id=$1`,
+        [id, hashed.sha256, width, height, orientationOf(width, height)],
+      );
+      await this.audit(c, actor.user.id, row.org_id, 'fan_media.completed', 'fan_media_asset', id, {
+        byteLength: hashed.bytes,
+      });
+      const done = await this.one(c, 'WHERE a.id=$1', [id]);
+      await this.ensureFreshSession(c, actor);
+      return assetDto(mustRow(done), await this.consents(c, id));
+    });
+  }
+
+  async mine(cookie: string | undefined) {
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const rows = (
+        await c.query<Row>(
+          `${ASSET_COLS} ${ASSET_FROM} WHERE a.contributor_id=$1 ORDER BY a.created_at DESC LIMIT 100`,
+          [actor.user.id],
+        )
+      ).rows;
+      const items = [];
+      for (const row of rows) items.push(assetDto(mustRow(row), await this.consents(c, row.id)));
+      await this.ensureFreshSession(c, actor);
+      return { items };
+    });
+  }
+
+  async ownerCommand(cookie: string | undefined, assetId: string, raw: unknown) {
+    const id = routeId(assetId);
+    const { command, reason } = parseFanCommand(raw, ['withdraw']);
+    const purpose =
+      raw && typeof raw === 'object' ? (raw as Record<string, unknown>).purpose : undefined;
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const row = await this.one(c, 'WHERE a.id=$1 AND a.contributor_id=$2 FOR UPDATE OF a', [
+        id,
+        actor.user.id,
+      ]);
+      if (!row || row.purged_at) throw notFound();
+      if (command === 'withdraw') {
+        if (purpose !== 'promo' && purpose !== 'commercial' && purpose !== 'submission')
+          invalid('请选择撤回投稿或某一项授权', { purpose: 'promo、commercial 或 submission' });
+        if (purpose === 'submission') {
+          await c.query(
+            `UPDATE fan_media_assets SET status='withdrawn', review_note=$2, updated_at=clock_timestamp() WHERE id=$1`,
+            [id, reason || '投稿人撤回'],
+          );
+        }
+        const targets = (
+          await c.query<Row>(
+            `SELECT * FROM fan_media_consents WHERE asset_id=$1 AND status='active' AND ($2::text='submission' OR purpose=$2)`,
+            [id, purpose],
+          )
+        ).rows;
+        if (purpose !== 'submission' && !targets.length)
+          invalid('没有可撤回的有效授权', { purpose: '当前没有这项授权' });
+        for (const consent of targets) {
+          await c.query(
+            `UPDATE fan_media_consents SET status='withdrawn', withdrawn_at=clock_timestamp(), withdrawn_by=$2 WHERE id=$1`,
+            [consent.id, actor.user.id],
+          );
+          await c.query(
+            `INSERT INTO fan_media_withdrawals(id,asset_id,consent_id,contributor_id,org_id,purpose,reason,status)
+             VALUES($1,$2,$3,$4,$5,$6,$7,'paused')`,
+            [
+              randomUUID(),
+              id,
+              consent.id,
+              actor.user.id,
+              row.org_id,
+              consent.purpose,
+              reason || '投稿人撤回授权',
+            ],
+          );
+          await c.query(
+            `UPDATE fan_media_pack_items i SET excluded_reason='授权已撤回'
+             FROM fan_media_packs p
+             WHERE i.pack_id=p.id AND i.asset_id=$1 AND p.purpose=$2 AND p.status IN ('draft','ready')`,
+            [id, consent.purpose],
+          );
+        }
+        await this.audit(
+          c,
+          actor.user.id,
+          row.org_id,
+          'fan_media.withdrawn',
+          'fan_media_asset',
+          id,
+          { purpose },
+        );
+      }
+      const next = await this.one(c, 'WHERE a.id=$1', [id]);
+      await this.ensureFreshSession(c, actor);
+      return assetDto(mustRow(next), await this.consents(c, id));
+    });
+  }
+
+  async list(cookie: string | undefined, orgId: string, eventId: string, raw: unknown) {
+    const org = routeId(orgId);
+    const event = routeId(eventId);
+    const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const query = Object.fromEntries(
+      Object.entries(source).map(([key, value]) => [key, typeof value === 'string' ? value : '']),
+    );
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await this.requireEventStaff(c, org, event, actor.user.id, true);
+      const values: unknown[] = [org, event];
+      const filters = ['a.org_id=$1', 'a.event_id=$2', `a.status <> 'uploading'`];
+      const add = (sql: string, value: unknown) => {
+        values.push(value);
+        filters.push(sql.replace('?', `$${values.length}`));
+      };
+      if (query.kind === 'image' || query.kind === 'video') add('a.kind=?', query.kind);
+      if (query.category) add('a.category=?', query.category);
+      if (query.orientation) add('a.orientation=?', query.orientation);
+      if (query.status) add('a.status=?', query.status);
+      if (query.matchId) add('a.match_id=?', routeId(query.matchId));
+      if (query.adopted === 'yes') filters.push(`a.status='adopted'`);
+      if (query.adopted === 'no') filters.push(`a.status<>'adopted'`);
+      if (query.consent === 'promo' || query.consent === 'commercial') {
+        values.push(query.consent);
+        filters.push(
+          `EXISTS (SELECT 1 FROM fan_media_consents consent WHERE consent.asset_id=a.id AND consent.purpose=$${values.length} AND consent.status='active' AND consent.expires_at>clock_timestamp())`,
+        );
+      }
+      if (query.q) {
+        values.push(`%${query.q.slice(0, 40)}%`);
+        filters.push(
+          `(a.filename ILIKE $${values.length} OR a.credit_name ILIKE $${values.length} OR b.home_team_name ILIKE $${values.length} OR b.away_team_name ILIKE $${values.length} OR e.name ILIKE $${values.length})`,
+        );
+      }
+      const rows = (
+        await c.query<Row>(
+          `${ASSET_COLS} ${ASSET_FROM} WHERE ${filters.join(' AND ')} ORDER BY a.created_at DESC LIMIT 80`,
+          values,
+        )
+      ).rows;
+      const items = [];
+      for (const row of rows) items.push(assetDto(mustRow(row), await this.consents(c, row.id)));
+      await this.ensureFreshSession(c, actor);
+      return { items };
+    });
+  }
+
+  async review(
+    cookie: string | undefined,
+    orgId: string,
+    eventId: string,
+    assetId: string,
+    raw: unknown,
+  ) {
+    const org = routeId(orgId);
+    const event = routeId(eventId);
+    const id = routeId(assetId);
+    const { command, reason } = parseFanCommand(raw, REVIEW);
+    if (['return', 'reject', 'block_people'].includes(command) && Array.from(reason).length < 2)
+      invalid('请填写原因', { reason: '至少 2 个字，投稿人会看到' });
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await this.requireEventStaff(c, org, event, actor.user.id, false);
+      const row = await this.one(
+        c,
+        'WHERE a.id=$1 AND a.org_id=$2 AND a.event_id=$3 FOR UPDATE OF a',
+        [id, org, event],
+      );
+      if (!row || row.status === 'uploading' || row.purged_at) throw notFound();
+      if (
+        ['approve', 'return', 'reject'].includes(command) &&
+        !['pending_review', 'needs_changes'].includes(row.status)
+      )
+        invalid('当前状态不能这样审核', { command: '请刷新后再看' });
+      const next =
+        command === 'approve'
+          ? 'accepted'
+          : command === 'return'
+            ? 'needs_changes'
+            : command === 'reject'
+              ? 'rejected'
+              : command === 'adopt'
+                ? 'adopted'
+                : row.status;
+      if (command === 'adopt' && !['accepted', 'adopted'].includes(row.status))
+        invalid('只有已入库的素材可以标记采用');
+      if (command === 'clear_people' || command === 'block_people') {
+        await c.query(
+          `UPDATE fan_media_assets SET people_clearance=$2, updated_at=clock_timestamp() WHERE id=$1`,
+          [id, command === 'clear_people' ? 'cleared' : 'blocked'],
+        );
+      } else {
+        await c.query(
+          `UPDATE fan_media_assets SET status=$2, review_note=$3, reviewed_by=$4, reviewed_at=clock_timestamp(), updated_at=clock_timestamp() WHERE id=$1`,
+          [id, next, reason, actor.user.id],
+        );
+      }
+      await c.query(
+        `INSERT INTO fan_media_reviews(id,asset_id,org_id,actor_id,action,reason) VALUES($1,$2,$3,$4,$5,$6)`,
+        [randomUUID(), id, org, actor.user.id, command, reason],
+      );
+      await this.audit(c, actor.user.id, org, 'fan_media.reviewed', 'fan_media_asset', id, {
+        command,
+      });
+      const updated = await this.one(c, 'WHERE a.id=$1', [id]);
+      await this.ensureFreshSession(c, actor);
+      return assetDto(mustRow(updated), await this.consents(c, id));
+    });
+  }
+
+  async openOriginal(
+    cookie: string | undefined,
+    orgId: string,
+    eventId: string,
+    assetId: string,
+    purposeRaw: string,
+  ) {
+    const purpose =
+      purposeRaw === 'commercial' ? 'commercial' : purposeRaw === 'promo' ? 'promo' : null;
+    if (!purpose) invalid('请选择宣传或商业用途', { purpose: 'promo 或 commercial' });
+    const org = routeId(orgId);
+    const event = routeId(eventId);
+    const id = routeId(assetId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await this.requireEventStaff(c, org, event, actor.user.id, true);
+      const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2 AND a.event_id=$3', [
+        id,
+        org,
+        event,
+      ]);
+      if (!row || !row.cos_key) throw notFound();
+      const consent = (await this.consents(c, id)).find((item) => item.purpose === purpose);
+      const usable = this.facts(row, consent, new Date());
+      if (!usable.ok) throw new ApiError(403, 'FAN_MEDIA_NOT_LICENSED', usable.reason);
+      const store = await this.stores(c);
+      const body = await store.read(row.cos_key, Number(row.byte_length));
+      await c.query(
+        `INSERT INTO fan_media_downloads(id,org_id,asset_id,actor_id,purpose) VALUES($1,$2,$3,$4,$5)`,
+        [randomUUID(), org, id, actor.user.id, purpose],
+      );
+      await this.audit(c, actor.user.id, org, 'fan_media.downloaded', 'fan_media_asset', id, {
+        purpose,
+      });
+      await this.ensureFreshSession(c, actor);
+      return {
+        filename: row.filename as string,
+        contentType: (row.content_type as string) || 'application/octet-stream',
+        body,
+      };
+    });
+  }
+
+  async createPack(cookie: string | undefined, orgId: string, eventId: string, raw: unknown) {
+    const org = routeId(orgId);
+    const event = routeId(eventId);
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const { body } = parseFanCommand({ ...source, command: 'create' }, ['create']);
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const purpose = body.purpose === 'commercial' || body.purpose === 'promo' ? body.purpose : null;
+    const assetIds = Array.isArray(body.assetIds)
+      ? body.assetIds.map((item) => routeId(String(item)))
+      : [];
+    if (Array.from(name).length < 1 || Array.from(name).length > 40)
+      invalid('请填写剪辑包名称', { name: '1–40 个字' });
+    if (!purpose) invalid('请选择剪辑用途', { purpose: '宣传或商业广告' });
+    if (!assetIds.length || assetIds.length > 100) invalid('请选择要放入剪辑包的素材');
+    const brand =
+      purpose === 'commercial' && typeof body.brand === 'string' ? body.brand.trim() : '';
+    if (purpose === 'commercial' && (Array.from(brand).length < 1 || Array.from(brand).length > 40))
+      invalid('商业广告剪辑包需要填写品牌', { brand: '1–40 个字' });
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await this.requireEventStaff(c, org, event, actor.user.id, true);
+      const packId = randomUUID();
+      await c.query(
+        `INSERT INTO fan_media_packs(id,org_id,event_id,name,purpose,brand,channels,status,created_by)
+         VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,'draft',$8)`,
+        [
+          packId,
+          org,
+          event,
+          name,
+          purpose,
+          brand,
+          JSON.stringify(Array.isArray(body.channels) ? body.channels : []),
+          actor.user.id,
+        ],
+      );
+      const included: string[] = [];
+      const excluded: string[] = [];
+      for (const assetId of assetIds) {
+        const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2 AND a.event_id=$3', [
+          assetId,
+          org,
+          event,
+        ]);
+        if (!row) continue;
+        const consent = (await this.consents(c, assetId)).find((item) => item.purpose === purpose);
+        const usable = this.facts(row, consent, new Date());
+        await c.query(
+          `INSERT INTO fan_media_pack_items(pack_id,asset_id,excluded_reason) VALUES($1,$2,$3)`,
+          [packId, assetId, usable.ok ? '' : usable.reason],
+        );
+        (usable.ok ? included : excluded).push(assetId);
+      }
+      await this.ensureFreshSession(c, actor);
+      return { id: packId, included, excluded };
+    });
+  }
+
+  async exportPack(cookie: string | undefined, orgId: string, eventId: string, packId: string) {
+    const org = routeId(orgId);
+    const event = routeId(eventId);
+    const id = routeId(packId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await this.requireEventStaff(c, org, event, actor.user.id, true);
+      const pack = (
+        await c.query<Row>(
+          'SELECT * FROM fan_media_packs WHERE id=$1 AND org_id=$2 AND event_id=$3 FOR UPDATE',
+          [id, org, event],
+        )
+      ).rows[0];
+      if (!pack) throw notFound();
+      const items = (
+        await c.query<Row>(
+          `SELECT i.excluded_reason, a.* , b.display_name, b.note, b.captured_at, b.home_team_name, b.away_team_name, e.name AS event_name
+           FROM fan_media_pack_items i
+           JOIN fan_media_assets a ON a.id=i.asset_id
+           JOIN fan_media_batches b ON b.id=a.batch_id
+           JOIN events e ON e.id=a.event_id
+           WHERE i.pack_id=$1`,
+          [id],
+        )
+      ).rows;
+      const now = new Date();
+      const ready = [];
+      for (const row of items) {
+        const consent = (await this.consents(c, row.id)).find(
+          (item) => item.purpose === pack.purpose,
+        );
+        const usable = this.facts(row, consent, now);
+        if (!usable.ok) {
+          await c.query(
+            'UPDATE fan_media_pack_items SET excluded_reason=$3 WHERE pack_id=$1 AND asset_id=$2',
+            [id, row.id, usable.reason],
+          );
+          continue;
+        }
+        ready.push({ row, consent });
+      }
+      const manifest = {
+        name: pack.name,
+        purpose: pack.purpose,
+        brand: pack.brand,
+        channels: pack.channels,
+        files: ready.map(({ row, consent }) => ({
+          assetId: row.id,
+          filename: row.filename,
+          byteLength: Number(row.byte_length),
+          contentType: row.content_type,
+          highlights: row.highlights,
+          caption: row.caption,
+          creditName: row.credit_name,
+          consent: consentDto(consent),
+        })),
+        note: '已下载到外部设备的副本无法由服务器删除。',
+      };
+      const total = manifest.files.reduce((sum, file) => sum + file.byteLength, 0);
+      let archive: Uint8Array | null = null;
+      if (total > 0 && total <= 80 * 1024 * 1024) {
+        const store = await this.stores(c);
+        const files: { name: string; data: Uint8Array }[] = [
+          { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) },
+        ];
+        for (const file of ready) {
+          if (!file.row.cos_key) continue;
+          files.push({
+            name: `${file.row.id.slice(0, 8)}-${String(file.row.filename).replace(/[^\w.\-\u4e00-\u9fff]+/g, '_')}`.slice(
+              0,
+              80,
+            ),
+            data: await store.read(file.row.cos_key, Number(file.row.byte_length)),
+          });
+        }
+        archive = zipStored(files);
+      }
+      await c.query(
+        `UPDATE fan_media_packs SET status=$2, manifest=$3::jsonb, export_error=$4, updated_at=clock_timestamp() WHERE id=$1`,
+        [
+          id,
+          'ready',
+          JSON.stringify({ ...manifest, bundled: !!archive, totalBytes: total }),
+          archive ? '' : total ? '文件较大，请逐份下载原片' : '',
+        ],
+      );
+      await c.query(
+        `INSERT INTO fan_media_downloads(id,org_id,pack_id,actor_id,purpose) VALUES($1,$2,$3,$4,$5)`,
+        [randomUUID(), org, id, actor.user.id, pack.purpose],
+      );
+      await this.ensureFreshSession(c, actor);
+      return { manifest, archive };
+    });
+  }
+
+  async saveSettings(cookie: string | undefined, orgId: string, raw: unknown) {
+    const org = routeId(orgId);
+    const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const number = (key: string, min: number, max: number) => {
+      const value = body[key];
+      if (!Number.isInteger(value) || (value as number) < min || (value as number) > max)
+        invalid('配置超出允许范围', { [key]: `${min}–${max}` });
+      return value as number;
+    };
+    const imageMaxBytes = number('imageMaxBytes', 1024, 20 * 1024 * 1024);
+    const videoMaxBytes = number('videoMaxBytes', 1024 * 1024, 2 * 1024 * 1024 * 1024);
+    const maxFilesPerBatch = number('maxFilesPerBatch', 1, 30);
+    const orgQuotaBytes = number('orgQuotaBytes', 1024 * 1024, 2 * 1024 * 1024 * 1024 * 1024);
+    const retentionDays = number('retentionDays', 7, 3650);
+    const promoDays = number('promoDays', 1, 3650);
+    const commercialDays = number('commercialDays', 1, 3650);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const membership = (
+        await c.query<Row>(
+          `SELECT role FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'`,
+          [org, actor.user.id],
+        )
+      ).rows[0];
+      if (!membership || !['ORG_OWNER', 'ORG_ADMIN'].includes(membership.role))
+        throw new ApiError(403, 'FORBIDDEN', '只有机构管理员可以修改素材配置');
+      await c.query(
+        `INSERT INTO fan_media_settings(org_id,image_max_bytes,video_max_bytes,max_files_per_batch,org_quota_bytes,retention_days,promo_days,commercial_days,terms_version,terms_promo,terms_commercial,updated_at,updated_by)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp(),$12)
+         ON CONFLICT (org_id) DO UPDATE SET image_max_bytes=$2, video_max_bytes=$3, max_files_per_batch=$4, org_quota_bytes=$5,
+           retention_days=$6, promo_days=$7, commercial_days=$8, terms_version=$9, terms_promo=$10, terms_commercial=$11,
+           updated_at=clock_timestamp(), updated_by=$12`,
+        [
+          org,
+          imageMaxBytes,
+          videoMaxBytes,
+          maxFilesPerBatch,
+          orgQuotaBytes,
+          retentionDays,
+          promoDays,
+          commercialDays,
+          FAN_MEDIA_DEFAULTS.termsVersion,
+          FAN_MEDIA_DEFAULTS.termsPromo,
+          FAN_MEDIA_DEFAULTS.termsCommercial,
+          actor.user.id,
+        ],
+      );
+      await this.audit(
+        c,
+        actor.user.id,
+        org,
+        'fan_media.settings_updated',
+        'fan_media_settings',
+        org,
+        {},
+      );
+      await this.ensureFreshSession(c, actor);
+      return settingsFrom(
+        (await c.query<Row>('SELECT * FROM fan_media_settings WHERE org_id=$1', [org])).rows[0],
+      );
+    });
+  }
+
+  async readSettings(cookie: string | undefined, orgId: string) {
+    const org = routeId(orgId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const membership = (
+        await c.query<Row>(
+          `SELECT 1 FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'`,
+          [org, actor.user.id],
+        )
+      ).rows[0];
+      if (!membership) throw notFound();
+      const row = (await c.query<Row>('SELECT * FROM fan_media_settings WHERE org_id=$1', [org]))
+        .rows[0];
+      await this.ensureFreshSession(c, actor);
+      return settingsFrom(row);
+    });
+  }
+
+  async withdrawals(cookie: string | undefined, orgId: string) {
+    const org = routeId(orgId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const membership = (
+        await c.query<Row>(
+          `SELECT role FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'`,
+          [org, actor.user.id],
+        )
+      ).rows[0];
+      if (
+        !membership ||
+        !['ORG_OWNER', 'ORG_ADMIN', 'EVENT_MANAGER', 'REVIEWER'].includes(membership.role)
+      )
+        throw notFound();
+      const rows = (
+        await c.query<Row>(
+          `SELECT w.*, a.filename FROM fan_media_withdrawals w JOIN fan_media_assets a ON a.id=w.asset_id
+           WHERE w.org_id=$1 ORDER BY w.created_at DESC LIMIT 80`,
+          [org],
+        )
+      ).rows;
+      await this.ensureFreshSession(c, actor);
+      return {
+        items: rows.map((row) => ({
+          id: row.id,
+          assetId: row.asset_id,
+          filename: row.filename,
+          purpose: row.purpose,
+          reason: row.reason,
+          status: row.status,
+          resolution: row.resolution,
+          createdAt: row.created_at,
+          externalCopies: '已经下载到外部设备的副本无法由服务器删除',
+        })),
+      };
+    });
+  }
+
+  async resolveWithdrawal(
+    cookie: string | undefined,
+    orgId: string,
+    withdrawalId: string,
+    raw: unknown,
+  ) {
+    const org = routeId(orgId);
+    const id = routeId(withdrawalId);
+    const { reason } = parseFanCommand(raw, ['resolve']);
+    if (Array.from(reason).length < 2) invalid('请填写处理说明', { reason: '至少 2 个字' });
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const membership = (
+        await c.query<Row>(
+          `SELECT role FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'`,
+          [org, actor.user.id],
+        )
+      ).rows[0];
+      if (!membership || !['ORG_OWNER', 'ORG_ADMIN', 'EVENT_MANAGER'].includes(membership.role))
+        throw new ApiError(403, 'FORBIDDEN', '没有处理撤回申请的权限');
+      const updated = await c.query(
+        `UPDATE fan_media_withdrawals SET status='resolved', resolution=$3, resolved_by=$4, updated_at=clock_timestamp()
+         WHERE id=$1 AND org_id=$2 AND status IN ('open','paused')`,
+        [id, org, reason, actor.user.id],
+      );
+      if (!updated.rowCount) throw notFound();
+      await this.audit(
+        c,
+        actor.user.id,
+        org,
+        'fan_media.withdrawal_resolved',
+        'fan_media_withdrawal',
+        id,
+        {},
+      );
+      await this.ensureFreshSession(c, actor);
+      return { id, status: 'resolved' };
+    });
+  }
+
+  async ownerContent(cookie: string | undefined, assetId: string) {
+    const id = routeId(assetId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const row = await this.one(c, 'WHERE a.id=$1 AND a.contributor_id=$2', [id, actor.user.id]);
+      if (!row || !row.cos_key || row.status === 'uploading' || row.purged_at) throw notFound();
+      if (Number(row.byte_length) > 12 * 1024 * 1024)
+        throw new ApiError(413, 'FAN_MEDIA_TOO_LARGE', '文件较大，请在管理后台下载原片');
+      const store = await this.stores(c);
+      const body = await store.read(row.cos_key, Number(row.byte_length));
+      await this.ensureFreshSession(c, actor);
+      return {
+        filename: row.filename as string,
+        contentType: (row.content_type as string) || 'application/octet-stream',
+        body,
+      };
+    });
+  }
+
+  private async sweep(c: PoolClient, limit: number) {
+    const rows = (
+      await c.query<Row>(
+        `SELECT a.id, a.cos_key, a.upload_id, a.status FROM fan_media_assets a
+         LEFT JOIN fan_media_settings s ON s.org_id=a.org_id
+         WHERE a.purged_at IS NULL AND (
+           (a.status='uploading' AND a.updated_at < clock_timestamp() - interval '7 days')
+           OR (a.status IN ('rejected','withdrawn') AND a.updated_at < clock_timestamp() - make_interval(days => COALESCE(s.retention_days, 365)))
+         )
+         ORDER BY a.updated_at LIMIT $1 FOR UPDATE OF a SKIP LOCKED`,
+        [limit],
+      )
+    ).rows;
+    if (!rows.length) return;
+    const store = await this.stores(c);
+    for (const row of rows) {
+      if (row.cos_key) {
+        try {
+          await store.delete(row.cos_key);
+        } catch {
+          /* Leave the row for the next sweep. A failed delete must not mark the object purged. */
+          continue;
+        }
+      }
+      await c.query(
+        `UPDATE fan_media_assets SET status=CASE WHEN status='uploading' THEN 'rejected' ELSE status END,
+           review_note=CASE WHEN status='uploading' THEN '上传未完成，已清理' ELSE review_note END,
+           purged_at=clock_timestamp(), updated_at=clock_timestamp() WHERE id=$1`,
+        [row.id],
+      );
+    }
+  }
+}

@@ -353,6 +353,77 @@
         "locked_standings_ruleset_id"
       ]
     },
+    "fan_media_assets": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "bytes_received",
+        "content_type",
+        "cos_bucket",
+        "cos_key",
+        "cos_region",
+        "height",
+        "orientation",
+        "people_clearance",
+        "purged_at",
+        "review_note",
+        "reviewed_at",
+        "reviewed_by",
+        "sha256",
+        "status",
+        "updated_at",
+        "upload_id",
+        "width"
+      ]
+    },
+    "fan_media_batches": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "fan_media_consents": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["status", "withdrawn_at", "withdrawn_by"]
+    },
+    "fan_media_downloads": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "fan_media_pack_items": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["excluded_reason"]
+    },
+    "fan_media_packs": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["export_error", "manifest", "status", "updated_at"]
+    },
+    "fan_media_parts": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "fan_media_reviews": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "fan_media_settings": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "commercial_days",
+        "image_max_bytes",
+        "max_files_per_batch",
+        "org_quota_bytes",
+        "promo_days",
+        "retention_days",
+        "terms_commercial",
+        "terms_promo",
+        "terms_version",
+        "updated_at",
+        "updated_by",
+        "video_max_bytes"
+      ]
+    },
+    "fan_media_withdrawals": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["resolution", "resolved_by", "status", "updated_at"]
+    },
     "first_run_setup": {
       "privileges": ["SELECT"],
       "updateColumns": ["initialized_at", "token_used_at"]
@@ -1486,6 +1557,7 @@
     "e08_immutable_guardian_fact()": [],
     "e08_protect_guardian_source()": [],
     "e08_protect_preconsent_source()": [],
+    "fan_media_guard()": [],
     "first_run_setup_guard()": [],
     "m02_membership_order_insert_guard()": [],
     "m02_period_guard()": [],

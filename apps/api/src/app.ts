@@ -243,6 +243,14 @@ import {
 } from './team-membership-controller.js';
 import { EventFollowService } from './event-follow-service.js';
 import { EventFollowController, SCB_EVENT_FOLLOW_SERVICE } from './event-follow-controller.js';
+import {
+  FanMediaController,
+  FanMediaStaffController,
+  SCB_FAN_MEDIA_SERVICE,
+} from './fan-media-controller.js';
+import { FanMediaService } from './fan-media-service.js';
+import { createFanStoreResolver, unavailableFanStore } from './fan-media-store.js';
+import type { FanObjectStore } from './fan-media-store.js';
 import { SeasonService } from './season-service.js';
 import { SeasonController, SCB_SEASON_SERVICE } from './season-controller.js';
 import {
@@ -439,6 +447,7 @@ export async function createApi(
       storageSettings?: StorageSettingsOptions;
       locationSettings?: LocationSettingsOptions;
       posterStudio?: PosterStudioOptions;
+      fanStore?: FanObjectStore;
     },
 ): Promise<{ app: INestApplication; pool: Pool }> {
   let options = resolveApiOptions(input);
@@ -610,6 +619,15 @@ export async function createApi(
     };
     const media = new MediaService(pool, options, mediaOptions);
     const mediaRequests = new MediaRequestService(pool, options, mediaOptions);
+    const fanMedia = new FanMediaService(
+      pool,
+      options,
+      restored
+        ? async () => unavailableFanStore
+        : input.fanStore
+          ? async () => input.fanStore!
+          : createFanStoreResolver(pool),
+    );
     const teamMembership = new TeamMembershipService(pool, options);
     const eventFollows = new EventFollowService(pool, options);
     const seasons = new SeasonService(pool, options);
@@ -698,6 +716,8 @@ export async function createApi(
         OverlayController,
         OverlaySourceController,
         MediaRequestController,
+        FanMediaController,
+        FanMediaStaffController,
         TeamMembershipController,
         EventFollowController,
         SeasonController,
@@ -751,6 +771,7 @@ export async function createApi(
         { provide: SCB_EVENT_LIFECYCLE_SERVICE, useValue: lifecycle },
         { provide: SCB_EVENT_PLAYER_STATISTICS_SERVICE, useValue: playerStatistics },
         { provide: SCB_MEDIA_REQUEST_SERVICE, useValue: mediaRequests },
+        { provide: SCB_FAN_MEDIA_SERVICE, useValue: fanMedia },
         { provide: SCB_TEAM_MEMBERSHIP_SERVICE, useValue: teamMembership },
         { provide: SCB_EVENT_FOLLOW_SERVICE, useValue: eventFollows },
         { provide: SCB_SEASON_SERVICE, useValue: seasons },
