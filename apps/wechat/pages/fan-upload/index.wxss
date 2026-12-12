@@ -1,0 +1,8 @@
+@import "../../styles/figma-pages.wxss";
+
+.fan-note{color:#5c6b80;font-size:12px;line-height:18px}
+.fan-file{display:flex;align-items:center;gap:8px}
+.fan-file__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-check{display:flex;align-items:flex-start;gap:8px;padding:8px 0}
+.fan-progress{height:6px;border-radius:3px;background:#e6edf5;overflow:hidden}
+.fan-progress view{height:100%;background:#ff793d}

@@ -1,5 +1,9 @@
 # 任务看板
 
+## FANMEDIA01 · 球迷素材投稿
+
+小程序从图片视频、赛事视频、比赛详情和我的投稿进入。后台在现有赛事中心增加球迷素材。商业广告授权默认不勾选。详见 [任务](tasks/FANMEDIA01.md) 与 [部署交接](handoffs/FANMEDIA01_DEPLOY.md)。
+
 ## MOBILE27 · 城市球场双端界面
 
 [PR 68](https://github.com/xyq-dev/small-city-basketball/pull/68) 跟踪五栏 H5 与小程序公共界面。见[设计](design/mobile27/README.md)和[交接](handoffs/MOBILE27.md)。合并与检查以 PR 状态为准，生产与微信发布独立进行。

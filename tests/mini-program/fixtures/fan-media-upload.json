@@ -1,0 +1,5 @@
+{
+  "route": "pages/fan-upload/index",
+  "figmaNode": "170:9001",
+  "expectText": ["上传素材", "赛事宣传使用授权", "商业广告使用授权"]
+}

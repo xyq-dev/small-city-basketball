@@ -1,0 +1,3 @@
+@import "../../styles/figma-pages.wxss";
+
+.fan-note{color:#5c6b80;font-size:12px;line-height:18px}

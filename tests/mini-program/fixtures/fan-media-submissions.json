@@ -1,0 +1,5 @@
+{
+  "route": "pages/fan-submissions/index",
+  "figmaNode": "170:9002",
+  "expectText": ["我的投稿", "还没有投稿", "同一批文件会逐份审核"]
+}

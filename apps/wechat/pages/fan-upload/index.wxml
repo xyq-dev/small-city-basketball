@@ -1,0 +1,44 @@
+<scb-header title="上传素材" back="{{true}}"/>
+<view class="figma-page">
+  <view class="figma-page__content figma-page__content--actions">
+    <view class="figma-section">
+      <view class="figma-section__title">现场照片和视频</view>
+      <view class="fan-note">{{eventId ? '将关联当前赛事和这场比赛。' : '请从赛事或比赛页进入，以便关联主办方。'}}</view>
+      <view class="fan-note">照片 JPG、PNG，单张不超过 {{imageLimit}}。视频 MP4、MOV，单段不超过 {{videoLimit}}。原画质上传，已成功的分段不会重传。</view>
+    </view>
+    <view class="figma-section">
+      <button class="figma-action figma-action--ghost" bindtap="choose" disabled="{{busy}}">从相册或拍摄添加</button>
+      <view wx:for="{{files}}" wx:key="clientAssetId" class="figma-row fan-file">
+        <view class="fan-file__name">{{item.name}}</view>
+        <view class="figma-status">{{item.progress}}%</view>
+        <button data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}">移除</button>
+      </view>
+      <figma-feedback wx:if="{{!files.length}}" type="empty" title="还没有选择文件" body="可以一次选择多张照片或多个视频。"/>
+    </view>
+    <view class="figma-section">
+      <view class="figma-section__title">素材说明</view>
+      <input placeholder="投稿署名" value="{{displayName}}" bindinput="setName" disabled="{{busy}}"/>
+      <picker mode="selector" range="{{categoryLabels}}" value="{{categoryIndex}}" bindchange="setCategory" disabled="{{busy}}">
+        <view class="figma-row"><view class="figma-row__title">分类 {{categoryLabels[categoryIndex]}}</view></view>
+      </picker>
+      <input placeholder="素材说明，可留空" value="{{note}}" bindinput="setNote" disabled="{{busy}}"/>
+      <input placeholder="精彩时间点，用逗号分隔秒数" value="{{highlights}}" bindinput="setHighlights" disabled="{{busy}}"/>
+    </view>
+    <view class="figma-section">
+      <view class="figma-section__title">使用授权</view>
+      <button class="fan-check" bindtap="togglePromo" disabled="{{busy}}">{{promoConsent ? '已选择' : '未选择'}} 赛事宣传使用授权。不勾选也可以投稿。</button>
+      <view class="fan-note">{{termsPromo}}</view>
+      <button class="fan-check" bindtap="toggleCommercial" disabled="{{busy}}">{{commercialConsent ? '已选择' : '未选择'}} 商业广告使用授权</button>
+      <view class="fan-note">商业广告默认不勾选，不能强制授权。拒绝后仍可正常投稿。{{termsCommercial}}</view>
+      <input wx:if="{{commercialConsent}}" placeholder="广告品牌" value="{{brand}}" bindinput="setBrand" disabled="{{busy}}"/>
+      <button class="fan-check" bindtap="toggleMinor" disabled="{{busy}}">{{minorDepicted ? '已声明' : '未声明'}} 画面包含未成年人</button>
+      <button class="fan-check" bindtap="togglePeople" disabled="{{busy}}">{{identifiablePeople ? '已声明' : '未声明'}} 画面包含可识别人物</button>
+    </view>
+    <view wx:if="{{busy}}" class="fan-progress"><view style="width:{{overall}}%"></view></view>
+    <view wx:if="{{message}}" class="fan-note">{{message}}</view>
+  </view>
+  <view class="figma-fixed-actions">
+    <button class="figma-action figma-action--ghost" bindtap="back">返回</button>
+    <button class="figma-action figma-action--orange" bindtap="submit" disabled="{{busy || !files.length}}" loading="{{busy}}">提交投稿</button>
+  </view>
+</view>

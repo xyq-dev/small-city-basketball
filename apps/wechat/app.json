@@ -315,6 +315,14 @@
     {
       "root": "pages/event-service",
       "pages": ["index"]
+    },
+    {
+      "root": "pages/fan-upload",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/fan-submissions",
+      "pages": ["index"]
     }
   ]
 }
