@@ -11,7 +11,6 @@ import type { EncryptedCredentials, RevisionIdentity } from './storage-settings/
 
 const unavailable = () =>
   new ApiError(503, 'MEDIA_STORAGE_UNAVAILABLE', '素材云存储暂不可用，请稍后重试');
-const FAN_READ_LIMIT = 500 * 1024 * 1024;
 
 export interface FanObjectStore {
   readonly bucket: string;
@@ -26,7 +25,7 @@ export interface FanObjectStore {
     parts: { partNumber: number; etag: string }[],
   ): Promise<void>;
   abort(key: string, uploadId: string): Promise<void>;
-  hash(key: string): Promise<{ sha256: string; bytes: number }>;
+  hash(key: string, maxBytes: number): Promise<{ sha256: string; bytes: number }>;
   read(key: string, maxBytes: number): Promise<Buffer>;
   delete(key: string): Promise<void>;
 }
@@ -68,8 +67,8 @@ export class MemoryFanStore implements FanObjectStore {
     this.objects.delete(key);
     this.sealed.delete(key);
   }
-  async hash(key: string) {
-    const body = await this.read(key, FAN_READ_LIMIT);
+  async hash(key: string, maxBytes: number) {
+    const body = await this.read(key, maxBytes);
     return { sha256: createHash('sha256').update(body).digest('hex'), bytes: body.length };
   }
   async read(key: string, maxBytes: number) {
@@ -240,10 +239,28 @@ export class TencentFanObjectStore implements FanObjectStore {
     });
     return Buffer.concat(chunks, length);
   }
-  async hash(key: string) {
+  async hash(key: string, maxBytes: number) {
     try {
-      const body = await this.stream(key, FAN_READ_LIMIT);
-      return { sha256: createHash('sha256').update(body).digest('hex'), bytes: body.length };
+      const hash = createHash('sha256');
+      let length = 0;
+      const output = new Writable({
+        write(chunk: Buffer, _encoding, callback) {
+          if (!Buffer.isBuffer(chunk) || length + chunk.length > maxBytes) {
+            callback(unavailable());
+            return;
+          }
+          length += chunk.length;
+          hash.update(chunk);
+          callback();
+        },
+      });
+      await new Promise<void>((resolve, reject) => {
+        output.on('error', reject);
+        this.client.getObject({ ...this.params(key), Output: output }, (error) =>
+          error ? reject(error) : resolve(),
+        );
+      });
+      return { sha256: hash.digest('hex'), bytes: length };
     } catch {
       throw unavailable();
     }

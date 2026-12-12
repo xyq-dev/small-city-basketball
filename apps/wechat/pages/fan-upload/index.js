@@ -70,6 +70,7 @@ Page({
     minorDepicted: false,
     identifiablePeople: false,
     brand: '',
+    channels: '',
     categoryIndex: 9,
     categoryLabels: LABELS,
     imageLimit: '10 MB',
@@ -194,6 +195,10 @@ Page({
       this.setData({ message: '选择商业广告授权时请填写品牌' });
       return;
     }
+    if (this.data.commercialConsent && !this.channelList().length) {
+      this.setData({ message: '选择商业广告授权时请填写发布渠道' });
+      return;
+    }
     this.setData({ busy: true, message: '' });
     try {
       for (let index = 0; index < this.data.files.length; index++) {
@@ -207,6 +212,15 @@ Page({
         message: (error && error.message) || '上传未完成，已成功的分段不会重传',
       });
     }
+  },
+  setChannels(event) {
+    this.setData({ channels: event.detail.value });
+  },
+  channelList() {
+    return (this.data.channels || '')
+      .split(/[,，]/)
+      .map((item) => item.trim())
+      .filter(Boolean);
   },
   highlights() {
     return (this.data.highlights || '')
@@ -237,6 +251,7 @@ Page({
       promoConsent: this.data.promoConsent,
       commercialConsent: this.data.commercialConsent,
       brand: this.data.commercialConsent ? this.data.brand.trim() : '',
+      channels: this.data.commercialConsent ? this.channelList() : [],
       minorDepicted: this.data.minorDepicted,
       identifiablePeople: this.data.identifiablePeople,
     });

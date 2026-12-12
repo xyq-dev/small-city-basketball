@@ -608,6 +608,10 @@ function FanSubmissions() {
   const [items, setItems] = useState<{ id: string; filename: string; status: string }[]>([]);
   const [message, setMessage] = useState('正在读取投稿');
   const [eventId, setEventId] = useState('');
+  const [promoConsent, setPromoConsent] = useState(false);
+  const [commercialConsent, setCommercialConsent] = useState(false);
+  const [brand, setBrand] = useState('');
+  const [channelsText, setChannelsText] = useState('');
   useEffect(() => {
     fetch('/v1/fan-media/mine', {
       credentials: 'same-origin',
@@ -633,6 +637,16 @@ function FanSubmissions() {
       setMessage('请填写 43 位公开赛事编号');
       return;
     }
+    const channels = commercialConsent
+      ? channelsText
+          .split(/[,，]/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : [];
+    if (commercialConsent && (!brand.trim() || !channels.length)) {
+      setMessage('选择商业广告授权时请填写品牌和发布渠道。不勾选也可以投稿。');
+      return;
+    }
     const id = crypto.randomUUID();
     const created = await fetch('/v1/fan-media/assets', {
       method: 'POST',
@@ -647,8 +661,10 @@ function FanSubmissions() {
         kind: file.type.startsWith('video/') ? 'video' : 'image',
         category: 'other',
         byteLength: file.size,
-        promoConsent: false,
-        commercialConsent: false,
+        promoConsent,
+        commercialConsent,
+        brand: commercialConsent ? brand.trim() : '',
+        channels,
         minorDepicted: false,
         identifiablePeople: false,
       }),
@@ -701,6 +717,34 @@ function FanSubmissions() {
         公开赛事编号
         <input value={eventId} onChange={(event) => setEventId(event.target.value.trim())} />
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={promoConsent}
+          onChange={(event) => setPromoConsent(event.target.checked)}
+        />
+        赛事宣传使用授权。不勾选也可以投稿。
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={commercialConsent}
+          onChange={(event) => setCommercialConsent(event.target.checked)}
+        />
+        商业广告使用授权。默认不勾选，拒绝后仍可投稿。
+      </label>
+      {commercialConsent && (
+        <>
+          <label>
+            广告品牌
+            <input value={brand} onChange={(event) => setBrand(event.target.value)} />
+          </label>
+          <label>
+            发布渠道，用逗号分隔
+            <input value={channelsText} onChange={(event) => setChannelsText(event.target.value)} />
+          </label>
+        </>
+      )}
       <input
         type="file"
         accept="image/jpeg,image/png,video/mp4,video/quicktime"

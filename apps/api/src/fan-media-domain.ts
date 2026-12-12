@@ -174,6 +174,9 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
   };
   const commercial = flag(body.commercialConsent ?? false, 'commercialConsent');
   const brand = commercial ? words(body.brand, 'brand', 1, 40) : '';
+  const grantedChannels = commercial ? channels(body.channels) : [];
+  if (commercial && grantedChannels.length < 1)
+    invalid('请填写发布渠道', { channels: '商业授权至少填写 1 个渠道' });
   if (!commercial && body.brand !== undefined && body.brand !== '')
     invalid('未授权商业使用时不要填写品牌', { brand: '请留空' });
   let capturedAt: string | null = null;
@@ -215,7 +218,7 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
     promoConsent: flag(body.promoConsent ?? false, 'promoConsent'),
     commercialConsent: commercial,
     brand,
-    channels: commercial ? channels(body.channels) : [],
+    channels: grantedChannels,
   };
 }
 
@@ -230,6 +233,11 @@ export interface ConsentFacts {
   status: string;
   expiresAt: Date;
   brand: string;
+  channels: string[];
+}
+export interface UseRequest {
+  brand: string;
+  channels: string[];
 }
 export interface AssetFacts {
   status: string;
@@ -241,7 +249,12 @@ export interface AssetFacts {
 export function consentUsable(consent: ConsentFacts | undefined, now: Date) {
   return !!consent && consent.status === 'active' && consent.expiresAt.getTime() > now.getTime();
 }
-export function assetUsableFor(asset: AssetFacts, consent: ConsentFacts | undefined, now: Date) {
+export function assetUsableFor(
+  asset: AssetFacts,
+  consent: ConsentFacts | undefined,
+  now: Date,
+  request?: UseRequest,
+) {
   if (asset.purgedAt) return { ok: false, reason: '原片已按保留期限清理' };
   if (!['accepted', 'adopted'].includes(asset.status)) return { ok: false, reason: '素材尚未入库' };
   if (!consentUsable(consent, now))
@@ -256,6 +269,15 @@ export function assetUsableFor(asset: AssetFacts, consent: ConsentFacts | undefi
   )
     return { ok: false, reason: '人物许可尚未核验，不能用于商业广告' };
   if (asset.peopleClearance === 'blocked') return { ok: false, reason: '人物许可未通过' };
+  if (consent?.purpose === 'commercial') {
+    const brand = request?.brand.trim() ?? '';
+    if (!consent.brand || brand !== consent.brand)
+      return { ok: false, reason: '商业授权品牌与本次使用不一致' };
+    const allowed = new Set(consent.channels);
+    const wanted = request?.channels ?? [];
+    if (!wanted.length || wanted.some((channel) => !allowed.has(channel)))
+      return { ok: false, reason: '发布渠道不在授权范围内' };
+  }
   return { ok: true, reason: '' };
 }
 

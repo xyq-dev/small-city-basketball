@@ -151,7 +151,7 @@ export class FanMediaStaffController {
   ) {
     const result = await this.fan.exportPack(r.headers.cookie, orgId, eventId, packId);
     if (!result.archive) {
-      response.status(200).json(envelope(r, result.manifest));
+      response.status(200).json(envelope(r, { ...result.manifest, message: result.message }));
       return;
     }
     sendFile(
@@ -169,17 +169,26 @@ export class FanMediaStaffController {
   ) {
     return envelope(r, await this.fan.review(r.headers.cookie, orgId, eventId, assetId, raw));
   }
+  @Get('events/:eventId/fan-media/:assetId/preview') async preview(
+    @Req() r: ApiRequest,
+    @Res() response: Response,
+    @Param('orgId') orgId: string,
+    @Param('eventId') eventId: string,
+    @Param('assetId') assetId: string,
+  ) {
+    sendFile(response, await this.fan.preview(r.headers.cookie, orgId, eventId, assetId), false);
+  }
   @Get('events/:eventId/fan-media/:assetId/original') async original(
     @Req() r: ApiRequest,
     @Res() response: Response,
     @Param('orgId') orgId: string,
     @Param('eventId') eventId: string,
     @Param('assetId') assetId: string,
-    @Query('purpose') purpose: string,
+    @Query() query: Record<string, unknown>,
   ) {
     sendFile(
       response,
-      await this.fan.openOriginal(r.headers.cookie, orgId, eventId, assetId, purpose ?? ''),
+      await this.fan.openOriginal(r.headers.cookie, orgId, eventId, assetId, query ?? {}),
       true,
     );
   }

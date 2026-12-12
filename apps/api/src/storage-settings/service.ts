@@ -187,6 +187,9 @@ export class StorageSettingsService extends ApplicationService {
     const r = await c.query(
       `SELECT EXISTS(SELECT 1 FROM media_cos_objects WHERE deleted_at IS NULL
       AND (bucket<>$1 OR region<>$2 OR left(object_key,length(object_key)-111)<>$3)) OR
+      EXISTS(SELECT 1 FROM fan_media_assets WHERE purged_at IS NULL AND cos_key IS NOT NULL
+      AND (cos_bucket IS DISTINCT FROM $1 OR cos_region IS DISTINCT FROM $2
+        OR left(cos_key, char_length($3) + 5) IS DISTINCT FROM $3 || '/fan/')) OR
       EXISTS(SELECT 1 FROM storage_config_probes WHERE deleted_at IS NULL AND (bucket<>$1 OR region<>$2 OR prefix<>$3)) AS blocked`,
       [requested.bucket, requested.region, requested.prefix],
     );
@@ -287,7 +290,9 @@ export class StorageSettingsService extends ApplicationService {
         active = await this.revision(c, s.active_revision_id);
       const pending = (
         await c.query(
-          'SELECT EXISTS(SELECT 1 FROM storage_config_probes WHERE deleted_at IS NULL) AS pending, EXISTS(SELECT 1 FROM media_cos_objects WHERE deleted_at IS NULL) AS files',
+          `SELECT EXISTS(SELECT 1 FROM storage_config_probes WHERE deleted_at IS NULL) AS pending,
+          (EXISTS(SELECT 1 FROM media_cos_objects WHERE deleted_at IS NULL)
+            OR EXISTS(SELECT 1 FROM fan_media_assets WHERE purged_at IS NULL AND cos_key IS NOT NULL)) AS files`,
         )
       ).rows[0];
       const latest = (

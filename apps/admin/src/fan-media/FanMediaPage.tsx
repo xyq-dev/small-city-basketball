@@ -86,6 +86,9 @@ function FanMediaWorkspace({
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('审核');
   const [items, setItems] = useState<Asset[]>([]);
+  const [cursor, setCursor] = useState<{ before: string; beforeId: string } | null>(null);
+  const [pack, setPack] = useState<{ id: string; included: number; excluded: number } | null>(null);
+  const [channelsText, setChannelsText] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [kind, setKind] = useState('');
@@ -106,17 +109,26 @@ function FanMediaWorkspace({
     }[]
   >([]);
 
-  const load = useCallback(async () => {
-    const query = new URLSearchParams();
-    if (kind) query.set('kind', kind);
-    if (consent) query.set('consent', consent);
-    if (tab === '审核') query.set('status', 'pending_review');
-    const suffix = query.toString() ? `?${query}` : '';
-    const result = await client.request<{ items: Asset[] }>(
-      `/v1/orgs/${orgId}/events/${eventId}/fan-media${suffix}`,
-    );
-    setItems(result.data.items);
-  }, [client, orgId, eventId, kind, consent, tab]);
+  const load = useCallback(
+    async (append = false, position: { before: string; beforeId: string } | null = null) => {
+      const query = new URLSearchParams();
+      if (kind) query.set('kind', kind);
+      if (consent) query.set('consent', consent);
+      if (tab === '审核') query.set('status', 'pending_review');
+      if (append && position) {
+        query.set('before', position.before);
+        query.set('beforeId', position.beforeId);
+      }
+      const suffix = query.toString() ? `?${query}` : '';
+      const result = await client.request<{
+        items: Asset[];
+        nextCursor: { before: string; beforeId: string } | null;
+      }>(`/v1/orgs/${orgId}/events/${eventId}/fan-media${suffix}`);
+      setCursor(result.data.nextCursor);
+      setItems((current) => (append ? current.concat(result.data.items) : result.data.items));
+    },
+    [client, orgId, eventId, kind, consent, tab],
+  );
 
   useEffect(() => {
     let live = true;
@@ -150,9 +162,32 @@ function FanMediaWorkspace({
     }
   }
 
-  async function download(id: string) {
+  async function preview(id: string) {
+    const response = await fetch(`/v1/orgs/${orgId}/events/${eventId}/fan-media/${id}/preview`, {
+      credentials: 'same-origin',
+    });
+    if (!response.ok) {
+      setError('暂时无法预览这份素材。');
+      return;
+    }
+    const url = URL.createObjectURL(await response.blob());
+    window.open(url, '_blank', 'noopener');
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  async function download(item: Asset) {
+    const params = new URLSearchParams({ purpose });
+    if (purpose === 'commercial') {
+      const grant = item.commercial;
+      if (!grant?.brand || !grant.channels.length) {
+        setError('这份素材没有可用于当前品牌和渠道的商业授权。');
+        return;
+      }
+      params.set('brand', grant.brand);
+      for (const channel of grant.channels) params.append('channel', channel);
+    }
     const response = await fetch(
-      `/v1/orgs/${orgId}/events/${eventId}/fan-media/${id}/original?purpose=${purpose}`,
+      `/v1/orgs/${orgId}/events/${eventId}/fan-media/${item.id}/original?${params}`,
       { credentials: 'same-origin' },
     );
     if (!response.ok) {
@@ -172,7 +207,14 @@ function FanMediaWorkspace({
     event.preventDefault();
     setError('');
     try {
-      const result = await client.request<{ included: string[]; excluded: string[] }>(
+      const channels =
+        purpose === 'commercial'
+          ? channelsText
+              .split(/[,，]/)
+              .map((item) => item.trim())
+              .filter(Boolean)
+          : [];
+      const result = await client.request<{ id: string; included: string[]; excluded: string[] }>(
         `/v1/orgs/${orgId}/events/${eventId}/fan-media/packs`,
         {
           method: 'POST',
@@ -180,11 +222,16 @@ function FanMediaWorkspace({
             name: packName,
             purpose,
             brand: purpose === 'commercial' ? brand : '',
-            channels: purpose === 'commercial' ? ['短视频'] : [],
+            channels,
             assetIds: selected,
           }),
         },
       );
+      setPack({
+        id: result.data.id,
+        included: result.data.included.length,
+        excluded: result.data.excluded.length,
+      });
       setNotice(
         `已放入 ${result.data.included.length} 份，排除 ${result.data.excluded.length} 份。`,
       );
@@ -337,13 +384,24 @@ function FanMediaWorkspace({
                     标记采用
                   </button>
                 )}
-                <button type="button" onClick={() => download(item.id)}>
+                <button type="button" onClick={() => preview(item.id)}>
+                  预览
+                </button>
+                <button type="button" onClick={() => download(item)}>
                   下载原片
                 </button>
               </div>
             </article>
           ))}
           {!visible.length && <p className="fan-note">这一栏还没有素材。</p>}
+          {cursor && (
+            <button
+              type="button"
+              onClick={() => load(true, cursor).catch((cause) => setError(text(cause)))}
+            >
+              加载更早的素材
+            </button>
+          )}
         </div>
       )}
       {tab === '剪辑包' && (
@@ -359,14 +417,56 @@ function FanMediaWorkspace({
             required
           />
           {purpose === 'commercial' && (
-            <input
-              value={brand}
-              onChange={(event) => setBrand(event.target.value)}
-              placeholder="使用品牌"
-              required
-            />
+            <>
+              <input
+                value={brand}
+                onChange={(event) => setBrand(event.target.value)}
+                placeholder="使用品牌"
+                required
+              />
+              <input
+                value={channelsText}
+                onChange={(event) => setChannelsText(event.target.value)}
+                placeholder="发布渠道，用逗号分隔"
+                required
+              />
+            </>
           )}
           <button type="submit">加入剪辑包</button>
+          {pack && (
+            <button
+              type="button"
+              onClick={() => {
+                fetch(`/v1/orgs/${orgId}/events/${eventId}/fan-media/packs/${pack.id}/export`, {
+                  method: 'POST',
+                  credentials: 'same-origin',
+                  headers: { Accept: 'application/json' },
+                })
+                  .then(async (response) => {
+                    if (!response.ok) {
+                      setError('剪辑包没有导出。');
+                      return;
+                    }
+                    const type = response.headers.get('content-type') || '';
+                    if (type.includes('zip')) {
+                      const url = URL.createObjectURL(await response.blob());
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = 'fan-edit-pack.zip';
+                      link.click();
+                      URL.revokeObjectURL(url);
+                      setNotice('剪辑包已开始下载。');
+                      return;
+                    }
+                    const payload = (await response.json()) as { data?: { message?: string } };
+                    setNotice(payload.data?.message || '文件较大，请逐份下载原片');
+                  })
+                  .catch(() => setError('剪辑包没有导出。'));
+              }}
+            >
+              导出剪辑包（已放入 {pack.included} 份，排除 {pack.excluded} 份）
+            </button>
+          )}
           <p className="fan-note">导出原片时，服务器不能删除已经下载到外部设备的副本。</p>
         </form>
       )}

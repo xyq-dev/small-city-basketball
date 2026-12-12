@@ -31,6 +31,7 @@
       <button class="fan-check" bindtap="toggleCommercial" disabled="{{busy}}">{{commercialConsent ? '已选择' : '未选择'}} 商业广告使用授权</button>
       <view class="fan-note">商业广告默认不勾选，不能强制授权。拒绝后仍可正常投稿。{{termsCommercial}}</view>
       <input wx:if="{{commercialConsent}}" placeholder="广告品牌" value="{{brand}}" bindinput="setBrand" disabled="{{busy}}"/>
+      <input wx:if="{{commercialConsent}}" placeholder="发布渠道，用逗号分隔" value="{{channels}}" bindinput="setChannels" disabled="{{busy}}"/>
       <button class="fan-check" bindtap="toggleMinor" disabled="{{busy}}">{{minorDepicted ? '已声明' : '未声明'}} 画面包含未成年人</button>
       <button class="fan-check" bindtap="togglePeople" disabled="{{busy}}">{{identifiablePeople ? '已声明' : '未声明'}} 画面包含可识别人物</button>
     </view>

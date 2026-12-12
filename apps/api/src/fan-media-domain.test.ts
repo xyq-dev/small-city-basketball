@@ -59,6 +59,7 @@ describe('fan media domain', () => {
       status: 'active',
       expiresAt: new Date('2099-01-01'),
       brand: '',
+      channels: [],
     };
     expect(assetUsableFor(asset, promo, new Date('2026-12-13')).ok).toBe(true);
     expect(assetUsableFor(asset, undefined, new Date('2026-12-13')).ok).toBe(false);
@@ -70,10 +71,25 @@ describe('fan media domain', () => {
           status: 'active',
           expiresAt: new Date('2099-01-01'),
           brand: '品牌',
+          channels: ['短视频'],
         },
         new Date('2026-12-13'),
       ).reason,
     ).toContain('人物许可');
+    expect(
+      assetUsableFor(
+        { ...asset, peopleClearance: 'cleared', minorDepicted: false, identifiablePeople: false },
+        {
+          purpose: 'commercial',
+          status: 'active',
+          expiresAt: new Date('2099-01-01'),
+          brand: '品牌',
+          channels: ['短视频'],
+        },
+        new Date('2026-12-13'),
+        { brand: '其他品牌', channels: ['短视频'] },
+      ).reason,
+    ).toBe('商业授权品牌与本次使用不一致');
     expect(
       assetUsableFor(
         { ...asset, peopleClearance: 'cleared' },
@@ -82,6 +98,7 @@ describe('fan media domain', () => {
           status: 'withdrawn',
           expiresAt: new Date('2099-01-01'),
           brand: '品牌',
+          channels: ['短视频'],
         },
         new Date('2026-12-13'),
       ).reason,
@@ -98,7 +115,7 @@ describe('fan media domain', () => {
     const first = Buffer.alloc(32, 7);
     await store.putPart(key, uploadId, 1, first);
     await store.complete(key, uploadId, [{ partNumber: 1, etag: '"mem-1"' }]);
-    const hashed = await store.hash(key);
+    const hashed = await store.hash(key, 32);
     expect(hashed.bytes).toBe(32);
     expect(hashed.sha256).toBe(createHash('sha256').update(first).digest('hex'));
     const packed = zipStored([{ name: 'manifest.json', data: Buffer.from('{}') }]);
