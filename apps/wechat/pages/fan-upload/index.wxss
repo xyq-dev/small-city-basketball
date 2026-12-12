@@ -3,6 +3,7 @@
 .fan-note{color:#5c6b80;font-size:12px;line-height:18px}
 .fan-file{display:flex;align-items:center;gap:8px}
 .fan-file__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fan-check{display:flex;align-items:flex-start;gap:8px;padding:8px 0}
+.figma-page .fan-check{display:flex;width:100%;min-height:44px;align-items:center;justify-content:flex-start;gap:8px;padding:10px 0;text-align:left;line-height:22px}
+.figma-page input{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;border:1px solid #d5deea;border-radius:8px;background:#fff;color:#18283f;font-size:16px;line-height:24px}
 .fan-progress{height:6px;border-radius:3px;background:#e6edf5;overflow:hidden}
 .fan-progress view{height:100%;background:#ff793d}
