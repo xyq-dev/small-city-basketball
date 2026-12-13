@@ -5,3 +5,11 @@
 修改后 npm run test:wechat 共 1715 项，1714 通过，1 项 Windows 专用测试跳过。已核对变更文件格式、git diff --check，以及 320、390、430 宽度下每种 7 个原生模板静态预览。直播使用公开赛事目录和既有比分，没有接入新的视频流服务。登录后在「我的」进入「我的球队」，首页「全部 8 项服务」可进入同城服务和我的球队。
 
 在实际开发机检查本地分支和未提交修改，先检查补丁能否无冲突应用。应用后执行 npm run test:wechat 并在微信开发者工具核对四栏切换、空列表和二级页返回。尚未进行微信开发者工具或真机验收。
+
+## 2026-12-14 07:10 北京时间，云端静态复核
+
+工作区干净，HEAD `a95a273d84474ad35a014a6f904b3d2ce9184ed0`。本轮没有改 WXML、WXSS、JS 或 JSON。`npm run test:wechat` 1715 项，1714 通过，1 项 Windows CLI 测试跳过。`app.json` 登记 77 个页面，对应 js、wxml、json、wxss 都在，组件路径可解析。底栏只出现在首页、赛事页和我的；直播与赛事共用 `/pages/watch/index?mode=live`，选中项为直播。同城、球队、图片视频和上传素材仍从原入口进入，页头带返回。工作人员开播仍只从机构比赛进入。
+
+320、390、430 的静态兼容预览已截图。这是 WXML/WXSS 转成 HTML 后的布局，不是微信模拟器，也不是真机。开发者工具编译和真机仍未做。
+
+Windows 双击 `docs/tasks/accept-wxnav04.cmd`。脚本把任务分支快进到 `D:\Projects\small-city-basketball-pr72-accept`，核对提交和四项文案，跑 `npm run test:wechat`，再用开发者工具打开 `apps\wechat`。原目录 `D:\Projects\small-city-basketball` 不切换、不覆盖。验收目录若有未提交修改或不能快进，脚本会停下。
