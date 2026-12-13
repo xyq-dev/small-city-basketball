@@ -74,8 +74,8 @@ test('bottom navigation uses the actual safe area without changing finite route 
   h.wx.getWindowInfo = () => ({ screenHeight: 844, safeArea: { bottom: 824 } });
   h.definition.pageLifetimes.resize.call(h.instance);
   assert.equal(h.instance.data.safeBottom, 20);
-  h.instance.go({ currentTarget: { dataset: { key: 'Local' } } });
-  assert.equal(h.wx.calls.find((x) => x.type === 'redirectTo').url, '/pages/local/index');
+  h.instance.go({ currentTarget: { dataset: { key: 'Live' } } });
+  assert.equal(h.wx.calls.find((x) => x.type === 'redirectTo').url, '/pages/watch/index?mode=live');
   h.instance.properties.disabled = true;
   h.instance.go({ currentTarget: { dataset: { key: 'Account' } } });
   assert.equal(h.wx.calls.filter((x) => x.type === 'redirectTo').length, 1);

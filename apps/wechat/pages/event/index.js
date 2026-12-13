@@ -64,6 +64,7 @@ Page({
   onLoad(query) {
     try {
       this.id = api.publicId(query.event);
+      this.fromLive = query.tab === 'schedule' && query.from === 'live';
       this.setData({ sponsorEventPublicId: this.id });
       if (['schedule', 'ranking', 'media', 'stats'].includes(query.tab))
         this.setData({ tab: query.tab, overview: false });
@@ -139,6 +140,11 @@ Page({
       if (!this.closed) recent.remember({ ...event, publicEventId: this.id });
       const firstView = !this.data.event;
       const days = [...new Set(matches.map((match) => match.dayKey).filter(Boolean))].sort();
+      const liveDay =
+        this.fromLive && firstView
+          ? matches.find((match) => match.status === 'LIVE' && !match.adjudication && match.dayKey)
+              ?.dayKey
+          : '';
       const matchDates = days.map((key) => ({
         key,
         label:
@@ -175,7 +181,9 @@ Page({
           event,
           matches,
           matchDates,
-          selectedDay: days.includes(this.data.selectedDay) ? this.data.selectedDay : days[0] || '',
+          selectedDay: days.includes(this.data.selectedDay)
+            ? this.data.selectedDay
+            : liveDay || days[0] || '',
           publicTeams: [...teamMap.values()],
           overviewPoints,
           standings,

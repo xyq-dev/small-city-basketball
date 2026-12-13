@@ -19,7 +19,7 @@ const ok = (data, nextCursor = null) => ({
   statusCode: 200,
   data: { data, meta: { nextCursor, requestId: 'synthetic-uir01' } },
 });
-function directoryDevice(respond) {
+function directoryDevice(respond, query = {}) {
   const calls = [];
   const wx = createWx({
     request(options) {
@@ -29,7 +29,7 @@ function directoryDevice(respond) {
     },
   });
   const h = loadPage({ root, route: 'pages/watch/index', wx });
-  h.page.onLoad();
+  h.page.onLoad(query);
   return { ...h, calls };
 }
 
@@ -299,4 +299,69 @@ test('team dashboard discards a late registration response after account scope c
   await pending;
   assert.deepEqual(h.page.data.teamEntries, []);
   assert.equal(h.page.data.teamEventsLoading, false);
+});
+
+test('Live is public, kept separate from Events and opens the selected schedule', async () => {
+  const h = directoryDevice(() => ok([row('l')]), { mode: 'live' });
+  h.page.load = () => assert.fail('Live must not load the signed-in event list');
+  h.page.onShow();
+  await h.flush();
+  assert.equal(h.page.data.liveOnly, true);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].url.searchParams.get('status'), 'LIVE');
+  assert.equal(h.calls[0].options.method, 'GET');
+  const view = buildPreview({ root, route: 'pages/watch/index', data: h.page.data });
+  assert.match(view.phone, /查看赛程与现场比分/);
+  assert.doesNotMatch(view.phone, /我的赛事与最近观看|视频直播中|搜索赛事名称/);
+  h.page.pickDirGroup(tap({ group: 'HISTORY' }));
+  assert.equal(h.page.data.dir.group, 'LIVE');
+  h.page.openDirectory(tap({ id: 'l'.repeat(43) }));
+  assert.equal(
+    h.wx.calls.at(-1).url,
+    '/pages/event/index?event=' + 'l'.repeat(43) + '&tab=schedule&from=live',
+  );
+});
+
+test('Live empty action returns to all events, while a failed read offers a retry', async () => {
+  let failed = true;
+  const h = directoryDevice(
+    () => (failed ? { statusCode: 503, data: { error: { code: 'UPSTREAM' } } } : ok([])),
+    { mode: 'live' },
+  );
+  const view = () => buildPreview({ root, route: 'pages/watch/index', data: h.page.data }).phone;
+  await h.page.loadDirectory();
+  assert.match(view(), /重新读取/);
+  assert.doesNotMatch(view(), /暂无进行中的赛事/);
+  failed = false;
+  await h.page.loadDirectory();
+  assert.match(view(), /暂无进行中的赛事/);
+  assert.match(view(), /查看全部赛事/);
+  h.page.resetDirGroup();
+  assert.equal(h.wx.calls.at(-1).type, 'redirectTo');
+  assert.equal(h.wx.calls.at(-1).url, '/pages/watch/index');
+});
+
+test('Only the Live entry prefers a live match date and polling preserves the chosen day', async () => {
+  for (const from of ['live', undefined]) {
+    const wx = createWx({
+      request({ url }) {
+        if (url.includes('/schedule?'))
+          return ok([
+            { startsAt: '2026-12-05T11:00:00Z', status: 'FINISHED' },
+            { startsAt: '2026-12-06T11:00:00Z', status: 'LIVE' },
+          ]);
+        if (url.endsWith('/standings')) return ok({ rows: [] });
+        return ok({ ...row('l'), format: 'ROUND_ROBIN' });
+      },
+    });
+    const h = loadPage({ root, route: 'pages/event/index', wx });
+    h.page.onLoad({ event: 'l'.repeat(43), tab: 'schedule', from });
+    await h.flush();
+    assert.equal(h.page.data.error, '');
+    assert.equal(h.page.data.selectedDay, from ? '2026-12-06' : '2026-12-05');
+    h.page.selectDay(tap({ day: '2026-12-05' }));
+    await h.page.load();
+    assert.equal(h.page.data.selectedDay, '2026-12-05');
+    h.page.onUnload();
+  }
 });

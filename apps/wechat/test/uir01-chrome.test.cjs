@@ -56,18 +56,18 @@ test('UIR01 bottom navigation preserves finite routes and native safe-area recov
   h.wx.getWindowInfo = () => ({ screenHeight: 844, safeArea: { bottom: 810 } });
   h.definition.lifetimes.attached.call(h.instance);
   assert.equal(h.instance.data.safeBottom, 34);
-  for (const key of ['Home', '__proto__', 'constructor', 'unknown'])
+  for (const key of ['Home', 'Local', 'Teams', '__proto__', 'constructor', 'unknown'])
     h.instance.go({ currentTarget: { dataset: { key } } });
   assert.equal(h.wx.calls.length, 0);
-  for (const key of ['Events', 'Local', 'Teams', 'Account'])
+  for (const key of ['Events', 'Live', 'Account'])
     h.instance.go({ currentTarget: { dataset: { key } } });
   assert.deepEqual(
     h.wx.calls.map((call) => call.url),
-    ['/pages/watch/index', '/pages/local/index', '/pages/teams/index', '/pages/account/index'],
+    ['/pages/watch/index', '/pages/watch/index?mode=live', '/pages/account/index'],
   );
   h.instance.properties.disabled = true;
-  h.instance.go({ currentTarget: { dataset: { key: 'Local' } } });
-  assert.equal(h.wx.calls.length, 4);
+  h.instance.go({ currentTarget: { dataset: { key: 'Live' } } });
+  assert.equal(h.wx.calls.length, 3);
   h.wx.getWindowInfo = () => ({ screenHeight: 844, safeArea: { bottom: 99999 } });
   h.definition.pageLifetimes.resize.call(h.instance);
   assert.equal(h.instance.data.safeBottom, 34);

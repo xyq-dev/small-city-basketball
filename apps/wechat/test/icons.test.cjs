@@ -57,8 +57,8 @@ test('every literal icon name/tone in templates resolves to a local asset', () =
   }
 });
 
-test('UI006 nationwide navigation keeps five destinations with exact Figma vectors', () => {
-  for (const active of ['Home', 'Events', 'Local', 'Teams', 'Account']) {
+test('Four destinations use local design vectors and exactly one active item', () => {
+  for (const active of ['Home', 'Events', 'Live', 'Account']) {
     const nav = loadComponent({
       root,
       route: 'components/navigation/index',
@@ -66,25 +66,25 @@ test('UI006 nationwide navigation keeps five destinations with exact Figma vecto
     });
     assert.deepEqual(
       nav.instance.data.items.map((item) => item.icon),
-      ['home', 'event', 'local', 'teams', 'account'],
+      ['home', 'event', 'live', 'account'],
     );
   }
-  // Each primary route renders the same five destinations and activates only itself.
-  for (const [route, active] of [
-    ['pages/home/index', 'home'],
-    ['pages/watch/index', 'event'],
-    ['pages/local/index', 'local'],
-    ['pages/teams/index', 'teams'],
-    ['pages/account/index', 'account'],
+  for (const [route, active, data] of [
+    ['pages/home/index', 'Home'],
+    ['pages/watch/index', 'Events'],
+    ['pages/watch/index', 'Live', { liveOnly: true }],
+    ['pages/account/index', 'Account'],
   ]) {
-    const preview = buildPreview({ root, route });
+    const preview = buildPreview({ root, route, data });
     const files = preview.assets.map((asset) => path.basename(asset.path));
-    for (const name of ['home', 'events', 'local', 'teams', 'account'])
-      assert.ok(files.includes(`nav-${name}.svg`), route + ': ' + name);
-    const current = preview.phone.match(/class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/);
-    assert.equal(
-      current?.[1],
-      active === 'event' ? 'Events' : active[0].toUpperCase() + active.slice(1),
+    for (const name of ['nav-home.svg', 'nav-events.svg', 'live.svg', 'nav-account.svg'])
+      assert.ok(files.includes(name), route + ': ' + name);
+    const current = preview.phone.matchAll(
+      /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,
+    );
+    assert.deepEqual(
+      Array.from(current, (match) => match[1]),
+      [active],
     );
   }
   const html = fs.readFileSync(path.join(root, 'components/navigation/index.wxml'), 'utf8');

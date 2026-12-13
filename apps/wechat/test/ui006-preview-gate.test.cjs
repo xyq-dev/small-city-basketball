@@ -298,7 +298,7 @@ test('preview renders every visible action disabled, including header and shared
     route: 'components/navigation/index',
     properties: { disabled: true },
   });
-  for (const key of ['Home', 'Events', 'Local', 'Teams', 'Account'])
+  for (const key of ['Home', 'Events', 'Live', 'Account'])
     nav.instance.go({ currentTarget: { dataset: { key } } });
   assert.equal(nav.wx.calls.length, 0);
   const header = loadComponent({

@@ -45,10 +45,15 @@ test('UI006 public and team pages use native Figma page structure', () => {
     assert.doesNotMatch(wxml, /<v3-chrome\b|\bui002-|class="page(?:\s|")/, page);
     assert.doesNotMatch(wxml + wxss, /https:\/\/www\.figma\.com\/api\/mcp\/asset\//, page);
   }
+  for (const page of ['local', 'teams']) {
+    const wxml = source(page, 'wxml');
+    assert.doesNotMatch(wxml, /<scb-nav\b/, page + ': secondary page');
+    assert.match(wxml, /<scb-header[^>]*mode="uir01"[^>]*back="\{\{true\}\}"/, page);
+  }
+  assert.match(source('watch', 'wxml'), /<scb-nav\b/, 'watch: main navigation remains available');
   for (const page of ['watch', 'local', 'teams']) {
     const wxml = source(page, 'wxml');
-    assert.match(wxml, /<scb-nav\b/, page + ': main navigation remains available');
-    assert.match(wxml, /uir01-content/, page + ': UIR01 content reserves navigation clearance');
+    assert.match(wxml, /uir01-content/, page + ': UIR01 content uses shared spacing');
     const shared = fs.readFileSync(path.join(root, 'styles/uir01-core.wxss'), 'utf8');
     assert.match(shared, /\.uir01-content[^}]*padding:16px 16px 100px/s);
   }

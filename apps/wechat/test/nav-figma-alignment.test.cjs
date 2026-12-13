@@ -95,7 +95,7 @@ test('the white header uses the Figma 3:39 export and the home header stays sepa
   assert.match(read('components/v3-chrome/index.wxml'), /src="\/assets\/home\/brandmark\.svg"/);
   assert.match(read('pages/home/index.wxml'), /mode="uir01" name="event"/);
   assert.match(read('components/navigation/index.wxml'), /name="\{\{item\.icon\}\}"/);
-  assert.match(read('components/navigation/index.js'), /icon: 'teams'/);
+  assert.match(read('components/navigation/index.js'), /icon: 'live'/);
 });
 
 test('brand identity treats CRLF as LF and still rejects other asset changes', () => {
