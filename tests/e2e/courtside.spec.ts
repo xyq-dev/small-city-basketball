@@ -129,7 +129,9 @@ for (const width of [320, 390, 430]) {
       });
       await page.setContent(view.phone);
       await expect(page.locator('.court-title')).toBeVisible();
-      await expect(page.locator('.figma-nav__item')).toHaveCount(5);
+      await expect(page.locator('.figma-nav__item')).toHaveCount(
+        key === 'local' || key === 'teams' ? 0 : 4,
+      );
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       if (width === 390)
         await page.screenshot({ path: info.outputPath('wx-compat-' + i + '.png'), scale: 'css' });
