@@ -252,6 +252,9 @@ Page({
   openMedia() {
     if (!this.data.loading) this.setData({ overview: false, tab: 'media' });
   },
+  uploadFan() {
+    if (this.id) ui.open('fan-upload', { event: this.id });
+  },
   standingsTab(e) {
     if (this.data.loading) return;
     const view = e.currentTarget.dataset.view;

@@ -104,6 +104,9 @@ const EventLifecyclePage = lazy(() =>
 const EventGroupKnockoutPage = lazy(() =>
   import('./groups/GroupKnockoutPage').then((m) => ({ default: m.EventGroupKnockoutPage })),
 );
+const FanMediaPage = lazy(() =>
+  import('./fan-media/FanMediaPage').then((m) => ({ default: m.FanMediaPage })),
+);
 const OrgCommercePage = lazy(() =>
   import('./commerce/CommercePages').then((m) => ({ default: m.OrgCommercePage })),
 );
@@ -1850,6 +1853,18 @@ function WorkspaceLayout() {
                     ) : (
                       <Suspense fallback={standingsFallback}>
                         <SponsorOperationsPage context={registration} />
+                      </Suspense>
+                    )
+                  }
+                />
+                <Route
+                  path="/events/:eventId/fan-media"
+                  element={
+                    teamWorkspace ? (
+                      <Navigate to="/my-team" replace />
+                    ) : (
+                      <Suspense fallback={standingsFallback}>
+                        <FanMediaPage context={registration} />
                       </Suspense>
                     )
                   }

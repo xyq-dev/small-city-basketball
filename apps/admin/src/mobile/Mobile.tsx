@@ -574,6 +574,7 @@ function Personal({ teams }: { teams: boolean }) {
           <small>SCB　/　MEMBER</small>
           <h2>{u.user.displayName}</h2>
           <Link to="/m/teams">我的球队</Link>
+          <Link to="/m/fan-submissions">我的投稿</Link>
           <a href="/players">球员预约市场</a>
           <a href="/player-bookings">我的球员预约</a>
           <a href="/player-data">球员数据</a>
@@ -603,27 +604,182 @@ function loadRegion() {
   } catch {}
   return undefined;
 }
+function FanSubmissions() {
+  const [items, setItems] = useState<{ id: string; filename: string; status: string }[]>([]);
+  const [message, setMessage] = useState('正在读取投稿');
+  const [eventId, setEventId] = useState('');
+  const [promoConsent, setPromoConsent] = useState(false);
+  const [commercialConsent, setCommercialConsent] = useState(false);
+  const [brand, setBrand] = useState('');
+  const [channelsText, setChannelsText] = useState('');
+  useEffect(() => {
+    fetch('/v1/fan-media/mine', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (response) => {
+        if (response.status === 401) {
+          setMessage('请先在「我的」登录');
+          return;
+        }
+        if (!response.ok) {
+          setMessage('暂时无法读取投稿');
+          return;
+        }
+        const payload = await response.json();
+        setItems(payload.data?.items || []);
+        setMessage(payload.data?.items?.length ? '' : '还没有投稿');
+      })
+      .catch(() => setMessage('网络异常，请重试'));
+  }, []);
+  async function upload(file: File) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(eventId)) {
+      setMessage('请填写 43 位公开赛事编号');
+      return;
+    }
+    const channels = commercialConsent
+      ? channelsText
+          .split(/[,，]/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : [];
+    if (commercialConsent && (!brand.trim() || !channels.length)) {
+      setMessage('选择商业广告授权时请填写品牌和发布渠道。不勾选也可以投稿。');
+      return;
+    }
+    const id = crypto.randomUUID();
+    const created = await fetch('/v1/fan-media/assets', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientBatchId: crypto.randomUUID(),
+        clientAssetId: id,
+        publicEventId: eventId,
+        displayName: '现场观众',
+        filename: file.name,
+        kind: file.type.startsWith('video/') ? 'video' : 'image',
+        category: 'other',
+        byteLength: file.size,
+        promoConsent,
+        commercialConsent,
+        brand: commercialConsent ? brand.trim() : '',
+        channels,
+        minorDepicted: false,
+        identifiablePeople: false,
+      }),
+    });
+    if (!created.ok) {
+      setMessage('投稿没有创建');
+      return;
+    }
+    const payload = await created.json();
+    const asset = payload.data;
+    const partSize = asset.partSize as number;
+    for (let part = 1; part <= asset.partCount; part++) {
+      if ((asset.receivedParts || []).includes(part)) continue;
+      const slice = file.slice((part - 1) * partSize, Math.min(file.size, part * partSize));
+      const bytes = new Uint8Array(await slice.arrayBuffer());
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const sha = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const sent = await fetch(`/v1/fan-media/assets/${asset.id}/parts/${part}`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/octet-stream',
+          'X-Part-Sha256': sha,
+        },
+        body: bytes,
+      });
+      if (!sent.ok) {
+        setMessage('有分段没有传完，请重新选择同一文件重试');
+        return;
+      }
+    }
+    const done = await fetch(`/v1/fan-media/assets/${asset.id}/complete`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    setMessage(done.ok ? '已提交，等待主办方审核' : '完成登记没有成功');
+  }
+  return (
+    <section>
+      <p>{message}</p>
+      {items.map((item) => (
+        <p key={item.id}>
+          {item.filename} · {item.status}
+        </p>
+      ))}
+      <label>
+        公开赛事编号
+        <input value={eventId} onChange={(event) => setEventId(event.target.value.trim())} />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={promoConsent}
+          onChange={(event) => setPromoConsent(event.target.checked)}
+        />
+        赛事宣传使用授权。不勾选也可以投稿。
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={commercialConsent}
+          onChange={(event) => setCommercialConsent(event.target.checked)}
+        />
+        商业广告使用授权。默认不勾选，拒绝后仍可投稿。
+      </label>
+      {commercialConsent && (
+        <>
+          <label>
+            广告品牌
+            <input value={brand} onChange={(event) => setBrand(event.target.value)} />
+          </label>
+          <label>
+            发布渠道，用逗号分隔
+            <input value={channelsText} onChange={(event) => setChannelsText(event.target.value)} />
+          </label>
+        </>
+      )}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,video/mp4,video/quicktime"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void upload(file);
+        }}
+      />
+    </section>
+  );
+}
 function Court() {
   const loc = useLocation(),
     nav = useNavigate(),
     pieces = loc.pathname.replace(/\/+$/, '').split('/').slice(2),
     [name = 'home', id] = pieces;
   const detail = pieces.length === 2 && (name === 'local' || name === 'archive') && !!id,
-    search = name === 'search' && pieces.length === 1;
+    search = name === 'search' && pieces.length === 1,
+    fan = name === 'fan-submissions' && pieces.length === 1;
   const index = tabs.findIndex((t) => t[0] === name),
     known = index >= 0 && pieces.length <= 1,
     root = known && !detail && !search;
   const [region, setRegion] = useState<Region | undefined>(loadRegion),
     [compact, setCompact] = useState(false);
-  const title = detail
-    ? name === 'local'
-      ? '服务详情'
-      : '公开档案'
-    : search
-      ? '公开搜索'
-      : known
-        ? tabs[index][2]
-        : '未找到页面';
+  const title = fan
+    ? '我的投稿'
+    : detail
+      ? name === 'local'
+        ? '服务详情'
+        : '公开档案'
+      : search
+        ? '公开搜索'
+        : known
+          ? tabs[index][2]
+          : '未找到页面';
   const showRegion = root && index < 3,
     sheet = showRegion && loc.state?.sheet === true;
   const close = () => nav(-1);
@@ -680,7 +836,9 @@ function Court() {
             {title}
           </h1>
         </div>
-        {detail ? (
+        {fan ? (
+          <FanSubmissions />
+        ) : detail ? (
           <Detail kind={name} id={id} />
         ) : search ? (
           <Find />

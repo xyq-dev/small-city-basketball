@@ -197,6 +197,67 @@ async function captureLocationConfiguration(pool, actorId) {
     ],
   );
 }
+async function captureFanMedia(pool, { orgId, eventId, userId }) {
+  const batchId = randomUUID();
+  const assetId = randomUUID();
+  const consentId = randomUUID();
+  const packId = randomUUID();
+  const sha = 'ab'.repeat(32);
+  await pool.query(
+    `INSERT INTO fan_media_settings(
+       org_id,image_max_bytes,video_max_bytes,max_files_per_batch,org_quota_bytes,
+       retention_days,promo_days,commercial_days,terms_version,terms_promo,terms_commercial,updated_at,updated_by)
+     VALUES($1,10485760,524288000,20,53687091200,365,365,90,'fan-media-terms-2026-12','宣传授权示例','商业授权示例',clock_timestamp(),$2)`,
+    [orgId, userId],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_batches(id,org_id,event_id,contributor_id,client_batch_id,display_name)
+     VALUES($1,$2,$3,$4,$5,'现场观众')`,
+    [batchId, orgId, eventId, userId, randomUUID()],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_assets(
+       id,batch_id,org_id,event_id,contributor_id,client_asset_id,kind,category,filename,
+       byte_length,sha256,credit_name,people_clearance,status,bytes_received)
+     VALUES($1,$2,$3,$4,$5,$6,'image','cheer','tip.jpg',128,$7,'现场观众','not_required','accepted',128)`,
+    [assetId, batchId, orgId, eventId, userId, randomUUID(), sha],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_parts(id,asset_id,part_number,sha256,byte_length,etag)
+     VALUES($1,$2,1,$3,128,'"synthetic-part"')`,
+    [randomUUID(), assetId, sha],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_consents(
+       id,asset_id,contributor_id,org_id,event_id,purpose,brand,channels,terms_version,granted_at,expires_at,status)
+     VALUES($1,$2,$3,$4,$5,'promo','','[]'::jsonb,'fan-media-terms-2026-12',clock_timestamp(),clock_timestamp() + interval '365 days','active')`,
+    [consentId, assetId, userId, orgId, eventId],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_reviews(id,asset_id,org_id,actor_id,action,reason)
+     VALUES($1,$2,$3,$4,'approve','合成验收入库')`,
+    [randomUUID(), assetId, orgId, userId],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_packs(id,org_id,event_id,name,purpose,status,created_by)
+     VALUES($1,$2,$3,'合成宣传包','promo','ready',$4)`,
+    [packId, orgId, eventId, userId],
+  );
+  await pool.query(`INSERT INTO fan_media_pack_items(pack_id,asset_id) VALUES($1,$2)`, [
+    packId,
+    assetId,
+  ]);
+  await pool.query(
+    `INSERT INTO fan_media_downloads(id,org_id,asset_id,actor_id,purpose)
+     VALUES($1,$2,$3,$4,'promo')`,
+    [randomUUID(), orgId, assetId, userId],
+  );
+  await pool.query(
+    `INSERT INTO fan_media_withdrawals(id,asset_id,consent_id,contributor_id,org_id,purpose,reason,status)
+     VALUES($1,$2,$3,$4,$5,'promo','合成撤回记录','resolved')`,
+    [randomUUID(), assetId, consentId, userId, orgId],
+  );
+}
 async function completionTableCounts() {
   const directory = new URL('../apps/api/migrations/', import.meta.url),
     manifest = await loadManifest(),
@@ -2141,6 +2202,11 @@ try {
       r6,
       completionTableCounts: await (async () => {
         await captureLocationConfiguration(instance.pool, registration.data.user.id);
+        await captureFanMedia(instance.pool, {
+          orgId,
+          eventId: created.data.id,
+          userId: registration.data.user.id,
+        });
         return completionTableCounts();
       })(),
       fingerprint: await fingerprint(),

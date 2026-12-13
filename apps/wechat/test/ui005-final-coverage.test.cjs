@@ -11,10 +11,10 @@ const repository = path.resolve(root, '../..');
 const fixtures = path.join(repository, 'tests/mini-program/fixtures');
 const read = (filename) => JSON.parse(fs.readFileSync(filename, 'utf8'));
 
-test('UI005 final matrix keeps all 75 registered routes backed by an isolated fixture', () => {
+test('UI005 final matrix keeps all 77 registered routes backed by an isolated fixture', () => {
   const routes = registeredRoutes(read(path.join(root, 'app.json')));
-  assert.equal(routes.length, 75);
-  assert.equal(new Set(routes).size, 75);
+  assert.equal(routes.length, 77);
+  assert.equal(new Set(routes).size, 77);
   const covered = new Set(
     fs
       .readdirSync(fixtures)

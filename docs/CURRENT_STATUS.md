@@ -1,5 +1,9 @@
 # 当前状态
 
+## FANMEDIA01 · 球迷素材投稿
+
+新增小程序、H5 与赛事中心「球迷素材」。原片走私有对象存储分片，和工作人员「本场媒体」分开。Migration `055_fan_media.sql` 只在隔离环境执行，生产由 Hermes 按 [部署交接](handoffs/FANMEDIA01_DEPLOY.md) 处理。既有 117 个界面没有整套重画。见 [任务](tasks/FANMEDIA01.md)。
+
 ## MOBILE27 · 城市球场双端界面
 
 [PR 68](https://github.com/xyq-dev/small-city-basketball/pull/68) 跟踪五栏 H5 与小程序公共界面。见[设计](design/mobile27/README.md)和[交接](handoffs/MOBILE27.md)。合并与检查以 PR 状态为准，生产与微信发布独立进行。

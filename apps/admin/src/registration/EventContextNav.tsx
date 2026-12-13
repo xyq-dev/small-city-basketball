@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import './event-workspace.css';
 
 type EventSection =
-  'overview' | 'registration' | 'scheduling' | 'scoring' | 'standings' | 'broadcast';
+  'overview' | 'registration' | 'scheduling' | 'scoring' | 'standings' | 'broadcast' | 'fan-media';
 /** Context navigation changes presentation only; each destination retains its own authorization. */
 export function EventContextNav({ eventId, active }: { eventId: string; active?: EventSection }) {
   const { pathname } = useLocation();
@@ -13,6 +13,7 @@ export function EventContextNav({ eventId, active }: { eventId: string; active?:
     ['scoring', '现场记分', `/events/${eventId}/scoring`],
     ['standings', '积分排名', `/events/${eventId}/standings`],
     ['broadcast', '直播包装', '/broadcast'],
+    ['fan-media', '球迷素材', `/events/${eventId}/fan-media`],
   ];
   return (
     <nav className="uir-event-tabs" aria-label="当前赛事工作区">

@@ -310,6 +310,10 @@ SE首轮比赛数n−nextPow2(n)/2，后轮只能精确同事务凭证追加全�
 修改密码沿用users既有password_hash/credential_reset_at及sessions、account_action_tokens、audit_logs，账号标识、机构和角色保持不变，不新增通用IAM结构。账号独占advisory锁、session→user锁序和候选hash复核与登录/找回/离线维护配合，原子更新密码和时间屏障、撤销全部旧会话及未消费恢复令牌并审计；失败全部回滚。runtime继续复用既有users列权限，本轮只增加初始化状态表必要授权，不新增login_name更新、建表或角色管理权限。Migration执行及隔离验证范围见当前任务交接，不代表生产已执行。
 
 
+## FANMEDIA01 · 055_fan_media
+
+球迷投稿不写入 `media_files` 或 `match_media`。新增 `fan_media_settings`、`fan_media_batches`、`fan_media_assets`、`fan_media_parts`、`fan_media_consents`、`fan_media_reviews`、`fan_media_packs`、`fan_media_pack_items`、`fan_media_downloads`、`fan_media_withdrawals`。原片只记私有 COS 位置，不保存长期密钥。runtime 对这些表 SELECT/INSERT，UPDATE 仅限清单中的列，没有 DELETE。`fan_media_guard()` 只作触发器，不授予 EXECUTE。同一机构内待审核、需修改、已入库、已采用的 sha256 唯一。审核通过只改为已入库，不自动公开。撤回把授权标为 withdrawn，并挡住新的剪辑包取用；已经下载到外部设备的副本不能由服务器删除。001–054 原文不改。本文件不表示生产已执行 055。
+
 ## AUTH01 · 054_required_password_change
 
 users新增`password_change_required boolean NOT NULL DEFAULT false`，既有行均false，不新增表或回填权限。离线维护身份可签发临时密码要求；scb_runtime仅增加该列UPDATE授权，不能设置true，不能单独清除true。新invoker触发器仅允许同一行新合法hash与当前不回退的credential_reset_at一起清标，函数无显式EXECUTE授予。用户名admin仍是唯一别名，不改变userId/邮箱/机构/角色。Migration只新增054，001–053校验和保持；本轮仅隔离执行，生产另交接。见[维护](ACCOUNT_MAINTENANCE.md)。

@@ -31,6 +31,7 @@
         <view class="uir01-menu">
           <button class="uir01-menu-row" data-page="teams" bindtap="go" disabled="{{uiPreview || busy}}"><text>我的球队</text><text class="uir01-menu-row__hint">球队工作台</text></button>
           <button class="uir01-menu-row" data-page="follows" bindtap="go" disabled="{{uiPreview || busy}}"><text>关注与收藏</text><text class="uir01-menu-row__hint">查看</text></button>
+          <button class="uir01-menu-row" data-page="fan-submissions" bindtap="go" disabled="{{uiPreview || busy}}"><text>我的投稿</text><text class="uir01-menu-row__hint">照片与视频</text></button>
           <button class="uir01-menu-row" data-page="performance" bindtap="go" disabled="{{uiPreview || busy}}"><text>比赛记录</text><text class="uir01-menu-row__hint">授权数据</text></button>
           <button class="uir01-menu-row" data-page="messages" bindtap="go" disabled="{{uiPreview || busy}}"><text>消息通知</text><text class="uir01-menu-row__hint">查看</text></button>
         </view>

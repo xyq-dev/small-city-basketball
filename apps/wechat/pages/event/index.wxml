@@ -46,6 +46,7 @@
       <block wx:if="{{overview || tab==='schedule' || tab==='media' || tab==='stats'}}">
         <scroll-view wx:if="{{matchDates.length && (overview || tab==='schedule')}}" class="event-date-scroll" scroll-x><view class="event-dates"><button wx:for="{{matchDates}}" wx:key="key" class="uir01-tab {{selectedDay===item.key ? 'is-active' : ''}}" data-day="{{item.key}}" bindtap="selectDay">{{item.label}}</button></view></scroll-view>
         <view wx:if="{{tab==='media' && !overview}}" class="uir01-caption">选择比赛查看已公开影像。</view>
+        <button wx:if="{{tab==='media' && !overview}}" class="figma-action figma-action--orange" bindtap="uploadFan">上传素材</button>
         <view wx:if="{{tab==='stats' && !overview}}" class="uir01-caption">选择比赛查看主办方已公开的比赛数据。</view>
         <figma-feedback mode="uir01" wx:if="{{!matches.length}}" type="empty" title="暂无已发布赛程" body="主办方正式发布后显示时间、场地与对阵。"/>
         <button wx:for="{{matches}}" wx:key="publicMatchId" wx:if="{{tab==='media' || tab==='stats' || !selectedDay || item.dayKey===selectedDay}}" class="uir01-card event-match-card" data-id="{{item.publicMatchId}}" bindtap="match"><view class="uir01-card__meta">{{item.startLabel}} · {{item.statusLabel}}</view><view class="event-match-card__teams">{{item.home.teamName}} {{item.score ? item.score.home + ' : ' + item.score.away : 'VS'}} {{item.away.teamName}}</view><view class="uir01-card__meta">{{item.score ? '查看比赛数据' : item.courtName || '场地待公布'}}</view><view wx:if="{{item.resultLabel && item.resultStatus!=='CONFIRMED'}}" class="uir01-caption">{{item.resultLabel}}</view></button>
