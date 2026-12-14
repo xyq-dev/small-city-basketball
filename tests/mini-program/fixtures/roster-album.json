@@ -2,5 +2,6 @@
   "name": "roster-album",
   "route": "pages/roster-album/index",
   "syntheticData": true,
+  "data": {},
   "expectText": ["运动员相册", "★ 表示外援球员"]
 }

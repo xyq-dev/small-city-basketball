@@ -258,6 +258,125 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
     [randomUUID(), assetId, consentId, userId, orgId],
   );
 }
+async function captureRoster(pool, { orgId, eventId, userId }) {
+  const team = await pool.query('SELECT id FROM teams WHERE org_id=$1 ORDER BY id LIMIT 1', [
+    orgId,
+  ]);
+  assert.ok(team.rows[0], 'roster acceptance needs a team');
+  const teamId = team.rows[0].id;
+  const createdAt = new Date();
+  const inviteExpires = new Date(createdAt.getTime() + 24 * 3_600_000);
+  const tokenExpires = new Date(createdAt.getTime() + 10 * 60_000);
+  await pool.query(
+    `INSERT INTO event_roster_rules(org_id,event_id,max_foreign_players,updated_by)
+     VALUES($1,$2,1,$3)
+     ON CONFLICT (org_id,event_id) DO NOTHING`,
+    [orgId, eventId, userId],
+  );
+  const inviteId = randomUUID();
+  await pool.query(
+    `INSERT INTO roster_invites(id,org_id,team_id,event_id,token_hash,created_by,max_uses,created_at,expires_at)
+     VALUES($1,$2,$3,$4,$5,$6,2,$7,$8)`,
+    [
+      inviteId,
+      orgId,
+      teamId,
+      eventId,
+      createHash('sha256').update(`roster-invite:${inviteId}`).digest('hex'),
+      userId,
+      createdAt,
+      inviteExpires,
+    ],
+  );
+  await pool.query(
+    `INSERT INTO roster_sheets(org_id,team_id,event_id,unit_name,leader_name,coach_name,liaison_name,status)
+     VALUES($1,$2,$3,'合成单位','合成领队','合成教练','合成联络','DRAFT')
+     ON CONFLICT (org_id,team_id,event_id) DO NOTHING`,
+    [orgId, teamId, eventId],
+  );
+  const freePlayer = await pool.query(
+    `SELECT id FROM users u
+     WHERE NOT EXISTS (
+       SELECT 1 FROM roster_entries e
+       WHERE e.org_id=$1 AND e.team_id=$2 AND e.event_id=$3 AND e.user_id=u.id
+     )
+     ORDER BY id LIMIT 1`,
+    [orgId, teamId, eventId],
+  );
+  const jersey = await pool.query(
+    `SELECT n::text AS jersey FROM generate_series(1,99) n
+     WHERE NOT EXISTS (
+       SELECT 1 FROM roster_entries e
+       WHERE e.org_id=$1 AND e.team_id=$2 AND e.event_id=$3
+         AND e.jersey_number=n::text AND e.status<>'RETURNED'
+     )
+     LIMIT 1`,
+    [orgId, teamId, eventId],
+  );
+  if (freePlayer.rows[0] && jersey.rows[0]) {
+    const applicationId = randomUUID();
+    const entryId = randomUUID();
+    await pool.query(
+      `INSERT INTO roster_applications(
+         id,org_id,team_id,event_id,invite_id,applicant_id,client_request_id,display_name,status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,'合成球员','WITHDRAWN')`,
+      [applicationId, orgId, teamId, eventId, inviteId, freePlayer.rows[0].id, randomUUID()],
+    );
+    await pool.query(
+      `INSERT INTO roster_entries(
+         id,application_id,org_id,team_id,event_id,user_id,player_name,jersey_number,position,kind,album_consent,status)
+       VALUES($1,$2,$3,$4,$5,$6,'合成球员',$7,'PG','REGULAR',true,'DRAFT')`,
+      [
+        entryId,
+        applicationId,
+        orgId,
+        teamId,
+        eventId,
+        freePlayer.rows[0].id,
+        jersey.rows[0].jersey,
+      ],
+    );
+    await pool.query(
+      `INSERT INTO roster_avatars(entry_id,content_type,bytes) VALUES($1,'image/jpeg',$2)`,
+      [entryId, Buffer.alloc(64, 7)],
+    );
+  }
+  const version = await pool.query(
+    'SELECT coalesce(max(version),0)::int+1 AS next FROM roster_exports WHERE org_id=$1 AND team_id=$2 AND event_id=$3',
+    [orgId, teamId, eventId],
+  );
+  const exportId = randomUUID();
+  await pool.query(
+    `INSERT INTO roster_exports(id,org_id,team_id,event_id,version,page_count,png,created_by,created_at)
+     VALUES($1,$2,$3,$4,$5,1,$6,$7,$8)`,
+    [
+      exportId,
+      orgId,
+      teamId,
+      eventId,
+      version.rows[0].next,
+      Buffer.alloc(64, 8),
+      userId,
+      createdAt,
+    ],
+  );
+  await pool.query(
+    `INSERT INTO roster_export_tokens(id,export_id,token_hash,created_at,expires_at)
+     VALUES($1,$2,$3,$4,$5)`,
+    [
+      randomUUID(),
+      exportId,
+      createHash('sha256').update(`roster-export:${exportId}`).digest('hex'),
+      createdAt,
+      tokenExpires,
+    ],
+  );
+  await pool.query(
+    `INSERT INTO roster_audit(id,org_id,actor_id,action,reason)
+     VALUES($1,$2,$3,'roster.accept','合成验收记录')`,
+    [randomUUID(), orgId, userId],
+  );
+}
 async function completionTableCounts() {
   const directory = new URL('../apps/api/migrations/', import.meta.url),
     manifest = await loadManifest(),
@@ -2203,6 +2322,11 @@ try {
       completionTableCounts: await (async () => {
         await captureLocationConfiguration(instance.pool, registration.data.user.id);
         await captureFanMedia(instance.pool, {
+          orgId,
+          eventId: created.data.id,
+          userId: registration.data.user.id,
+        });
+        await captureRoster(instance.pool, {
           orgId,
           eventId: created.data.id,
           userId: registration.data.user.id,
