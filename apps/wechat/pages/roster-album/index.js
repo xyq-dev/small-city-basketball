@@ -1,6 +1,19 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 
+function payload(response) {
+  if (
+    !response ||
+    typeof response !== 'object' ||
+    !Object.prototype.hasOwnProperty.call(response, 'data')
+  ) {
+    const error = new Error('服务返回格式无效');
+    error.code = 'INVALID_RESPONSE';
+    throw error;
+  }
+  return response.data;
+}
+
 Page({
   data: {
     orgId: '',
@@ -24,30 +37,34 @@ Page({
   async render() {
     this.setData({ busy: true, error: '' });
     try {
-      const issued = await api
-        .getClient()
-        .request(
-          '/v1/orgs/' +
-            this.data.orgId +
-            '/teams/' +
-            this.data.teamId +
-            '/events/' +
-            this.data.eventId +
-            '/roster-album',
-          'POST',
-          {},
-        );
+      const issued = payload(
+        await api
+          .getClient()
+          .request(
+            '/v1/orgs/' +
+              this.data.orgId +
+              '/teams/' +
+              this.data.teamId +
+              '/events/' +
+              this.data.eventId +
+              '/roster-album',
+            'POST',
+            {},
+          ),
+      );
       this.setData({ token: issued.token, pageCount: issued.pageCount, page: 0, busy: false });
-      this.open(0);
+      return this.open(0);
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });
     }
   },
   async open(page) {
     try {
-      const file = await api
-        .getClient()
-        .request('/v1/roster-exports/download', 'POST', { token: this.data.token, page });
+      const file = payload(
+        await api
+          .getClient()
+          .request('/v1/roster-exports/download', 'POST', { token: this.data.token, page }),
+      );
       this.setData({
         page: file.page,
         pageCount: file.pageCount,

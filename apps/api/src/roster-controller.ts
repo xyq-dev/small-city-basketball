@@ -158,6 +158,16 @@ export class RosterController {
     );
   }
 
+  @Get('me/roster-applications/:applicationId') async ownApplication(
+    @Req() request: ApiRequest,
+    @Param('applicationId') applicationId: string,
+  ) {
+    return envelope(
+      request,
+      await this.service.ownApplication(request.headers.cookie, applicationId),
+    );
+  }
+
   @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-applications/:applicationId/review')
   @HttpCode(200)
   async review(

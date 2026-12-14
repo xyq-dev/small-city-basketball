@@ -311,6 +311,22 @@ export class RosterService extends ApplicationService {
     });
   }
 
+  async ownApplication(cookie: string | undefined, applicationId: string) {
+    return this.transaction(async (client) => {
+      const actor = await this.lockActor(client, cookie);
+      const found = await client.query<{ id: string; status: string; entry_id: string | null }>(
+        `SELECT a.id,a.status,e.id AS entry_id
+         FROM roster_applications a
+         LEFT JOIN roster_entries e ON e.application_id=a.id
+         WHERE a.id=$1 AND a.applicant_id=$2`,
+        [resourceId(applicationId), actor.user.id],
+      );
+      const row = found.rows[0];
+      if (!row) throw notFound();
+      return { id: row.id, status: row.status, entryId: row.entry_id };
+    });
+  }
+
   async review(
     cookie: string | undefined,
     org: string,
@@ -480,6 +496,9 @@ export class RosterService extends ApplicationService {
 
   async uploadAvatar(cookie: string | undefined, entryId: string, body: unknown) {
     const encoded = words(objectInput(body, ['imageBase64']).imageBase64, 16, 2_800_000);
+    await this.transaction(async (client) => {
+      await this.editableAvatar(client, cookie, entryId);
+    });
     const raw = Buffer.from(encoded, 'base64');
     if (raw.length < 32 || raw.length > 2_000_000) throw rule('AVATAR_INVALID', '头像文件无效');
     const jpeg = await sharp(raw, { failOn: 'error' })
@@ -488,11 +507,7 @@ export class RosterService extends ApplicationService {
       .jpeg({ quality: 85 })
       .toBuffer();
     return this.transaction(async (client) => {
-      const actor = await this.lockActor(client, cookie);
-      const entry = await this.ownEntry(client, actor.user.id, entryId);
-      if (!entry.album_consent) throw rule('AVATAR_CONSENT', '请先同意将头像用于本届相册');
-      if (!['DRAFT', 'RETURNED'].includes(entry.status))
-        throw conflict('ROSTER_LOCKED', '当前状态不能修改头像');
+      const entry = await this.editableAvatar(client, cookie, entryId);
       await client.query(
         `INSERT INTO roster_avatars(entry_id,content_type,bytes) VALUES($1,'image/jpeg',$2)
          ON CONFLICT (entry_id) DO UPDATE SET bytes=$2,updated_at=clock_timestamp()`,
@@ -834,6 +849,15 @@ export class RosterService extends ApplicationService {
     const token = randomBytes(32).toString('base64url');
     const png = packAlbum(rendered.pngs);
     return this.transaction(async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `roster-export:${loaded.ctx.orgId}:${loaded.team}:${loaded.event}`,
+      ]);
+      const locked = await client.query<{ status: string }>(
+        'SELECT status FROM roster_sheets WHERE org_id=$1 AND team_id=$2 AND event_id=$3 FOR UPDATE',
+        [loaded.ctx.orgId, loaded.team, loaded.event],
+      );
+      if (locked.rows[0]?.status !== 'LOCKED')
+        throw conflict('ROSTER_UNLOCKED', '名单锁定后才能导出名册');
       const version = await client.query<{ n: number }>(
         'SELECT coalesce(max(version),0)::int AS n FROM roster_exports WHERE org_id=$1 AND team_id=$2 AND event_id=$3',
         [loaded.ctx.orgId, loaded.team, loaded.event],
@@ -910,6 +934,15 @@ export class RosterService extends ApplicationService {
         pngBase64: Buffer.from(selected).toString('base64'),
       };
     });
+  }
+
+  private async editableAvatar(client: PoolClient, cookie: string | undefined, entryId: string) {
+    const actor = await this.lockActor(client, cookie);
+    const entry = await this.ownEntry(client, actor.user.id, entryId);
+    if (!entry.album_consent) throw rule('AVATAR_CONSENT', '请先同意将头像用于本届相册');
+    if (!['DRAFT', 'RETURNED'].includes(entry.status))
+      throw conflict('ROSTER_LOCKED', '当前状态不能修改头像');
+    return entry;
   }
 
   private async ownEntry(client: PoolClient, userId: string, entryId: string) {

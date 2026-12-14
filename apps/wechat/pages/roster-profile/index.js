@@ -1,6 +1,19 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 
+function payload(response) {
+  if (
+    !response ||
+    typeof response !== 'object' ||
+    !Object.prototype.hasOwnProperty.call(response, 'data')
+  ) {
+    const error = new Error('服务返回格式无效');
+    error.code = 'INVALID_RESPONSE';
+    throw error;
+  }
+  return response.data;
+}
+
 Page({
   data: {
     applicationId: '',
@@ -65,7 +78,9 @@ Page({
   async save() {
     this.setData({ busy: true, error: '' });
     try {
-      const saved = await api.getClient().request('/v1/me/roster-profile', 'POST', this.body());
+      const saved = payload(
+        await api.getClient().request('/v1/me/roster-profile', 'POST', this.body()),
+      );
       this.setData({ busy: false, entryId: saved.id, notice: '资料已保存，可以上传头像并提交。' });
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });

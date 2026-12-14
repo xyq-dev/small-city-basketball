@@ -1,6 +1,19 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 
+function payload(response) {
+  if (
+    !response ||
+    typeof response !== 'object' ||
+    !Object.prototype.hasOwnProperty.call(response, 'data')
+  ) {
+    const error = new Error('服务返回格式无效');
+    error.code = 'INVALID_RESPONSE';
+    throw error;
+  }
+  return response.data;
+}
+
 Page({
   data: {
     orgId: '',
@@ -14,6 +27,7 @@ Page({
     maxUses: '12',
     hours: '168',
     inviteToken: '',
+    sharePath: '',
     unitName: '',
     leaderName: '',
     coachName: '',
@@ -28,14 +42,17 @@ Page({
       return;
     }
     try {
-      const events = await api
-        .getClient()
-        .request(
-          '/v1/orgs/' + this.data.orgId + '/teams/' + this.data.teamId + '/registration-events',
-        );
-      const items = (events.items || events || []).map((item) => ({
-        id: item.eventId || item.id,
-        name: item.eventName || item.name || '赛事',
+      const events = payload(
+        await api
+          .getClient()
+          .request(
+            '/v1/orgs/' + this.data.orgId + '/teams/' + this.data.teamId + '/registration-events',
+          ),
+      );
+      const rows = Array.isArray(events) ? events : [];
+      const items = rows.map((item) => ({
+        id: item && item.event && item.event.id ? item.event.id : '',
+        name: (item && item.event && item.event.name) || '赛事',
       }));
       this.setData({ events: items.length ? items : [{ id: '', name: '暂无可读取赛事' }] });
     } catch (error) {
@@ -59,17 +76,19 @@ Page({
     }
     this.setData({ busy: true, error: '' });
     try {
-      const board = await api
-        .getClient()
-        .request(
-          '/v1/orgs/' +
-            this.data.orgId +
-            '/teams/' +
-            this.data.teamId +
-            '/events/' +
-            eventId +
-            '/roster',
-        );
+      const board = payload(
+        await api
+          .getClient()
+          .request(
+            '/v1/orgs/' +
+              this.data.orgId +
+              '/teams/' +
+              this.data.teamId +
+              '/events/' +
+              eventId +
+              '/roster',
+          ),
+      );
       this.setData({ board, busy: false });
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });
@@ -79,23 +98,27 @@ Page({
     const eventId = this.eventId();
     this.setData({ busy: true, error: '', inviteToken: '' });
     try {
-      const issued = await api
-        .getClient()
-        .request(
-          '/v1/orgs/' +
-            this.data.orgId +
-            '/teams/' +
-            this.data.teamId +
-            '/events/' +
-            eventId +
-            '/roster-invites',
-          'POST',
-          { maxUses: Number(this.data.maxUses), expiresInHours: Number(this.data.hours) },
-        );
+      const issued = payload(
+        await api
+          .getClient()
+          .request(
+            '/v1/orgs/' +
+              this.data.orgId +
+              '/teams/' +
+              this.data.teamId +
+              '/events/' +
+              eventId +
+              '/roster-invites',
+            'POST',
+            { maxUses: Number(this.data.maxUses), expiresInHours: Number(this.data.hours) },
+          ),
+      );
+      const token = issued && issued.token ? String(issued.token) : '';
       this.setData({
         busy: false,
-        inviteToken: issued.token,
-        notice: '邀请已生成，停用后旧入口失效。',
+        inviteToken: token,
+        sharePath: token ? '/pages/roster-apply/index?token=' + encodeURIComponent(token) : '',
+        notice: '邀请入口已生成。发给本队球员后，停用会使旧入口失效。',
       });
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });
@@ -129,6 +152,13 @@ Page({
   },
   async confirm(e) {
     const eventId = this.eventId();
+    const kind = String(
+      (e.currentTarget.dataset && e.currentTarget.dataset.kind) || '',
+    ).toUpperCase();
+    if (kind !== 'REGULAR' && kind !== 'FOREIGN') {
+      this.setData({ error: '请选择核定为本队球员或外援。' });
+      return;
+    }
     this.setData({ busy: true, error: '' });
     try {
       await api
@@ -144,9 +174,15 @@ Page({
             e.currentTarget.dataset.id +
             '/kind',
           'POST',
-          { kind: 'FOREIGN', reason: '领队核定为本届外援' },
+          {
+            kind,
+            reason: kind === 'FOREIGN' ? '领队核定为本届外援' : '领队核定为本队球员',
+          },
         );
-      this.setData({ busy: false, notice: '已核定外援，红星只表示本届外援。' });
+      this.setData({
+        busy: false,
+        notice: kind === 'FOREIGN' ? '已核定外援，红星只表示本届外援。' : '已核定为本队球员。',
+      });
       this.load();
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });
@@ -192,11 +228,14 @@ Page({
       this.setData({ busy: false, error: ui.message(error) });
     }
   },
-  openProfile() {
-    const application = (this.data.board.applications || []).find(
-      (item) => item.status === 'APPROVED',
-    );
-    ui.open('roster-profile', { applicationId: application ? application.id : '' });
+  copyInvite() {
+    if (!this.data.sharePath || typeof wx.setClipboardData !== 'function') return;
+    wx.setClipboardData({ data: this.data.sharePath });
+  },
+  onShareAppMessage() {
+    return this.data.sharePath
+      ? { title: '本届入队申请', path: this.data.sharePath }
+      : { title: '小城市篮球', path: '/pages/home/index' };
   },
   openAlbum() {
     ui.open('roster-album', {

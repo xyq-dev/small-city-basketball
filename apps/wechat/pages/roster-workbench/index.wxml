@@ -10,10 +10,12 @@
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>可通过人数</text><input class="roster-control" type="number" value="{{maxUses}}" bindinput="input" data-key="maxUses"/></view>
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>有效小时</text><input class="roster-control" type="number" value="{{hours}}" bindinput="input" data-key="hours"/></view>
     <button wx:if="{{board.role!=='PLAYER'}}" class="roster-primary" bindtap="issue" disabled="{{busy}}">生成群邀请</button>
-    <view wx:if="{{inviteToken}}" class="roster-card">邀请口令只显示一次，请发给本队球员。{{inviteToken}}</view>
+    <view wx:if="{{sharePath}}" class="roster-card">申请入口只显示一次。发给本队球员后，从这里进入申请页。{{sharePath}}</view>
+    <button wx:if="{{sharePath}}" class="roster-ghost" open-type="share">发给本队球员</button>
+    <button wx:if="{{sharePath}}" class="roster-ghost" bindtap="copyInvite">复制申请入口</button>
     <button wx:for="{{board.applications}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="APPROVED" bindtap="review">通过 {{item.display_name}} · {{item.status}}</button>
+    <button wx:for="{{board.entries}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-kind="REGULAR" bindtap="confirm">核定为本队球员 {{item.player_name}} {{item.jersey_number}}</button>
     <button wx:for="{{board.entries}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-kind="FOREIGN" bindtap="confirm">核定外援 {{item.player_name}} {{item.jersey_number}}</button>
-    <button class="roster-ghost" bindtap="openProfile">填写本人资料</button>
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>单位</text><input class="roster-control" value="{{unitName}}" bindinput="input" data-key="unitName"/></view>
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>领队</text><input class="roster-control" value="{{leaderName}}" bindinput="input" data-key="leaderName"/></view>
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>教练</text><input class="roster-control" value="{{coachName}}" bindinput="input" data-key="coachName"/></view>

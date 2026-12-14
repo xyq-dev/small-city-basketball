@@ -100,6 +100,18 @@ describe('season roster on isolated PostgreSQL', () => {
       201,
     );
     expect(replay.created).toBe(false);
+    const pendingOwn = data<{ status: string; entryId: string | null }>(
+      await call(api, 'get', `/v1/me/roster-applications/${applied.application.id}`, {
+        cookie: player.cookie,
+      }),
+    );
+    expect(pendingOwn).toEqual({ id: applied.application.id, status: 'PENDING', entryId: null });
+    error(
+      await call(api, 'get', `/v1/me/roster-applications/${applied.application.id}`, {
+        cookie: teammate.cookie,
+      }),
+      404,
+    );
     data(
       await call(api, 'post', roster(`/roster-applications/${applied.application.id}/review`), {
         cookie: captain.cookie,
@@ -113,6 +125,26 @@ describe('season roster on isolated PostgreSQL', () => {
     });
     expect(early.status).toBe(200);
     const entryId = data<{ id: string }>(early).id;
+    const approvedOwn = data<{ status: string }>(
+      await call(api, 'get', `/v1/me/roster-applications/${applied.application.id}`, {
+        cookie: player.cookie,
+      }),
+    );
+    expect(approvedOwn.status).toBe('APPROVED');
+    const garbage = Buffer.alloc(64, 7).toString('base64');
+    error(
+      await call(api, 'post', `/v1/me/roster-entries/${entryId}/avatar`, {
+        body: { imageBase64: garbage },
+      }),
+      401,
+    );
+    error(
+      await call(api, 'post', `/v1/me/roster-entries/${entryId}/avatar`, {
+        cookie: teammate.cookie,
+        body: { imageBase64: garbage },
+      }),
+      404,
+    );
     const portrait = await sharp({
       create: { width: 30, height: 40, channels: 3, background: '#224466' },
     })
@@ -266,6 +298,14 @@ describe('season roster on isolated PostgreSQL', () => {
         body: { token: again.token, page: 0 },
       }),
     );
+    const raced = await Promise.all([
+      call(api, 'post', roster('/roster-album'), { cookie: captain.cookie }),
+      call(api, 'post', roster('/roster-album'), { cookie: reviewer.cookie }),
+    ]);
+    const versions = raced
+      .map((response) => data<{ version: number }>(response).version)
+      .sort((left, right) => left - right);
+    expect(new Set(versions).size).toBe(2);
     const hidden = await call(api, 'get', roster('/roster'), { cookie: outsider.cookie });
     error(hidden, 404);
     data(
@@ -278,7 +318,7 @@ describe('season roster on isolated PostgreSQL', () => {
       body: { token: issued.token, displayName: '外人', clientRequestId: randomUUID() },
     });
     error(closed, 404);
-  }, 120000);
+  }, 180000);
 
   test('the last seat cannot be approved twice', async () => {
     const other = await team(api, owner, 'seats', captain);
