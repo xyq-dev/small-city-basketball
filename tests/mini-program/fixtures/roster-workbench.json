@@ -1,0 +1,16 @@
+{
+  "name": "roster-workbench",
+  "route": "pages/roster-workbench/index",
+  "syntheticData": true,
+  "data": {
+    "events": [{ "id": "00000000-0000-4000-8000-000000000003", "name": "合成本届" }],
+    "board": {
+      "role": "CAPTAIN",
+      "foreignPlayers": 0,
+      "maxForeignPlayers": 1,
+      "applications": [],
+      "entries": []
+    }
+  },
+  "expectText": ["本届工作台", "生成群邀请"]
+}

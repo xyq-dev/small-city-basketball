@@ -3,6 +3,7 @@ const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const recent = require('../../utils/recent');
 const directory = require('../../utils/directory');
+const highlights = require('../../utils/public-highlights');
 const cities = require('../../utils/city-preference');
 
 const privateDefaults = {
@@ -17,8 +18,11 @@ const privateDefaults = {
   creatable: [],
 };
 Page({
+  onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     figmaState: '',
+    liveOnly: false,
+    moreOpen: false,
     value: '',
     error: '',
     directoryFiltersOpen: false,
@@ -27,31 +31,43 @@ Page({
     recentEvents: [],
     ...privateDefaults,
     // Public directory: anonymous and independent of the signed-in account's private list.
-    dir: directory.initialState(),
+    dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
-    dirGroups: directory.GROUPS,
+    remindNote: '',
+    liveBoard: { loaded: false, current: [], preview: [], replays: [] },
+    dirGroups: [
+      { value: 'ALL', label: '全部' },
+      { value: 'UPCOMING', label: '待开赛' },
+      { value: 'LIVE', label: '进行中' },
+      { value: 'HISTORY', label: '已结束' },
+    ],
     citySelection: { label: '全国', source: '全国浏览', guide: true, warning: '' },
   },
-  onLoad() {
+  onLoad(query = {}) {
     this._alive = true;
+    // LIVE is an event stage. It does not guarantee a published video stream.
+    if (query.mode === 'live') this.setData({ liveOnly: true, 'dir.group': 'LIVE' });
   },
   onShow() {
     this._dirHidden = false;
     const selection = cities.snapshot();
     this.setData({
-      recentEvents: recent.list(),
+      recentEvents: this.data.liveOnly ? [] : recent.list(),
       citySelection: selection,
       'dir.city': selection.city,
       'dir.cityInput': selection.city,
       'dir.cityError': '',
     });
-    this.load();
+    if (!this.data.liveOnly) this.load();
     // Re-entering always starts the directory from its first page.
     this.loadDirectory();
   },
   onHide() {
     this._dirHidden = true;
     this._dirGen = (this._dirGen || 0) + 1;
+  },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
   },
   chooseCity() {
     ui.open('city-select');
@@ -115,7 +131,7 @@ Page({
       'dir.loaded': false,
     });
     try {
-      const page = await directory.fetchPage(api.getClient(), { group, ...this._dirSelection });
+      const page = await this.directoryPage(group, this._dirSelection);
       if (gen !== this._dirGen || this._alive === false) return;
       this._dirCursor = page.nextCursor;
       const items = directory.merge([], page.items);
@@ -131,6 +147,10 @@ Page({
           items,
         }),
       });
+      if (this.data.liveOnly) {
+        if (items.length) this.loadLiveBoard(items, gen);
+        else this.setData({ liveBoard: { loaded: true, current: [], preview: [], replays: [] } });
+      }
     } catch (error) {
       if (gen !== this._dirGen || this._alive === false) return;
       this.setData({
@@ -147,11 +167,7 @@ Page({
     const gen = this._dirGen;
     this.setData({ 'dir.loadingMore': true, 'dir.moreError': '' });
     try {
-      const page = await directory.fetchPage(api.getClient(), {
-        group: d.group,
-        ...this._dirSelection,
-        cursor,
-      });
+      const page = await this.directoryPage(d.group, this._dirSelection, cursor);
       if (gen !== this._dirGen || this._alive === false) return;
       this._dirCursor = page.nextCursor;
       this.setData({
@@ -179,13 +195,41 @@ Page({
       });
     }
   },
+  async directoryPage(group, selection, cursor) {
+    if (group !== 'ALL')
+      return directory.fetchPage(api.getClient(), { group, ...selection, cursor });
+    const groups = directory.GROUPS.filter((item) => !cursor || cursor[item.value]);
+    const pages = await Promise.all(
+      groups.map(async (item) => ({
+        group: item.value,
+        page: await directory.fetchPage(api.getClient(), {
+          group: item.value,
+          ...selection,
+          cursor: cursor && cursor[item.value],
+        }),
+      })),
+    );
+    const next = {},
+      items = [];
+    for (const result of pages) {
+      items.push(...result.page.items);
+      if (result.page.nextCursor) next[result.group] = result.page.nextCursor;
+    }
+    return {
+      items: directory.merge([], items),
+      nextCursor: Object.keys(next).length ? next : null,
+    };
+  },
   resetDirGroup() {
-    if (this.data.dir.group !== 'LIVE') this.setData({ 'dir.group': 'LIVE' });
+    if (this.data.liveOnly) return wx.redirectTo({ url: '/pages/watch/index' });
+    if (this.data.dir.group !== 'ALL') this.setData({ 'dir.group': 'ALL' });
     this.loadDirectory();
   },
   pickDirGroup(e) {
+    if (this.data.liveOnly) return;
     const group = e.currentTarget.dataset.group;
-    if (!directory.GROUPS.some((g) => g.value === group) || group === this.data.dir.group) return;
+    if (!this.data.dirGroups.some((g) => g.value === group) || group === this.data.dir.group)
+      return;
     this.setData({ 'dir.group': group });
     this.loadDirectory();
   },
@@ -215,9 +259,106 @@ Page({
     });
     this.loadDirectory();
   },
+  async loadLiveBoard(items, gen) {
+    const current = [];
+    const preview = [];
+    const finished = [];
+    for (const event of (items || []).slice(0, 3)) {
+      let matches = [];
+      try {
+        matches = await api.allSchedule(api.getClient(), event.publicEventId);
+      } catch {
+        continue;
+      }
+      if (gen !== this._dirGen || this._alive === false) return;
+      for (const match of matches) {
+        const row = {
+          eventId: event.publicEventId,
+          publicMatchId: match.publicMatchId,
+          label:
+            (match.home && match.home.teamName ? match.home.teamName : '主队') +
+            ' VS ' +
+            (match.away && match.away.teamName ? match.away.teamName : '客队'),
+          startLabel: api.publicTime(match.startsAt),
+          home: match.home,
+          away: match.away,
+          status: match.status,
+          scoreLabel:
+            match.score &&
+            Number.isFinite(Number(match.score.home)) &&
+            Number.isFinite(Number(match.score.away))
+              ? Number(match.score.home) + ' : ' + Number(match.score.away)
+              : '',
+        };
+        if (match.status === 'LIVE' || match.status === 'IN_PROGRESS') current.push(row);
+        else if (Date.parse(match.startsAt) > Date.now()) preview.push(row);
+        else if (match.status === 'FINISHED' || match.status === 'FINAL') finished.push(row);
+      }
+    }
+    const published = await highlights.videos(
+      api.getClient(),
+      finished[0] && finished[0].eventId,
+      finished,
+    );
+    if (gen !== this._dirGen || this._alive === false) return;
+    const replays = published.map((item) => ({
+      ...item,
+      title: item.title,
+    }));
+    this.setData({
+      liveBoard: {
+        loaded: true,
+        current: current.slice(0, 4),
+        preview: preview.slice(0, 4),
+        replays: replays.slice(0, 4),
+      },
+    });
+  },
+  async remind() {
+    const client = api.getClient();
+    if (!client.hasSession()) {
+      ui.login('/pages/watch/index?mode=live');
+      return;
+    }
+    try {
+      const settings = await client.request('/v1/me/notifications/settings');
+      const data = settings && settings.data ? settings.data : {};
+      const starting = (Array.isArray(data.kinds) ? data.kinds : []).find(
+        (item) => item && item.kind === 'MATCH_STARTING' && item.templateId,
+      );
+      if (!data.wechatEnabled || !starting) {
+        this.setData({
+          remindNote: '开赛提醒暂未开放。关注赛事不会发送开赛提醒。',
+        });
+        return;
+      }
+      ui.open('notification-settings');
+    } catch (error) {
+      this.setData({ remindNote: ui.message(error) });
+    }
+  },
+  openReplay(e) {
+    ui.open('match', {
+      event: api.publicId(e.currentTarget.dataset.event),
+      match: api.publicId(e.currentTarget.dataset.match),
+    });
+  },
+  openSection(e) {
+    try {
+      const event = api.publicId(e.currentTarget.dataset.id);
+      const section = e.currentTarget.dataset.section;
+      if (section === 'teams') ui.open('event', { event, panel: 'teams' });
+      else if (section === 'ranking') ui.open('event', { event, tab: 'ranking', view: 'points' });
+      else if (section === 'stats') ui.open('public-archive', { event });
+      else ui.open('event', { event, tab: 'schedule' });
+    } catch {
+      this.loadDirectory();
+    }
+  },
   openDirectory(e) {
     try {
-      ui.open('event', { event: api.publicId(e.currentTarget.dataset.id) });
+      const event = api.publicId(e.currentTarget.dataset.id);
+      ui.open('event', this.data.liveOnly ? { event, tab: 'schedule', from: 'live' } : { event });
     } catch {
       this.loadDirectory();
     }

@@ -6,22 +6,27 @@
   "static": true,
   "expectText": [
     "合成公开分组杯赛",
-    "概览",
-    "排名与晋级",
-    "视频与图片",
+    "赛事介绍",
+    "视频",
+    "数据",
     "周末赛程",
     "A组 · 本组排名"
   ],
   "expectVisible": [
-    "button[data-mini-bindtap=\"backToOverview\"]",
     "button[data-mini-bindtap=\"tab\"][data-tab=\"schedule\"]",
+    "button[data-mini-bindtap=\"tab\"][data-tab=\"stats\"]",
     "button[data-mini-bindtap=\"tab\"][data-tab=\"ranking\"]",
     "button[data-mini-bindtap=\"tab\"][data-tab=\"media\"]",
     "button[data-mini-bindtap=\"standingsTab\"][data-view=\"schedule\"]",
     "button[data-mini-bindtap=\"standingsTab\"][data-view=\"points\"]",
     "button[data-mini-bindtap=\"standingsTab\"][data-view=\"groups\"]"
   ],
-  "expectEnabled": ["概览", "排名与晋级", "视频与图片", "积分", "分组"],
+  "expectEnabled": [
+    "数据",
+    "视频",
+    "积分",
+    "分组与晋级"
+  ],
   "data": {
     "event": {
       "name": "合成公开分组杯赛",
@@ -131,5 +136,6 @@
       "error": "",
       "notice": ""
     }
-  }
+  },
+  "figmaNode": "3:279"
 }

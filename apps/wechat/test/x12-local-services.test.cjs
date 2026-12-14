@@ -181,7 +181,7 @@ function searchData(items = []) {
   };
 }
 
-test('nationwide navigation has five finite destinations and preserves video through events', () => {
+test('nationwide navigation has four finite destinations and preserves video through events', () => {
   const h = loadComponent({
     root,
     route: 'components/navigation/index',
@@ -189,14 +189,20 @@ test('nationwide navigation has five finite destinations and preserves video thr
   });
   equal(
     h.instance.data.items.map((v) => v.label),
-    ['首页', '赛事', '同城', '球队', '我的'],
+    ['首页', '赛事', '直播', '我的'],
   );
   h.instance.go(tap({ key: 'Events' }));
   assert.equal(h.wx.calls.length, 0);
   h.instance.go(tap({ key: 'Local' }));
-  assert.equal(h.wx.calls.at(-1).url, '/pages/local/index');
   h.instance.go(tap({ key: 'Teams' }));
-  assert.equal(h.wx.calls.at(-1).url, '/pages/teams/index');
+  assert.equal(h.wx.calls.length, 0);
+  h.instance.go(tap({ key: 'Live' }));
+  assert.equal(h.wx.calls.at(-1).url, '/pages/watch/index?mode=live');
+  const services = loadPage({ root, route: 'pages/all-services/index' });
+  for (const key of ['teams', 'local']) {
+    services.page.open(tap({ key }));
+    assert.equal(services.wx.calls.at(-1).url, '/pages/' + key + '/index');
+  }
   assert.match(fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8'), /图片视频/);
 });
 
@@ -255,6 +261,102 @@ test('explicit location uses only page memory and an out-of-date callback cannot
   assert.equal(h.page.data.hasOrigin, false);
   assert.equal(h.storage.size, 0);
 });
+
+for (const phase of ['device', 'reverse', 'search']) {
+  for (const outcome of ['success', 'failure']) {
+    test(`UIR01 all services ignores late ${phase} location ${outcome}`, async () => {
+      const response = deferred();
+      const h = harness('local', {
+        request: ({ url, body }) => {
+          if (url.endsWith('local-location') || (phase === 'search' && body.point))
+            return response.promise;
+          return envelope({
+            ...searchData([listing({ id: body.point ? L : V })]),
+            locationCapability: { enabled: true, coordinateSystem: 'GCJ02' },
+          });
+        },
+      });
+      h.page.onShow();
+      await h.flush();
+      if (phase !== 'reverse') h.page.setData({ selection });
+      let callback;
+      h.wx.getLocation = (options) => {
+        callback = options;
+      };
+      h.page.toggleFilters();
+      const locating = h.page.locate();
+      if (phase !== 'device') {
+        callback.success(point);
+        await ticks();
+      }
+      h.page.closeLocalState();
+      h.page.clearDistance();
+      await h.flush();
+      const callsAfterClear = h.calls.length;
+      const allQuery = h.calls.filter((call) => call.url === '/v1/public/local-search').at(-1);
+      assert.equal(allQuery.body.point, undefined);
+      assert.equal(allQuery.body.radiusMeters, undefined);
+      assert.equal(h.page.data.items[0].id, V);
+
+      if (phase === 'device') {
+        if (outcome === 'success') callback.success(point);
+        else callback.fail({ errMsg: 'permission denied' });
+      } else if (outcome === 'failure') response.reject(new Error('合成迟到读取失败'));
+      else if (phase === 'search') response.resolve(envelope(searchData([listing()])));
+      else
+        response.resolve(
+          envelope({
+            candidates: [
+              {
+                title: '合成区',
+                address: '合成地址',
+                point,
+                sourceCode: '123456',
+                source: 'TENCENT',
+                kind: 'REVERSE',
+                region,
+                regionLabel: '合成区',
+                regionLevel: 'COUNTY',
+              },
+            ],
+            inventoryVerified: false,
+          }),
+        );
+      await locating;
+      await h.flush();
+      assert.equal(
+        h.calls.length,
+        callsAfterClear,
+        'cancelled location cannot start another nearby search',
+      );
+      assert.equal(
+        h.page.data.items[0].id,
+        V,
+        'the all-services result must survive the old response',
+      );
+      assert.equal(h.page._point, null);
+      assert.ok(h.page._detectedPoint == null, 'no stale reverse-location origin');
+      assert.equal(h.page.data.hasOrigin, false);
+      assert.equal(h.page.data.locationBusy, false);
+      assert.equal(h.page.data.locationError, '');
+      assert.equal(h.page.data.error, '');
+      equal(h.page.data.locatedRegions, []);
+      assert.equal(h.storage.size, 0);
+
+      if (phase === 'device' && outcome === 'success') {
+        h.wx.getLocation = (options) => options.success(point);
+        await h.page.locate();
+        equal(h.calls.at(-1).body.point, point);
+        assert.equal(h.calls.at(-1).body.radiusMeters, 5000);
+        assert.equal(h.page.data.hasOrigin, true);
+        h.page.toggleMap();
+        assert.equal(h.page.data.mapVisible, true);
+        equal(h.page.data.mapCenter, point);
+        assert.equal(h.page.data.items[0].id, L);
+      }
+    });
+  }
+}
 
 test('location timeout settles once and ignores late success', async () => {
   const h = harness(),
@@ -975,3 +1077,285 @@ test('R6MAP rejects incoherent scope DTO and disables viewport calls against old
   await old.page.searchThisArea();
   assert.equal(old.calls.length, count);
 });
+
+test('UIR01 cancellation requires its own reason, a real acknowledgement and the current server action', async () => {
+  let cancelled = false;
+  const h = harness('local-bookings', {
+    request: async ({ url, body }) => {
+      if (url.endsWith('/commands')) {
+        assert.equal(body.type, 'CANCEL');
+        assert.equal(body.reason, '预约计划变更需要取消');
+        cancelled = true;
+        return envelope({ resourceType: 'BOOKING', resourceId: B, version: 2 });
+      }
+      return envelope({
+        items: [booking(cancelled ? { status: 'CANCELLED', version: 2 } : {})],
+        limit: 200,
+      });
+    },
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.select(tap({ id: B }));
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.page.data.cancelOpen, true);
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 0);
+  assert.equal(h.page.data.cancelReady, false);
+  h.page.cancelConsent(tap({}, ['cancel']));
+  for (const invalid of ['短', 'x'.repeat(501)]) {
+    h.page.cancelInput(tap({}, invalid));
+    assert.equal(h.page.data.cancelReady, false);
+    await h.page.command(tap({ type: 'CANCEL' }));
+    assert.equal(h.calls.filter((c) => c.method === 'POST').length, 0);
+  }
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  assert.equal(h.page.data.cancelReady, true);
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+  assert.equal(h.page.data.selected.status, 'CANCELLED');
+  assert.equal(h.page.data.selected.canCancel, false);
+  assert.equal(h.page.data.cancelOpen, false);
+  assert.equal(h.page.data.cancelReason, '');
+  h.page.startCancel();
+  assert.equal(h.page.data.cancelOpen, false);
+});
+
+test('UIR01 unknown cancellation stays pending across reopening and queries its original command before refreshing real status', async () => {
+  const storage = new Map();
+  let receiptReady = false;
+  const request = ({ url }) => {
+    if (url.endsWith('/commands')) throw { code: 'NETWORK_ERROR', message: '合成超时' };
+    if (url.includes('/receipts/')) {
+      if (!receiptReady) throw { status: 404, message: '尚无回执' };
+      return envelope({ resourceType: 'BOOKING', resourceId: B, version: 2 });
+    }
+    return envelope({
+      items: [booking(receiptReady ? { status: 'CANCELLED', version: 2 } : {})],
+      limit: 200,
+    });
+  };
+  const h = harness('local-bookings', { storage, request });
+  h.page.onShow();
+  await h.flush();
+  h.page.select(tap({ id: B }));
+  h.page.startCancel();
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  h.page.cancelConsent(tap({}, ['cancel']));
+  await h.page.command(tap({ type: 'CANCEL' }));
+  const original = structuredClone(h.page.data.pending);
+  assert.equal(h.page.data.selected.status, 'HELD');
+  const html = preview(h.page.route, h.page.data).phone;
+  assert.match(html, /原操作结果待核对/);
+  assert.doesNotMatch(html, /figma-feedback--success/);
+  assert.match(html, new RegExp(original.body.commandId));
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+  h.page.onHide();
+  const reopened = harness('local-bookings', { storage, request });
+  reopened.page.onShow();
+  await reopened.flush();
+  equal(reopened.page.data.pending, original);
+  await reopened.page.recover();
+  equal(reopened.page.data.pending, original);
+  assert.equal(reopened.page.data.selected, null);
+  receiptReady = true;
+  await reopened.page.recover();
+  assert.equal(reopened.page.data.pending, null);
+  assert.equal(reopened.page.data.selected.status, 'CANCELLED');
+  assert.equal(reopened.calls.filter((c) => c.method === 'POST').length, 0);
+  for (const c of reopened.calls.filter((c) => c.url.includes('/receipts/')))
+    assert.equal(c.url, '/v1/local-services/receipts/' + original.body.commandId);
+});
+
+test('UIR01 cancelling confirmation is reset on changing booking or identity and cannot reuse acknowledgement', async () => {
+  const h = harness('local-bookings', {
+    request: () => envelope({ items: [booking()], limit: 200 }),
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.select(tap({ id: B }));
+  h.page.startCancel();
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  h.page.cancelConsent(tap({}, ['cancel']));
+  h.page.closeBooking();
+  h.page.select(tap({ id: B }));
+  assert.equal(h.page.data.cancelOpen, false);
+  assert.equal(h.page.data.cancelAcknowledged, false);
+  h.page.startCancel();
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  h.page.cancelConsent(tap({}, ['cancel']));
+  h.switchUser(V);
+  assert.equal(h.page.data.cancelReason, '');
+  assert.equal(h.page.data.cancelOpen, false);
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 0);
+});
+
+test('UIR01 a late native confirmation cannot submit after cancellation acknowledgement is withdrawn', async () => {
+  const h = harness('local-bookings', {
+    request: () => envelope({ items: [booking()], limit: 200 }),
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.select(tap({ id: B }));
+  h.page.startCancel();
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  h.page.cancelConsent(tap({}, ['cancel']));
+  let answer;
+  h.wx.showModal = (options) => {
+    answer = options.success;
+  };
+  const submission = h.page.command(tap({ type: 'CANCEL' }));
+  await ticks();
+  assert.equal(typeof answer, 'function');
+  h.page.cancelConsent(tap({}, []));
+  answer({ confirm: true });
+  await submission;
+  assert.equal(h.page.data.cancelReady, false);
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 0);
+});
+
+test('UIR01 returning to the page or changing accounts cannot turn an old unknown message into success', async () => {
+  const h = harness('local-bookings', {
+    request: () => envelope({ items: [booking()], limit: 200 }),
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.setData({ message: '结果尚未确认，请查询原操作。', pending: null });
+  await h.page.load();
+  assert.equal(h.page.data.message, '');
+  h.page.setData({ message: '结果尚未确认，请查询原操作。' });
+  h.switchUser(V);
+  assert.equal(h.page.data.message, '');
+});
+
+test('UIR01 HTTP 408 cancellation preserves the original command and receipt lookup resolves the actual state', async () => {
+  let committed = false;
+  const h = harness('local-bookings', {
+    request: ({ url }) => {
+      if (url.endsWith('/commands')) {
+        committed = true;
+        throw { status: 408, code: 'REQUEST_TIMEOUT', message: '合成HTTP请求超时' };
+      }
+      if (url.includes('/receipts/'))
+        return envelope({ resourceType: 'BOOKING', resourceId: B, version: 2 });
+      return envelope({
+        items: [booking(committed ? { status: 'CANCELLED', version: 2 } : {})],
+        limit: 200,
+      });
+    },
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.select(tap({ id: B }));
+  h.page.startCancel();
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  h.page.cancelConsent(tap({}, ['cancel']));
+  await h.page.command(tap({ type: 'CANCEL' }));
+  const original = structuredClone(h.page.data.pending);
+  assert.ok(original);
+  assert.equal(h.page.data.selected.status, 'HELD');
+  equal(h.requireLocal('utils/local-services.js').readPending(h.wx, U).record, original);
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+  await h.page.recover();
+  assert.equal(h.page.data.pending, null);
+  assert.equal(h.page.data.selected.status, 'CANCELLED');
+  assert.equal(
+    h.calls.find((c) => c.url.includes('/receipts/')).url,
+    '/v1/local-services/receipts/' + original.body.commandId,
+  );
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+});
+
+test('UIR01 malformed successful cancellation receipt keeps the original command until verified', async () => {
+  let committed = false;
+  const h = harness('local-bookings', {
+    request: ({ url }) => {
+      if (url.endsWith('/commands')) {
+        committed = true;
+        return envelope({});
+      }
+      if (url.includes('/receipts/'))
+        return envelope({ resourceType: 'BOOKING', resourceId: B, version: 2 });
+      return envelope({
+        items: [booking(committed ? { status: 'CANCELLED', version: 2 } : {})],
+        limit: 200,
+      });
+    },
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.select(tap({ id: B }));
+  h.page.startCancel();
+  h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+  h.page.cancelConsent(tap({}, ['cancel']));
+  await h.page.command(tap({ type: 'CANCEL' }));
+  const original = structuredClone(h.page.data.pending);
+  assert.ok(original);
+  equal(h.requireLocal('utils/local-services.js').readPending(h.wx, U).record, original);
+  assert.match(h.page.data.message, /结果尚未确认/);
+  assert.equal(h.page.data.selected.status, 'HELD');
+  await h.page.command(tap({ type: 'CANCEL' }));
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+  await h.page.recover();
+  assert.equal(h.page.data.pending, null);
+  assert.equal(h.page.data.selected.status, 'CANCELLED');
+  assert.equal(
+    h.calls.find((c) => c.url.includes('/receipts/')).url,
+    '/v1/local-services/receipts/' + original.body.commandId,
+  );
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+});
+
+for (const source of ['write', 'receipt']) {
+  test(`UIR01 ${source} response for another resource cannot release the original cancellation`, async () => {
+    let corrected = false;
+    const h = harness('local-bookings', {
+      request: ({ url }) => {
+        if (url.endsWith('/commands')) {
+          if (source === 'receipt') throw { status: 408, message: '合成请求超时' };
+          return envelope({ resourceType: 'BOOKING', resourceId: V, version: 2 });
+        }
+        if (url.includes('/receipts/'))
+          return envelope({
+            resourceType: corrected ? 'BOOKING' : 'LISTING',
+            resourceId: corrected ? B : L,
+            version: 2,
+          });
+        return envelope({
+          items: [booking(corrected ? { status: 'CANCELLED', version: 2 } : {})],
+          limit: 200,
+        });
+      },
+    });
+    h.page.onShow();
+    await h.flush();
+    h.page.select(tap({ id: B }));
+    h.page.startCancel();
+    h.page.cancelInput(tap({}, '预约计划变更需要取消'));
+    h.page.cancelConsent(tap({}, ['cancel']));
+    await h.page.command(tap({ type: 'CANCEL' }));
+    const original = structuredClone(h.page.data.pending);
+    assert.ok(original);
+    await h.page.recover();
+    equal(h.page.data.pending, original);
+    equal(h.requireLocal('utils/local-services.js').readPending(h.wx, U).record, original);
+    assert.doesNotMatch(h.page.data.message, /已由服务器确认/);
+    assert.equal(h.page.data.selected.id, B);
+    assert.equal(h.page.data.selected.status, 'HELD');
+    await h.page.command(tap({ type: 'CANCEL' }));
+    assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+    corrected = true;
+    await h.page.recover();
+    assert.equal(h.page.data.pending, null);
+    assert.equal(h.page.data.selected.status, 'CANCELLED');
+    assert.ok(
+      h.calls
+        .filter((c) => c.url.includes('/receipts/'))
+        .every((c) => c.url.endsWith(original.body.commandId)),
+    );
+  });
+}

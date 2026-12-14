@@ -1,0 +1,251 @@
+[
+  {
+    "name": "uir01-all-services",
+    "route": "pages/all-services/index",
+    "figmaNode": "41:121",
+    "fixture": "uir01-all-services.json",
+    "expectText": [
+      "全部服务",
+      "看赛事",
+      "赛事招募",
+      "球队档案",
+      "我的球队",
+      "找球员",
+      "图片视频",
+      "找球场",
+      "同城服务"
+    ]
+  },
+  {
+    "name": "uir01-booking-detail",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:161",
+    "fixture": "uir01-booking-detail.json",
+    "expectText": [
+      "高州体育中心篮球场",
+      "预约不等于付款",
+      "取消预约"
+    ]
+  },
+  {
+    "name": "uir01-cancel-empty",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:701",
+    "fixture": "uir01-cancel-empty.json",
+    "expectText": [
+      "取消原因（4–500字）",
+      "保留预约",
+      "确认取消预约"
+    ]
+  },
+  {
+    "name": "uir01-cancel-ready",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:719",
+    "fixture": "uir01-cancel-ready.json",
+    "expectText": [
+      "确认取消预约",
+      "我已核对本次预约"
+    ]
+  },
+  {
+    "name": "uir01-cancel-submitting",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:738",
+    "fixture": "uir01-cancel-submitting.json",
+    "expectText": [
+      "正在提交，请稍候",
+      "正在核对原操作"
+    ]
+  },
+  {
+    "name": "uir01-cancel-unknown",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:788",
+    "fixture": "uir01-cancel-unknown.json",
+    "expectText": [
+      "原操作结果待核对",
+      "查询原操作编号",
+      "90000000-0000-4000-8000-000000000001"
+    ]
+  },
+  {
+    "name": "uir01-cancel-success",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:755",
+    "fixture": "uir01-cancel-success.json",
+    "expectText": [
+      "已取消",
+      "当前预约状态不可取消",
+      "预约不等于付款"
+    ]
+  },
+  {
+    "name": "uir01-booking-empty",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "59:1572",
+    "fixture": "uir01-booking-empty.json",
+    "expectText": [
+      "暂无当前可访问订单"
+    ]
+  },
+  {
+    "name": "uir01-booking-loading",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:178",
+    "fixture": "uir01-booking-loading.json",
+    "expectText": [
+      "同城服务订单"
+    ]
+  },
+  {
+    "name": "uir01-booking-error",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:187",
+    "fixture": "uir01-booking-error.json",
+    "expectText": [
+      "请核对预约",
+      "重新读取"
+    ]
+  },
+  {
+    "name": "uir01-booking-login",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:196",
+    "fixture": "uir01-booking-login.json",
+    "expectText": [
+      "登录后查看本人订单"
+    ]
+  },
+  {
+    "name": "uir01-team-unavailable",
+    "route": "pages/team/index",
+    "figmaNode": "41:279",
+    "fixture": "uir01-team-unavailable.json",
+    "expectText": [
+      "当前无法访问球队管理资料",
+      "查看公开球队档案"
+    ]
+  },
+  {
+    "name": "uir01-team-loading",
+    "route": "pages/team/index",
+    "figmaNode": "59:1580",
+    "fixture": "uir01-team-loading.json",
+    "expectText": [
+      "球队与长期成员"
+    ]
+  },
+  {
+    "name": "uir01-team-manager",
+    "route": "pages/team/index",
+    "figmaNode": "41:206",
+    "fixture": "c10-team-team-ready.json",
+    "expectText": [
+      "长期成员",
+      "管理长期成员",
+      "管理本届报名"
+    ]
+  },
+  {
+    "name": "uir01-team-player",
+    "route": "pages/memberships/index",
+    "figmaNode": "41:228",
+    "fixture": "c19-memberships-readonly.json",
+    "expectText": [
+      "只读长期成员名称",
+      "合成队友",
+      "本人"
+    ]
+  },
+  {
+    "name": "uir01-team-join",
+    "route": "pages/team-join/index",
+    "figmaNode": "41:268",
+    "fixture": "c19-team-join-claim.json",
+    "expectText": [
+      "输入加入码",
+      "本人接受"
+    ]
+  },
+  {
+    "name": "uir01-team-player-loading",
+    "route": "pages/memberships/index",
+    "figmaNode": "41:228",
+    "data": {
+      "teamLoading": true
+    },
+    "expectText": [
+      "正在读取球队资料"
+    ]
+  },
+  {
+    "name": "uir01-booking-terms",
+    "route": "pages/local-bookings/index",
+    "figmaNode": "41:161",
+    "fixture": "uir01-booking-detail.json",
+    "data": {
+      "termsOpen": true
+    },
+    "expectText": [
+      "下单时合作约定",
+      "合成场地与天气取消约定"
+    ]
+  },
+  {
+    "name": "uir01-team-visitor",
+    "route": "pages/public-archive/index",
+    "figmaNode": "41:249",
+    "data": {
+      "kind": "TEAM",
+      "archive": {
+        "kind": "TEAM",
+        "displayName": "石鼓青锋",
+        "locationLabel": "广东高州石鼓",
+        "confirmedMatchCount": 8,
+        "recordedMatchCount": 8,
+        "sourceEventCount": 2,
+        "recentRecords": [],
+        "points": 456,
+        "pointsPerRecordedMatch": 57,
+        "fouls": null,
+        "wins": 5,
+        "draws": 0,
+        "losses": 3,
+        "technical": null
+      }
+    },
+    "expectText": [
+      "石鼓青锋",
+      "私密成员已隐藏",
+      "使用加入码加入球队"
+    ]
+  },
+  {
+    "name": "uir01-team-join-submitting",
+    "route": "pages/team-join/index",
+    "figmaNode": "41:268",
+    "fixture": "c19-team-join-claim.json",
+    "data": {
+      "busy": true
+    },
+    "expectText": [
+      "加入球队",
+      "输入加入码"
+    ]
+  },
+  {
+    "name": "uir01-team-join-unknown",
+    "route": "pages/team-join/index",
+    "figmaNode": "41:268",
+    "fixture": "c19-team-join-claim.json",
+    "data": {
+      "uncertain": true,
+      "message": "加入结果未知。请保持加入码不变再次提交核对，不会重复加入或多扣次数。"
+    },
+    "expectText": [
+      "加入结果待核对",
+      "核对上次加入"
+    ]
+  }
+]

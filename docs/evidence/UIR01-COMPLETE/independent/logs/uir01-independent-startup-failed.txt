@@ -1,0 +1,194 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:31) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:44) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:44) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 76 tests using 1 worker
+
+(node:80) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   1 [independent-1440] › tests/e2e/uir01-admin-tools.spec.ts:142:5 › B03 and B11 keep real controls and recover the original operation (3ms)
+(node:106) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   2 [independent-1440] › tests/e2e/uir01-admin-tools.spec.ts:240:5 › B08 and B13 show active Tencent separately from failed Amap draft (2ms)
+(node:132) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   3 [independent-1440] › tests/e2e/uir01-admin-tools.spec.ts:255:5 › B08 read error keeps an explicit retry state (2ms)
+(node:158) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   4 [independent-1440] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (2ms)
+(node:184) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   5 [independent-1440] › tests/e2e/uir01-admin-tools.spec.ts:283:5 › B03 loading, empty and failed reads never substitute example business data (2ms)
+(node:210) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   6 [independent-1440] › tests/e2e/uir01-flows.spec.ts:213:5 › B06 球队档案真实搜索与入口 (2ms)
+(node:236) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   7 [independent-1440] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (2ms)
+(node:262) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   8 [independent-1440] › tests/e2e/uir01-flows.spec.ts:261:5 › B02 B10 草稿冲突与发布确认 (3ms)
+(node:288) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   9 [independent-1440] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 empty 状态 (2ms)
+(node:314) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  10 [independent-1440] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 error 状态 (4ms)
+(node:340) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  11 [independent-1440] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 forbidden 状态 (2ms)
+(node:366) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  12 [independent-1440] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 loading 状态 (2ms)
+(node:392) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  13 [independent-1440] › tests/e2e/uir01-flows.spec.ts:329:5 › B09 提交中不重复写入，409保留原因供核对 (2ms)
+(node:418) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  14 [independent-1440] › tests/e2e/uir01-flows.spec.ts:360:5 › B10 发布中锁定重复提交并显示服务器结果 (2ms)
+(node:444) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  15 [independent-1440] › tests/e2e/uir01-shell.spec.ts:191:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (3ms)
+(node:470) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  16 [independent-1440] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 empty 状态 (2ms)
+(node:496) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  17 [independent-1440] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 error 状态 (3ms)
+(node:522) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  18 [independent-1440] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 loading 状态 (3ms)
+(node:548) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  19 [independent-1440] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 restricted 状态 (3ms)
+(node:574) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  20 [independent-390] › tests/e2e/uir01-admin-tools.spec.ts:142:5 › B03 and B11 keep real controls and recover the original operation (2ms)
+(node:600) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  21 [independent-390] › tests/e2e/uir01-admin-tools.spec.ts:240:5 › B08 and B13 show active Tencent separately from failed Amap draft (2ms)
+(node:626) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  22 [independent-390] › tests/e2e/uir01-admin-tools.spec.ts:255:5 › B08 read error keeps an explicit retry state (3ms)
+(node:652) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  23 [independent-390] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (5ms)
+(node:678) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  24 [independent-390] › tests/e2e/uir01-admin-tools.spec.ts:283:5 › B03 loading, empty and failed reads never substitute example business data (2ms)
+(node:704) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  25 [independent-390] › tests/e2e/uir01-flows.spec.ts:213:5 › B06 球队档案真实搜索与入口 (2ms)
+(node:730) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  26 [independent-390] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (2ms)
+(node:756) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  27 [independent-390] › tests/e2e/uir01-flows.spec.ts:261:5 › B02 B10 草稿冲突与发布确认 (3ms)
+(node:782) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  28 [independent-390] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 empty 状态 (2ms)
+(node:808) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  29 [independent-390] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 error 状态 (2ms)
+(node:834) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  30 [independent-390] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 forbidden 状态 (2ms)
+(node:860) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  31 [independent-390] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 loading 状态 (2ms)
+(node:886) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  32 [independent-390] › tests/e2e/uir01-flows.spec.ts:329:5 › B09 提交中不重复写入，409保留原因供核对 (2ms)
+(node:912) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  33 [independent-390] › tests/e2e/uir01-flows.spec.ts:360:5 › B10 发布中锁定重复提交并显示服务器结果 (3ms)
+(node:938) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  34 [independent-390] › tests/e2e/uir01-shell.spec.ts:191:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (3ms)
+(node:964) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  35 [independent-390] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 empty 状态 (2ms)
+(node:990) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  36 [independent-390] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 error 状态 (1ms)
+(node:1016) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  37 [independent-390] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 loading 状态 (12ms)
+(node:1042) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  38 [independent-390] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 restricted 状态 (2ms)
+(node:1068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  39 [independent-320] › tests/e2e/uir01-admin-tools.spec.ts:142:5 › B03 and B11 keep real controls and recover the original operation (3ms)
+(node:1094) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  40 [independent-320] › tests/e2e/uir01-admin-tools.spec.ts:240:5 › B08 and B13 show active Tencent separately from failed Amap draft (2ms)
+(node:1120) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  41 [independent-320] › tests/e2e/uir01-admin-tools.spec.ts:255:5 › B08 read error keeps an explicit retry state (1ms)
+(node:1146) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  42 [independent-320] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (1ms)
+(node:1172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  43 [independent-320] › tests/e2e/uir01-admin-tools.spec.ts:283:5 › B03 loading, empty and failed reads never substitute example business data (2ms)
+(node:1198) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  44 [independent-320] › tests/e2e/uir01-flows.spec.ts:213:5 › B06 球队档案真实搜索与入口 (2ms)
+(node:1224) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  45 [independent-320] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (2ms)
+(node:1250) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  46 [independent-320] › tests/e2e/uir01-flows.spec.ts:261:5 › B02 B10 草稿冲突与发布确认 (47ms)
+(node:1276) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  47 [independent-320] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 empty 状态 (2ms)
+(node:1302) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  48 [independent-320] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 error 状态 (2ms)
+(node:1328) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  49 [independent-320] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 forbidden 状态 (2ms)
+(node:1354) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  50 [independent-320] › tests/e2e/uir01-flows.spec.ts:289:7 › B09 loading 状态 (1ms)
+(node:1380) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  51 [independent-320] › tests/e2e/uir01-flows.spec.ts:329:5 › B09 提交中不重复写入，409保留原因供核对 (2ms)
+(node:1406) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  52 [independent-320] › tests/e2e/uir01-flows.spec.ts:360:5 › B10 发布中锁定重复提交并显示服务器结果 (2ms)
+(node:1432) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  53 [independent-320] › tests/e2e/uir01-shell.spec.ts:191:5 › B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环 (2ms)
+(node:1458) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  54 [independent-320] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 empty 状态 (2ms)
+(node:1484) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  55 [independent-320] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 error 状态 (2ms)
+(node:1510) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  56 [independent-320] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 loading 状态 (2ms)
+(node:1536) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  57 [independent-320] › tests/e2e/uir01-shell.spec.ts:253:7 › 工作台 restricted 状态 (2ms)
+(node:1562) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  58 [independent-430] › tests/e2e/uir01-admin-tools.spec.ts:142:5 › B03 and B11 keep real controls and recover the original operation (2ms)
+(node:1588) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  59 [independent-430] › tests/e2e/uir01-admin-tools.spec.ts:240:5 › B08 and B13 show active Tencent separately from failed Amap draft (9ms)
+(node:1614) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  60 [independent-430] › tests/e2e/uir01-admin-tools.spec.ts:255:5 › B08 read error keeps an explicit retry state (2ms)
+(node:1640) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  61 [independent-430] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (2ms)

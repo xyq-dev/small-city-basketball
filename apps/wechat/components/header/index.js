@@ -10,6 +10,7 @@ Component({
     back: { type: Boolean, value: true },
     mode: { type: String, value: '' },
     cityLabel: { type: String, value: '全国' },
+    showCity: { type: Boolean, value: false },
     message: { type: Boolean, value: true },
   },
   data: {
@@ -75,9 +76,12 @@ Component({
         const homeBottomSpace = Math.max(8, 12 - Math.max(0, statusBarHeight - 44));
         const narrow = width <= 360;
         const homeMode = this.properties.mode === 'home' || this.properties.home;
-        const height = homeMode
-          ? statusBarHeight + (narrow ? capsuleRowHeight : 0) + 44 + 8 + 44 + homeBottomSpace
-          : statusBarHeight + 44;
+        const height =
+          this.properties.mode === 'uir01'
+            ? statusBarHeight + 50
+            : homeMode
+              ? statusBarHeight + (narrow ? capsuleRowHeight : 0) + 44 + 8 + 44 + homeBottomSpace
+              : statusBarHeight + 44;
         this.setData(
           {
             statusBarHeight,
@@ -100,6 +104,7 @@ Component({
       } catch {}
     },
     syncNavigationColor(dark) {
+      if (this.properties.mode === 'uir01') dark = false;
       if (typeof wx.setNavigationBarColor === 'function')
         wx.setNavigationBarColor({
           frontColor: dark ? '#ffffff' : '#000000',

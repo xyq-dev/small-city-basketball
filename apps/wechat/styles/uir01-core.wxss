@@ -1,0 +1,39 @@
+/* UIR01 U01–U06. Native safe area remains the shared header/navigation's responsibility. */
+.uir01-page { background:#f5f7fa; color:#152c43; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; }
+.uir01-content { display:flex; width:100%; max-width:600px; margin:0 auto; padding:16px 16px 100px; flex-direction:column; gap:12px; box-sizing:border-box; }
+.uir01-page view,.uir01-page button,.uir01-page input { box-sizing:border-box; }
+.uir01-page button { margin:0; font-family:inherit; }
+.uir01-page button::after { border:0; }
+.uir01-page .uir01-search { display:flex; width:100%; height:44px; min-height:44px; align-items:center; padding:0 16px; border:1px solid #e1e7ef; border-radius:8px; background:#fff; color:#64748b; font-size:14px; line-height:22px; text-align:left; }
+.uir01-hero { display:flex; width:100%; padding:16px; flex-direction:column; gap:12px; border-radius:12px; background:#132c49; color:#fff; }
+.uir01-hero__title { font-size:24px; font-weight:700; line-height:36px; overflow-wrap:anywhere; }
+.uir01-hero__meta { font-size:13px; line-height:20px; }
+.uir01-page .uir01-tabs { display:grid; width:100%; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.uir01-page .uir01-tabs--two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.uir01-page .uir01-tabs--three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.uir01-page .uir01-tab { display:flex; width:100%; min-width:0; min-height:44px; align-items:center; justify-content:center; margin:0; padding:0 4px; border:0; border-radius:8px; background:#fff; color:#64748b; font-size:13px; line-height:20px; white-space:nowrap; }
+.uir01-page .uir01-tab.is-active { background:#132c49; color:#fff; font-weight:700; }
+.uir01-page .uir01-tab[disabled] { color:#64748b; background:#eef1f5; }
+.uir01-page .uir01-tab.is-active[disabled] { background:#132c49; color:#fff; }
+.uir01-section-head { display:flex; width:100%; min-height:28px; align-items:center; justify-content:space-between; gap:8px; }
+.uir01-section-title { color:#132c49; font-size:18px; font-weight:700; line-height:28px; }
+.uir01-page .uir01-text-action { display:flex; min-height:44px; align-items:center; justify-content:flex-start; margin:0; padding:0; background:transparent; color:#64748b; font-size:12px; line-height:18px; text-align:left; }
+.uir01-section-head .uir01-text-action { margin-top:-8px; margin-bottom:-8px; }
+.uir01-page .uir01-card { display:flex; width:100%; min-width:0; padding:16px; flex-direction:column; align-items:stretch; gap:8px; border:0; border-radius:12px; background:#fff; color:#132c49; text-align:left; }
+.uir01-card__status { color:#087e4a; font-size:12px; font-weight:700; line-height:18px; }
+.uir01-card__title { color:#132c49; font-size:20px; font-weight:700; line-height:30px; overflow-wrap:anywhere; }
+.uir01-card__meta { color:#64748b; font-size:13px; line-height:20px; overflow-wrap:anywhere; }
+.uir01-card__action { color:#132c49; font-size:14px; line-height:22px; }
+.uir01-caption { color:#64748b; font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.uir01-page .uir01-quick { display:grid; width:100%; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.uir01-page .uir01-quick-item { display:flex; width:100%; min-width:0; min-height:62px; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:6px 0; border-radius:0; background:#fff; color:#64748b; font-size:12px; line-height:18px; }
+.uir01-menu { width:100%; background:#fff; }
+.uir01-page .uir01-menu-row { display:flex; width:100%; min-height:52px; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border:0; border-bottom:1px solid #e1e7ef; border-radius:0; background:#fff; color:#132c49; font-size:14px; line-height:22px; text-align:left; }
+.uir01-menu-row__hint { flex-shrink:0; color:#64748b; font-size:13px; line-height:20px; }
+.uir01-page .figma-section { border-radius:12px; padding:16px; }
+.uir01-page .figma-action { border-radius:8px; }
+.uir01-page .figma-action--orange { background:#ff6b2d; color:#132c49; }
+.uir01-page .figma-action--ghost { border-color:#e1e7ef; color:#132c49; }
+.uir01-page .figma-fixed-actions { grid-template-columns:minmax(104px,130px) minmax(0,1fr); gap:12px; border:0; padding:8px 16px calc(16px + env(safe-area-inset-bottom)); }
+.uir01-page .figma-fixed-actions .figma-action { min-height:44px; height:44px; font-size:14px; }
+@media(max-width:360px) { .uir01-content { padding-left:16px; padding-right:16px; } .uir01-page .uir01-quick { gap:8px; } .uir01-card__title { font-size:18px; line-height:28px; } }

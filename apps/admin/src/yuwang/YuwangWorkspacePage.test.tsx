@@ -197,6 +197,9 @@ describe('场馆预约工作台交互', () => {
     expect(screen.getByRole('button', { name: '确认关闭时段' })).toBeDisabled();
     expect(posts(fetcher)).toHaveLength(0);
     await user.click(screen.getByLabelText('我已核对关联预约及约赛的取消影响'));
+    expect(screen.getByRole('button', { name: '确认关闭时段' })).toBeDisabled();
+    expect(posts(fetcher)).toHaveLength(0);
+    await user.selectOptions(screen.getByRole('combobox', { name: '关闭原因' }), '临时维护安排');
     await user.click(screen.getByRole('button', { name: '确认关闭时段' }));
     await screen.findByText('操作已确认，已重新读取场地与预约资料。');
     expect(posts(fetcher)[0]?.[0]).toBe(
@@ -206,6 +209,55 @@ describe('场馆预约工作台交互', () => {
       expectedVersion: 2,
       reason: '临时维护安排',
     });
+  });
+  it('关闭原因不能替代影响确认，重新打开时不沿用上次选择', async () => {
+    const { client, fetcher } = setup();
+    render(view(client));
+    await ready();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '关闭此时段' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: '关闭原因' }), '场地暂不可用');
+    expect(screen.getByRole('button', { name: '确认关闭时段' })).toBeDisabled();
+    await user.click(screen.getByLabelText('我已核对关联预约及约赛的取消影响'));
+    expect(screen.getByRole('button', { name: '确认关闭时段' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: '保留时段' }));
+    await user.click(screen.getByRole('button', { name: '关闭此时段' }));
+    expect(screen.getByRole('combobox', { name: '关闭原因' })).toHaveValue('');
+    expect(screen.getByLabelText('我已核对关联预约及约赛的取消影响')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: '确认关闭时段' })).toBeDisabled();
+    expect(posts(fetcher)).toHaveLength(0);
+  });
+  it('关闭结果未知后刷新查询原回执，不再次发送关闭操作', async () => {
+    const { client, fetcher } = setup((url, init) => {
+      if (url.includes('/receipts/'))
+        return Promise.resolve(
+          ok({ resourceType: 'LISTING', resourceId: court.id, slotId: 'slot-a', version: 3 }),
+        );
+      if (init?.method === 'POST') return Promise.reject(new Error('synthetic disconnect'));
+      return undefined;
+    });
+    const mounted = render(view(client));
+    await ready();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '关闭此时段' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: '关闭原因' }), '运营安排调整');
+    await user.click(screen.getByLabelText('我已核对关联预约及约赛的取消影响'));
+    await user.click(screen.getByRole('button', { name: '确认关闭时段' }));
+    await screen.findByText('操作结果尚未确认，请先核对原结果，勿重复建立新操作。');
+    const original = JSON.parse(String(posts(fetcher)[0]?.[1]?.body));
+    expect(original.reason).toBe('运营安排调整');
+    mounted.unmount();
+    render(view(client));
+    await ready();
+    expect(screen.getByRole('region', { name: '原操作核对' })).toHaveTextContent(
+      original.commandId,
+    );
+    await user.click(screen.getByRole('button', { name: '核对原结果' }));
+    await screen.findByText('操作已确认，已重新读取场地与预约资料。');
+    expect(posts(fetcher)).toHaveLength(1);
+    expect(
+      fetcher.mock.calls.some(([url]) => String(url).endsWith(`/receipts/${original.commandId}`)),
+    ).toBe(true);
   });
   it('403只显示错误与恢复入口，不显示旧场地或发送写请求', async () => {
     const { client, fetcher } = setup((url) =>

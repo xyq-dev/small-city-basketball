@@ -1,0 +1,87 @@
+[
+  {
+    "path": "runtime/admin-mobile-menu-390.png",
+    "sha256": "3e0ae4c76256b8e6f248bf9925da56373470939da1b00edf190206db4c184cac",
+    "bytes": 98110
+  },
+  {
+    "path": "runtime/admin-registration-detail-320.png",
+    "sha256": "e01e3d034b9987514a7568842e1c5b56a195b6808bf006bd73aaeebe314c699c",
+    "bytes": 53649
+  },
+  {
+    "path": "runtime/admin-registration-reject-empty-390.png",
+    "sha256": "2d8bdc09f08af84a437f3697fb82ea5398db16c75d0f399bbff0c9b8b8742b6b",
+    "bytes": 52273
+  },
+  {
+    "path": "runtime/admin-registration-selected-1440.png",
+    "sha256": "cb23735a086182b023849a8b59a18a3ce934380174d95be6cb5d374f217ce00e",
+    "bytes": 179515
+  },
+  {
+    "path": "runtime/admin-scheduling-confirm-430.png",
+    "sha256": "19df0d08e87ffc841cd96bd0263cda3979f6667d263cab1f5c25931a0b87aa8b",
+    "bytes": 85138
+  },
+  {
+    "path": "runtime/admin-scheduling-conflict-1440.png",
+    "sha256": "e9132ad2d3dc871986ae4e53badbe6bf936cb14589137c334451f3efe11e7c11",
+    "bytes": 148986
+  },
+  {
+    "path": "runtime/uir01-all-services-320-bottom.png",
+    "sha256": "2a72c716f79bba4cfaa27ed7e947974aad405ddc79985dcdf6aa8781ca4f4cb8",
+    "bytes": 51481
+  },
+  {
+    "path": "runtime/uir01-all-services-390-top.png",
+    "sha256": "244ec4b77aeedff6686d2dac774a434685ceb0ce0808dd3e7f027bdfe9670f25",
+    "bytes": 55369
+  },
+  {
+    "path": "runtime/uir01-cancel-empty-320-bottom.png",
+    "sha256": "bd9ec3d6e978188d446cef6f5a7dd4087f1eacc14c8be384db8ca251a633bc1c",
+    "bytes": 55619
+  },
+  {
+    "path": "runtime/uir01-cancel-ready-390-top.png",
+    "sha256": "3501375278c4bba0f05c8696f1431ee4ee6388c40aec82196c7d535d03993875",
+    "bytes": 62870
+  },
+  {
+    "path": "runtime/uir01-cancel-success-430-top.png",
+    "sha256": "6c80481389bace8561e0f7148398e3d7406bc7868817f3ed19c0f7d0a13b3adf",
+    "bytes": 65386
+  },
+  {
+    "path": "runtime/uir01-cancel-unknown-320-top.png",
+    "sha256": "6f9e10e0a010de09f7f9e03d17b602080f25de679b007fef7e1ae1014be515f6",
+    "bytes": 70134
+  },
+  {
+    "path": "runtime/uir01-team-unavailable-430-top.png",
+    "sha256": "2f099ce7fc59cead0d32b7a9856450baf333ed2d626ac8d01b1d59b6fc4a8410",
+    "bytes": 25094
+  },
+  {
+    "path": "runtime/yuwang-desktop-close-confirmed.png",
+    "sha256": "fc6f7964b52f4239fdd02d8cbbe714b0820c2b083355d23c7d65592dfdf5bafc",
+    "bytes": 164682
+  },
+  {
+    "path": "runtime/yuwang-mobile-320-close-confirmed.png",
+    "sha256": "0fd4dbaadc7ac2f0e53d8cc3036608a533ef7cec271033257cbd7e217c481238",
+    "bytes": 55805
+  },
+  {
+    "path": "runtime/yuwang-mobile-430-close-unconfirmed.png",
+    "sha256": "1aac58716440387313c89c75c3889ccc33776dc2d5ae4ce1c84cfbc488129dfb",
+    "bytes": 66625
+  },
+  {
+    "path": "runtime/yuwang-mobile-close-unconfirmed.png",
+    "sha256": "77eaee42c67ba4083b6c9e48e833fae9a259b0f693c8936f47890e329a392099",
+    "bytes": 67293
+  }
+]

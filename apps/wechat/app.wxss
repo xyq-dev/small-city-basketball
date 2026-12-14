@@ -1,3 +1,4 @@
+@import "./styles/courtside.wxss";
 page { background:#f4f6fa; color:#18283f; font-family:'Noto Sans SC','Noto Sans CJK SC',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',Arial,sans-serif; font-size:16px; line-height:24px; }
 view,button,input,textarea,picker,scroll-view { box-sizing:border-box; }
 .page { padding:16px; padding-bottom:calc(104px + env(safe-area-inset-bottom)); max-width:600px; margin:0 auto; }

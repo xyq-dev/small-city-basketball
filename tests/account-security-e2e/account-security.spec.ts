@@ -61,6 +61,19 @@ async function submitSetup(page: Page, expectedStatus: number) {
   expect((await response).status()).toBe(expectedStatus);
 }
 
+async function showAccountAction(page: Page) {
+  const account = page.getByRole('button', {
+    name: '个人 ID / 邀请',
+    exact: true,
+    includeHidden: true,
+  });
+  await expect(account).toBeAttached();
+  if (!(await account.isVisible()))
+    await page.getByRole('button', { name: '打开导航', exact: true }).click();
+  await expect(account).toBeVisible();
+  return account;
+}
+
 async function login(page: Page, email: string, password: string, expectedStatus = 200) {
   await page.goto(origin);
   await page.getByLabel('邮箱或用户名', { exact: true }).fill(email);
@@ -70,9 +83,11 @@ async function login(page: Page, email: string, password: string, expectedStatus
   );
   await page.getByRole('button', { name: '登录工作台', exact: true }).click();
   expect((await response).status()).toBe(expectedStatus);
-  if (expectedStatus === 200)
-    await expect(page.getByRole('button', { name: '个人 ID / 邀请', exact: true })).toBeVisible();
-  else await expect(page.getByRole('alert')).toContainText('账号或密码不正确');
+  if (expectedStatus === 200) {
+    await showAccountAction(page);
+    const closeMenu = page.getByRole('button', { name: '关闭导航', exact: true });
+    if (await closeMenu.isVisible()) await closeMenu.click();
+  } else await expect(page.getByRole('alert')).toContainText('账号或密码不正确');
 }
 
 async function session(page: Page): Promise<SessionData> {
@@ -209,7 +224,7 @@ test('首次初始化链接与本人改密通过真实 HTTPS 页面和数据库�
     expect(await session(second)).toEqual(originalSession);
 
     progress('incorrect current password leaves sessions intact');
-    await page.getByRole('button', { name: '个人 ID / 邀请', exact: true }).click();
+    await (await showAccountAction(page)).click();
     await page.getByLabel('当前密码', { exact: true }).fill(invalidPassword);
     await page.getByLabel('新密码', { exact: true }).fill(newPassword);
     await page.getByLabel('确认新密码', { exact: true }).fill(newPassword);

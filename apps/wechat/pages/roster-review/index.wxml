@@ -1,0 +1,11 @@
+<scb-header mode="uir01" title="主办方审核" back="{{true}}"/>
+<view class="scb-ui-page roster-page">
+  <view>锁定人必须是另一名主办方。提交名单的人不能审核自己提交的版本。</view>
+  <figma-feedback wx:if="{{error}}" type="error" title="审核没有完成" body="{{error}}"/>
+  <view wx:if="{{notice}}">{{notice}}</view>
+  <input class="roster-control" type="number" value="{{limit}}" bindinput="input" data-key="limit" placeholder="本届每队外援上限，0 为禁止"/>
+  <button class="roster-primary" bindtap="saveLimit" disabled="{{busy}}">保存外援上限</button>
+  <input class="roster-control" value="{{reason}}" bindinput="input" data-key="reason" placeholder="退回原因"/>
+  <button class="roster-primary" bindtap="sendBack" disabled="{{busy}}">退回修改</button>
+  <button class="roster-primary" bindtap="lock" disabled="{{busy}}">审核并锁定名单</button>
+</view>

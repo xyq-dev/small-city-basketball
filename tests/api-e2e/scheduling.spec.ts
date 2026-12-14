@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import type {
   CourtData,
   EntryData,
@@ -32,6 +32,22 @@ async function read<T>(request: APIRequestContext, path: string): Promise<T> {
   const response = await request.get(`${origin}${path}`);
   expect(response.ok(), `${path}: HTTP ${response.status()}`).toBe(true);
   return (await response.json()).data as T;
+}
+
+async function openSchedulingTool(page: Page, title: string) {
+  const summary = page.locator('summary').filter({ hasText: title });
+  await expect(summary).toBeVisible();
+  const details = summary.locator('..');
+  if ((await details.getAttribute('open')) === null) await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+}
+
+async function openFixtureAllocation(page: Page, label: string) {
+  const startsAt = page.getByLabel(`${label} 开始时间`, { exact: true });
+  const details = page.locator('details.uir-allocation-details').filter({ has: startsAt });
+  await expect(details).toBeVisible();
+  if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
+  await expect(startsAt).toBeVisible();
 }
 
 test('冻结名单排赛发布、单场改期与版本冲突恢复使用真实数据库', async ({
@@ -158,6 +174,7 @@ test('冻结名单排赛发布、单场改期与版本冲突恢复使用真实�
 
     // TMX01: the authoritative preview goes through the real HTTP API and PG,
     // but preview/adoption must leave the stored draft and publication alone.
+    await openSchedulingTool(page, '服务端优化建议与恢复');
     await page.getByRole('button', { name: '服务端补排预演', exact: true }).click();
     const serverPreview = page.getByRole('region', {
       name: '服务端排程预演结果',
@@ -204,10 +221,12 @@ test('冻结名单排赛发布、单场改期与版本冲突恢复使用真实�
     // publish or persist allocations before the explicit existing save action.
     const firstFixture = generated.fixtures[0]!;
     const firstLabel = `第${firstFixture.roundNo}轮第${firstFixture.positionNo}场`;
+    await openFixtureAllocation(page, firstLabel);
     await page.getByLabel(`${firstLabel} 场地`, { exact: true }).selectOption(court.id);
     await page.getByLabel(`${firstLabel} 开始时间`, { exact: true }).fill('2026-12-01T09:00');
     await expect(page.getByRole('button', { name: '服务端补排预演', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: '全稿均衡预演', exact: true })).toBeDisabled();
+    await openSchedulingTool(page, '生成排赛建议');
     await page.getByRole('button', { name: '生成排时建议', exact: true }).click();
     const suggestions = page.getByRole('region', { name: '排时建议预览', exact: true });
     await expect(suggestions).toBeVisible();
@@ -246,6 +265,7 @@ test('冻结名单排赛发布、单场改期与版本冲突恢复使用真实�
     // Save a real conflict first; the server must still reject publication.
     for (const fixture of generated.fixtures) {
       const label = `第${fixture.roundNo}轮第${fixture.positionNo}场`;
+      await openFixtureAllocation(page, label);
       await page.getByLabel(`${label} 场地`, { exact: true }).selectOption(court.id);
       await page.getByLabel(`${label} 开始时间`, { exact: true }).fill('2026-12-01T09:00');
     }
@@ -267,6 +287,7 @@ test('冻结名单排赛发布、单场改期与版本冲突恢复使用真实�
 
     for (const [index, fixture] of generated.fixtures.entries()) {
       const label = `第${fixture.roundNo}轮第${fixture.positionNo}场`;
+      await openFixtureAllocation(page, label);
       await page
         .getByLabel(`${label} 开始时间`, { exact: true })
         .fill(`2026-12-01T${String(9 + index * 2).padStart(2, '0')}:00`);

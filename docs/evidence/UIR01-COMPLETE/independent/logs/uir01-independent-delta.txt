@@ -1,0 +1,41 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:32) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:45) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:45) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 20 tests using 1 worker
+
+(node:81) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [independent-1440] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:36:5 › 独立 B08 已通过旧版本不会在未保存修改后被误启用 (2.0s)
+  ✓   2 [independent-1440] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:55:5 › 独立 B12 机构负责人直达平台设置仍被拒绝且不读取平台配置 (940ms)
+  ✓   3 [independent-1440] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:65:5 › 独立 B05 海报工作台使用真实粗体字体且手机标题不串到赛程预演 (1.9s)
+  ✓   4 [independent-1440] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (2.5s)
+  ✓   5 [independent-1440] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (1.3s)
+(node:241) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   6 [independent-390] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:36:5 › 独立 B08 已通过旧版本不会在未保存修改后被误启用 (1.4s)
+  ✓   7 [independent-390] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:55:5 › 独立 B12 机构负责人直达平台设置仍被拒绝且不读取平台配置 (1.5s)
+  ✓   8 [independent-390] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:65:5 › 独立 B05 海报工作台使用真实粗体字体且手机标题不串到赛程预演 (2.6s)
+  ✓   9 [independent-390] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (4.8s)
+  ✓  10 [independent-390] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (2.4s)
+(node:394) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  11 [independent-320] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:36:5 › 独立 B08 已通过旧版本不会在未保存修改后被误启用 (1.8s)
+  ✓  12 [independent-320] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:55:5 › 独立 B12 机构负责人直达平台设置仍被拒绝且不读取平台配置 (1.4s)
+  ✓  13 [independent-320] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:65:5 › 独立 B05 海报工作台使用真实粗体字体且手机标题不串到赛程预演 (2.3s)
+  ✓  14 [independent-320] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (3.4s)
+  ✓  15 [independent-320] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (2.4s)
+(node:553) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  16 [independent-430] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:36:5 › 独立 B08 已通过旧版本不会在未保存修改后被误启用 (1.8s)
+  ✓  17 [independent-430] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:55:5 › 独立 B12 机构负责人直达平台设置仍被拒绝且不读取平台配置 (1.1s)
+  ✓  18 [independent-430] › docs/evidence/UIR01-COMPLETE/independent/acceptance.spec.ts:65:5 › 独立 B05 海报工作台使用真实粗体字体且手机标题不串到赛程预演 (2.3s)
+  ✓  19 [independent-430] › tests/e2e/uir01-admin-tools.spec.ts:263:5 › B05 primary editor and full templates share real draft values (3.3s)
+  ✓  20 [independent-430] › tests/e2e/uir01-flows.spec.ts:233:5 › B09 单选详情与原因门禁 (2.0s)
+
+  20 passed (47.7s)

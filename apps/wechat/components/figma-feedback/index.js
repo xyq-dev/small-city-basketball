@@ -1,5 +1,6 @@
 Component({
   properties: {
+    mode: { type: String, value: '' },
     type: { type: String, value: 'empty' },
     plain: { type: Boolean, value: false },
     title: { type: String, value: '' },

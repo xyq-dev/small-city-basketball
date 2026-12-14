@@ -1,0 +1,65 @@
+{
+  "environment": "Chromium native WXML/WXSS compatibility renderer; synthetic data",
+  "results": [
+    {
+      "viewport": 320,
+      "scrollWidth": 320,
+      "inputs": [
+        {
+          "className": "figma-field-control join-code",
+          "fontSize": "16px",
+          "height": 48,
+          "width": 262,
+          "disabled": false
+        },
+        {
+          "className": "figma-field-control",
+          "fontSize": "16px",
+          "height": 48,
+          "width": 262,
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "inputs": [
+        {
+          "className": "figma-field-control join-code",
+          "fontSize": "16px",
+          "height": 48,
+          "width": 324,
+          "disabled": false
+        },
+        {
+          "className": "figma-field-control",
+          "fontSize": "16px",
+          "height": 48,
+          "width": 324,
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "viewport": 430,
+      "scrollWidth": 430,
+      "inputs": [
+        {
+          "className": "figma-field-control join-code",
+          "fontSize": "16px",
+          "height": 48,
+          "width": 364,
+          "disabled": false
+        },
+        {
+          "className": "figma-field-control",
+          "fontSize": "16px",
+          "height": 48,
+          "width": 364,
+          "disabled": false
+        }
+      ]
+    }
+  ]
+}

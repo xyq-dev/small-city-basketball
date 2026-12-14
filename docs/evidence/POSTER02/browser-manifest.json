@@ -1,0 +1,119 @@
+{
+  "type": "Chromium real UI with synthetic API",
+  "sourceAuthors": [
+    "0a61e1f",
+    "b0293a10aa07970a8a4f2d934ead0cadc1b0c930",
+    "6be3ee3b357b12216ddd4114c353fe45d14a6514"
+  ],
+  "localSourceHead": "1cf1c915de8304d9918d2980c5df4b3f44bd7b69",
+  "posterSourceTree": "7e1553ff512b1ae95ac95fd372005bbb95833438",
+  "api": "synthetic intercepted /v1; no real AI or production",
+  "command": "PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium npx playwright test --config=playwright.poster02.config.ts",
+  "result": "14 passed,18 planned desktop-only skips",
+  "screenshots": [
+    {
+      "file": "desktop-editor.png",
+      "sha256": "74afc1b48b8064ca8e8827c5a0bb174dba15d9700d33bfecadcdb4132ac4d49c",
+      "bytes": 307804,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/editor.png"
+    },
+    {
+      "file": "mobile-editor.png",
+      "sha256": "724e543569d81db0dbb7d8f321b16584cc5d2aa54d033ed5f0b07501dc273717",
+      "bytes": 79058,
+      "width": 390,
+      "height": 844,
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/editor.png"
+    },
+    {
+      "file": "desktop-templates.png",
+      "sha256": "668f155594fbbcc72f37275ac51916275f9df9bc98fa38c7e19a0c2a63731076",
+      "bytes": 188029,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/template-choice.png"
+    },
+    {
+      "file": "desktop-style.png",
+      "sha256": "848b3baf3a479ddb43de16526103f926a560b57c97c191efbbafd1ab08bb9155",
+      "bytes": 325292,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/style.png"
+    },
+    {
+      "file": "desktop-output.png",
+      "sha256": "2495679f54dd339ccf9204df1fd70a2bf0e65aafa67a6deab41e963fec10746f",
+      "bytes": 313263,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/output.png"
+    },
+    {
+      "file": "mobile-preview.png",
+      "sha256": "b0c9a4ed92ae97a650854deb7bb800a5e06f801397b598657b5448faa521bb28",
+      "bytes": 137434,
+      "width": 390,
+      "height": 844,
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/preview.png"
+    },
+    {
+      "file": "desktop-ai-partial.png",
+      "sha256": "407e60f363b2de52dcac14880506e0965da68223158df5eb62686953270dc2ca",
+      "bytes": 279536,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-AI-confirmation-r-801bc-iginal-snapshot-after-edits-poster02-1440/ai-partial.png"
+    },
+    {
+      "file": "desktop-schedule.png",
+      "sha256": "8440d31f269c25029014be8e9420fe947f2e8835d518ac30aaa44528f1d22019",
+      "bytes": 206895,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-1440/schedule.png"
+    },
+    {
+      "file": "mobile-schedule.png",
+      "sha256": "abc2b577bd2c8af9fd23fb1560493802a84d3370b4029eb02012d6ea0de543fb",
+      "bytes": 113336,
+      "width": 390,
+      "height": 844,
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-390/schedule.png"
+    },
+    {
+      "file": "desktop-draw.png",
+      "sha256": "3c8e466be866fbfaa55514ea0492270523589fabdd21de8ee7fe93556e632af1",
+      "bytes": 269596,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-1440/draw-partial.png"
+    },
+    {
+      "file": "mobile-draw.png",
+      "sha256": "affa404dbb032375b47eecf6035bc981b6e00481e8868b4bc07ae57fe55c786a",
+      "bytes": 129228,
+      "width": 390,
+      "height": 844,
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-390/draw-partial.png"
+    },
+    {
+      "file": "desktop-draft-failed.png",
+      "sha256": "69e74321461aab4abe27f63dd7c2bb5c8beba86613344d215bd4a37b02f7f44d",
+      "bytes": 316030,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-unreadable-saved--8f079--explicit-retry-restores-it-poster02-1440/draft-read-error.png"
+    },
+    {
+      "file": "desktop-ai-forbidden.png",
+      "sha256": "0cff45408821360638aa04a05a016cffe8ee1b0c9f020a322ac9b5f512fded22",
+      "bytes": 336084,
+      "width": 1440,
+      "height": 900,
+      "source": "test-results/poster02/poster02-non-platform-orga-d74e5-ge-capability-or-generation-poster02-1440/ai-forbidden.png"
+    }
+  ]
+}

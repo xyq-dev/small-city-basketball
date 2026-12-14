@@ -1,0 +1,313 @@
+{
+  "head": "7e334fd21f2d5b3e220128b4c64035134a2df7ef",
+  "workingTree": "M apps/admin/src/App.test.tsx\n M apps/admin/src/App.tsx\n M apps/admin/src/registration/registration.css\n M apps/admin/src/yuwang/yuwang.css\n M apps/wechat/test/x12-local-services.test.cjs\n M apps/wechat/utils/local-services.js\n M docs/design/uir01-implementation/FIGMA.md\n M docs/handoffs/UIR01-IMPLEMENT.md\n M docs/tasks/UIR01-IMPLEMENT.md\n?? docs/design/uir01-implementation/evidence/b12-menu-390.png\n?? docs/evidence/UIR01/acceptance/",
+  "sourceBlobs": {
+    "apps/admin/src/App.tsx": "bb3656c44059db5797bcc8f34f22f2361f69f3bc",
+    "apps/admin/src/registration/registration.css": "d650e4e3165fac242b3063477faec003a8dd30a2",
+    "apps/admin/src/yuwang/yuwang.css": "dd45d6018abb81374e84c270988a9233be959806"
+  },
+  "environment": "Chromium158; synthetic API; local Vite4292",
+  "results": [
+    {
+      "name": "registration-second-team",
+      "width": 1440,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-b/commands",
+          "body": {
+            "type": "REJECT",
+            "expectedVersion": 4,
+            "reason": "名单证据需要重新核对"
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "registration-conflict",
+      "width": 1440,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-a/commands",
+          "body": {
+            "type": "APPROVE",
+            "expectedVersion": 4
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "publish-concurrency",
+      "width": 1440,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/schedule-revisions/revision-a/publish",
+          "body": {
+            "expectedEventVersion": 11,
+            "expectedRevisionVersion": 1
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "close-408-404-retry",
+      "width": 1440,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "41402c34-466f-40a1-8b9d-f1ad4f324cb2",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        },
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "41402c34-466f-40a1-8b9d-f1ad4f324cb2",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        }
+      ],
+      "receipts": ["41402c34-466f-40a1-8b9d-f1ad4f324cb2"]
+    },
+    {
+      "name": "registration-second-team",
+      "width": 390,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-b/commands",
+          "body": {
+            "type": "REJECT",
+            "expectedVersion": 4,
+            "reason": "名单证据需要重新核对"
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "registration-conflict",
+      "width": 390,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-a/commands",
+          "body": {
+            "type": "APPROVE",
+            "expectedVersion": 4
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "publish-concurrency",
+      "width": 390,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/schedule-revisions/revision-a/publish",
+          "body": {
+            "expectedEventVersion": 11,
+            "expectedRevisionVersion": 1
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "close-408-404-retry",
+      "width": 390,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "d7393024-3bdb-4429-8da5-0316a2886ffa",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        },
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "d7393024-3bdb-4429-8da5-0316a2886ffa",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        }
+      ],
+      "receipts": ["d7393024-3bdb-4429-8da5-0316a2886ffa"]
+    },
+    {
+      "name": "mobile-resize-restore",
+      "width": 390,
+      "pass": true,
+      "posts": [],
+      "receipts": []
+    },
+    {
+      "name": "registration-second-team",
+      "width": 320,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-b/commands",
+          "body": {
+            "type": "REJECT",
+            "expectedVersion": 4,
+            "reason": "名单证据需要重新核对"
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "registration-conflict",
+      "width": 320,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-a/commands",
+          "body": {
+            "type": "APPROVE",
+            "expectedVersion": 4
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "publish-concurrency",
+      "width": 320,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/schedule-revisions/revision-a/publish",
+          "body": {
+            "expectedEventVersion": 11,
+            "expectedRevisionVersion": 1
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "close-408-404-retry",
+      "width": 320,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "7e611a77-7295-4ac3-a2e4-471ad216ea98",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        },
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "7e611a77-7295-4ac3-a2e4-471ad216ea98",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        }
+      ],
+      "receipts": ["7e611a77-7295-4ac3-a2e4-471ad216ea98"]
+    },
+    {
+      "name": "mobile-resize-restore",
+      "width": 320,
+      "pass": true,
+      "posts": [],
+      "receipts": []
+    },
+    {
+      "name": "registration-second-team",
+      "width": 430,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-b/commands",
+          "body": {
+            "type": "REJECT",
+            "expectedVersion": 4,
+            "reason": "名单证据需要重新核对"
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "registration-conflict",
+      "width": 430,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/entries/entry-a/commands",
+          "body": {
+            "type": "APPROVE",
+            "expectedVersion": 4
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "publish-concurrency",
+      "width": 430,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/orgs/org-a/schedule-revisions/revision-a/publish",
+          "body": {
+            "expectedEventVersion": 11,
+            "expectedRevisionVersion": 1
+          }
+        }
+      ],
+      "receipts": []
+    },
+    {
+      "name": "close-408-404-retry",
+      "width": 430,
+      "pass": true,
+      "posts": [
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "cba1cab1-6ec4-4504-8dd3-eae58b493215",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        },
+        {
+          "path": "/v1/local-services/listings/court-listing-a/slots/slot-a/close",
+          "body": {
+            "commandId": "cba1cab1-6ec4-4504-8dd3-eae58b493215",
+            "expectedVersion": 2,
+            "reason": "运营安排调整"
+          }
+        }
+      ],
+      "receipts": ["cba1cab1-6ec4-4504-8dd3-eae58b493215"]
+    },
+    {
+      "name": "mobile-resize-restore",
+      "width": 430,
+      "pass": true,
+      "posts": [],
+      "receipts": []
+    }
+  ]
+}

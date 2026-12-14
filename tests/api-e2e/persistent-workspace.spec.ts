@@ -35,7 +35,9 @@ test('注册、持久草稿、重新登录和机构切换使用真实API与数�
   await page.getByLabel('称呼', { exact: true }).fill('浏览器验证员');
   await page.getByLabel('机构名称', { exact: true }).fill(`机构一-${suffix}`);
   await page.getByRole('button', { name: '创建账号并进入', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /欢迎回来/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^(今天，把比赛安排好|今日工作)$/ }),
+  ).toBeVisible();
   const sid = (await page.context().cookies()).find((cookie) => cookie.name === 'scb.sid');
   expect(sid?.httpOnly).toBe(true);
   expect(['Lax', 'Strict']).toContain(sid?.sameSite);
@@ -58,6 +60,8 @@ test('注册、持久草稿、重新登录和机构切换使用真实API与数�
   ).toBeVisible();
   await expect(page.getByText('v2', { exact: true })).toBeVisible();
 
+  const openMenu = page.getByRole('button', { name: '打开导航', exact: true });
+  if (await openMenu.isVisible()) await openMenu.click();
   await page.getByRole('button', { name: '退出', exact: true }).click();
   await expect(page.getByRole('heading', { name: '欢迎回到你的主场', exact: true })).toBeVisible();
   expect(
@@ -138,5 +142,7 @@ test('API连接失败明确报错，不出现演示工作台', async ({ page }) 
   await expect(
     page.getByText('请恢复连接后重试，当前未载入赛事数据。', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: /欢迎回来/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^(今天，把比赛安排好|今日工作)$/ }),
+  ).toHaveCount(0);
 });

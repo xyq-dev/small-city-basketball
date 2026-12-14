@@ -1,0 +1,4 @@
+@import "../../styles/figma-pages.wxss";
+
+.fan-note{color:#5c6b80;font-size:12px;line-height:18px}
+.figma-page button{min-width:44px;min-height:44px;padding:10px 12px}

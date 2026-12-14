@@ -1,25 +1,25 @@
 const destinations = {
   Home: '/pages/home/index',
   Events: '/pages/watch/index',
-  Local: '/pages/local/index',
-  Teams: '/pages/teams/index',
+  Live: '/pages/watch/index?mode=live',
   Account: '/pages/account/index',
 };
 Component({
   properties: {
+    compact: { type: Boolean, value: false },
     active: { type: String, value: 'Home' },
     // Kept for caller compatibility; every page renders the same icon bar.
     variant: { type: String, value: 'premium' },
+    mode: { type: String, value: '' },
     disabled: { type: Boolean, value: false },
   },
   data: {
     safeBottom: 0,
     items: [
-      { key: 'Home', label: '首页', icon: 'home' },
-      { key: 'Events', label: '赛事', icon: 'event' },
-      { key: 'Local', label: '同城', icon: 'local' },
-      { key: 'Teams', label: '球队', icon: 'teams' },
-      { key: 'Account', label: '我的', icon: 'account' },
+      { key: 'Home', label: '首页', icon: 'home', uirIcon: '/assets/uir01/nav-home.svg' },
+      { key: 'Events', label: '赛事', icon: 'event', uirIcon: '/assets/uir01/nav-events.svg' },
+      { key: 'Live', label: '直播', icon: 'live', uirIcon: '/assets/uir01/icons/live.svg' },
+      { key: 'Account', label: '我的', icon: 'account', uirIcon: '/assets/uir01/nav-account.svg' },
     ],
   },
   lifetimes: {

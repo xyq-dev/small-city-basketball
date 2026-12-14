@@ -133,17 +133,17 @@ test('A01 exposes identity, four personal priorities and three resource work ent
       html = output.body;
     for (const text of [
       '合成本人',
-      '查看本人资料',
+      '账号与隐私',
       '我的报名',
       '我的球队',
       '我的预约',
-      '我的关注',
-      '更多服务与设置',
+      '关注与收藏',
+      '更多服务',
     ])
       assert.ok(html.includes(text), text);
-    assert.ok(html.indexOf('account-summary') < html.indexOf('account-grid'));
+    assert.ok(html.indexOf('account-profile') < html.indexOf('uir01-menu'));
     assert.doesNotMatch(html, /data-page="team-request"|角色工作台|记分与赛果复核|直播与媒体/);
-    assert.ok(output.assets.some((asset) => asset.path === 'assets/figma/account.svg'));
+    assert.ok(output.assets.some((asset) => asset.path === 'assets/uir01/nav-account.svg'));
     assert.equal(
       output.assets.some((asset) => /player-sample|portrait|placeholder\.png/.test(asset.path)),
       false,
@@ -176,6 +176,8 @@ test('A01 order and more panels retain old destinations and current organization
   h.page.onShow();
   await h.flush();
   h.page.setData({ password: 'synthetic-password-draft', consent: true });
+  assert.doesNotMatch(render('account', h.page.data).body, /角色工作台/);
+  h.page.toggleMore();
   assert.match(render('account', h.page.data).body, /角色工作台/);
   assert.match(render('account', h.page.data).body, /直播与媒体/);
   h.page.toggleWorkspace();
@@ -188,7 +190,6 @@ test('A01 order and more panels retain old destinations and current organization
   assert.match(render('account', h.page.data).body, /data-page="local-bookings"/);
   h.page.go(tap({ page: 'bookings' }));
   assert.equal(h.wx.calls.at(-1).url, '/pages/bookings/index?view=sent');
-  h.page.toggleMore();
   h.page.workspace(tap({ key: 'work' }));
   const orgWork = render('account', h.page.data).body;
   assert.match(orgWork, /建队申请审批/);
@@ -231,19 +232,19 @@ test('L01 prioritizes real court results and routes optional personnel filtering
   for (const width of [320, 390, 430]) {
     const output = render('local', h.page.data, width),
       html = output.body;
-    assert.ok(html.indexOf('local-summary') < html.indexOf('local-tabs'));
-    assert.ok(html.indexOf('local-tabs') < html.indexOf('按需发现'));
-    assert.ok(html.indexOf('按需发现') < html.indexOf('球场与档期'));
-    assert.ok(html.indexOf('球场与档期') < html.indexOf('合成已审核供给'));
+    assert.ok(html.indexOf('local-search-bar') < html.indexOf('uir01-quick'));
+    assert.ok(html.indexOf('uir01-quick') < html.indexOf('local-service-card'));
     assert.match(html, /合成已审核供给/);
-    assert.match(html, /查看档期/);
+    assert.match(html, /查看服务详情与可约时段/);
     assert.doesNotMatch(html, /data-mini-bindtap="locate"|data-mini-bindtap="searchPlaces"/);
-    assert.match(html, /data-mini-bindtap="expansion"/);
-    assert.match(html, /data-mini-bindtap="manage"/);
-    assert.ok(output.assets.some((asset) => asset.path === 'assets/home/event-court.jpg'));
-    assert.ok(output.assets.some((asset) => asset.path === 'assets/figma/court.svg'));
+    assert.doesNotMatch(html, /data-mini-bindtap="expansion"|data-mini-bindtap="manage"/);
+    assert.ok(output.assets.some((asset) => asset.path === 'assets/uir01/icons/court.svg'));
   }
   const reads = h.calls.length;
+  h.page.toggleMore();
+  const moreServices = render('local', h.page.data).body;
+  assert.match(moreServices, /data-mini-bindtap="expansion"/);
+  assert.match(moreServices, /data-mini-bindtap="manage"/);
   h.page.toggleFilters();
   assert.equal(h.calls.length, reads);
   const expanded = render('local', h.page.data).body;

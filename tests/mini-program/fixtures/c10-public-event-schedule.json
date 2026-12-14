@@ -3,7 +3,7 @@
   "route": "pages/event/index",
   "state": "ready",
   "figmaNode": "9:109",
-  "expectText": ["以当前正式安排为准", "68 : 62"],
+  "expectText": ["赛果确认后进入正式积分榜", "68 : 62"],
   "data": {
     "event": {
       "name": "合成城市联赛2026",
@@ -75,6 +75,7 @@
     "loading": false,
     "tab": "schedule",
     "overview": false,
-    "unavailable": false
+    "unavailable": false,
+    "infoPanel": "intro"
   }
 }

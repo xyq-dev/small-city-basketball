@@ -1,6 +1,7 @@
-import { json } from 'express';
+import { json, raw } from 'express';
 import type { RequestHandler } from 'express';
 import type { ApiRequest } from './errors.js';
+import { FAN_PART_BYTES } from './fan-media-domain.js';
 
 const posterStudioPath = '/v1/platform/poster-studio/images';
 
@@ -32,12 +33,20 @@ export function isMediaUploadRequest(request: Pick<ApiRequest, 'method' | 'path'
 export function isMediaChunkRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return request.method === 'PUT' && chunkPath.test(request.path);
 }
+const fanPartPath = /^\/v1\/fan-media\/assets\/[0-9a-f-]{36}\/parts\/(?:[1-9][0-9]{0,3}|10000)$/i;
+export function isFanPartRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
+  return request.method === 'PUT' && fanPartPath.test(request.path);
+}
 
 export function isGovernanceAttachmentRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return (
     request.method === 'PUT' &&
     /^\/v1\/me\/governance\/cases\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}$/i.test(request.path)
   );
+}
+const rosterAvatarPath = /^\/v1\/me\/roster-entries\/[0-9a-f-]{36}\/avatar$/i;
+export function isRosterAvatarRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
+  return request.method === 'POST' && rosterAvatarPath.test(request.path);
 }
 export function isGuardianProofRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return (
@@ -49,18 +58,51 @@ export function isInsuranceProviderNoticeRequest(request: Pick<ApiRequest, 'meth
   return request.method === 'POST' && request.path === '/v1/insurance/provider-notices';
 }
 
-type Lane = { active: number; max: number; parser: RequestHandler };
+type Lane = { active: number; max: number; timeoutMs: number; parser: RequestHandler };
 
 /** Apply a larger limit only after the exact upload route claims a bounded slot. */
 export function requestBodyMiddleware(): RequestHandler {
   const ordinary = json({ limit: '100kb', inflate: false });
-  const upload: Lane = { active: 0, max: 2, parser: json({ limit: '12mb', inflate: false }) };
-  const governance: Lane = { active: 0, max: 2, parser: json({ limit: '6mb', inflate: false }) };
-  const guardian: Lane = { active: 0, max: 2, parser: json({ limit: '12mb', inflate: false }) };
-  const chunk: Lane = { active: 0, max: 8, parser: json({ limit: '1mb', inflate: false }) };
+  const upload: Lane = {
+    active: 0,
+    max: 2,
+    timeoutMs: 30_000,
+    parser: json({ limit: '12mb', inflate: false }),
+  };
+  const governance: Lane = {
+    active: 0,
+    max: 2,
+    timeoutMs: 30_000,
+    parser: json({ limit: '6mb', inflate: false }),
+  };
+  const guardian: Lane = {
+    active: 0,
+    max: 2,
+    timeoutMs: 30_000,
+    parser: json({ limit: '12mb', inflate: false }),
+  };
+  const chunk: Lane = {
+    active: 0,
+    max: 8,
+    timeoutMs: 30_000,
+    parser: json({ limit: '1mb', inflate: false }),
+  };
+  const fanPart: Lane = {
+    active: 0,
+    max: 2,
+    timeoutMs: 120_000,
+    parser: raw({ limit: FAN_PART_BYTES, inflate: false, type: () => true }),
+  };
+  const rosterAvatar: Lane = {
+    active: 0,
+    max: 2,
+    timeoutMs: 30_000,
+    parser: json({ limit: '3mb', inflate: false }),
+  };
   const posterStudio: Lane = {
     active: 0,
     max: 2,
+    timeoutMs: 30_000,
     parser: json({ limit: 1_100_000, inflate: false }),
   };
   const notification = json({
@@ -76,15 +118,19 @@ export function requestBodyMiddleware(): RequestHandler {
     const lane =
       request.method === 'POST' && request.path === posterStudioPath
         ? posterStudio
-        : isGuardianProofRequest(request)
-          ? guardian
-          : isGovernanceAttachmentRequest(request)
-            ? governance
-            : isMediaUploadRequest(request)
-              ? upload
-              : isMediaChunkRequest(request)
-                ? chunk
-                : null;
+        : isRosterAvatarRequest(request)
+          ? rosterAvatar
+          : isGuardianProofRequest(request)
+            ? guardian
+            : isGovernanceAttachmentRequest(request)
+              ? governance
+              : isMediaUploadRequest(request)
+                ? upload
+                : isMediaChunkRequest(request)
+                  ? chunk
+                  : isFanPartRequest(request)
+                    ? fanPart
+                    : null;
     if (!lane) return ordinary(request, response, next);
     if (lane.active >= lane.max) {
       response.setHeader('Retry-After', '1');
@@ -109,7 +155,7 @@ export function requestBodyMiddleware(): RequestHandler {
           },
         });
       request.destroy();
-    }, 30_000);
+    }, lane.timeoutMs);
     timer.unref();
     let released = false;
     const release = () => {

@@ -17,6 +17,7 @@ import {
 import { ApiError, type ApiClient } from '../api/client';
 import { createLocationSettingsApi } from './api';
 import '../storage-settings/storage-settings.css';
+import './location-settings.css';
 
 export interface LocationSettingsPageProps {
   client: ApiClient;
@@ -73,9 +74,9 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
       alive.current = false;
     };
   }, []);
-  async function reload() {
+  async function reload(preserveError = false) {
     setBusy(true);
-    setError('');
+    if (!preserveError) setError('');
     try {
       const next = await api.read();
       if (!alive.current) return;
@@ -105,10 +106,12 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
       const result = await work();
       if (!alive.current) return;
       if (result.status === 'FAILED') setError(result.error?.message || '操作没有完成');
+      else if (result.status === 'RUNNING')
+        setNotice('操作已提交，尚未完成。请重新读取状态核对结果。');
       else setNotice(done);
       setWebKey('');
       setPrivateKey('');
-      await reload();
+      await reload(true);
     } catch (cause) {
       if (alive.current) setError(errorText(cause));
     } finally {
@@ -136,6 +139,12 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
   const draft = snapshot?.draft;
   const testPassed =
     snapshot?.test?.status === 'PASSED' && snapshot.test.configVersion === draft?.version;
+  const draftDirty =
+    !!draft &&
+    (provider !== draft.provider ||
+      (provider === 'AMAP' && signatureEnabled) !== draft.signatureEnabled ||
+      webKeyAction !== 'KEEP' ||
+      (provider === 'AMAP' && signatureEnabled && privateKeyAction !== 'KEEP'));
   const opened = snapshot?.active.status === 'ACTIVE' && snapshot.active.applied;
   const activeLabel =
     snapshot?.active.status === 'DISABLED'
@@ -146,12 +155,11 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
           ? '沿用环境中的腾讯配置'
           : '尚未启用';
   return (
-    <div className="storage-settings">
+    <div className="storage-settings location-settings">
       <header className="ss-heading">
         <div>
-          <p className="ss-eyebrow">SYSTEM SETTINGS</p>
           <h1>定位与地图</h1>
-          <p>高德为默认主用选项，腾讯保留兼容。保存、检测和启用彼此独立，不做自动跨供应商重试。</p>
+          <p>保存、检测、启用是三个独立动作。草稿保存后不会切换当前实际服务。</p>
         </div>
         <span className="ss-scope">
           <ShieldCheck size={16} />
@@ -196,52 +204,41 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
               <p>请由平台运维配置地图配置加密密钥后，再保存 Key。</p>
             </div>
           )}
-          <section className="ss-overview" aria-label="实际定位状态">
-            <div>
-              <p className="ss-label">当前实际服务商</p>
-              <div className="ss-storage-value">
-                <MapPin />
-                {snapshot.active.provider === 'AMAP'
-                  ? '高德'
-                  : snapshot.active.provider === 'TENCENT'
-                    ? '腾讯'
-                    : '未使用外部地图'}
-                <span className="ss-badge">{activeLabel}</span>
-              </div>
-              <p>
-                {snapshot.active.version !== null
-                  ? `配置版本 v${snapshot.active.version}`
-                  : '没有已启用的后台版本'}
-              </p>
+          {snapshot.test?.status === 'FAILED' && (
+            <div className="ss-warning location-test-failure" role="status">
+              <strong>当前配置检测失败，无法启用</strong>
+              <p>保存不会切换生效版本。请根据检测结果修正配置，再检测这一版草稿。</p>
             </div>
-            <div className="ss-fact">
-              <p className="ss-label">草稿</p>
-              <strong>{draft ? `v${draft.version} · 尚未因保存而生效` : '尚未填写'}</strong>
-              <p>
-                {testPassed
-                  ? '这一版检测已通过，仍需单独启用'
-                  : snapshot.test?.status === 'FAILED'
-                    ? '检测未通过，不能显示已开通'
-                    : '未检测不能显示已开通'}
-              </p>
-            </div>
-            <div className="ss-fact">
-              <p className="ss-label">最近检测</p>
+          )}
+          <section className="ss-card location-active" aria-label="实际定位状态">
+            <h2>当前实际服务</h2>
+            <div className="location-active-value">
+              <MapPin size={20} />
               <strong>
-                {snapshot.test?.completedAt
-                  ? new Date(snapshot.test.completedAt).toLocaleString()
-                  : '还没有检测'}
+                {snapshot.active.provider === 'AMAP'
+                  ? '高德地图'
+                  : snapshot.active.provider === 'TENCENT'
+                    ? '腾讯地图'
+                    : '未使用外部地图'}
               </strong>
-              <p>{snapshot.test?.message ?? '检测需主动点击，隔离测试不代表云端连通。'}</p>
+              <span className="ss-badge">{activeLabel}</span>
             </div>
+            <p>
+              {snapshot.active.version !== null
+                ? `配置版本 v${snapshot.active.version}`
+                : '没有已启用的后台版本'}{' '}
+              · 不自动换供应商重试。
+            </p>
           </section>
-          <div className="ss-columns">
-            <form className="ss-card" onSubmit={save} autoComplete="off">
+          <div className="location-config">
+            <form className="ss-card" onSubmit={save} autoComplete="off" aria-busy={busy}>
               <div className="ss-card-head">
-                <h2>
-                  <MapPin size={19} />
-                  草稿服务商
-                </h2>
+                <h2>配置草稿{draft ? ` v${draft.version}` : ''}</h2>
+                <span className="ss-badge">
+                  {draft && snapshot.active.version === draft.version && opened
+                    ? '当前已启用版本'
+                    : '未生效'}
+                </span>
                 <button
                   className="ss-text-button"
                   type="button"
@@ -253,23 +250,31 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
                 </button>
               </div>
               <div className="ss-card-body">
-                {providers.map((item) => (
-                  <label className="ss-provider" key={item.id}>
-                    <input
-                      type="radio"
-                      name="location-provider"
-                      checked={provider === item.id}
-                      onChange={() => setProvider(item.id)}
-                    />
-                    <span aria-hidden="true">{item.id === 'AMAP' ? '高' : '腾'}</span>
-                    <div>
-                      <strong>{item.title}</strong>
-                      <p>{item.detail}</p>
-                    </div>
-                  </label>
-                ))}
+                <div className="location-provider-tabs" role="group" aria-label="草稿服务商">
+                  {providers.map((item) => (
+                    <label
+                      className={`ss-provider${provider === item.id ? ' is-selected' : ''}`}
+                      key={item.id}
+                    >
+                      <input
+                        type="radio"
+                        name="location-provider"
+                        disabled={busy}
+                        checked={provider === item.id}
+                        onChange={() => setProvider(item.id)}
+                      />
+                      <strong>{item.title}地图</strong>
+                    </label>
+                  ))}
+                </div>
+                <p className="location-provider-help">
+                  {providers.find((item) => item.id === provider)?.detail}
+                </p>
                 <label className="ss-field">
                   <span>Web 服务 Key</span>
+                  <span className="location-key-state">
+                    {draft?.webKeyConfigured ? '已保存 · 密钥不会回显' : '尚未保存 Key'}
+                  </span>
                   <select
                     value={webKeyAction}
                     onChange={(event) =>
@@ -280,6 +285,32 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
                     <option value="REPLACE">更换</option>
                     <option value="CLEAR">清除</option>
                   </select>
+                  <span className="location-key-actions">
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setWebKeyAction('REPLACE')}
+                    >
+                      更换密钥
+                    </button>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setWebKeyAction('CLEAR');
+                        setWebKey('');
+                      }}
+                    >
+                      清除密钥
+                    </button>
+                  </span>
+                  {webKeyAction === 'CLEAR' && (
+                    <span className="location-key-state">
+                      保存草稿后才会清除；当前服务不会自动切换。
+                    </span>
+                  )}
                   {webKeyAction === 'REPLACE' && (
                     <input
                       type="password"
@@ -292,38 +323,41 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
                   )}
                 </label>
                 {provider === 'AMAP' && (
-                  <label className="ss-field">
-                    <span>数字签名</span>
-                    <input
-                      type="checkbox"
-                      checked={signatureEnabled}
-                      onChange={(event) => setSignatureEnabled(event.target.checked)}
-                    />
-                    使用签名私钥
-                    {signatureEnabled && (
-                      <>
-                        <select
-                          value={privateKeyAction}
-                          onChange={(event) =>
-                            setPrivateKeyAction(event.target.value as LocationSecretAction)
-                          }
-                        >
-                          <option value="KEEP">保留已保存的私钥</option>
-                          <option value="REPLACE">更换私钥</option>
-                          <option value="CLEAR">清除私钥</option>
-                        </select>
-                        {privateKeyAction === 'REPLACE' && (
-                          <input
-                            type="password"
-                            name="location-private-key"
-                            autoComplete="new-password"
-                            value={privateKey}
-                            onChange={(event) => setPrivateKey(event.target.value)}
-                          />
-                        )}
-                      </>
-                    )}
-                  </label>
+                  <details className="location-signature">
+                    <summary>数字签名设置（可选）</summary>
+                    <label className="ss-field">
+                      <span>数字签名</span>
+                      <input
+                        type="checkbox"
+                        checked={signatureEnabled}
+                        onChange={(event) => setSignatureEnabled(event.target.checked)}
+                      />
+                      使用签名私钥
+                      {signatureEnabled && (
+                        <>
+                          <select
+                            value={privateKeyAction}
+                            onChange={(event) =>
+                              setPrivateKeyAction(event.target.value as LocationSecretAction)
+                            }
+                          >
+                            <option value="KEEP">保留已保存的私钥</option>
+                            <option value="REPLACE">更换私钥</option>
+                            <option value="CLEAR">清除私钥</option>
+                          </select>
+                          {privateKeyAction === 'REPLACE' && (
+                            <input
+                              type="password"
+                              name="location-private-key"
+                              autoComplete="new-password"
+                              value={privateKey}
+                              onChange={(event) => setPrivateKey(event.target.value)}
+                            />
+                          )}
+                        </>
+                      )}
+                    </label>
+                  </details>
                 )}
                 {provider === 'TENCENT' && (
                   <p>
@@ -331,99 +365,121 @@ function Desk({ api }: { api: ReturnType<typeof createLocationSettingsApi> }) {
                     Key。切换为腾讯只在启用这一版草稿后生效，不会把两家结果拼在一起。
                   </p>
                 )}
-                <button className="button button-primary" type="submit" disabled={busy}>
-                  保存草稿
-                </button>
+                {draftDirty && (
+                  <p className="location-unsaved" role="status">
+                    当前表单有未保存修改。请先保存草稿，再检测并启用新的版本。
+                  </p>
+                )}
+                <div className="location-command-actions">
+                  <button className="button button-primary" type="submit" disabled={busy}>
+                    保存草稿
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy || !draft || draftDirty}
+                    onClick={() =>
+                      void run(
+                        () =>
+                          api.test({
+                            commandId: crypto.randomUUID(),
+                            configVersion: draft!.version,
+                            confirmCloudTest: true,
+                          }),
+                        '检测已完成。结果只属于这一版草稿。',
+                      )
+                    }
+                  >
+                    检测配置
+                  </button>
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    disabled={busy || draftDirty || !testPassed || !snapshot.test}
+                    onClick={() =>
+                      void run(
+                        () =>
+                          api.activate({
+                            commandId: crypto.randomUUID(),
+                            expectedVersion: snapshot.version,
+                            configVersion: draft!.version,
+                            testId: snapshot.test!.id,
+                          }),
+                        '这一版配置已启用。之后每次请求只使用这一版。',
+                      )
+                    }
+                  >
+                    启用配置
+                  </button>
+                </div>
+                <section className="location-test-result" aria-label="检测结果">
+                  <h3>检测结果</h3>
+                  <p className={snapshot.test?.status === 'FAILED' ? 'location-failed' : ''}>
+                    {snapshot.test?.message ?? '还没有检测记录。保存草稿后可主动检测。'}
+                  </p>
+                  <p>
+                    {snapshot.test
+                      ? `草稿 v${snapshot.test.configVersion} · ${snapshot.test.completedAt ? new Date(snapshot.test.completedAt).toLocaleString() : '等待检测完成'}`
+                      : '检测结果只属于受检版本，不自动启用。'}
+                  </p>
+                  {snapshot.test ? (
+                    <ul>
+                      {snapshot.test.checks.map((check) => (
+                        <li key={check.key}>
+                          {check.key} · {check.status}
+                          {check.message ? ` · ${check.message}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>还没有检测记录。</p>
+                  )}
+                </section>
+                <details className="location-help">
+                  <summary>配置说明与权限要求</summary>
+                  <ul>
+                    <li>高德控制台需开通 Web 服务，并把服务器 IP 加入该 Key 的白名单。</li>
+                    <li>
+                      Key
+                      权限、签名和额度以高德控制台为准。这里不显示剩余额度，也不探测微信后台权限。
+                    </li>
+                    <li>
+                      检测使用公开参考点“高州市人民政府”，需要主动点击。没有真实 Key
+                      时只能做隔离测试。
+                    </li>
+                    <li>地图地点只是选点参考，不会自动变成已审核、可预约的平台场地。</li>
+                    <li>定位失败时，小程序仍可手动选城并浏览全国。</li>
+                  </ul>
+                </details>
               </div>
             </form>
-            <section className="ss-card">
-              <div className="ss-card-head">
-                <h2>检测与启用</h2>
-              </div>
-              <div className="ss-card-body">
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={busy || !draft}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        api.test({
-                          commandId: crypto.randomUUID(),
-                          configVersion: draft!.version,
-                          confirmCloudTest: true,
-                        }),
-                      '检测已完成。结果只属于这一版草稿。',
-                    )
-                  }
-                >
-                  检测配置
-                </button>
-                <button
-                  className="button button-primary"
-                  type="button"
-                  disabled={busy || !testPassed || !snapshot.test}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        api.activate({
-                          commandId: crypto.randomUUID(),
-                          expectedVersion: snapshot.version,
-                          configVersion: draft!.version,
-                          testId: snapshot.test!.id,
-                        }),
-                      '这一版配置已启用。之后每次请求只使用这一版。',
-                    )
-                  }
-                >
-                  启用配置
-                </button>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={busy || snapshot.active.status === 'DISABLED'}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        api.disable({
-                          commandId: crypto.randomUUID(),
-                          expectedVersion: snapshot.version,
-                        }),
-                      '外部地图已停用。环境变量不会把它重新打开。',
-                    )
-                  }
-                >
-                  停用外部服务
-                </button>
-                <h3>检测结果</h3>
-                {snapshot.test ? (
-                  <ul>
-                    {snapshot.test.checks.map((check) => (
-                      <li key={check.key}>
-                        {check.key} · {check.status}
-                        {check.message ? ` · ${check.message}` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>还没有检测记录。</p>
-                )}
-                <h3>配置说明</h3>
-                <ul>
-                  <li>高德控制台需开通 Web 服务，并把服务器 IP 加入该 Key 的白名单。</li>
-                  <li>
-                    Key 权限、签名和额度以高德控制台为准。这里不显示剩余额度，也不探测微信后台权限。
-                  </li>
-                  <li>
-                    检测使用公开参考点“高州市人民政府”，需要主动点击。没有真实 Key
-                    时只能做隔离测试。
-                  </li>
-                  <li>地图地点只是选点参考，不会自动变成已审核、可预约的平台场地。</li>
-                  <li>定位失败时，小程序仍可手动选城并浏览全国。</li>
-                </ul>
-              </div>
-            </section>
           </div>
+          <section className="location-disable">
+            <div>
+              <strong>停用外部地图</strong>
+              <p>停用后保留手动选城。环境变量不会把外部地图重新打开。</p>
+            </div>
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy || snapshot.active.status === 'DISABLED'}
+              onClick={() =>
+                void run(
+                  () =>
+                    api.disable({
+                      commandId: crypto.randomUUID(),
+                      expectedVersion: snapshot.version,
+                    }),
+                  '外部地图已停用。环境变量不会把它重新打开。',
+                )
+              }
+            >
+              停用外部服务
+            </button>
+          </section>
+          <p className="location-footnote">
+            地图地点只作为选点参考。定位失败时仍可手动选城并浏览全国。
+          </p>
         </>
       )}
     </div>

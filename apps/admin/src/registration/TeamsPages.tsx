@@ -29,6 +29,7 @@ import {
   useResource,
 } from './shared';
 import type { RegistrationWorkspace } from './shared';
+import './event-workspace.css';
 
 export function TeamsPage({ context }: { context: RegistrationWorkspace }) {
   const api = useMemo(
@@ -41,6 +42,7 @@ export function TeamsPage({ context }: { context: RegistrationWorkspace }) {
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
+  const [query, setQuery] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim() || Array.from(name.trim()).length > 80) return;
@@ -50,11 +52,11 @@ export function TeamsPage({ context }: { context: RegistrationWorkspace }) {
     }, '球队已创建');
   }
   return (
-    <>
+    <div className="uir-teams-workspace">
       <PageHeading
         eyebrow="TEAMS & PEOPLE"
         title="球队与球员"
-        description="长期成员在这里维护，每届报名名单独立保存。"
+        description="球队档案、赛事名单和球员授权数据保持独立"
       >
         {resource.data?.canCreateTeam && (
           <button
@@ -69,6 +71,34 @@ export function TeamsPage({ context }: { context: RegistrationWorkspace }) {
           </button>
         )}
       </PageHeading>
+      <nav className="uir-event-tabs" aria-label="球队与球员工作区">
+        <Link to="/teams" className="is-active" aria-current="page">
+          球队档案
+        </Link>
+        <Link to="/players">球员档案</Link>
+        <Link to="/player-bookings-admin">服务预约</Link>
+        <Link to="/player-data">授权数据</Link>
+      </nav>
+      <div className="uir-directory-toolbar">
+        <label className="uir-visually-hidden" htmlFor="team-search">
+          搜索球队名称
+        </label>
+        <input
+          id="team-search"
+          placeholder="搜索球队名称"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <span>当前机构 / 全部球队</span>
+        <details>
+          <summary>查看创建条件</summary>
+          <p>
+            {resource.data?.canCreateTeam
+              ? '当前账号可创建球队。创建后邀请指定账号管理球队。'
+              : '创建权限由当前机构授权决定，请联系机构管理员。'}
+          </p>
+        </details>
+      </div>
       <ActionNotice action={action} onReload={resource.reload} />
       {creating && (
         <section className="panel registration-form-panel">
@@ -119,18 +149,6 @@ export function TeamsPage({ context }: { context: RegistrationWorkspace }) {
         <ResourceState {...resource} />
       ) : (
         <>
-          <div className="registration-summary">
-            <span>
-              <strong>{resource.data.data.length}</strong>支球队
-            </span>
-            <span>
-              <strong>
-                {resource.data.data.reduce((sum, team) => sum + team.members.length, 0)}
-              </strong>
-              名当前成员
-            </span>
-            <p>姓名用于名单展示，不作为人员身份去重依据。</p>
-          </div>
           {resource.data.data.length === 0 ? (
             <section className="panel registration-state">
               <UsersRound size={32} />
@@ -142,30 +160,52 @@ export function TeamsPage({ context }: { context: RegistrationWorkspace }) {
               </p>
             </section>
           ) : (
-            <div className="registration-card-grid">
-              {resource.data.data.map((team) => (
-                <Link
-                  className="panel registration-team-card"
-                  to={`/teams/${team.id}`}
-                  key={team.id}
-                >
-                  <span className="registration-team-icon">
-                    <UsersRound size={25} />
-                  </span>
-                  <div>
-                    <h2>{team.name}</h2>
-                    <p>
-                      {team.members.length}名成员 · 资料 v{team.version}
-                    </p>
+            <section className="panel uir-team-directory">
+              <div className="section-heading">
+                <h2>球队列表</h2>
+                <span>按权限显示</span>
+              </div>
+              {resource.data.data
+                .filter((team) =>
+                  team.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+                )
+                .map((team) => (
+                  <div className="uir-team-row" key={team.id}>
+                    <span>当前机构</span>
+                    <strong>{team.name}</strong>
+                    <span>{team.members.length} 名长期成员</span>
+                    <Link to={`/teams/${team.id}`}>查看球队</Link>
                   </div>
-                  <span className="registration-link-text">管理球队 →</span>
-                </Link>
-              ))}
-            </div>
+                ))}
+              {resource.data.data.length > 0 &&
+                !resource.data.data.some((team) =>
+                  team.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+                ) && <p className="registration-muted">没有匹配的球队，请更换名称搜索。</p>}
+            </section>
           )}
         </>
       )}
-    </>
+      <div className="uir-directory-cards">
+        <Link className="panel" to="/registration">
+          <h2>本届参赛名单</h2>
+          <p>
+            进入具体赛事核对报名快照
+            <br />
+            不随长期成员变更自动覆盖
+          </p>
+          <span>操作入口：赛事中心 → 报名审核</span>
+        </Link>
+        <Link className="panel" to="/player-data">
+          <h2>球员授权数据</h2>
+          <p>
+            查看当前有效授权范围
+            <br />
+            未采集统计显示“未统计”
+          </p>
+          <span>不能由导航调整扩大个人资料可见范围</span>
+        </Link>
+      </div>
+    </div>
   );
 }
 

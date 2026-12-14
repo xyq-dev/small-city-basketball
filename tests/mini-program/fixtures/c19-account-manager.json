@@ -40,6 +40,7 @@
     ],
     "teamCount": 2,
     "roleSummary": "合成机构 · 负责人",
-    "workspaceTab": "work"
+    "workspaceTab": "work",
+    "navigationMoreOpen": true
   }
 }

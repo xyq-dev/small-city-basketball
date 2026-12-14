@@ -1,0 +1,1099 @@
+/* UIR01 B02/B06/B09/B10: scoped workspace geometry, separate from application shell. */
+.uir-event-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 16px;
+}
+.uir-event-tabs a,
+.uir-filter-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.uir-event-tabs a.is-active,
+.uir-filter-tabs button.is-active {
+  background: #132c49;
+  color: #fff;
+  font-weight: 700;
+}
+.uir-event-tabs a:focus-visible,
+.uir-filter-tabs button:focus-visible,
+.uir-secondary-section > summary:focus-visible,
+.uir-allocation-details > summary:focus-visible {
+  outline: 2px solid #ff6b2d;
+  outline-offset: 3px;
+}
+.uir-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+:is(
+  .uir-registration-workspace,
+  .uir-teams-workspace,
+  .uir-entry-detail,
+  .uir-scheduling-workspace
+) {
+  color: #152c43;
+  min-width: 0;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .page-heading {
+  margin-bottom: 0;
+  align-items: center;
+  gap: 16px;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .page-heading
+  .eyebrow {
+  display: none;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .page-heading
+  h1 {
+  font-size: 28px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  margin: 0 0 6px;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .page-heading
+  p {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+  margin: 0;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .button {
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: none;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .button-primary {
+  background: #ff6b2d;
+  color: #132c49;
+  border-color: #ff6b2d;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .button-primary:disabled {
+  background: #eaf0f7;
+  color: #94a3b8;
+  border-color: #eaf0f7;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .button-secondary {
+  background: white;
+  color: #132c49;
+  border: 1px solid #e1e7ef;
+}
+.uir-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.uir-filter-tabs span {
+  color: #64748b;
+  font-size: 12px;
+}
+.uir-selection-notice {
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0 0 16px;
+}
+.uir-selection-notice strong {
+  font-size: 15px;
+  line-height: 23px;
+}
+.uir-selection-notice p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 19px;
+  color: #42566e;
+}
+.uir-review-list .registration-entry-list {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.uir-review-list .registration-entry-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(240px, 2fr) minmax(90px, 1fr) 170px;
+  gap: 16px;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 16px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(to right, transparent 0 56px, #fff 56px);
+}
+.uir-review-list .registration-entry-row.is-selected {
+  box-shadow: none;
+  border: 0;
+  background: linear-gradient(to right, transparent 0 56px, #fff 56px);
+}
+.uir-review-list .registration-entry-choice {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+  padding-left: 10px;
+  cursor: pointer;
+}
+.uir-review-list .registration-entry-choice input {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  margin: 0;
+  accent-color: #132c49;
+}
+.uir-review-list .registration-entry-choice > span {
+  min-width: 0;
+}
+.uir-review-list .registration-entry-choice strong {
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.uir-entry-summary {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 23px;
+  color: #132c49;
+  overflow-wrap: anywhere;
+}
+.uir-review-list .status-badge {
+  display: block;
+  background: none !important;
+  color: #64748b !important;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.uir-review-list .registration-link-text {
+  font-size: 14px;
+  line-height: 22px;
+  color: #132c49;
+  font-weight: 400;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.uir-review-list .registration-review-selection {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+}
+.uir-review-list .registration-review-selection p {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 18px;
+  margin: 0;
+}
+.uir-review-list .registration-review-selection p > span {
+  display: block;
+}
+.uir-review-list .registration-review-selection .button {
+  order: 0;
+  flex: none;
+}
+.uir-secondary-section {
+  margin: 24px 0;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  background: #fff;
+  padding: 0 16px;
+}
+.uir-secondary-section > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #42566e;
+}
+.uir-secondary-section > summary > span {
+  margin-left: 16px;
+  color: #64748b;
+  font-weight: 400;
+}
+.uir-secondary-section[open] > summary {
+  border-bottom: 1px solid #e1e7ef;
+  margin-bottom: 16px;
+}
+.uir-registration-workspace .registration-status-bar {
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.uir-registration-workspace .registration-form-panel {
+  padding: 16px;
+  box-shadow: none;
+}
+.uir-registration-workspace .registration-count-grid strong {
+  font-size: 24px;
+}
+.uir-directory-toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin: 24px 0;
+  flex-wrap: wrap;
+}
+.uir-directory-toolbar > input {
+  flex: 0 1 400px;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+  padding: 10px 16px;
+  background: #fff;
+  color: #152c43;
+  font: inherit;
+  font-size: 14px;
+}
+.uir-directory-toolbar > span {
+  display: flex;
+  align-items: center;
+  flex: 0 1 260px;
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: #64748b;
+}
+.uir-directory-toolbar > details {
+  position: relative;
+  flex: 0 1 180px;
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.uir-directory-toolbar summary {
+  list-style: none;
+  text-align: center;
+  cursor: pointer;
+  padding: 12px 16px;
+  color: #132c49;
+  font-weight: 700;
+}
+.uir-directory-toolbar details p {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 1;
+  width: 270px;
+  max-width: 80vw;
+  padding: 16px;
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px #132c4914;
+  line-height: 22px;
+}
+.uir-team-directory {
+  border: 0;
+  padding: 16px;
+  margin-bottom: 24px;
+  border-radius: 12px;
+}
+.uir-team-directory .section-heading {
+  margin-bottom: 0;
+}
+.uir-team-directory h2,
+.uir-directory-cards h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #132c49;
+  line-height: 27px;
+}
+.uir-team-directory .section-heading > span {
+  font-size: 12px;
+  color: #64748b;
+}
+.uir-team-row {
+  display: grid;
+  grid-template-columns: 148px minmax(140px, 2fr) minmax(130px, 1fr) minmax(120px, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #e1e7ef;
+  font-size: 14px;
+}
+.uir-team-row:last-child {
+  border-bottom: 0;
+}
+.uir-team-row > span {
+  color: #64748b;
+}
+.uir-team-row strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.uir-team-row a {
+  color: #132c49;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.uir-directory-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.uir-directory-cards > a {
+  padding: 16px;
+  border: 0;
+}
+.uir-directory-cards p {
+  color: #152c43;
+  font-size: 14px;
+  line-height: 23px;
+  margin: 8px 0;
+}
+.uir-directory-cards span {
+  font-size: 12px;
+  color: #64748b;
+}
+.uir-entry-detail > .back-link {
+  float: right;
+  margin: 0 0 8px 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  border: 1px solid #e1e7ef;
+  border-radius: 8px;
+  background: white;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.uir-entry-detail .registration-status-bar {
+  min-height: 56px;
+  gap: 16px;
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+.uir-entry-detail .registration-note,
+.uir-entry-detail .registration-review-reason {
+  padding: 12px 16px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  font-size: 13px;
+}
+.uir-entry-detail .registration-form-panel {
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid #e1e7ef;
+  box-shadow: none;
+}
+.uir-entry-detail .registration-form-panel h2 {
+  font-size: 16px;
+}
+.uir-entry-detail .registration-form-panel .section-heading {
+  margin-bottom: 10px;
+}
+.uir-entry-detail .registration-form-panel .section-heading p,
+.uir-entry-detail .registration-hint {
+  font-size: 12px;
+  line-height: 19px;
+}
+.uir-entry-detail .registration-player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.uir-entry-detail .registration-player-chips > span {
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  gap: 8px;
+}
+.uir-entry-detail .registration-player-chips b {
+  background: #eaf0f7;
+  color: #132c49;
+  padding: 4px;
+  border-radius: 4px;
+}
+.uir-entry-detail .registration-confirm {
+  margin: 16px 0;
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  padding: 20px;
+}
+.uir-entry-detail .registration-confirm h2 {
+  font-size: 20px;
+}
+.uir-scheduling-workspace .page-heading > button {
+  margin-left: auto;
+}
+.uir-event-facts {
+  margin: 12px 0;
+}
+.uir-event-facts .sc-event-overview {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.uir-scheduling-workspace .sc-generation-actions {
+  justify-content: flex-start;
+  margin: 16px 0;
+}
+.uir-scheduling-workspace .sc-generation-actions p {
+  font-size: 12px;
+}
+.uir-schedule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.uir-schedule-editor > .uir-policy-details {
+  order: 10;
+  margin: 8px 0;
+}
+.uir-schedule-editor > .sc-panel {
+  margin: 0;
+  padding: 16px;
+  box-shadow: none;
+  border: 0;
+  border-radius: 12px;
+}
+.uir-schedule-editor .section-heading {
+  margin-bottom: 16px;
+}
+.uir-schedule-editor .section-heading h2 {
+  font-size: 17px;
+}
+.uir-schedule-editor .section-heading p {
+  font-size: 12px;
+  line-height: 19px;
+}
+.uir-suggestion-tools {
+  display: inline-block;
+  margin: 0 8px 16px 0;
+  vertical-align: top;
+}
+.uir-suggestion-tools[open] {
+  display: block;
+}
+.uir-schedule-column-head {
+  display: grid;
+  grid-template-columns: 148px minmax(180px, 2fr) minmax(140px, 1.2fr) minmax(120px, 1fr);
+  gap: 16px;
+  padding: 0 16px;
+  color: #64748b;
+  font-size: 13px;
+}
+.uir-schedule-editor .sc-round {
+  margin: 0;
+}
+.uir-schedule-editor .sc-round-heading {
+  border: 0;
+  padding: 8px 16px;
+  margin: 0;
+  font-size: 12px;
+}
+.uir-schedule-editor .sc-round-heading h3 {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+}
+.uir-schedule-editor .sc-fixture-grid {
+  display: block;
+}
+.uir-schedule-editor .sc-fixture {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px minmax(180px, 2fr) minmax(140px, 1.2fr) minmax(120px, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 8px 16px;
+  min-height: 60px;
+  border: 0;
+  border-bottom: 1px solid #e1e7ef;
+  border-radius: 0;
+  background: #fff;
+}
+.uir-fixture-time {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+}
+.uir-schedule-editor .sc-fixture-heading {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.uir-schedule-editor .sc-matchup {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  justify-content: flex-start;
+  margin: 0;
+  gap: 6px;
+}
+.uir-schedule-editor .sc-matchup strong {
+  font-size: 15px;
+  line-height: 23px;
+  flex: 0 1 auto;
+  text-align: left;
+}
+.uir-schedule-editor .sc-matchup > span {
+  font-size: 12px;
+  color: #132c49;
+}
+.uir-allocation-details {
+  grid-column: 4;
+  grid-row: 1;
+}
+.uir-allocation-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  color: #132c49;
+  cursor: pointer;
+  list-style: none;
+}
+.uir-allocation-details[open] {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+.uir-allocation-details[open] summary {
+  border-top: 1px solid #e1e7ef;
+}
+.uir-allocation-details .sc-allocation-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 0;
+  padding-top: 4px;
+}
+.uir-schedule-editor .sc-readonly-allocation {
+  grid-column: 4;
+  grid-row: 1;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.uir-schedule-editor .sc-readonly-allocation strong,
+.uir-schedule-editor .sc-readonly-allocation small {
+  display: none;
+}
+.uir-schedule-editor .sc-editor-actions {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.uir-schedule-editor .sc-publish-panel {
+  margin: 0;
+  padding: 16px;
+  background: #eaf0f7;
+  color: #132c49;
+  border-radius: 12px;
+}
+.uir-schedule-editor .sc-publish-panel p {
+  color: #64748b;
+  font-size: 12px;
+}
+.uir-schedule-editor .sc-publish-panel h2 {
+  font-size: 17px;
+}
+.uir-schedule-editor .sc-publish-panel > svg {
+  color: #132c49;
+}
+.uir-schedule-editor.has-conflicts > .uir-schedule-check {
+  order: -2;
+}
+.uir-schedule-editor.has-conflicts > .sc-publish-panel {
+  order: -1;
+}
+.uir-schedule-editor .sc-conflict {
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  color: #132c49;
+}
+.uir-schedule-editor .sc-conflict > svg {
+  color: #e45725;
+}
+.uir-schedule-editor.is-confirming > :not(.sc-confirm) {
+  display: none;
+}
+.uir-schedule-editor .sc-confirm {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: #42566e;
+}
+.uir-schedule-editor .sc-confirm h2 {
+  font-size: 18px;
+  margin: 20px 0 8px;
+}
+.uir-schedule-editor .sc-confirm > p {
+  font-size: 13px;
+  line-height: 21px;
+  margin: 10px 0;
+}
+.uir-publish-condition {
+  display: grid;
+  grid-template-columns: 148px minmax(200px, 2fr) 1fr;
+  gap: 16px;
+  min-height: 60px;
+  align-items: center;
+  background: #fff;
+  padding: 12px 16px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.uir-publish-condition > span {
+  color: #64748b;
+  font-size: 13px;
+}
+.uir-schedule-editor .sc-confirm-summary {
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px;
+  margin-top: 16px;
+}
+.uir-schedule-editor .sc-confirm-summary strong {
+  color: #132c49;
+  font-size: 18px;
+}
+.uir-schedule-editor .sc-confirm > .sc-actions {
+  justify-content: flex-start;
+}
+@media (max-width: 1100px) {
+  .uir-review-list .registration-entry-row {
+    grid-template-columns: minmax(160px, 1.2fr) minmax(150px, 1.5fr) 80px 130px;
+    gap: 10px;
+  }
+  .uir-team-row {
+    grid-template-columns: 90px minmax(130px, 2fr) 110px 85px;
+    gap: 10px;
+  }
+  .uir-schedule-column-head,
+  .uir-schedule-editor .sc-fixture {
+    grid-template-columns: 130px minmax(140px, 2fr) minmax(100px, 1fr) 100px;
+    gap: 10px;
+  }
+}
+@media (max-width: 700px) {
+  :is(
+      .uir-registration-workspace,
+      .uir-teams-workspace,
+      .uir-entry-detail,
+      .uir-scheduling-workspace
+    )
+    .page-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  :is(
+      .uir-registration-workspace,
+      .uir-teams-workspace,
+      .uir-entry-detail,
+      .uir-scheduling-workspace
+    )
+    .page-heading
+    h1 {
+    font-size: 26px;
+  }
+  .uir-event-tabs {
+    gap: 6px;
+    margin: 16px 0;
+  }
+  .uir-event-tabs a {
+    padding: 8px 12px;
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .uir-registration-workspace > .uir-event-tabs {
+    display: none;
+  }
+  .uir-registration-workspace .page-heading {
+    margin-bottom: 16px;
+  }
+  .uir-registration-workspace .page-heading > .button {
+    display: none;
+  }
+  .uir-filter-tabs {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .uir-filter-tabs button {
+    min-height: 36px;
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+  .uir-filter-tabs > span {
+    display: none;
+  }
+  .uir-selection-notice {
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .uir-selection-notice p {
+    font-size: 12px;
+    line-height: 20px;
+  }
+  .uir-review-list .registration-entry-list {
+    gap: 16px;
+  }
+  .uir-review-list .registration-entry-row,
+  .uir-review-list .registration-entry-row.is-selected {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 8px 16px;
+    padding: 16px 16px 16px 0;
+    min-height: 144px;
+    background: linear-gradient(to right, transparent 0 56px, #fff 56px);
+    border-radius: 0 16px 16px 0;
+  }
+  .uir-review-list .registration-entry-choice {
+    display: contents;
+  }
+  .uir-review-list .registration-entry-choice input[type='radio'] {
+    grid-column: 1;
+    grid-row: 1/5;
+    justify-self: center;
+    align-self: center;
+    /* Keep the 20px design marker inside a real 44px pointer target. */
+    appearance: none;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    background: radial-gradient(
+      circle at center,
+      #f5f7fa 0 9px,
+      #64748b 9px 10px,
+      transparent 10px
+    );
+  }
+  .uir-review-list .registration-entry-choice input[type='radio']:checked {
+    background: radial-gradient(
+      circle at center,
+      #132c49 0 5px,
+      #f5f7fa 5px 8px,
+      #132c49 8px 10px,
+      transparent 10px
+    );
+  }
+  .uir-review-list .registration-entry-choice input[type='radio']:focus-visible {
+    outline: 2px solid #132c49;
+    outline-offset: 2px;
+  }
+  .uir-review-list .registration-entry-choice > span {
+    grid-column: 2;
+    grid-row: 2;
+    padding-left: 16px;
+  }
+  .uir-review-list .registration-entry-choice strong {
+    color: #132c49;
+    font-size: 22px;
+    line-height: 30px;
+    font-weight: 700;
+  }
+  .uir-review-list .status-badge {
+    grid-column: 2;
+    grid-row: 1;
+    color: #08774b !important;
+    font-size: 12px;
+    font-weight: 600;
+    padding-left: 16px;
+  }
+  .uir-review-list .uir-entry-summary {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 400;
+    color: #64748b;
+    padding-left: 16px;
+  }
+  .uir-review-list .registration-link-text {
+    grid-column: 2;
+    grid-row: 4;
+    padding-left: 16px;
+    min-height: 30px;
+  }
+  .uir-review-list .registration-review-selection {
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 24px;
+  }
+  .uir-review-list .registration-review-selection .button {
+    width: 100%;
+  }
+  .uir-review-list .registration-review-selection p {
+    margin-top: 4px;
+  }
+  .uir-secondary-section {
+    padding: 0 12px;
+  }
+  .uir-secondary-section > summary > span {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .uir-directory-toolbar {
+    margin: 16px 0;
+    gap: 8px;
+  }
+  .uir-directory-toolbar > input {
+    flex-basis: 100%;
+  }
+  .uir-directory-toolbar > span,
+  .uir-directory-toolbar > details {
+    flex: 1 1 140px;
+  }
+  .uir-team-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 0;
+  }
+  .uir-team-row > span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 12px;
+  }
+  .uir-team-row strong {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 18px;
+  }
+  .uir-team-row > span:nth-child(3) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .uir-team-row a {
+    grid-column: 2;
+    grid-row: 1/4;
+  }
+  .uir-directory-cards {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .uir-entry-detail > .back-link {
+    float: none;
+    width: fit-content;
+    margin: 0 0 16px;
+  }
+  .uir-entry-detail .registration-confirm {
+    padding: 16px;
+  }
+  .uir-entry-detail .registration-status-bar {
+    flex-wrap: wrap;
+  }
+  .uir-entry-detail .registration-entry-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .uir-entry-detail .registration-entry-actions .button {
+    flex: 1 1 80px;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+  .uir-entry-detail .registration-entry-actions .button > svg {
+    display: none;
+  }
+  .uir-scheduling-workspace .page-heading > button {
+    margin-left: 0;
+  }
+  .uir-schedule-column-head {
+    display: none;
+  }
+  .uir-schedule-editor .sc-fixture {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 16px 0;
+  }
+  .uir-schedule-editor .uir-fixture-time {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .uir-schedule-editor .sc-matchup {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .uir-schedule-editor .sc-fixture-heading {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .uir-schedule-editor .uir-allocation-details {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .uir-schedule-editor .uir-allocation-details[open] {
+    grid-column: 1/-1;
+    grid-row: 4;
+  }
+  .uir-allocation-details .sc-allocation-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .uir-schedule-editor .sc-readonly-allocation {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .uir-schedule-editor .sc-panel {
+    padding: 16px;
+  }
+  .uir-publish-condition {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .uir-publish-condition > strong {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .uir-schedule-editor .sc-confirm-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.uir-scheduling-workspace:has(.uir-schedule-editor.is-confirming) > .uir-event-facts,
+.uir-scheduling-workspace:has(.uir-schedule-editor.is-confirming) .sc-generation-actions,
+.uir-scheduling-workspace:has(.uir-schedule-editor.is-confirming) > .sc-note {
+  display: none;
+}
+.uir-schedule-editor .sc-confirm > .uir-secondary-section {
+  margin-top: 24px;
+}
+:is(.uir-registration-workspace, .uir-teams-workspace, .uir-entry-detail, .uir-scheduling-workspace)
+  .section-heading {
+  padding: 0;
+}
+.uir-review-list .registration-entry-choice input[type='radio'] {
+  accent-color: #132c49;
+}
+.uir-review-list .registration-entry-choice strong {
+  margin: 0;
+}
+.uir-review-list .registration-entry-row > .registration-link-text {
+  justify-content: flex-start;
+}
+.uir-entry-detail .registration-player-chips {
+  padding: 0;
+}
+.uir-entry-detail .uir-entry-review-actions {
+  margin: 16px 0;
+}
+.uir-entry-detail .registration-entry-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.uir-entry-detail .registration-history {
+  gap: 12px;
+}
+.uir-mobile-filter-toggle {
+  display: none;
+}
+@media (max-width: 700px) {
+  .uir-registration-workspace {
+    position: relative;
+  }
+  .uir-mobile-filter-toggle {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    border: 1px solid #e1e7ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #132c49;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .uir-registration-workspace .page-heading {
+    padding-right: 64px;
+  }
+  .uir-filter-tabs:not(.is-expanded) {
+    display: none;
+  }
+  .uir-review-list .registration-entry-row,
+  .uir-review-list .registration-entry-row.is-selected {
+    gap: 4px 16px;
+  }
+  .uir-review-list .registration-entry-row > .registration-link-text {
+    grid-column: 2;
+    min-height: 30px;
+    width: auto;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  .uir-review-list .registration-entry-row,
+  .uir-review-list .registration-entry-row.is-selected {
+    background: transparent;
+  }
+  .uir-review-list .registration-entry-row::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 56px;
+    border-radius: 16px;
+    background: #fff;
+    z-index: 0;
+  }
+  .uir-review-list .registration-entry-row > *,
+  .uir-review-list .registration-entry-choice > * {
+    position: relative;
+    z-index: 1;
+  }
+}

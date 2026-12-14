@@ -83,7 +83,7 @@ test('C19 account entries expose participant flows and organization-scoped manag
   h.page.toggleMore();
   const html = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
   for (const label of [
-    '我的关注',
+    '关注与收藏',
     '我的成员关系',
     '申请建队',
     '加入球队与成员认领',
@@ -92,7 +92,7 @@ test('C19 account entries expose participant flows and organization-scoped manag
     '我的广告合同',
   ])
     assert.ok(html.includes(label), label);
-  assert.equal(html.includes('合成工作人员机构'), false);
+  assert.doesNotMatch(html, new RegExp('data-org="' + p + '"')); // The profile may name an assigned role; it must not grant organization-management actions.
   h.page.workspace({ currentTarget: { dataset: { key: 'work' } } });
   const work = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
   for (const label of ['机构管理', '建队申请审批', '私有赛季管理'])

@@ -1,0 +1,13 @@
+{
+  "source": "current checkout; see ACCEPTANCE.md for reviewed source and limitations",
+  "passed": 7,
+  "cases": [
+    "storage failure prevents POST",
+    "404 receipt preserves exact original command and body on explicit retry",
+    "late confirmation invalidated by hide",
+    "late confirmation invalidated by selection",
+    "late confirmation invalidated by edit",
+    "confirmed cancellation followed by read error does not show stale booking or reopen action",
+    "receipt arriving after account switch cannot clear old actor record or show stale success"
+  ]
+}

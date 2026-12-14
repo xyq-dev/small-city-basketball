@@ -228,7 +228,7 @@ test('signed out: the public page sends no cookie, asks nothing private and offe
     );
   const phone = preview('pages/event/index', p.page.data);
   assert.match(phone, /登录后关注/);
-  assert.match(phone, /登录后接收站内更新/);
+  assert.match(phone, /data-mini-bindtap="followPrimary"/);
   await p.page.followEvent();
   assert.deepEqual(d.state.writes, []);
   const nav = d.wx.calls.filter((c) => c.type === 'navigateTo').at(-1);
@@ -263,7 +263,7 @@ test('follow: confirm, re-check, one POST; success and reminder are stated separ
   assert.equal(p.page.data.follow.followId, fid(1));
   phone = preview('pages/event/index', p.page.data);
   assert.match(phone, /关注成功/);
-  assert.match(phone, /已关注，查看站内更新/);
+  assert.match(phone, /我的关注/);
   assert.doesNotMatch(phone, /提醒已启用|已订阅|已送达/);
   // Declining sends nothing.
   const cancelling = p.page.cancelFollow();

@@ -57,8 +57,8 @@ test('every literal icon name/tone in templates resolves to a local asset', () =
   }
 });
 
-test('UI006 nationwide navigation keeps five destinations with exact Figma vectors', () => {
-  for (const active of ['Home', 'Events', 'Local', 'Teams', 'Account']) {
+test('Four destinations use local design vectors and exactly one active item', () => {
+  for (const active of ['Home', 'Events', 'Live', 'Account']) {
     const nav = loadComponent({
       root,
       route: 'components/navigation/index',
@@ -66,23 +66,26 @@ test('UI006 nationwide navigation keeps five destinations with exact Figma vecto
     });
     assert.deepEqual(
       nav.instance.data.items.map((item) => item.icon),
-      ['home', 'event', 'local', 'teams', 'account'],
+      ['home', 'event', 'live', 'account'],
     );
   }
-  // Each primary route renders the same five destinations and activates only itself.
-  for (const [route, active] of [
-    ['pages/home/index', 'home'],
-    ['pages/watch/index', 'event'],
-    ['pages/local/index', 'local'],
-    ['pages/teams/index', 'teams'],
-    ['pages/account/index', 'account'],
+  for (const [route, active, data] of [
+    ['pages/home/index', 'Home'],
+    ['pages/watch/index', 'Events'],
+    ['pages/watch/index', 'Live', { liveOnly: true }],
+    ['pages/account/index', 'Account'],
   ]) {
-    const preview = buildPreview({ root, route });
+    const preview = buildPreview({ root, route, data });
     const files = preview.assets.map((asset) => path.basename(asset.path));
-    for (const name of ['home', 'event', 'local', 'teams', 'account']) {
-      const file = name + (name === active ? '-active' : '') + '.svg';
-      assert.ok(files.includes(file), route + ': ' + file);
-    }
+    for (const name of ['nav-home.svg', 'nav-events.svg', 'live.svg', 'nav-account.svg'])
+      assert.ok(files.includes(name), route + ': ' + name);
+    const current = preview.phone.matchAll(
+      /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,
+    );
+    assert.deepEqual(
+      Array.from(current, (match) => match[1]),
+      [active],
+    );
   }
   const html = fs.readFileSync(path.join(root, 'components/navigation/index.wxml'), 'utf8');
   assert.match(html, /<figma-icon/);
@@ -92,7 +95,7 @@ test('UI006 nationwide navigation keeps five destinations with exact Figma vecto
 
 test('rebuilt home entries use mapped Figma icons; positions keep labels and filters', () => {
   const html = fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8');
-  for (const name of ['name="event"', 'name="player"', 'name="jersey"', 'name="media"', 'hero.jpg'])
+  for (const name of ['name="event"', 'name="player"', 'name="court"', 'name="camera"'])
     assert.match(html, new RegExp(name.replace('.', '\\.')));
   assert.match(html, /data-position="\{\{item\.code\}\}"/);
   const h = loadPage({ root, route: 'pages/home/index' });

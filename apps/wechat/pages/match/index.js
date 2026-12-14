@@ -109,6 +109,16 @@ Page({
     if (this.event)
       wx.navigateTo({ url: '/pages/event/index?event=' + this.event + '&tab=ranking' });
   },
+  uploadFan() {
+    if (this.event && this.matchId)
+      wx.navigateTo({
+        url:
+          '/pages/fan-upload/index?event=' +
+          encodeURIComponent(this.event) +
+          '&match=' +
+          encodeURIComponent(this.matchId),
+      });
+  },
   copyExternal(e) {
     const item = this.data.media.find((m) => m.publicMediaId === e.currentTarget.dataset.id);
     if (item && /^https:\/\//.test(item.externalUrl || ''))

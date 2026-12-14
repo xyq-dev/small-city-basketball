@@ -1,0 +1,105 @@
+{
+  "sourceHead": "f537e578cdc0881dd1c09a41b1285f6c8a609819",
+  "sourcePosterTree": "ccd1cd2dfffcde78c087c4360d0e1bf6b6c7c311",
+  "sourceAuthor": "7714915bd7a105f74b4b6ac55afa6aea89deaa41",
+  "browser": "Chromium 158; native en-US date/time",
+  "api": "synthetic /v1 routes; no production or paid AI",
+  "command": "PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium ./node_modules/.bin/playwright test --config=playwright.poster02.config.ts",
+  "result": {
+    "passed": 16,
+    "failed": 0,
+    "plannedDesktopOnlySkips": 24,
+    "duration": "1.5m",
+    "exitCode": 0
+  },
+  "screenshots": [
+    {
+      "file": "editor-1440.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/editor.png",
+      "bytes": 328920,
+      "sha256": "02c3ecf118f6d4fb15b81c5461ef33ba1b4e8e20666ce87593c2553e34f6b868",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "editor-390.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/editor.png",
+      "bytes": 67102,
+      "sha256": "b743e114f81667a8f4ce52c9ce1943c320cc55542ffe54ea7554ffaae2f86fc9",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "preview-390.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/default-preview.png",
+      "bytes": 181492,
+      "sha256": "2e436593c6ba15651fd0ede08b705682e794219b2833f1dc4c14a3d6ee7cfd10",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "editor-320.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-320/editor.png",
+      "bytes": 60757,
+      "sha256": "56b04d10aa7596bc84fa9ca95486ca27299b1bf8443b3a2ca2cec2e92f8500da",
+      "width": 320,
+      "height": 844
+    },
+    {
+      "file": "preview-320.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-320/default-preview.png",
+      "bytes": 151838,
+      "sha256": "b433eedfcad936f6036599f12a4c6bcaa91dbc36885fb69b564f5ac1b8c7b3d1",
+      "width": 320,
+      "height": 844
+    },
+    {
+      "file": "editor-430.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-430/editor.png",
+      "bytes": 68803,
+      "sha256": "4a7581ec7304118608ddda3ce5ba20fc34e22e38cc16975470ecead68d372ec4",
+      "width": 430,
+      "height": 844
+    },
+    {
+      "file": "editor-1024.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1024/editor.png",
+      "bytes": 110149,
+      "sha256": "44ea30af003bfb67e3c2a3530f989d666c1f96d9a675a2f1103373804a75bde0",
+      "width": 1024,
+      "height": 900
+    }
+  ],
+  "layouts": [
+    {
+      "file": "layout-1440.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/editor-layout.json",
+      "bytes": 2753,
+      "sha256": "07eb21a0ef8d0fb6d01ae8a1f62fc7f6916f2bcf459df19aa4db611d2a239484"
+    },
+    {
+      "file": "layout-390.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/editor-layout.json",
+      "bytes": 2762,
+      "sha256": "6a6ffe179eadf0592201b2e20e6cd0870a477afd0e03b7d73ef1841fd741755c"
+    },
+    {
+      "file": "layout-320.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-320/editor-layout.json",
+      "bytes": 2738,
+      "sha256": "29e522a2be6aa27ce77418a2125d21c464254b955cea66a89c94722078466bf0"
+    },
+    {
+      "file": "layout-430.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-430/editor-layout.json",
+      "bytes": 2708,
+      "sha256": "eb1865ca5b3d7f23302d24595b7cc5a5513d0a899335e47718b155c3483c6b05"
+    },
+    {
+      "file": "layout-1024.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1024/editor-layout.json",
+      "bytes": 2752,
+      "sha256": "766dce83329aebcc535e024e1a7914fbf4da1b85d2d2cd014cdd798d1fababd6"
+    }
+  ]
+}

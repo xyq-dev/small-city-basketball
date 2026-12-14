@@ -1,0 +1,13 @@
+{
+  "name": "uir01-team-loading",
+  "route": "pages/team/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": null,
+  "expectText": [
+    "球队与长期成员"
+  ],
+  "data": {
+    "loading": true
+  }
+}

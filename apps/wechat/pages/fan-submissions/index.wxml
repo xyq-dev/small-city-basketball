@@ -1,0 +1,27 @@
+<scb-header title="我的投稿" back="{{true}}"/>
+<view class="figma-page">
+  <view class="figma-page__content">
+    <view class="figma-section">
+      <view class="figma-section__title">投稿进度</view>
+      <view class="fan-note">同一批文件会逐份审核。退回时只处理被点名的那一份。</view>
+    </view>
+    <figma-feedback wx:if="{{loginRequired}}" type="empty" title="登录后查看投稿" body="请先登录，再查看上传中、待审核和已入库的素材。" action-label="去登录" bind:action="login"/>
+    <figma-feedback wx:elif="{{error}}" type="error" title="暂时无法读取投稿" body="{{error}}" action-label="重试" bind:action="load"/>
+    <figma-feedback wx:elif="{{!loading && !items.length}}" type="empty" title="还没有投稿" body="从赛事或比赛页上传现场照片和视频。"/>
+    <view wx:for="{{items}}" wx:key="id" class="figma-section">
+      <view class="figma-row">
+        <view class="figma-row__copy">
+          <view class="figma-row__title">{{item.filename}}</view>
+          <view class="figma-row__subtitle">{{item.eventName}} · {{item.statusLabel}}</view>
+        </view>
+        <view class="figma-status">{{item.kindLabel}}</view>
+      </view>
+      <view wx:if="{{item.reviewNote}}" class="fan-note">退回原因：{{item.reviewNote}}</view>
+      <view class="fan-note">宣传授权 {{item.promoLabel}} · 商业授权 {{item.commercialLabel}}</view>
+      <button wx:if="{{item.status==='needs_changes'}}" data-id="{{item.id}}" bindtap="replace">重新上传</button>
+      <button wx:if="{{item.canWithdraw}}" data-id="{{item.id}}" data-purpose="submission" bindtap="withdraw">撤回投稿</button>
+      <button wx:if="{{item.promoActive}}" data-id="{{item.id}}" data-purpose="promo" bindtap="withdraw">撤回宣传授权</button>
+      <button wx:if="{{item.commercialActive}}" data-id="{{item.id}}" data-purpose="commercial" bindtap="withdraw">撤回商业授权</button>
+    </view>
+  </view>
+</view>

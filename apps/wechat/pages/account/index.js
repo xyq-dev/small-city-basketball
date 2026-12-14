@@ -34,6 +34,7 @@ function roleView(session) {
   };
 }
 Page({
+  dockScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     uiPreview: false,
     figmaState: '',
@@ -162,7 +163,10 @@ Page({
           ? this._headerHeight
           : statusBarHeight + 44;
       if (Number.isFinite(info.windowHeight))
-        contentHeight = Math.max(320, info.windowHeight - headerHeight - 50 - safeBottom);
+        contentHeight = Math.max(
+          320,
+          info.windowHeight - headerHeight - 62 - Math.max(14, safeBottom),
+        );
     } catch {}
     if (contentHeight !== this.data.contentHeight) this.setData({ contentHeight });
   },

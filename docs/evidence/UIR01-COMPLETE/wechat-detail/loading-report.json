@@ -1,0 +1,152 @@
+{
+  "environment": "isolated synthetic fixture; current native WXML/WXSS compatibility renderer; not WeChat runtime",
+  "screenshotScope": "phone iframe only; deviceScaleFactor 1; filenames and report widths are the measured iframe viewport",
+  "generatedAt": "2026-12-03T10:05:17.132Z",
+  "catalog": "docs/evidence/UIR01-COMPLETE/wechat-detail/scenarios.json",
+  "widths": [
+    320,
+    390,
+    430
+  ],
+  "cases": [
+    {
+      "name": "uir01-booking-loading",
+      "figmaNode": "41:178",
+      "route": "pages/local-bookings/index",
+      "fixture": "uir01-booking-loading.json",
+      "width": 320,
+      "scrollWidth": 320,
+      "clientWidth": 320,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 320,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-booking-loading",
+      "figmaNode": "41:178",
+      "route": "pages/local-bookings/index",
+      "fixture": "uir01-booking-loading.json",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 390,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-booking-loading",
+      "figmaNode": "41:178",
+      "route": "pages/local-bookings/index",
+      "fixture": "uir01-booking-loading.json",
+      "width": 430,
+      "scrollWidth": 430,
+      "clientWidth": 430,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 430,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-team-loading",
+      "figmaNode": "59:1580",
+      "route": "pages/team/index",
+      "fixture": "uir01-team-loading.json",
+      "width": 320,
+      "scrollWidth": 320,
+      "clientWidth": 320,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 320,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-team-loading",
+      "figmaNode": "59:1580",
+      "route": "pages/team/index",
+      "fixture": "uir01-team-loading.json",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 390,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-team-loading",
+      "figmaNode": "59:1580",
+      "route": "pages/team/index",
+      "fixture": "uir01-team-loading.json",
+      "width": 430,
+      "scrollWidth": 430,
+      "clientWidth": 430,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 430,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-team-player-loading",
+      "figmaNode": "41:228",
+      "route": "pages/memberships/index",
+      "fixture": null,
+      "width": 320,
+      "scrollWidth": 320,
+      "clientWidth": 320,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 320,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-team-player-loading",
+      "figmaNode": "41:228",
+      "route": "pages/memberships/index",
+      "fixture": null,
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 390,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    },
+    {
+      "name": "uir01-team-player-loading",
+      "figmaNode": "41:228",
+      "route": "pages/memberships/index",
+      "fixture": null,
+      "width": 430,
+      "scrollWidth": 430,
+      "clientWidth": 430,
+      "scrollHeight": 938,
+      "clientHeight": 844,
+      "screenshotPixelWidth": 430,
+      "screenshotPixelHeight": 844,
+      "overflow": false
+    }
+  ],
+  "summary": {
+    "scenarios": 3,
+    "viewports": 9,
+    "screenshots": 18,
+    "overflowFailures": 0
+  },
+  "sourceHeadAtCaptureStart": "73eb74a1da1743b2f88432cc0fed62dc880b08d2",
+  "sourceManifest": "loading-source-delta.json",
+  "visualInspection": {
+    "uir01-booking-loading": "Page intentionally uses a blank booking-loading-placeholder card, matching its design; no figma-skeleton component or grey lines are claimed.",
+    "uir01-team-loading": "Three grey lines are visible, the final line shorter.",
+    "uir01-team-player-loading": "Three grey lines are visible, including at width 320; the final line shorter."
+  }
+}
