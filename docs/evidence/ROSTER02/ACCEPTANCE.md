@@ -72,4 +72,6 @@ Figma：https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=185-4191
 | 本届球员榜 | 赛事卡片打开 `/pages/public-archive/index?event={公开编号}`，请求 `GET /v1/public/events/{id}/player-rankings`。未公开、已撤销或不允许观看的赛事返回 404。候选档案必须已发布，并且这场赛事仍有未撤销来源；投影前再按现有授权来源过滤到本届。跨届榜单仍请求 `GET /v1/public/archives/rankings?kind=PLAYER`，本届页可以单独进入。 |
 | 首页宣传区 | 去掉篮球插画和「让热爱，有主场」。保留球场照片、一块比分板、看赛事/找球场/找球员/图片视频，以及首页、赛事、直播、我的。有当场比分且没有其他赛程时不显示「近期赛程」标题。没有任何已发布赛程时显示「暂无已发布赛程」。 |
 
-已执行：`npm run test:wechat` 1739 通过、1 项跳过、0 失败。API `tsc --noEmit` 通过。两条新查询在隔离库 `scb_test_roster` 通过 `EXPLAIN`。名册集成测试本轮没有改邀请解析，未重跑。320、390、430 已重生成，并增加 `fan-upload-empty-*` 和 `roster-apply-login-*`。微信开发者工具和真机未执行。生产未部署，生产 Migration 未执行，生产数据未改。GitHub CI 以推送后的检查结果为准。
+已执行：`npm run test:wechat` 1739 通过、1 项跳过、0 失败。API `tsc --noEmit` 通过。两条新查询在隔离库 `scb_test_roster` 通过 `EXPLAIN`。名册集成测试本轮没有改邀请解析，未重跑。320、390、430 已重生成，并增加 `fan-upload-empty-*` 和 `roster-apply-login-*`。微信开发者工具和真机未执行。生产未部署，生产 Migration 未执行，生产数据未改。
+
+`fc6f9fd` 的 [CI 49257704565](https://github.com/xyq-dev/small-city-basketball/actions/runs/49257704565) 里 admin 失败，其余 api、account-security、production 和 Windows 准备检查通过。失败点是首页仍按已删除的 `.home-hero` 插画测量。布局检查已改成球场照片 `.home-poster`，并确认插画不存在；快捷入口和四项底栏仍按原尺寸检查。本地桌面 Playwright 首页相关 39 项通过。新提交的 GitHub CI 以远端结果为准。

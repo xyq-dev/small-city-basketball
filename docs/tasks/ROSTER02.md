@@ -63,4 +63,6 @@
 - 赛事卡片的球员榜请求 `GET /v1/public/events/{id}/player-rankings`。只统计这场已公开赛事里、当前仍然有效的授权确认样本。公开跨届榜单仍是 `GET /v1/public/archives/rankings`，从本届页可以单独打开。
 - 首页去掉篮球插画宣传区。保留球场照片、比分板、快捷入口和四项底栏。有当场比分且没有其他近期赛程时不显示空的「近期赛程」标题；没有任何已发布赛程时显示「暂无已发布赛程」。
 
-验证：`npm run test:wechat` 1739 通过、1 项跳过、0 失败。API `tsc --noEmit` 通过。新查询已在隔离库 `scb_test_roster` 做 `EXPLAIN`，没有执行生产 Migration。320/390/430 静态预览已重生成，含未选择投稿和未登录邀请。微信开发者工具和真机未执行。生产未部署。GitHub CI 以推送后的检查为准。
+验证：`npm run test:wechat` 1739 通过、1 项跳过、0 失败。API `tsc --noEmit` 通过。新查询已在隔离库 `scb_test_roster` 做 `EXPLAIN`，没有执行生产 Migration。320/390/430 静态预览已重生成，含未选择投稿和未登录邀请。微信开发者工具和真机未执行。生产未部署。
+
+`fc6f9fd` 的 GitHub CI 中 admin 失败：首页几何仍要求已删除的篮球插画 `.home-hero`。布局检查改为球场照片 `.home-poster`（宽为内容宽、高 188、圆角 16），并要求插画不存在。快捷入口和四项底栏的原检查保留。本地 `playwright test tests/e2e/mini-program.spec.ts -g home --project=desktop` 39 项通过。其余四项检查在该提交已通过。新提交的 CI 以远端结果为准。
