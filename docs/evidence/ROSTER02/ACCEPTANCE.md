@@ -74,4 +74,6 @@ Figma：https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=185-4191
 
 已执行：`npm run test:wechat` 1739 通过、1 项跳过、0 失败。API `tsc --noEmit` 通过。两条新查询在隔离库 `scb_test_roster` 通过 `EXPLAIN`。名册集成测试本轮没有改邀请解析，未重跑。320、390、430 已重生成，并增加 `fan-upload-empty-*` 和 `roster-apply-login-*`。微信开发者工具和真机未执行。生产未部署，生产 Migration 未执行，生产数据未改。
 
-`fc6f9fd` 的 [CI 49257704565](https://github.com/xyq-dev/small-city-basketball/actions/runs/49257704565) 里 admin 失败，其余 api、account-security、production 和 Windows 准备检查通过。失败点是首页仍按已删除的 `.home-hero` 插画测量。布局检查已改成球场照片 `.home-poster`，并确认插画不存在；快捷入口和四项底栏仍按原尺寸检查。本地桌面 Playwright 首页相关 39 项通过。新提交的 GitHub CI 以远端结果为准。
+`fc6f9fd` 的 [CI 49257704565](https://github.com/xyq-dev/small-city-basketball/actions/runs/49257704565) 里 admin 失败，其余 api、account-security、production 和 Windows 准备检查通过。失败点是首页仍按已删除的 `.home-hero` 插画测量。布局检查已改成球场照片 `.home-poster`，并确认插画不存在；快捷入口和四项底栏仍按原尺寸检查。本地桌面 Playwright 首页相关 39 项通过。
+
+`677bc5f` 的 [CI 49264548414](https://github.com/xyq-dev/small-city-basketball/actions/runs/49264548414) 里 admin 在 `home-layout-guard` 失败，因为源码守卫仍要求规格写出旧插画坐标。该守卫已改成插画为空、插画资源为 0、球场照片横坐标 16 且高度 188。其余检查在该提交通过。新提交的 GitHub CI 以远端结果为准。
