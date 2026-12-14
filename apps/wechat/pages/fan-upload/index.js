@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
+const directory = require('../../utils/directory');
 const { sha256 } = require('../../utils/media-request');
 const PART = 5 * 1024 * 1024;
 const CATEGORIES = [
@@ -61,6 +62,12 @@ Page({
   data: {
     eventId: '',
     matchId: '',
+    choosing: false,
+    events: [],
+    eventIndex: 0,
+    matches: [],
+    matchIndex: 0,
+    choiceError: '',
     files: [],
     displayName: '',
     note: '',
@@ -83,11 +90,56 @@ Page({
   },
   onLoad(query) {
     this.batchId = uuid();
+    const eventId = typeof query.event === 'string' ? query.event : '';
+    const matchId = typeof query.match === 'string' ? query.match : '';
+    this.setData({ eventId, matchId, choosing: !/^[A-Za-z0-9_-]{43}$/.test(eventId) });
+    if (this.data.choosing) this.loadChoices();
+    else this.loadLimits();
+  },
+  async loadChoices() {
+    try {
+      const page = await directory.fetchPage(api.getClient(), { group: 'ALL' });
+      const events = page.items || [];
+      this.setData({ events, choiceError: events.length ? '' : '当前没有可投稿的公开赛事。' });
+    } catch (error) {
+      this.setData({ choiceError: directory.failure(error) });
+    }
+  },
+  async pickEvent(e) {
+    const eventIndex = Number(e.detail.value) || 0;
+    const event = this.data.events[eventIndex];
+    if (!event) return;
     this.setData({
-      eventId: typeof query.event === 'string' ? query.event : '',
-      matchId: typeof query.match === 'string' ? query.match : '',
+      eventIndex,
+      eventId: event.publicEventId,
+      matchId: '',
+      matches: [],
+      matchIndex: 0,
     });
-    this.loadLimits();
+    try {
+      const rows = await api.allSchedule(api.getClient(), event.publicEventId);
+      this.setData({
+        matches: rows.map((match) => ({
+          publicMatchId: match.publicMatchId,
+          label:
+            api.publicTime(match.startsAt) +
+            ' ' +
+            (match.home && match.home.teamName ? match.home.teamName : '主队') +
+            ' VS ' +
+            (match.away && match.away.teamName ? match.away.teamName : '客队'),
+        })),
+        choiceError: rows.length ? '' : '这场赛事还没有已发布的比赛。',
+      });
+      this.loadLimits();
+    } catch (error) {
+      this.setData({ choiceError: ui.message(error) });
+    }
+  },
+  pickMatch(e) {
+    const matchIndex = Number(e.detail.value) || 0;
+    const match = this.data.matches[matchIndex];
+    if (!match) return;
+    this.setData({ matchIndex, matchId: match.publicMatchId });
   },
   async loadLimits() {
     if (!/^[A-Za-z0-9_-]{43}$/.test(this.data.eventId)) return;
@@ -174,7 +226,11 @@ Page({
   async submit() {
     if (this.data.busy) return;
     if (!/^[A-Za-z0-9_-]{43}$/.test(this.data.eventId)) {
-      this.setData({ message: '请从赛事或比赛页进入后再上传' });
+      this.setData({ message: '请先选择赛事。' });
+      return;
+    }
+    if (this.data.choosing && !/^[A-Za-z0-9_-]{43}$/.test(this.data.matchId)) {
+      this.setData({ message: '请先选择比赛。' });
       return;
     }
     const client = api.getClient();

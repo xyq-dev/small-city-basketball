@@ -1,0 +1,44 @@
+# ROSTER02 验收记录
+
+日期：2026-12-14 Asia/Shanghai。复查基线 `4231a37ed1ac2626eb328133e25a91fd99d1dc3b`。分支 `cursor/wechat-team-roster-v2-74f3`。PR #73 保持打开，本轮不合并、不删除分支。
+
+生产未部署，生产 Migration 未执行，生产数据未改。微信开发者工具和真机未打开。下面的截图是原生模板静态预览，使用合成资料。
+
+## 对照
+
+| 问题 | 结果 |
+| --- | --- |
+| 首页和我的上传素材能选择赛事、比赛并完成投稿 | 两个入口都进入上传页。没有带入赛事时必须先选赛事和比赛，提交体包含所选公开赛事和比赛。从赛事页带入时仍可只关联赛事。 |
+| 赛程、积分榜、球员榜、参赛球队指向当前卡片 | 每张赛事卡片使用自己的公开赛事编号。积分榜打开积分，球员榜打开球员数据，参赛球队打开球队面板。 |
+| 球员退出后仍能看自己的申请 | `GET /v1/me/roster-applications` 只返回本人记录。页面显示状态和拒绝原因，通过后可继续填写资料。领队调用同一接口看不到别人的申请。 |
+| 切换赛事后旧邀请响应不串用 | 签发、停用、重新生成都带序号。赛事已切换时丢弃迟到响应，不写入口。 |
+| 精彩瞬间使用已发布资料 | 只保留有标题且有内容地址的已发布媒体。没有时显示空状态。 |
+| 直播预告、提醒、回放 | 进行中、未开赛和已发布回放分开显示。没有这三类时显示空状态。提醒创建关注，并说明微信提醒未启用。 |
+| 我的页重复入口 | 报名、预约、订单各留一处。关注只留「关注与收藏」。另有一处上传素材和一处我的入队申请。 |
+| Figma 四个主页面 | 比分文字层宽 326、高 49、字号 36。海报是球场照片层加可编辑标题。页面按内容收高。授权组件保留未勾选和已勾选。 |
+| 外援红星、本人授权、领队审核、服务端权限 | 未改掉。相册同意仍默认不勾选。外援核定和名册红星说明仍在。写入接口继续由服务端校验。 |
+
+## 已执行
+
+- `apps/wechat/test/roster-v2.test.cjs`：10 项通过。覆盖迟到邀请、上传选择、分区跳转、已发布瞬间、直播分栏、本人申请列表。
+- 同时跑过 `c11-shared-ui`、`c18-directory`、`c20-city-discovery`，合计 67 项通过。
+- `apps/api` 的 `tsc --noEmit` 通过。
+- `roster-season.integration.test.ts` 在隔离库 `scb_test_roster` 4 项通过。临时数据库口令已清掉。生产库未执行。
+- Playwright 桌面项目：首页、赛事、直播空态、我的、上传、入队申请在 320、390、430 共 21 项通过，另有入队申请夹具 3 项通过。选中底栏高度恢复为 54。
+
+## 截图
+
+同一目录下的 PNG。文件名是页面和宽度。
+
+- `home-highlights-320.png`、`home-highlights-390.png`、`home-highlights-430.png`
+- `home-highlights-empty-320.png`、`home-highlights-empty-390.png`、`home-highlights-empty-430.png`
+- `events-sections-320.png`、`events-sections-390.png`、`events-sections-430.png`
+- `live-board-320.png`、`live-board-390.png`、`live-board-430.png`
+- `live-empty-320.png`、`live-empty-390.png`、`live-empty-430.png`
+- `account-320.png`、`account-390.png`、`account-430.png`
+- `fan-upload-320.png`、`fan-upload-390.png`、`fan-upload-430.png`
+- `roster-apply-320.png`、`roster-apply-390.png`、`roster-apply-430.png`
+
+Figma：https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=185-4191
+
+球场照片用了一次 Figma 图像生成，素材节点 `186:4186`。

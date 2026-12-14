@@ -485,6 +485,7 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'POST';
   if (matches('/v1/me/roster-entries/' + uuidPattern + '/(avatar|submit)'))
     return noQuery && method === 'POST';
+  if (base === '/v1/me/roster-applications') return noQuery && method === 'GET';
   if (matches('/v1/me/roster-applications/' + uuidPattern)) return noQuery && method === 'GET';
   // Event follows (own account only).
   if (base === me + '/follows')

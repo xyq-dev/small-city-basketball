@@ -1,6 +1,15 @@
 <scb-header mode="uir01" title="入队申请" back="{{true}}"/>
 <view class="scb-ui-page roster-page">
   <figma-feedback wx:if="{{error}}" type="error" title="申请没有提交" body="{{error}}" action-label="重试" bind:action="resolve"/>
+  <view wx:if="{{!token && mineLoaded}}">
+    <view wx:if="{{!mine.length}}">还没有入队申请。贴上领队发给你的入口后再申请。</view>
+    <view wx:for="{{mine}}" wx:key="id" class="roster-card">
+      <view>{{item.eventName}} · {{item.teamName}}</view>
+      <view>{{item.displayName}} · {{item.status}}</view>
+      <view wx:if="{{item.reviewReason}}">拒绝原因：{{item.reviewReason}}</view>
+      <button wx:if="{{item.status==='APPROVED'}}" class="roster-primary" data-id="{{item.id}}" data-status="{{item.status}}" bindtap="continueOwn">继续填写资料</button>
+    </view>
+  </view>
   <view wx:if="{{!token}}">
     <view>把领队发来的申请入口贴在这里。入口只用于打开本页，不会写进接口地址。</view>
     <input class="roster-control" value="{{tokenInput}}" bindinput="inputToken" placeholder="申请入口或邀请口令"/>

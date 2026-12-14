@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const highlights = require('../../utils/public-highlights');
 const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const directory = require('../../utils/directory');
@@ -21,6 +22,8 @@ Page({
     moreOpen: false,
     featuredMatch: null,
     upcomingMatches: [],
+    highlights: [],
+    highlightsLoaded: false,
     scheduleLoading: false,
     scheduleError: '',
     contentHeight: 608,
@@ -185,6 +188,8 @@ Page({
       publicEvents: [],
       featuredMatch: null,
       upcomingMatches: [],
+      highlights: [],
+      highlightsLoaded: false,
       scheduleError: '',
       scheduleLoading: false,
       publicLoading: true,
@@ -222,7 +227,13 @@ Page({
   },
   async loadSchedule(id, generation) {
     const current = () => this._alive !== false && !this._hidden && generation === this._publicLoad;
-    this.setData({ scheduleLoading: true, featuredMatch: null, scheduleError: '' });
+    this.setData({
+      scheduleLoading: true,
+      featuredMatch: null,
+      scheduleError: '',
+      highlights: [],
+      highlightsLoaded: false,
+    });
     try {
       const matches = await api.allSchedule(api.getClient(), id);
       const sorted = matches
@@ -240,29 +251,55 @@ Page({
           home: m.home && m.home.teamName,
           away: m.away && m.away.teamName,
         }));
-      const playable = Boolean(
-        next && next.playback && next.playback.playable && next.playback.authorized,
+      const published = await highlights.published(
+        api.getClient(),
+        id,
+        sorted.filter(
+          (match) => match === next || match.status === 'FINISHED' || match.status === 'FINAL',
+        ),
       );
+      if (!current()) return;
+      const liveVideo = Boolean(
+        next &&
+        (next.status === 'LIVE' || next.status === 'IN_PROGRESS') &&
+        published.some(
+          (item) => item.publicMatchId === next.publicMatchId && item.kind === 'VIDEO',
+        ),
+      );
+      this.setData({
+        scheduleLoading: false,
+        highlightsLoaded: true,
+        highlights: published,
+        upcomingMatches: upcoming,
+        featuredMatch: next
+          ? {
+              ...publicResults.match(next),
+              eventId: id,
+              startLabel: api.publicTime(next.startsAt),
+              watchLabel: liveVideo ? '看直播' : '看比分',
+            }
+          : null,
+      });
+    } catch (error) {
       if (current())
         this.setData({
           scheduleLoading: false,
-          upcomingMatches: upcoming,
-          featuredMatch: next
-            ? {
-                ...publicResults.match(next),
-                eventId: id,
-                startLabel: api.publicTime(next.startsAt),
-                watchLabel: playable ? '看直播' : '看比分',
-              }
-            : null,
+          highlightsLoaded: true,
+          highlights: [],
+          scheduleError: ui.message(error),
         });
-    } catch (error) {
-      if (current()) this.setData({ scheduleLoading: false, scheduleError: ui.message(error) });
     }
   },
   reloadSchedule() {
     const first = this.data.publicEvents[0];
     if (first && !this.uiPreview) this.loadSchedule(first.publicEventId, this._publicLoad);
+  },
+  openHighlight(e) {
+    if (this.uiPreview) return;
+    ui.open('match', {
+      event: api.publicId(e.currentTarget.dataset.event),
+      match: api.publicId(e.currentTarget.dataset.match),
+    });
   },
   openFeaturedMatch() {
     if (this.uiPreview || !this.data.featuredMatch) return;

@@ -30,7 +30,8 @@
     <figma-feedback mode="uir01" wx:elif="{{publicLoaded && !publicError}}" type="empty" title="暂无已发布赛程" body="主办方发布后可查看比赛安排。"/>
     <view wx:if="{{upcomingMatches.length}}" wx:for="{{upcomingMatches}}" wx:key="publicMatchId" class="home-upcoming"><text>{{item.startLabel}}</text><text>{{item.home}} VS {{item.away}}</text></view>
     <view class="uir01-section-head"><view class="uir01-section-title">精彩瞬间</view><button class="home-upload" data-page="fan-upload" bindtap="go" disabled="{{uiPreview}}">上传素材</button></view>
-    <view class="home-highlight-empty">暂无已发布精彩瞬间。上传的照片和视频与运动员相册头像分开。</view>
+    <button wx:for="{{highlights}}" wx:key="publicMediaId" class="home-highlight" data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openHighlight" disabled="{{uiPreview}}"><text>{{item.title}}</text><text>{{item.label}}</text></button>
+    <view wx:if="{{highlightsLoaded && !highlights.length}}" class="home-highlight-empty">暂无已发布精彩瞬间。上传的照片和视频与运动员相册头像分开。</view>
     <button wx:if="{{!uiPreview}}" class="uir01-text-action home-more" bindtap="toggleMore">{{moreOpen ? '收起我的赛事与更多服务' : '我的赛事与更多服务'}}</button>
     <block wx:if="{{!uiPreview && moreOpen}}">
       <sponsorship-slot region-id="{{citySelection.regionId || ''}}" catalog-version="{{citySelection.catalogVersion || ''}}" visible="{{sponsorVisible}}"/>

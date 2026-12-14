@@ -158,6 +158,10 @@ export class RosterController {
     );
   }
 
+  @Get('me/roster-applications') async ownApplications(@Req() request: ApiRequest) {
+    return envelope(request, await this.service.listOwn(request.headers.cookie));
+  }
+
   @Get('me/roster-applications/:applicationId') async ownApplication(
     @Req() request: ApiRequest,
     @Param('applicationId') applicationId: string,

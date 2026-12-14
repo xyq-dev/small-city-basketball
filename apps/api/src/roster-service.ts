@@ -337,6 +337,40 @@ export class RosterService extends ApplicationService {
     });
   }
 
+  async listOwn(cookie: string | undefined) {
+    return this.transaction(async (client) => {
+      const actor = await this.lockActor(client, cookie);
+      const rows = await client.query<{
+        id: string;
+        status: string;
+        review_reason: string | null;
+        display_name: string;
+        team_name: string;
+        event_name: string;
+        entry_id: string | null;
+      }>(
+        `SELECT a.id,a.status,a.review_reason,a.display_name,t.name AS team_name,e.name AS event_name,en.id AS entry_id
+         FROM roster_applications a
+         JOIN teams t ON t.org_id=a.org_id AND t.id=a.team_id
+         JOIN events e ON e.org_id=a.org_id AND e.id=a.event_id
+         LEFT JOIN roster_entries en ON en.application_id=a.id
+         WHERE a.applicant_id=$1
+         ORDER BY a.created_at DESC
+         LIMIT 20`,
+        [actor.user.id],
+      );
+      return rows.rows.map((row) => ({
+        id: row.id,
+        status: row.status,
+        reviewReason: row.review_reason,
+        displayName: row.display_name,
+        teamName: row.team_name,
+        eventName: row.event_name,
+        entryId: row.entry_id,
+      }));
+    });
+  }
+
   async ownApplication(cookie: string | undefined, applicationId: string) {
     return this.transaction(async (client) => {
       const actor = await this.lockActor(client, cookie);

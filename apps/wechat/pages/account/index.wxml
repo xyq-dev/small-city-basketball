@@ -30,9 +30,8 @@
             <button data-page="participant-materials" bindtap="go" disabled="{{uiPreview || busy}}">我的报名</button>
             <button bindtap="toggleOrders" disabled="{{uiPreview || busy}}">我的预约</button>
             <button data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}">我的订单</button>
-            <button data-page="follows" bindtap="go" disabled="{{uiPreview || busy}}">我的关注</button>
+            <button data-page="roster-apply" bindtap="go" disabled="{{uiPreview || busy}}">我的入队申请</button>
           </view>
-          <view class="account-profile__links"><button data-page="participant-materials" bindtap="go" disabled="{{uiPreview || busy}}">我的报名</button><button bindtap="toggleOrders" disabled="{{uiPreview || busy}}">我的预约</button><button data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}">我的订单</button></view>
           <button class="account-upload" data-page="fan-upload" bindtap="go" disabled="{{uiPreview || busy}}">上传素材</button>
         </view>
         <view class="uir01-menu">

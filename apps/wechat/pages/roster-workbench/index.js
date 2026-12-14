@@ -60,13 +60,22 @@ Page({
       this.setData({ error: ui.message(error) });
     }
   },
+  inviteTicket() {
+    this._inviteSeq = (this._inviteSeq || 0) + 1;
+    return { seq: this._inviteSeq, eventId: this.eventId() };
+  },
+  inviteCurrent(ticket) {
+    return Boolean(ticket && ticket.seq === this._inviteSeq && ticket.eventId === this.eventId());
+  },
   pickEvent(e) {
+    this._inviteSeq = (this._inviteSeq || 0) + 1;
     this.setData({
       eventIndex: Number(e.detail.value) || 0,
       board: null,
       sharePath: '',
       inviteToken: '',
       rejectReason: '',
+      busy: false,
     });
   },
   input(e) {
@@ -102,8 +111,8 @@ Page({
     }
   },
   async issue() {
-    const eventId = this.eventId();
-    this.setData({ busy: true, error: '', inviteToken: '' });
+    const ticket = this.inviteTicket();
+    this.setData({ busy: true, error: '', inviteToken: '', sharePath: '' });
     try {
       const issued = payload(
         await api
@@ -114,12 +123,13 @@ Page({
               '/teams/' +
               this.data.teamId +
               '/events/' +
-              eventId +
+              ticket.eventId +
               '/roster-invites',
             'POST',
             { maxUses: Number(this.data.maxUses), expiresInHours: Number(this.data.hours) },
           ),
       );
+      if (!this.inviteCurrent(ticket)) return;
       const token = issued && issued.token ? String(issued.token) : '';
       this.setData({
         busy: false,
@@ -128,7 +138,7 @@ Page({
         notice: '邀请入口已生成。发给本队球员后，停用会使旧入口失效。',
       });
     } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      if (this.inviteCurrent(ticket)) this.setData({ busy: false, error: ui.message(error) });
     }
   },
   async review(e) {
@@ -173,7 +183,7 @@ Page({
     }
   },
   async revoke(e) {
-    const eventId = this.eventId();
+    const ticket = this.inviteTicket();
     this.setData({ busy: true, error: '', sharePath: '', inviteToken: '' });
     try {
       await api
@@ -184,21 +194,22 @@ Page({
             '/teams/' +
             this.data.teamId +
             '/events/' +
-            eventId +
+            ticket.eventId +
             '/roster-invites/' +
             e.currentTarget.dataset.id +
             '/revoke',
           'POST',
           {},
         );
+      if (!this.inviteCurrent(ticket)) return;
       this.setData({ busy: false, notice: '邀请已停用，旧入口不能再申请。' });
       this.load();
     } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      if (this.inviteCurrent(ticket)) this.setData({ busy: false, error: ui.message(error) });
     }
   },
   async replaceInvite(e) {
-    const eventId = this.eventId();
+    const ticket = this.inviteTicket();
     this.setData({ busy: true, error: '', sharePath: '', inviteToken: '' });
     try {
       const issued = payload(
@@ -210,7 +221,7 @@ Page({
               '/teams/' +
               this.data.teamId +
               '/events/' +
-              eventId +
+              ticket.eventId +
               '/roster-invites',
             'POST',
             {
@@ -220,6 +231,7 @@ Page({
             },
           ),
       );
+      if (!this.inviteCurrent(ticket)) return;
       const token = issued && issued.token ? String(issued.token) : '';
       this.setData({
         busy: false,
@@ -229,7 +241,7 @@ Page({
       });
       this.load();
     } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      if (this.inviteCurrent(ticket)) this.setData({ busy: false, error: ui.message(error) });
     }
   },
   openOwnProfile(e) {

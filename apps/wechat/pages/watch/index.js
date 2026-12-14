@@ -3,6 +3,8 @@ const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const recent = require('../../utils/recent');
 const directory = require('../../utils/directory');
+const follows = require('../../utils/follows');
+const highlights = require('../../utils/public-highlights');
 const cities = require('../../utils/city-preference');
 
 const privateDefaults = {
@@ -33,6 +35,7 @@ Page({
     dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
     remindNote: '',
+    liveBoard: { loaded: false, current: [], preview: [], replays: [] },
     dirGroups: [
       { value: 'ALL', label: '全部' },
       { value: 'UPCOMING', label: '待开赛' },
@@ -145,6 +148,10 @@ Page({
           items,
         }),
       });
+      if (this.data.liveOnly) {
+        if (items.length) this.loadLiveBoard(items, gen);
+        else this.setData({ liveBoard: { loaded: true, current: [], preview: [], replays: [] } });
+      }
     } catch (error) {
       if (gen !== this._dirGen || this._alive === false) return;
       this.setData({
@@ -253,10 +260,86 @@ Page({
     });
     this.loadDirectory();
   },
-  remind() {
+  async loadLiveBoard(items, gen) {
+    const current = [];
+    const preview = [];
+    const finished = [];
+    for (const event of (items || []).slice(0, 3)) {
+      let matches = [];
+      try {
+        matches = await api.allSchedule(api.getClient(), event.publicEventId);
+      } catch {
+        continue;
+      }
+      if (gen !== this._dirGen || this._alive === false) return;
+      for (const match of matches) {
+        const row = {
+          eventId: event.publicEventId,
+          publicMatchId: match.publicMatchId,
+          label:
+            (match.home && match.home.teamName ? match.home.teamName : '主队') +
+            ' VS ' +
+            (match.away && match.away.teamName ? match.away.teamName : '客队'),
+          startLabel: api.publicTime(match.startsAt),
+          home: match.home,
+          away: match.away,
+          status: match.status,
+        };
+        if (match.status === 'LIVE' || match.status === 'IN_PROGRESS') current.push(row);
+        else if (Date.parse(match.startsAt) > Date.now()) preview.push(row);
+        else if (match.status === 'FINISHED' || match.status === 'FINAL') finished.push(row);
+      }
+    }
+    const published = await highlights.published(
+      api.getClient(),
+      finished[0] && finished[0].eventId,
+      finished,
+    );
+    if (gen !== this._dirGen || this._alive === false) return;
+    const replays = published.map((item) => ({
+      ...item,
+      title: item.title,
+    }));
     this.setData({
-      remindNote: '当前没有可用的订阅提醒，不会记成已订阅。可在消息设置里单独开启。',
+      liveBoard: {
+        loaded: true,
+        current: current.slice(0, 4),
+        preview: preview.slice(0, 4),
+        replays: replays.slice(0, 4),
+      },
     });
+  },
+  async remind(e) {
+    const eventId = e.currentTarget.dataset.event;
+    const client = api.getClient();
+    if (!client.hasSession()) {
+      ui.login('/pages/watch/index?mode=live');
+      return;
+    }
+    try {
+      await follows.create(client, eventId);
+      this.setData({ remindNote: '已关注这场赛事。' + follows.REMINDER_OFF });
+    } catch (error) {
+      this.setData({ remindNote: ui.message(error) });
+    }
+  },
+  openReplay(e) {
+    ui.open('match', {
+      event: api.publicId(e.currentTarget.dataset.event),
+      match: api.publicId(e.currentTarget.dataset.match),
+    });
+  },
+  openSection(e) {
+    try {
+      const event = api.publicId(e.currentTarget.dataset.id);
+      const section = e.currentTarget.dataset.section;
+      if (section === 'teams') ui.open('event', { event, panel: 'teams' });
+      else if (section === 'ranking') ui.open('event', { event, tab: 'ranking', view: 'points' });
+      else if (section === 'stats') ui.open('event', { event, tab: 'stats' });
+      else ui.open('event', { event, tab: 'schedule' });
+    } catch {
+      this.loadDirectory();
+    }
   },
   openDirectory(e) {
     try {

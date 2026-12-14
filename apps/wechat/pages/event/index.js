@@ -67,7 +67,12 @@ Page({
       this.fromLive = query.tab === 'schedule' && query.from === 'live';
       this.setData({ sponsorEventPublicId: this.id });
       if (['schedule', 'ranking', 'media', 'stats'].includes(query.tab))
-        this.setData({ tab: query.tab, overview: false });
+        this.setData({
+          tab: query.tab,
+          overview: false,
+          standingsView: query.tab === 'ranking' && query.view === 'points' ? 'points' : 'schedule',
+        });
+      if (query.panel === 'teams') this.setData({ infoPanel: 'teams' });
     } catch {
       this.setData({ error: '观赛链接不可用', unavailable: true });
       return;

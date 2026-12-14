@@ -53,12 +53,36 @@ Page({
     applicationStatus: '',
     statusLabel: '',
     reviewReason: '',
+    mine: [],
+    mineLoaded: false,
   },
   onLoad(query) {
     this.setData({ token: query.token || '', clientRequestId: requestId() });
   },
   onShow() {
-    this.resolve();
+    if (this.data.token) return this.resolve();
+    return this.loadMine();
+  },
+  async loadMine() {
+    try {
+      const rows = payload(await api.getClient().request('/v1/me/roster-applications', 'GET'));
+      this.setData({
+        mine: Array.isArray(rows) ? rows : [],
+        mineLoaded: true,
+        error: '',
+      });
+    } catch (error) {
+      if (error && error.code === 'UNAUTHENTICATED') {
+        this.setData({ mine: [], mineLoaded: true, error: '' });
+        return;
+      }
+      this.setData({ mineLoaded: true, error: ui.message(error) });
+    }
+  },
+  continueOwn(e) {
+    const id = e.currentTarget.dataset.id;
+    if (e.currentTarget.dataset.status !== 'APPROVED' || !id) return;
+    ui.open('roster-profile', { applicationId: id });
   },
   input(e) {
     this.setData({ displayName: e.detail.value });

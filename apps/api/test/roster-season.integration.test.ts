@@ -405,6 +405,21 @@ describe('season roster on isolated PostgreSQL', () => {
       }),
     );
     expect(own).toMatchObject({ status: 'REJECTED', reviewReason: '不是本队球员' });
+    const listed = data<Array<{ id: string; status: string; reviewReason: string }>>(
+      await call(api, 'get', '/v1/me/roster-applications', { cookie: player.cookie }),
+    );
+    expect(
+      listed.some(
+        (row) =>
+          row.id === applied.application.id &&
+          row.status === 'REJECTED' &&
+          row.reviewReason === '不是本队球员',
+      ),
+    ).toBe(true);
+    const captainListed = data<Array<{ id: string }>>(
+      await call(api, 'get', '/v1/me/roster-applications', { cookie: captain.cookie }),
+    );
+    expect(captainListed.some((row) => row.id === applied.application.id)).toBe(false);
     error(
       await call(api, 'post', '/v1/me/roster-profile', {
         cookie: player.cookie,
