@@ -116,6 +116,31 @@ test('the workbench reads the envelope and can confirm a regular player', async 
   const kind = calls.find((item) => item.url.endsWith('/kind'));
   assert.equal(kind.body.kind, 'REGULAR');
   assert.match(kind.body.reason, /本队球员/);
+  harness.page.pickEvent({ detail: { value: 0 } });
+  assert.equal(harness.page.data.sharePath, '');
+  assert.equal(harness.page.data.inviteToken, '');
+  harness.page.setData({
+    board: {
+      role: 'CAPTAIN',
+      applications: [{ id: id(9), display_name: '合成申请', status: 'PENDING', version: 1 }],
+      entries: [],
+      invites: [{ id: id(6), use_count: 0, max_uses: 12, revoked_at: null }],
+    },
+  });
+  await harness.page.review({
+    currentTarget: { dataset: { id: id(9), version: 1, decision: 'REJECTED' } },
+  });
+  assert.equal(harness.page.data.error, '拒绝时请填写原因。');
+  harness.page.setData({ rejectReason: '不是本队球员' });
+  await harness.page.review({
+    currentTarget: { dataset: { id: id(9), version: 1, decision: 'REJECTED' } },
+  });
+  const review = calls.find((item) => item.url.endsWith('/review'));
+  assert.equal(review.body.decision, 'REJECTED');
+  assert.equal(review.body.reason, '不是本队球员');
+  await harness.page.replaceInvite({ currentTarget: { dataset: { id: id(6) } } });
+  const replaced = calls.find((item) => item.body && item.body.revokeInviteId);
+  assert.equal(replaced.body.revokeInviteId, id(6));
 });
 
 test('an applicant keeps the application and opens their own profile after approval', async () => {
@@ -164,14 +189,18 @@ test('an applicant keeps the application and opens their own profile after appro
 
 test('profile save and album download read the response data', async () => {
   const entryId = id(8);
-  const profile = page('pages/roster-profile/index', async (url) => {
+  let savedBody = null;
+  const profile = page('pages/roster-profile/index', async (url, method, body) => {
     assert.equal(url, '/v1/me/roster-profile');
+    savedBody = body;
     return { data: { id: entryId, status: 'DRAFT' }, meta: { requestId: 'profile' } };
   });
   profile.page.onLoad({ applicationId: id(9) });
+  assert.equal(profile.page.data.albumConsent, false);
   profile.page.setData({ playerName: '甲', jerseyNumber: '7' });
   await profile.page.save();
   assert.equal(profile.page.data.entryId, entryId);
+  assert.equal(savedBody.albumConsent, false);
 
   const album = page('pages/roster-album/index', async (url) => {
     if (url.endsWith('/roster-album')) {

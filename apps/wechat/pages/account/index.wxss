@@ -12,6 +12,9 @@ page { background:#f5f7fa; }
 .account-summary__eyebrow { font-size:11px; font-weight:400; line-height:16px; }
 .account-summary__name { width:100%; overflow:hidden; font-size:21px; font-weight:700; line-height:30px; white-space:nowrap; text-overflow:ellipsis; }
 .account-summary__subtitle { font-size:12px; font-weight:400; line-height:17px; }
+.account-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.account-shortcuts button,.account-upload { min-height:44px; margin:0; padding:0 8px; border-radius:12px; background:#fff; color:#111; font-size:14px; line-height:44px; }
+.account-upload { border:1px solid #ff5a18; color:#ff5a18; }
 .account-section { display:flex; width:100%; flex-direction:column; gap:8px; padding:14px; border-radius:16px; background:#ffffff; overflow:hidden; }
 .account-section__title { color:#152c43; font-size:17px; font-weight:700; line-height:24px; }
 .account-grid { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }

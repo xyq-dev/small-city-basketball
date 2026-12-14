@@ -34,9 +34,35 @@ Page({
     error: '',
     notice: '',
     busy: false,
+    albumConsent: false,
+    consentSaved: false,
   },
   onLoad(query) {
-    this.setData({ applicationId: query.applicationId || '' });
+    this.setData({
+      applicationId: query.applicationId || '',
+      albumConsent: false,
+      consentSaved: false,
+    });
+  },
+  async onShow() {
+    if (!this.data.applicationId) return;
+    try {
+      const own = payload(
+        await api.getClient().request('/v1/me/roster-applications/' + this.data.applicationId),
+      );
+      const consent = own.albumConsent === true;
+      this.setData({
+        albumConsent: consent,
+        consentSaved: consent,
+        entryId: own.entryId || this.data.entryId,
+      });
+    } catch (error) {
+      this.setData({ error: ui.message(error) });
+    }
+  },
+  toggleConsent(e) {
+    const values = (e.detail && e.detail.value) || [];
+    this.setData({ albumConsent: values.indexOf('album') >= 0, consentSaved: false });
   },
   input(e) {
     this.setData({ [e.currentTarget.dataset.key]: e.detail.value });
@@ -72,7 +98,7 @@ Page({
       heightCm: this.data.heightCm === '' ? null : Number(this.data.heightCm),
       weightKg: this.data.weightKg === '' ? null : Number(this.data.weightKg),
       kind: this.data.kinds[this.data.kindIndex].value,
-      albumConsent: true,
+      albumConsent: this.data.albumConsent === true,
     };
   },
   async save() {
@@ -81,7 +107,14 @@ Page({
       const saved = payload(
         await api.getClient().request('/v1/me/roster-profile', 'POST', this.body()),
       );
-      this.setData({ busy: false, entryId: saved.id, notice: '资料已保存，可以上传头像并提交。' });
+      this.setData({
+        busy: false,
+        entryId: saved.id,
+        consentSaved: this.data.albumConsent === true,
+        notice: this.data.albumConsent
+          ? '资料已保存。已同意把头像用于本届相册。'
+          : '资料已保存。未勾选相册授权时，头像不会进入名册。',
+      });
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });
     }

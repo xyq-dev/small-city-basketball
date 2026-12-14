@@ -9,6 +9,13 @@ page { background:#f5f7fa; }
 .home-hero__city { font-size:12px; line-height:18px; }
 .home-match__teams { font-size:18px; font-weight:700; line-height:28px; }
 .home-score__action { min-height:44px; color:#ff5a18; font-size:16px; font-weight:700; line-height:44px; }
+.home-focus { display:flex; flex-direction:column; align-items:flex-start; width:100%; min-height:148px; margin:8px 0 16px; padding:16px; border-radius:16px; background:#111; color:#fff; text-align:left; }
+.home-focus__status { color:#ff5a18; font-size:12px; line-height:18px; }
+.home-focus__score { margin-top:8px; font-size:28px; font-weight:700; line-height:36px; }
+.home-focus__place { margin-top:8px; color:#e5e7eb; font-size:13px; line-height:20px; }
+.home-focus__action { min-height:44px; margin-top:12px; padding:0 16px; border-radius:22px; background:#ff5a18; color:#fff; font-size:16px; font-weight:700; line-height:44px; }
+.home-upload { min-height:44px; margin:0; padding:0 14px; border:1px solid #ff5a18; border-radius:22px; background:#fff; color:#ff5a18; font-size:14px; line-height:44px; }
+.home-highlight-empty { margin:0 0 16px; color:#64748b; font-size:13px; line-height:20px; }
 .home-upcoming { display:flex; justify-content:space-between; gap:8px; min-height:44px; padding:8px 0; color:#111; font-size:14px; }
 .home-extra { display:flex; flex-direction:column; gap:12px; padding:16px; background:#fff; border-radius:12px; }
 .home-section__head { display:flex; align-items:center; justify-content:space-between; gap:8px; }

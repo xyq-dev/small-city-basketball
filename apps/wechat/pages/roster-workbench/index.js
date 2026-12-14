@@ -28,6 +28,7 @@ Page({
     hours: '168',
     inviteToken: '',
     sharePath: '',
+    rejectReason: '',
     unitName: '',
     leaderName: '',
     coachName: '',
@@ -60,7 +61,13 @@ Page({
     }
   },
   pickEvent(e) {
-    this.setData({ eventIndex: Number(e.detail.value) || 0, board: null });
+    this.setData({
+      eventIndex: Number(e.detail.value) || 0,
+      board: null,
+      sharePath: '',
+      inviteToken: '',
+      rejectReason: '',
+    });
   },
   input(e) {
     this.setData({ [e.currentTarget.dataset.key]: e.detail.value });
@@ -126,6 +133,17 @@ Page({
   },
   async review(e) {
     const eventId = this.eventId();
+    const decision = String((e.currentTarget.dataset && e.currentTarget.dataset.decision) || '');
+    if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+      this.setData({ error: '请选择通过或拒绝。' });
+      return;
+    }
+    const reason =
+      decision === 'REJECTED' ? String(this.data.rejectReason || '').trim() : '领队确认是本队球员';
+    if (decision === 'REJECTED' && reason.length < 2) {
+      this.setData({ error: '拒绝时请填写原因。' });
+      return;
+    }
     const { id, version } = e.currentTarget.dataset;
     this.setData({ busy: true, error: '' });
     try {
@@ -142,13 +160,80 @@ Page({
             id +
             '/review',
           'POST',
-          { decision: 'APPROVED', reason: '领队确认是本队球员', expectedVersion: Number(version) },
+          { decision, reason, expectedVersion: Number(version) },
         );
-      this.setData({ busy: false, notice: '已通过，球员可以填写本人资料。' });
+      this.setData({
+        busy: false,
+        rejectReason: decision === 'REJECTED' ? '' : this.data.rejectReason,
+        notice: decision === 'APPROVED' ? '已通过，球员可以填写本人资料。' : '已拒绝，并记下原因。',
+      });
       this.load();
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });
     }
+  },
+  async revoke(e) {
+    const eventId = this.eventId();
+    this.setData({ busy: true, error: '', sharePath: '', inviteToken: '' });
+    try {
+      await api
+        .getClient()
+        .request(
+          '/v1/orgs/' +
+            this.data.orgId +
+            '/teams/' +
+            this.data.teamId +
+            '/events/' +
+            eventId +
+            '/roster-invites/' +
+            e.currentTarget.dataset.id +
+            '/revoke',
+          'POST',
+          {},
+        );
+      this.setData({ busy: false, notice: '邀请已停用，旧入口不能再申请。' });
+      this.load();
+    } catch (error) {
+      this.setData({ busy: false, error: ui.message(error) });
+    }
+  },
+  async replaceInvite(e) {
+    const eventId = this.eventId();
+    this.setData({ busy: true, error: '', sharePath: '', inviteToken: '' });
+    try {
+      const issued = payload(
+        await api
+          .getClient()
+          .request(
+            '/v1/orgs/' +
+              this.data.orgId +
+              '/teams/' +
+              this.data.teamId +
+              '/events/' +
+              eventId +
+              '/roster-invites',
+            'POST',
+            {
+              maxUses: Number(this.data.maxUses),
+              expiresInHours: Number(this.data.hours),
+              revokeInviteId: e.currentTarget.dataset.id,
+            },
+          ),
+      );
+      const token = issued && issued.token ? String(issued.token) : '';
+      this.setData({
+        busy: false,
+        inviteToken: token,
+        sharePath: token ? '/pages/roster-apply/index?token=' + encodeURIComponent(token) : '',
+        notice: '已停用旧邀请并生成新入口。旧入口立即失效。',
+      });
+      this.load();
+    } catch (error) {
+      this.setData({ busy: false, error: ui.message(error) });
+    }
+  },
+  openOwnProfile(e) {
+    ui.open('roster-profile', { applicationId: e.currentTarget.dataset.id });
   },
   async confirm(e) {
     const eventId = this.eventId();

@@ -52,6 +52,7 @@ Page({
     applicationId: '',
     applicationStatus: '',
     statusLabel: '',
+    reviewReason: '',
   },
   onLoad(query) {
     this.setData({ token: query.token || '', clientRequestId: requestId() });
@@ -135,6 +136,7 @@ Page({
         busy: false,
         applicationStatus: row.status || '',
         statusLabel: statusLabel(row.status),
+        reviewReason: row.reviewReason || '',
       });
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });

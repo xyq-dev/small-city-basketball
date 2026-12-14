@@ -88,7 +88,7 @@ export class RosterService extends ApplicationService {
     eventId: string,
     body: unknown,
   ) {
-    const input = objectInput(body, ['maxUses', 'expiresInHours']);
+    const input = objectInput(body, ['maxUses', 'expiresInHours', 'revokeInviteId']);
     const maxUses = input.maxUses;
     const hours = input.expiresInHours ?? 168;
     if (!Number.isInteger(maxUses) || (maxUses as number) < 1 || (maxUses as number) > 60)
@@ -110,6 +110,15 @@ export class RosterService extends ApplicationService {
       ]);
       if (!teamRow.rowCount || !eventRow.rowCount || !(await this.manages(client, ctx, team)))
         throw notFound();
+      if (input.revokeInviteId) {
+        const replaced = await client.query(
+          `UPDATE roster_invites SET revoked_at=clock_timestamp(),revoked_by=$4
+           WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$5 AND revoked_at IS NULL
+           RETURNING id`,
+          [ctx.orgId, team, event, ctx.user.id, resourceId(String(input.revokeInviteId))],
+        );
+        if (!replaced.rowCount) throw notFound();
+      }
       const id = randomUUID();
       const expiresAt = new Date(Date.now() + (hours as number) * 3_600_000);
       await client.query(
@@ -158,21 +167,36 @@ export class RosterService extends ApplicationService {
       const ctx = await this.org(client, cookie, org);
       const team = resourceId(teamId);
       const event = resourceId(eventId);
-      const manager = await this.manages(client, ctx, team);
-      if (!manager && !ctx.admin) {
+      const grant = await client.query(
+        "SELECT 1 FROM team_access_grants WHERE org_id=$1 AND team_id=$2 AND user_id=$3 AND status='ACTIVE'",
+        [ctx.orgId, team, ctx.user.id],
+      );
+      const teamManager = Boolean(grant.rowCount);
+      const manager = teamManager || ctx.admin;
+      if (!manager) {
         const own = await client.query(
-          `SELECT a.id,a.status,a.display_name,e.id AS entry_id,e.status AS entry_status,e.kind,e.kind_confirmed
+          `SELECT a.id,a.status,a.display_name,a.review_reason,e.id AS entry_id,e.status AS entry_status,e.kind,e.kind_confirmed
            FROM roster_applications a
            LEFT JOIN roster_entries e ON e.application_id=a.id
            WHERE a.org_id=$1 AND a.team_id=$2 AND a.event_id=$3 AND a.applicant_id=$4`,
           [ctx.orgId, team, event, ctx.user.id],
         );
         if (!own.rowCount) throw notFound();
-        return { role: 'PLAYER', applications: own.rows };
+        return {
+          role: 'PLAYER',
+          capabilities: { manageTeam: false, reviewEvent: false },
+          applications: own.rows,
+          invites: [],
+        };
       }
       const pending = await client.query(
-        `SELECT id,display_name,status,version,created_at FROM roster_applications
+        `SELECT id,display_name,status,review_reason,version,created_at FROM roster_applications
          WHERE org_id=$1 AND team_id=$2 AND event_id=$3 ORDER BY created_at`,
+        [ctx.orgId, team, event],
+      );
+      const invites = await client.query(
+        `SELECT id,max_uses,use_count,expires_at,revoked_at FROM roster_invites
+         WHERE org_id=$1 AND team_id=$2 AND event_id=$3 ORDER BY created_at DESC`,
         [ctx.orgId, team, event],
       );
       const entries = await client.query(
@@ -192,10 +216,12 @@ export class RosterService extends ApplicationService {
       ).length;
       return {
         role: ctx.admin ? 'ORGANIZER' : 'CAPTAIN',
+        capabilities: { manageTeam: true, reviewEvent: ctx.admin },
         maxForeignPlayers: limit,
         foreignPlayers: foreigners,
         applications: pending.rows,
         entries: entries.rows,
+        invites: invites.rows,
         sheet: sheet.rows[0] ?? null,
       };
     });
@@ -314,8 +340,14 @@ export class RosterService extends ApplicationService {
   async ownApplication(cookie: string | undefined, applicationId: string) {
     return this.transaction(async (client) => {
       const actor = await this.lockActor(client, cookie);
-      const found = await client.query<{ id: string; status: string; entry_id: string | null }>(
-        `SELECT a.id,a.status,e.id AS entry_id
+      const found = await client.query<{
+        id: string;
+        status: string;
+        review_reason: string | null;
+        entry_id: string | null;
+        album_consent: boolean | null;
+      }>(
+        `SELECT a.id,a.status,a.review_reason,e.id AS entry_id,e.album_consent
          FROM roster_applications a
          LEFT JOIN roster_entries e ON e.application_id=a.id
          WHERE a.id=$1 AND a.applicant_id=$2`,
@@ -323,7 +355,13 @@ export class RosterService extends ApplicationService {
       );
       const row = found.rows[0];
       if (!row) throw notFound();
-      return { id: row.id, status: row.status, entryId: row.entry_id };
+      return {
+        id: row.id,
+        status: row.status,
+        reviewReason: row.review_reason,
+        entryId: row.entry_id,
+        albumConsent: row.album_consent,
+      };
     });
   }
 

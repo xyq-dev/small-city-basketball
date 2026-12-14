@@ -9,9 +9,12 @@
   <input class="roster-control" type="number" value="{{heightCm}}" bindinput="input" data-key="heightCm" placeholder="身高厘米，可空"/>
   <input class="roster-control" type="number" value="{{weightKg}}" bindinput="input" data-key="weightKg" placeholder="体重公斤，可空"/>
   <picker range="{{kinds}}" range-key="label" value="{{kindIndex}}" bindchange="pickKind"><view class="roster-control">{{kinds[kindIndex].label}}</view></picker>
+  <checkbox-group bindchange="toggleConsent">
+    <label class="roster-consent"><checkbox value="album" checked="{{albumConsent}}"/>我同意将所填资料和头像用于本届运动员相册。公开宣传需另行征得同意。</label>
+  </checkbox-group>
   <button class="roster-ghost" bindtap="choose">选择或拍摄头像</button>
   <view class="roster-frame"><image wx:if="{{preview}}" src="{{preview}}" mode="aspectFill"/></view>
   <button class="roster-primary" bindtap="save" disabled="{{busy}}">保存资料</button>
-  <button class="roster-ghost" bindtap="upload" disabled="{{busy || !preview || !entryId}}">上传裁切后的头像</button>
+  <button class="roster-ghost" bindtap="upload" disabled="{{busy || !preview || !entryId || !consentSaved}}">上传裁切后的头像</button>
   <button class="roster-primary" bindtap="submit" disabled="{{busy || !entryId}}">提交给领队</button>
 </view>

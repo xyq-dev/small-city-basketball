@@ -105,7 +105,13 @@ describe('season roster on isolated PostgreSQL', () => {
         cookie: player.cookie,
       }),
     );
-    expect(pendingOwn).toEqual({ id: applied.application.id, status: 'PENDING', entryId: null });
+    expect(pendingOwn).toEqual({
+      id: applied.application.id,
+      status: 'PENDING',
+      reviewReason: null,
+      entryId: null,
+      albumConsent: null,
+    });
     error(
       await call(api, 'get', `/v1/me/roster-applications/${applied.application.id}`, {
         cookie: teammate.cookie,
@@ -365,6 +371,115 @@ describe('season roster on isolated PostgreSQL', () => {
     );
     const statuses = reviews.map((response) => response.status).sort();
     expect(statuses).toEqual([200, 409]);
+  }, 60000);
+
+  test('rejection, withheld consent and replaced invites are enforced', async () => {
+    const squad = await team(api, owner, 'consent', captain);
+    const event = (await createEvent(api, owner, '合成授权届')).id;
+    const path = (suffix: string) =>
+      `/v1/orgs/${owner.orgId}/teams/${squad.id}/events/${event}${suffix}`;
+    const issued = data<{ token: string; inviteId: string }>(
+      await call(api, 'post', path('/roster-invites'), {
+        cookie: captain.cookie,
+        body: { maxUses: 2, expiresInHours: 12 },
+      }),
+      201,
+    );
+    const applied = data<{ application: { id: string } }>(
+      await call(api, 'post', '/v1/roster-applications', {
+        cookie: player.cookie,
+        body: { token: issued.token, displayName: '合成拒绝', clientRequestId: randomUUID() },
+      }),
+      201,
+    );
+    const rejected = data<{ status: string }>(
+      await call(api, 'post', path(`/roster-applications/${applied.application.id}/review`), {
+        cookie: captain.cookie,
+        body: { decision: 'REJECTED', reason: '不是本队球员', expectedVersion: 1 },
+      }),
+    );
+    expect(rejected.status).toBe('REJECTED');
+    const own = data<{ status: string; reviewReason: string }>(
+      await call(api, 'get', `/v1/me/roster-applications/${applied.application.id}`, {
+        cookie: player.cookie,
+      }),
+    );
+    expect(own).toMatchObject({ status: 'REJECTED', reviewReason: '不是本队球员' });
+    error(
+      await call(api, 'post', '/v1/me/roster-profile', {
+        cookie: player.cookie,
+        body: { ...profile(applied.application.id, '11', 'REGULAR'), albumConsent: false },
+      }),
+      404,
+    );
+    const playerBoard = data<{ role: string; invites: unknown[] }>(
+      await call(api, 'get', path('/roster'), { cookie: player.cookie }),
+    );
+    expect(playerBoard.role).toBe('PLAYER');
+    expect(playerBoard.invites).toEqual([]);
+    error(
+      await call(api, 'post', path(`/roster-applications/${applied.application.id}/review`), {
+        cookie: player.cookie,
+        body: { decision: 'APPROVED', reason: '自己通过', expectedVersion: 2 },
+      }),
+      404,
+    );
+    const mateApplied = data<{ application: { id: string } }>(
+      await call(api, 'post', '/v1/roster-applications', {
+        cookie: teammate.cookie,
+        body: { token: issued.token, displayName: '合成同意', clientRequestId: randomUUID() },
+      }),
+      201,
+    );
+    data(
+      await call(api, 'post', path(`/roster-applications/${mateApplied.application.id}/review`), {
+        cookie: captain.cookie,
+        body: { decision: 'APPROVED', reason: '确认是本队球员', expectedVersion: 1 },
+      }),
+    );
+    const saved = data<{ id: string }>(
+      await call(api, 'post', '/v1/me/roster-profile', {
+        cookie: teammate.cookie,
+        body: { ...profile(mateApplied.application.id, '15', 'REGULAR'), albumConsent: false },
+      }),
+    );
+    const portrait = await sharp({
+      create: { width: 30, height: 40, channels: 3, background: '#224466' },
+    })
+      .jpeg()
+      .toBuffer();
+    const blocked = await call(api, 'post', `/v1/me/roster-entries/${saved.id}/avatar`, {
+      cookie: teammate.cookie,
+      body: { imageBase64: portrait.toString('base64') },
+    });
+    error(blocked, 422);
+    expect(blocked.body.error.code).toBe('AVATAR_CONSENT');
+    const replaced = data<{ token: string }>(
+      await call(api, 'post', path('/roster-invites'), {
+        cookie: captain.cookie,
+        body: { maxUses: 2, expiresInHours: 12, revokeInviteId: issued.inviteId },
+      }),
+      201,
+    );
+    const stale = data<{ open: boolean }>(
+      await call(api, 'post', '/v1/roster-invites/resolve', {
+        cookie: outsider.cookie,
+        body: { token: issued.token },
+      }),
+    );
+    expect(stale.open).toBe(false);
+    const opened = data<{ open: boolean }>(
+      await call(api, 'post', '/v1/roster-invites/resolve', {
+        cookie: outsider.cookie,
+        body: { token: replaced.token },
+      }),
+    );
+    expect(opened.open).toBe(true);
+    const board = data<{ invites: Array<{ revoked_at: string | null }> }>(
+      await call(api, 'get', path('/roster'), { cookie: captain.cookie }),
+    );
+    expect(board.invites.some((row) => row.revoked_at)).toBe(true);
+    expect(JSON.stringify(board.invites)).not.toMatch(/token_hash|invite-token/i);
   }, 60000);
 
   test('a disabled captain grant cannot keep using an old invite', async () => {

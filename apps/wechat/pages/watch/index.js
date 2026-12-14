@@ -32,6 +32,7 @@ Page({
     // Public directory: anonymous and independent of the signed-in account's private list.
     dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
+    remindNote: '',
     dirGroups: [
       { value: 'ALL', label: '全部' },
       { value: 'UPCOMING', label: '待开赛' },
@@ -251,6 +252,11 @@ Page({
       'dir.cityError': '',
     });
     this.loadDirectory();
+  },
+  remind() {
+    this.setData({
+      remindNote: '当前没有可用的订阅提醒，不会记成已订阅。可在消息设置里单独开启。',
+    });
   },
   openDirectory(e) {
     try {
