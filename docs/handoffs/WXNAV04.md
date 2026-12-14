@@ -13,3 +13,5 @@
 320、390、430 的静态兼容预览已截图。这是 WXML/WXSS 转成 HTML 后的布局，不是微信模拟器，也不是真机。开发者工具编译和真机仍未做。
 
 Windows 双击 `docs/tasks/accept-wxnav04.cmd`。脚本用 UTF-8 BOM，避免 Windows PowerShell 5.1 把中文读乱。验收目录直接读取 GitHub `refs/pull/72/head`，检出的 SHA 必须与该 PR HEAD 相同。原先从本地目录克隆、导致 origin 指向磁盘路径的做法已去掉。`D:\Projects\small-city-basketball` 不会被 git 读取或改写。验收目录有未提交修改，或含有不能快进的本地提交时，脚本停下且不覆盖。通过后运行 `npm run test:wechat`，再打开微信开发者工具导入 `apps\wechat`。PowerShell 7.4.7 已用本地远端核对首次拉取、重复执行、PR 不存在、未提交修改、不能快进，以及把错误的本地 origin 改回 GitHub。另一次直接读取 GitHub `refs/pull/72/head` 的检出 SHA 与当时的 PR HEAD 相同。开发目录里的未提交文件保持原样。
+
+2026-12-14 13:00 北京时间：Windows 验收卡在组件越界测试的 `EPERM: operation not permitted, symlink`。测试文件改为能创建符号链接时仍使用真实链接；仅 EPERM 时用 `t.mock.method` 模拟 `fs.realpathSync` 返回项目外路径，并在结束时恢复。WXML、WXSS、JS 三种越界检查都保留。未改业务代码、预览实现、验收脚本或开发目录。云端 `npm run test:wechat` 为 1719 项，1718 通过，0 失败，1 项 Windows CLI 跳过；真实符号链接和模拟 EPERM 都已执行。

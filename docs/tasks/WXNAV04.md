@@ -7,3 +7,5 @@
 当前状态为已通过本地自动化与静态布局检查，等待微信开发者工具和真机核验。多日赛事从直播进入时优先选择正在比赛的日期，普通赛事入口及手动选日保持原行为。
 
 2026-12-14 云端复核未改小程序源码。77 个页面文件齐全，底栏仍只有首页、赛事、直播、我的。Windows 一键验收脚本是 `docs/tasks/accept-wxnav04.cmd`。它只从 GitHub 的 `refs/pull/72/head` 取代码到独立目录，核对 SHA 与 PR HEAD 一致，不读取、不切换、不覆盖 `D:\Projects\small-city-basketball`。
+
+2026-12-14 Windows 验收在 `native-components.test.cjs` 创建符号链接时得到 EPERM。能创建链接的环境仍走真实链接；只有 EPERM 时用测试 mock 把该文件的真实路径报成项目外，WXML、WXSS、JS 仍须被越界检查拒绝。其他错误照常抛出。未改预览实现和业务代码。

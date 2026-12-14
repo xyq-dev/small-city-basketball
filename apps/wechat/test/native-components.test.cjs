@@ -162,9 +162,12 @@ test('page and nested component mappings resolve relative to their actual native
   }
 });
 
-test('component templates, styles and modules cannot follow symlinks outside the project', () => {
+function assertOutsideSymlinksRejected(t) {
   const fixture = componentFixture();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'scb-mini-outside-'));
+  const escaped = new Map();
+  let realpathMock;
+  let outsideReads = 0;
   try {
     for (const extension of ['wxml', 'wxss', 'js']) {
       const target = path.join(fixture.directory, 'components/menu/index.' + extension);
@@ -172,18 +175,77 @@ test('component templates, styles and modules cannot follow symlinks outside the
       const external = path.join(outside, 'external.' + extension);
       fs.writeFileSync(external, original);
       fs.rmSync(target);
-      fs.symlinkSync(external, target);
+      try {
+        fs.symlinkSync(external, target);
+      } catch (error) {
+        // Windows denies unprivileged symlink creation. Keep the in-project file and
+        // report only that file's real path as outside the mini program.
+        if (!error || error.code !== 'EPERM') throw error;
+        fs.writeFileSync(target, original);
+        escaped.set(path.resolve(target), external);
+        if (!realpathMock) {
+          const realpath = fs.realpathSync.bind(fs);
+          realpathMock = t.mock.method(fs, 'realpathSync', (file, options) => {
+            const outsidePath = escaped.get(path.resolve(file));
+            if (outsidePath !== undefined) {
+              outsideReads += 1;
+              return outsidePath;
+            }
+            return options === undefined ? realpath(file) : realpath(file, options);
+          });
+        }
+      }
       assert.throws(
         () => buildPreview({ root: fixture.directory, route: 'pages/home/index' }),
         /symlink escaped mini-program root/,
         extension,
       );
+      escaped.delete(path.resolve(target));
       fs.rmSync(target);
       fs.writeFileSync(target, original);
     }
+    return { outsideReads };
   } finally {
+    realpathMock?.mock.restore();
     fs.rmSync(fixture.directory, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+}
+
+test('component templates, styles and modules cannot follow symlinks outside the project', (t) => {
+  const result = assertOutsideSymlinksRejected(t);
+  if (process.platform !== 'win32') assert.equal(result.outsideReads, 0);
+});
+
+test('Windows symlink EPERM still rejects outside templates, styles and modules', (t) => {
+  const realpath = fs.realpathSync;
+  const symlink = t.mock.method(fs, 'symlinkSync', () => {
+    const error = new Error('EPERM: operation not permitted, symlink');
+    error.code = 'EPERM';
+    throw error;
+  });
+  try {
+    const result = assertOutsideSymlinksRejected(t);
+    assert.ok(result.outsideReads >= 3);
+    assert.equal(fs.realpathSync, realpath);
+  } finally {
+    symlink.mock.restore();
+  }
+});
+
+test('symlink failures other than EPERM are not replaced by a path mock', (t) => {
+  const symlink = t.mock.method(fs, 'symlinkSync', () => {
+    const error = new Error('EACCES: permission denied, symlink');
+    error.code = 'EACCES';
+    throw error;
+  });
+  try {
+    assert.throws(
+      () => assertOutsideSymlinksRejected(t),
+      (error) => error && error.code === 'EACCES',
+    );
+  } finally {
+    symlink.mock.restore();
   }
 });
 
