@@ -12,4 +12,4 @@
 
 320、390、430 的静态兼容预览已截图。这是 WXML/WXSS 转成 HTML 后的布局，不是微信模拟器，也不是真机。开发者工具编译和真机仍未做。
 
-Windows 双击 `docs/tasks/accept-wxnav04.cmd`。脚本把任务分支快进到 `D:\Projects\small-city-basketball-pr72-accept`，核对提交和四项文案，跑 `npm run test:wechat`，再用开发者工具打开 `apps\wechat`。原目录 `D:\Projects\small-city-basketball` 不切换、不覆盖。验收目录若有未提交修改或不能快进，脚本会停下。
+Windows 双击 `docs/tasks/accept-wxnav04.cmd`。脚本用 UTF-8 BOM，避免 Windows PowerShell 5.1 把中文读乱。验收目录直接读取 GitHub `refs/pull/72/head`，检出的 SHA 必须与该 PR HEAD 相同。原先从本地目录克隆、导致 origin 指向磁盘路径的做法已去掉。`D:\Projects\small-city-basketball` 不会被 git 读取或改写。验收目录有未提交修改，或含有不能快进的本地提交时，脚本停下且不覆盖。通过后运行 `npm run test:wechat`，再打开微信开发者工具导入 `apps\wechat`。PowerShell 7.4.7 已用本地远端核对首次拉取、重复执行、PR 不存在、未提交修改、不能快进，以及把错误的本地 origin 改回 GitHub。另一次直接读取 GitHub `refs/pull/72/head` 的检出 SHA 与当时的 PR HEAD 相同。开发目录里的未提交文件保持原样。
