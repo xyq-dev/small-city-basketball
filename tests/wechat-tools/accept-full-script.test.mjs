@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { TextDecoder } from 'node:util';
+import {
+  assertPlainMajor,
+  assertRejectedVersion,
+  locateShell,
+  shellMajor,
+} from './accept-node-probe.mjs';
 
 function findPwsh() {
   const candidates = [process.env.PWSH, path.join(os.homedir(), 'pwsh', 'pwsh')].filter(Boolean);
@@ -162,6 +166,9 @@ test('full acceptance script is UTF-8 with BOM and does not clone the local chec
   assert.match(text, /process\.stdout\.write/);
   assert.match(text, /\$versionCode -ne 0/);
   assert.doesNotMatch(text, /node -p/);
+  const localSource = fs.readFileSync(new URL(import.meta.url), 'utf8');
+  assert.doesNotMatch(localSource, new RegExp('nodejs' + '.org'));
+  assert.doesNotMatch(localSource, new RegExp(['scb', 'node', 'majors'].join('-')));
   assert.match(text, /https:\/\/github.com\/xyq-dev\/small-city-basketball\.git/);
   assert.match(text, /merge --ff-only/);
   assert.match(text, /请在开发者工具中导入/);
@@ -375,163 +382,35 @@ test(
   },
 );
 
-function locateShell(name) {
-  if (name === 'pwsh') {
-    const candidates = [process.env.PWSH, path.join(os.homedir(), 'pwsh', 'pwsh')].filter(Boolean);
-    for (const candidate of candidates) {
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
-    }
-  }
-  const locator = process.platform === 'win32' ? 'where.exe' : 'which';
-  try {
-    const found = execFileSync(locator, [name], { encoding: 'utf8' })
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find(Boolean);
-    if (found && fs.existsSync(found)) return found;
-  } catch {
-    /* This shell is absent on the current machine. */
-  }
-  return undefined;
-}
-
-function shellMajor(file) {
-  const result = spawnSync(
-    file,
-    ['-NoProfile', '-Command', 'Write-Output $PSVersionTable.PSVersion.Major'],
-    { encoding: 'utf8' },
-  );
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-  return Number(result.stdout.trim());
-}
-
-async function downloadFile(url, destination) {
-  const response = await fetch(url);
-  assert.equal(response.ok, true, `${url} returned ${response.status}`);
-  await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destination));
-}
-
-async function nodeBinary(major) {
-  const fromEnv = process.env[`NODE_TEST_${major}`];
-  if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
-  const arch = process.arch === 'x64' || process.arch === 'arm64' ? process.arch : '';
-  assert.ok(arch, `unsupported architecture ${process.arch}`);
-  const cacheRoot = path.join(os.homedir(), '.cache', 'scb-node-majors');
-  fs.mkdirSync(cacheRoot, { recursive: true });
-  const indexPath = path.join(cacheRoot, 'index.json');
-  let index;
-  if (
-    fs.existsSync(indexPath) &&
-    Date.now() - fs.statSync(indexPath).mtimeMs < 24 * 60 * 60 * 1000
-  ) {
-    index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
-  } else {
-    const response = await fetch('https://nodejs.org/dist/index.json');
-    assert.equal(response.ok, true, `nodejs.org index returned ${response.status}`);
-    index = await response.json();
-    fs.writeFileSync(indexPath, JSON.stringify(index));
-  }
-  const release = index.find(
-    (item) => item.version.startsWith(`v${major}.`) && !item.version.includes('-'),
-  );
-  assert.ok(release, `Node.js ${major} has no release`);
-  const version = release.version.slice(1);
-  const folder = `node-v${version}-${process.platform}-${arch}`;
-  const binary = path.join(
-    cacheRoot,
-    folder,
-    process.platform === 'win32' ? 'node.exe' : path.join('bin', 'node'),
-  );
-  if (!fs.existsSync(binary)) {
-    const archiveName = process.platform === 'win32' ? `${folder}.zip` : `${folder}.tar.xz`;
-    const archive = path.join(cacheRoot, archiveName);
-    if (!fs.existsSync(archive)) {
-      await downloadFile(`https://nodejs.org/dist/v${version}/${archiveName}`, archive);
-    }
-    execFileSync('tar', ['-xf', archive, '-C', cacheRoot], { stdio: 'inherit' });
-  }
-  assert.ok(fs.existsSync(binary), binary);
-  return binary;
-}
-
-function writeFakeNode(dir, kind) {
-  fs.mkdirSync(dir, { recursive: true });
+function localShell() {
   if (process.platform === 'win32') {
-    const body =
-      kind === 'color'
-        ? [
-            '@echo off',
-            "powershell.exe -NoProfile -Command \"[Console]::Out.Write([char]27 + '[33m23' + [char]27 + '[39m' + [char]10)\"",
-            'exit /b 0',
-            '',
-          ]
-        : ['@echo off', 'echo 23', 'exit /b 3', ''];
-    fs.writeFileSync(path.join(dir, 'node.cmd'), body.join('\r\n'));
-    return;
+    const shell = locateShell('powershell.exe');
+    assert.ok(shell, 'Windows PowerShell 5.1 is required');
+    assert.equal(shellMajor(shell), 5, shell);
+    return shell;
   }
-  const body =
-    kind === 'color'
-      ? '#!/bin/sh\nprintf "\\033[33m23\\033[39m\\n"\nexit 0\n'
-      : '#!/bin/sh\nprintf "23\\n"\nexit 3\n';
-  const file = path.join(dir, 'node');
-  fs.writeFileSync(file, body);
-  fs.chmodSync(file, 0o755);
-}
-
-function probeScript(shell, script, args, nodeDir, color) {
-  const env = {
-    ...process.env,
-    FORCE_COLOR: String(color),
-    GIT_CONFIG_GLOBAL: '/dev/null',
-    GIT_CONFIG_SYSTEM: '/dev/null',
-    WECHAT_DEVTOOLS_CLI: '',
-    SCB_DEVTOOLS_SEARCH: '',
-    PATH: `${nodeDir}${path.delimiter}${process.env.PATH || ''}`,
-  };
-  delete env.NO_COLOR;
-  if (process.platform === 'win32') env.Path = env.PATH;
-  const result = spawnSync(
-    shell,
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
-    { encoding: 'utf8', env },
-  );
-  return { status: result.status, output: `${result.stdout || ''}\n${result.stderr || ''}` };
+  return locateShell('pwsh');
 }
 
 test(
-  'Node major stays numeric under FORCE_COLOR for PowerShell 5.1 and 7',
+  'installed Node keeps a plain major under FORCE_COLOR',
   {
     skip:
-      process.platform === 'win32' || locateShell('pwsh')
+      process.platform === 'win32' || localShell()
         ? false
         : 'pwsh is not installed on this runner',
   },
-  async () => {
-    const shells = [locateShell('pwsh')];
-    assert.ok(shells[0], 'PowerShell 7 is required');
-    assert.equal(shellMajor(shells[0]), 7, shells[0]);
-    if (process.platform === 'win32') {
-      const windowsPowerShell = locateShell('powershell.exe');
-      assert.ok(windowsPowerShell, 'Windows PowerShell 5.1 is required');
-      assert.equal(shellMajor(windowsPowerShell), 5, windowsPowerShell);
-      shells.push(windowsPowerShell);
-    }
-    const nodes = [];
-    for (const major of [22, 23, 24]) {
-      const bin = await nodeBinary(major);
-      const shown = execFileSync(bin, ['-p', 'process.versions.node'], {
-        encoding: 'utf8',
-        env: { ...process.env, FORCE_COLOR: '0' },
-      }).trim();
-      assert.equal(Number(shown.split('.')[0]), major, shown);
-      const colorEnv = { ...process.env, FORCE_COLOR: '1' };
-      delete colorEnv.NO_COLOR;
-      const colored = execFileSync(bin, ['-p', 'Number(process.versions.node.split(".")[0])'], {
-        env: colorEnv,
-      });
-      assert.ok(colored.includes(0x1b), `Node ${major} did not color node -p output`);
-      nodes.push({ major, dir: path.dirname(bin) });
-    }
+  () => {
+    const shell = localShell();
+    const nodeDir = path.dirname(process.execPath);
+    const colorEnv = { ...process.env, FORCE_COLOR: '1' };
+    delete colorEnv.NO_COLOR;
+    const colored = execFileSync(
+      process.execPath,
+      ['-p', 'Number(process.versions.node.split(".")[0])'],
+      { env: colorEnv },
+    );
+    assert.ok(colored.includes(0x1b), 'the installed Node did not color node -p output');
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fullacc-node-'));
     try {
       const dev = path.join(root, 'dev');
@@ -570,35 +449,13 @@ test(
           ],
         },
       ];
-      for (const shell of shells) {
-        for (const node of nodes) {
-          for (const color of [0, 1]) {
-            for (const script of scripts) {
-              const result = probeScript(shell, script.file, script.args, node.dir, color);
-              assert.notEqual(result.status, 0, result.output);
-              assert.match(result.output, /无法从 GitHub 读取/);
-              assert.doesNotMatch(result.output, /Cannot convert value/);
-              assert.doesNotMatch(result.output, /Int32/);
-              assert.doesNotMatch(result.output, /版本输出无效/);
-              assert.doesNotMatch(result.output, /版本过低/);
-            }
-          }
-        }
+      for (const color of [0, 1]) {
         for (const script of scripts) {
-          const colorDir = path.join(root, `color-${path.basename(shell)}`);
-          writeFakeNode(colorDir, 'color');
-          const colored = probeScript(shell, script.file, script.args, colorDir, 1);
-          assert.notEqual(colored.status, 0, colored.output);
-          assert.match(colored.output, /版本输出无效/);
-          assert.doesNotMatch(colored.output, /Cannot convert value/);
-          assert.doesNotMatch(colored.output, /无法从 GitHub 读取/);
-          const exitDir = path.join(root, `exit-${path.basename(shell)}`);
-          writeFakeNode(exitDir, 'exit');
-          const failed = probeScript(shell, script.file, script.args, exitDir, 0);
-          assert.notEqual(failed.status, 0, failed.output);
-          assert.match(failed.output, /退出码 3/);
-          assert.doesNotMatch(failed.output, /无法从 GitHub 读取/);
+          assertPlainMajor(shell, script.file, script.args, nodeDir, color);
         }
+      }
+      for (const script of scripts) {
+        assertRejectedVersion(shell, script, root, path.basename(shell));
       }
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

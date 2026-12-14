@@ -67,9 +67,11 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 
 ## 小程序测试
 
-`npm run test:wechat`：1746 通过，2 跳过，0 失败，2026-12-15 06:50 Asia/Shanghai。跳过项是 Windows 批处理桥，以及实际执行 `accept-full.cmd` 的测试；这两项只在 Windows 上执行。脚本测试覆盖独立目录、从 `main` 快进、指定任务分支、脏目录停止、不能快进时不覆盖、开发目录不被改写、测试失败时不打开工具、找不到工具时打印导入目录并退出 2。名册翻页在未生成、只有一页和最后一页时不会发出越界下载。领队工作台页面显示中文，数据里的角色和状态仍是服务端枚举。cmd 内嵌脚本与 ps1 一致。
+`npm run test:wechat`：1746 通过，2 跳过，0 失败，2026-12-15 07:20 Asia/Shanghai。跳过项是 Windows 批处理桥，以及实际执行 `accept-full.cmd` 的测试；这两项只在 Windows 上执行。脚本测试覆盖独立目录、从 `main` 快进、指定任务分支、脏目录停止、不能快进时不覆盖、开发目录不被改写、测试失败时不打开工具、找不到工具时打印导入目录并退出 2。名册翻页在未生成、只有一页和最后一页时不会发出越界下载。领队工作台页面显示中文，数据里的角色和状态仍是服务端枚举。cmd 内嵌脚本与 ps1 一致。
 
-Windows 实际验收曾在 `accept-full.ps1` 第 68 行失败：`Cannot convert value "23" to type "System.Int32"`。原因是 `FORCE_COLOR` 让 `node -p` 给版本号加上颜色控制字符。现在用 `process.stdout.write` 只写纯数字，退出码必须为 0，输出必须整段匹配数字，再用 `TryParse` 转成整数。`accept-full.ps1`、内嵌的 `accept-full.cmd` 和 `accept-wxnav04.ps1` 使用同一段检查。本机 PowerShell 7 已对 Node 22、23、24 以及 `FORCE_COLOR=0` 和 `FORCE_COLOR=1` 跑过 `accept-full.ps1` 与 `accept-wxnav04.ps1`。带颜色或退出码不为 0 的输出会被拒绝。Windows PowerShell 5.1 的同一矩阵在 `windows-latest` 上执行，本机没有 5.1。
+Windows 实际验收曾在 `accept-full.ps1` 第 68 行失败：`Cannot convert value "23" to type "System.Int32"`。原因是 `FORCE_COLOR` 让 `node -p` 给版本号加上颜色控制字符。现在用 `process.stdout.write` 只写纯数字，退出码必须为 0，输出必须整段匹配数字，再用 `TryParse` 转成整数。`accept-full.ps1`、内嵌的 `accept-full.cmd` 和 `accept-wxnav04.ps1` 使用同一段检查。
+
+本地 `npm run test:wechat` 只使用已经安装的 Node，不下载其他版本。Windows 上这段检查使用 Windows PowerShell 5.1，不要求安装 PowerShell 7。`FORCE_COLOR=0/1`、带颜色的非法输出和非零退出码仍会拒绝。Node 22、23、24 与 PowerShell 5.1、7 的完整矩阵由 GitHub Actions 作业 `Node 22-24 and PowerShell 5.1-7` 强制执行。只有 Windows PowerShell 5.1 和 Node 23 的验收由作业 `Windows PowerShell 5.1 and Node 23 acceptance` 执行。本机没有 Windows PowerShell 5.1，也没有在这里冒充那次验收。
 
 ## 一键验收
 
