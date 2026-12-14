@@ -6,7 +6,7 @@
 
 Migration `056_roster_season.sql` 状态：已编写。隔离库 `scb_test_fullacc` 已由集成测试执行。生产未执行。
 
-下面的 PNG 是 `scripts/capture-fullacc-pages.mjs` 渲染的原生 WXML 静态预览，视口宽 320、390 或 430，高 844。合成文案。不是微信开发者工具，不是模拟器点击，也不是真机。
+除 `roster-album-2480x3508.png` 外，下面的页面 PNG 是 `scripts/capture-fullacc-pages.mjs` 渲染的原生 WXML 静态预览。四个主页面视口宽 320、390 或 430，高 844。合成文案。不是微信开发者工具，不是模拟器点击，也不是真机。
 
 ## 四个主页面
 
@@ -14,30 +14,48 @@ Migration `056_roster_season.sql` 状态：已编写。隔离库 `scb_test_fulla
 
 | 页面 | 静态预览 | 对照 |
 | --- | --- | --- |
-| 首页 | `home-320.png` `home-390.png` `home-430.png` | 球场照片海报、标题「城市篮球邀请赛」、独立比分 68 : 61、看比分。快捷入口是看赛事、找球场、找球员、图片视频。 |
+| 首页 | `home-320.png` `home-390.png` `home-430.png` | 球场照片海报、标题「城市篮球邀请赛」、深色比分板 68 : 61、看比分。快捷入口是看赛事、找球场、找球员、图片视频。正常状态和预览禁用状态的比分板背景都是 `#111827`。 |
 | 赛事 | `events-320.png` `events-390.png` `events-430.png` | 搜索、进行中 / 即将开始 / 历史赛事。卡片含赛程、积分榜、球员榜、参赛球队。底栏选中赛事。 |
 | 直播 | `live-320.png` `live-390.png` `live-430.png` | 当前比分、直播预告和提醒、比赛回放。底栏选中直播。 |
 | 我的 | `account-320.png` `account-390.png` `account-430.png` | 个人中心、我的报名、我的预约、我的订单、我的入队申请、上传素材。底栏选中我的。 |
 
 Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270）、直播 `185:4259`（390×406）、我的 `185:4289`（390×374），文件 `IrrwDct53ICnRQ3YOYwQAE`。这些画板按内容收高，没有手机状态栏和浮动底栏。当前页面是已经合并的球场首页结构：顶栏、分区标题和四项底栏都在。比分仍是独立文字，海报仍是球场照片加标题。
 
-内容稿「我的」切片里的「未勾选，头像不进名册」属于名册资料授权，不在「我的」首屏。相册同意仍默认不勾选，由球员本人勾选后头像才进入名册。本轮没有为了贴合短切片而改布局。
+内容稿「我的」切片里的「未勾选，头像不进名册」属于名册资料授权，不在「我的」首屏。相册同意仍默认不勾选，由球员本人勾选后头像才进入名册。本轮没有为了贴合短切片而改布局，也没有去掉四项底栏。
+
+首页比分板曾被 `button[disabled]` 的浅色规则盖住。现在 `button.home-focus[disabled]` 和 `button.watch-scoreboard[disabled]` 明确保留深色底和白色比分。2026-12-15 01:02 Asia/Shanghai 的静态预览已核对计算样式。
+
+## 名册、申请、审核和投稿页面
+
+这些也是静态预览，宽 320、390、430。领队工作台按整页拍摄，以便看到通过、拒绝和核定外援。
+
+| 页面 | 静态预览 |
+| --- | --- |
+| 入队申请 | `roster-apply-320.png` `roster-apply-390.png` `roster-apply-430.png` |
+| 领队审核 | `roster-workbench-320.png` `roster-workbench-390.png` `roster-workbench-430.png` |
+| 名册页 | `roster-album-320.png` `roster-album-390.png` `roster-album-430.png` |
+| 素材上传 | `fan-upload-320.png` `fan-upload-390.png` `fan-upload-430.png` |
+
+`roster-album-2480x3508.png` 不是上面的页面截图。它是隔离库锁定名单后实际导出的一页，2480×3508。12 名合成球员，其中 1、2、3 号带红色外援星。每格有头像色块、姓名、号码、位置、身高和体重。页眉有领队、教练和联络人。联络电话没有写进 PNG。
 
 ## 隔离库
 
 库名 `scb_test_fullacc`，只在本机 127.0.0.1。口令未写入仓库。
 
-`roster-season.integration.test.ts` 4 项通过，2026-12-15 00:17 Asia/Shanghai：
+`roster-season.integration.test.ts` 5 项通过，2026-12-15 01:00 Asia/Shanghai：
 
 - 邀请、审核、外援上限、号码冲突、越权头像、相册同意、锁定后导出、旧下载失效。
 - 最后一个名额不能被批准两次。
 - 拒绝、未授权相册和被替换的邀请会被拦住。
 - 领队授权停用后，旧邀请不能继续使用。
+- 12 名合成球员、3 名外援生成一页 2480×3508 名册。旁观者不能下载。电话号码不在 PNG 字节里。
 
-`fan-media.integration.test.ts` 1 项通过。内存对象存储，没有调用云存储：
+`fan-media.integration.test.ts` 1 项通过，2026-12-15 01:01 Asia/Shanghai。内存对象存储，没有调用云存储。视频是 ffmpeg `testsrc` 生成的可播放 MP4，ffprobe 时长大于 0：
 
-- 投稿人提交 JPEG 和 MP4，完成后状态为待审核。
+- 投稿人提交 JPEG 和这段 MP4，完成后状态为待审核。
 - 主办方可以审核通过。旁观者和投稿人自己审核返回 404。
+- 工作人员可以预览待审核视频。预览字节与上传文件的 SHA-256 相同。
+- 审核通过后，授权用途 `promo` 的原片下载与上传文件的 SHA-256 相同。旁观者和投稿人预览、下载都返回 404。
 - 同一文件再次投稿被标为重复。
 - 相同客户端素材编号再次创建不新增行。
 - 旁观者不能上传别人的分段，返回 404。
@@ -47,13 +65,17 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 
 ## 小程序测试
 
-`npm run test:wechat`：1742 通过，1 跳过，0 失败。跳过项是 Windows 批处理桥，在 Linux 上不执行。新增脚本测试覆盖独立目录、快进、脏目录停止、不能快进时不覆盖、开发目录不被改写、测试失败时不打开工具、找不到工具时打印导入目录并退出 2。
+`npm run test:wechat`：1743 通过，1 跳过，0 失败，2026-12-15 01:02 Asia/Shanghai。跳过项是 Windows 批处理桥，在 Linux 上不执行。脚本测试覆盖独立目录、从 `main` 快进、指定任务分支、脏目录停止、不能快进时不覆盖、开发目录不被改写、测试失败时不打开工具、找不到工具时打印导入目录并退出 2。cmd 内嵌脚本与 ps1 一致。
 
 ## 一键验收
 
-双击 `docs/tasks/accept-full.cmd`，或在 PowerShell 执行同目录的 `accept-full.ps1`。
+双击 `docs/tasks/accept-full.cmd`。这个 cmd 自己带有完整 PowerShell，不依赖旁边的 ps1 文件。合并进 `main` 之后，双击读取 `main`。复核本分支时执行：
 
-- 从 `https://github.com/xyq-dev/small-city-basketball.git` 读取分支 `cursor/full-acceptance-74f3`。
+`docs\tasks\accept-full.cmd -Branch cursor/full-acceptance-74f3`
+
+`.github/workflows/wechat-ui-tools.yml` 在 `windows-latest` 上解析该脚本，并执行 `node --test tests/wechat-tools/accept-full-script.test.mjs`。本地 PowerShell 场景已通过。GitHub 上的 Windows 作业要等本次推送的 CI。
+
+- 从 `https://github.com/xyq-dev/small-city-basketball.git` 读取所选分支。默认是 `main`。
 - 独立目录默认 `D:\Projects\small-city-basketball-full-accept`。
 - 不读取、不写入 `D:\Projects\small-city-basketball`。目录重叠、未提交修改或不能快进时停止。
 - 检出后核对底栏四项。有 `package-lock.json` 时执行 `npm ci`，再执行 `npm run test:wechat`。

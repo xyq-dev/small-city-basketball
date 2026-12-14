@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -518,6 +519,129 @@ describe('season roster on isolated PostgreSQL', () => {
     expect(board.invites.some((row) => row.revoked_at)).toBe(true);
     expect(JSON.stringify(board.invites)).not.toMatch(/token_hash|invite-token/i);
   }, 60000);
+
+  test('twelve synthetic players including three foreign players export one hd roster page', async () => {
+    const sheetEventId = (await createEvent(api, owner, '合成十二人名单')).id;
+    const sheet = (suffix: string) =>
+      `/v1/orgs/${owner.orgId}/teams/${teamId}/events/${sheetEventId}${suffix}`;
+    data(
+      await call(api, 'post', `/v1/orgs/${owner.orgId}/events/${sheetEventId}/roster-rule`, {
+        cookie: owner.cookie,
+        body: { maxForeignPlayers: 3 },
+      }),
+    );
+    const issued = data<{ token: string }>(
+      await call(api, 'post', sheet('/roster-invites'), {
+        cookie: captain.cookie,
+        body: { maxUses: 12, expiresInHours: 24 },
+      }),
+      201,
+    );
+    const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
+    for (let index = 0; index < 12; index += 1) {
+      const actor = await participant(api, `sheet-${index}`);
+      const foreign = index < 3;
+      const jersey = String(index + 1);
+      const applied = data<{ application: { id: string } }>(
+        await call(api, 'post', '/v1/roster-applications', {
+          cookie: actor.cookie,
+          body: {
+            token: issued.token,
+            displayName: `合成球员${jersey}`,
+            clientRequestId: randomUUID(),
+          },
+        }),
+        201,
+      );
+      data(
+        await call(api, 'post', sheet(`/roster-applications/${applied.application.id}/review`), {
+          cookie: captain.cookie,
+          body: { decision: 'APPROVED', reason: '确认是本队球员', expectedVersion: 1 },
+        }),
+      );
+      const entry = data<{ id: string }>(
+        await call(api, 'post', '/v1/me/roster-profile', {
+          cookie: actor.cookie,
+          body: {
+            ...profile(applied.application.id, jersey, foreign ? 'FOREIGN' : 'REGULAR'),
+            playerName: `合成球员${jersey}`,
+            position: positions[index % positions.length],
+            heightCm: 176 + index,
+            weightKg: 70 + index,
+          },
+        }),
+      );
+      const portrait = await sharp({
+        create: {
+          width: 90,
+          height: 120,
+          channels: 3,
+          background: { r: 20 + index * 12, g: 40 + index * 8, b: 80 + index * 6 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+      data(
+        await call(api, 'post', `/v1/me/roster-entries/${entry.id}/avatar`, {
+          cookie: actor.cookie,
+          body: { imageBase64: portrait.toString('base64') },
+        }),
+      );
+      data(
+        await call(api, 'post', `/v1/me/roster-entries/${entry.id}/submit`, {
+          cookie: actor.cookie,
+        }),
+      );
+      data(
+        await call(api, 'post', sheet(`/roster-entries/${entry.id}/kind`), {
+          cookie: captain.cookie,
+          body: {
+            kind: foreign ? 'FOREIGN' : 'REGULAR',
+            reason: foreign ? '核定为本届外援' : '核定为本队球员',
+          },
+        }),
+      );
+    }
+    const phone = '13800001234';
+    data(
+      await call(api, 'post', sheet('/roster-sheet'), {
+        cookie: captain.cookie,
+        body: {
+          unitName: '合成高州队',
+          leaderName: '合成领队',
+          coachName: '合成教练',
+          liaisonName: '合成联络',
+          liaisonPhone: phone,
+        },
+      }),
+    );
+    data(await call(api, 'post', sheet('/roster-sheet/submit'), { cookie: captain.cookie }));
+    const locked = data<{ players: number }>(
+      await call(api, 'post', sheet('/roster-sheet/lock'), { cookie: reviewer.cookie }),
+    );
+    expect(locked.players).toBe(12);
+    const album = data<{ token: string; pageCount: number }>(
+      await call(api, 'post', sheet('/roster-album'), { cookie: captain.cookie }),
+    );
+    expect(album.pageCount).toBe(1);
+    const page = data<{ pngBase64: string }>(
+      await call(api, 'post', '/v1/roster-exports/download', {
+        cookie: captain.cookie,
+        body: { token: album.token, page: 0 },
+      }),
+    );
+    const png = Buffer.from(page.pngBase64, 'base64');
+    const meta = await sharp(png).metadata();
+    expect(meta.width).toBe(2480);
+    expect(meta.height).toBe(3508);
+    expect(png.includes(Buffer.from(phone))).toBe(false);
+    const hidden = await call(api, 'post', '/v1/roster-exports/download', {
+      cookie: outsider.cookie,
+      body: { token: album.token, page: 0 },
+    });
+    error(hidden, 404);
+    if (process.env.FULLACC_ROSTER_OUT) writeFileSync(process.env.FULLACC_ROSTER_OUT, png);
+  }, 180000);
 
   test('a disabled captain grant cannot keep using an old invite', async () => {
     await grant(api, owner, rosterTeam, captain, 'DISABLED');

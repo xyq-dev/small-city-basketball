@@ -1,12 +1,12 @@
-﻿# FULLACC01 one-click acceptance.
+﻿# FULLACC01-SCRIPT
+# FULLACC01 one-click acceptance.
 # Save this file as UTF-8 with BOM so Windows PowerShell 5.1 reads the Chinese text correctly.
-# Double-click accept-full.cmd in this same folder.
-# The acceptance directory is fetched from the GitHub branch named below.
+# Double-click accept-full.cmd. After merge it reads main. Pass -Branch only for an unmerged task branch.
 # D:\Projects\small-city-basketball is never read or written by git.
 param(
     [string]$Dest = 'D:\Projects\small-city-basketball-full-accept',
     [string]$Github = 'https://github.com/xyq-dev/small-city-basketball.git',
-    [string]$Branch = 'cursor/full-acceptance-74f3',
+    [string]$Branch = 'main',
     [string]$DevDir = 'D:\Projects\small-city-basketball',
     [switch]$SkipTests,
     [switch]$SkipInstall,

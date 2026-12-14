@@ -6,13 +6,31 @@ import path from 'node:path';
 import test from 'node:test';
 import { TextDecoder } from 'node:util';
 
+function findPwsh() {
+  const candidates = [process.env.PWSH, path.join(os.homedir(), 'pwsh', 'pwsh')].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  const locator = process.platform === 'win32' ? 'where.exe' : 'which';
+  for (const command of ['pwsh', 'powershell.exe']) {
+    try {
+      const found = execFileSync(locator, [command], { encoding: 'utf8' })
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find(Boolean);
+      if (found && fs.existsSync(found)) return found;
+    } catch {
+      /* The next command name may exist. */
+    }
+  }
+  return undefined;
+}
+
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 const scriptPath = path.join(repoRoot, 'docs/tasks/accept-full.ps1');
 const cmdPath = path.join(repoRoot, 'docs/tasks/accept-full.cmd');
 const branch = 'cursor/full-acceptance-74f3';
-const pwsh = [process.env.PWSH, 'pwsh', path.join(os.homedir(), 'pwsh', 'pwsh')].find(
-  (candidate) => candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
-);
+const pwsh = findPwsh();
 
 const navSource = [
   'const items = [',
@@ -124,6 +142,7 @@ test('full acceptance script is UTF-8 with BOM and does not clone the local chec
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(3));
   assert.match(text, /首页/);
   assert.match(text, /refs\/heads\/\$Branch/);
+  assert.match(text, /\[string\]\$Branch = 'main'/);
   assert.match(text, /https:\/\/github.com\/xyq-dev\/small-city-basketball\.git/);
   assert.match(text, /merge --ff-only/);
   assert.match(text, /请在开发者工具中导入/);
@@ -136,13 +155,14 @@ test('full acceptance script is UTF-8 with BOM and does not clone the local chec
   assert.equal(asSystemAnsi.includes('首页'), false);
 
   const cmd = fs.readFileSync(cmdPath);
-  assert.ok(
-    [...cmd].every(
-      (byte) => byte === 9 || byte === 10 || byte === 13 || (byte >= 32 && byte < 127),
-    ),
-  );
-  assert.match(cmd.toString('ascii'), /accept-full\.ps1/);
-  assert.match(cmd.toString('ascii'), /ExecutionPolicy Bypass/);
+  const cmdText = cmd.toString('utf8');
+  const marker = '# FULLACC01-SCRIPT';
+  const markerAt = cmdText.indexOf(marker);
+  assert.ok(markerAt > 0);
+  const header = cmdText.slice(0, markerAt);
+  assert.match(header, /ExecutionPolicy Bypass/);
+  assert.doesNotMatch(header, /accept-full\.ps1/);
+  assert.equal(cmdText.slice(markerAt).replace(/\r\n/g, '\n'), text.replace(/\r\n/g, '\n'));
 });
 
 test(
@@ -246,6 +266,23 @@ test(
       assert.equal(opened.status, 0, opened.output);
       assert.match(fs.readFileSync(cliLog, 'utf8'), /open --project/);
       assert.match(fs.readFileSync(cliLog, 'utf8'), /apps[\\/]wechat/);
+
+      git(bare, ['update-ref', 'refs/heads/main', sha]);
+      const merged = path.join(root, 'merged');
+      const fromMain = runScript([
+        '-Dest',
+        merged,
+        '-Github',
+        bare,
+        '-DevDir',
+        dev,
+        '-SkipTests',
+        '-SkipDevTools',
+      ]);
+      assert.equal(fromMain.status, 0, fromMain.output);
+      assert.match(fromMain.output, /分支 main/);
+      assert.equal(git(merged, ['rev-parse', 'HEAD']), sha);
+      assert.deepEqual(devSnapshot(dev), before);
 
       fs.writeFileSync(
         path.join(work, 'package.json'),

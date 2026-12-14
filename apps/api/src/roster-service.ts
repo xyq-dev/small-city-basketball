@@ -926,6 +926,12 @@ export class RosterService extends ApplicationService {
         effectiveKind({ kind: entry.kind, kindConfirmed: entry.kind_confirmed }) === 'FOREIGN',
       avatarJpeg: entry.album_consent ? entry.bytes : null,
     }));
+    const jerseyKey = (value: string) => (/^\d+$/.test(value) ? value.padStart(4, '0') : value);
+    players.sort(
+      (left, right) =>
+        jerseyKey(left.jersey).localeCompare(jerseyKey(right.jersey)) ||
+        left.name.localeCompare(right.name, 'zh'),
+    );
     const foreignPlayers = players.filter((player) => player.foreign).length;
     const rendered = await renderAlbum(players, {
       title: loaded.eventName,

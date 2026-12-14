@@ -8,6 +8,51 @@ const { buildPreview, registeredRoutes } = require('./helpers/native-preview.cjs
 const root = path.resolve(__dirname, '..');
 const repo = path.resolve(root, '../..');
 
+test('scoreboards keep a dark background when the preview disables the button', () => {
+  const home = fs.readFileSync(path.join(root, 'pages/home/index.wxss'), 'utf8');
+  const watch = fs.readFileSync(path.join(root, 'pages/watch/index.wxss'), 'utf8');
+  assert.match(home, /button\.home-focus\[disabled\]\s*\{[^}]*background:#111827/);
+  assert.match(home, /button\.home-focus\[disabled\]\s*\{[^}]*color:#fff/);
+  assert.match(watch, /button\.watch-scoreboard\[disabled\]\s*\{[^}]*background:#111827/);
+  const enabled = buildPreview({
+    root,
+    route: 'pages/home/index',
+    data: {
+      uiPreview: false,
+      featuredMatch: {
+        statusLabel: '进行中',
+        home: { teamName: '高州队' },
+        away: { teamName: '客队' },
+        score: { home: 68, away: 61 },
+        startLabel: '今晚 19:30',
+      },
+    },
+  }).phone;
+  const preview = buildPreview({
+    root,
+    route: 'pages/home/index',
+    data: {
+      uiPreview: true,
+      featuredMatch: {
+        statusLabel: '进行中',
+        home: { teamName: '高州队' },
+        away: { teamName: '客队' },
+        score: { home: 68, away: 61 },
+        startLabel: '今晚 19:30',
+      },
+    },
+  }).phone;
+  assert.match(enabled, /class="home-focus"/);
+  assert.doesNotMatch(enabled, /class="home-focus"[^>]*disabled/);
+  assert.match(preview, /class="home-focus"[^>]*disabled/);
+  for (const html of [enabled, preview]) {
+    assert.match(html, /button\.home-focus\[disabled\]\s*\{[^}]*background:#111827/);
+    assert.match(html, /68 : 61/);
+    assert.match(html, /高州队 对 客队/);
+    assert.match(html, /今晚 19:30/);
+  }
+});
+
 test('UIR01 homepage search, quick entries and section actions keep 44px touch targets', () => {
   const css = fs.readFileSync(path.join(root, 'styles/uir01-core.wxss'), 'utf8');
   assert.match(css, /\.uir01-search\s*\{[^}]*min-height:44px/);

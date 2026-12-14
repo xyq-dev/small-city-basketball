@@ -1,4 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import request from 'supertest';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { MemoryFanStore } from '../src/fan-media-store.js';
@@ -24,12 +29,50 @@ function sha256(body: Buffer) {
   return createHash('sha256').update(body).digest('hex');
 }
 
-function videoFile() {
-  const head = Buffer.alloc(32);
-  head.writeUInt32BE(32, 0);
-  head.write('ftyp', 4, 'ascii');
-  head.write('isom', 8, 'ascii');
-  return head;
+function playableClip() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'scb-clip-'));
+  const file = path.join(dir, 'goal.mp4');
+  execFileSync(
+    'ffmpeg',
+    [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=160x120:rate=15:duration=1',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      file,
+    ],
+    { stdio: 'ignore' },
+  );
+  const duration = execFileSync(
+    'ffprobe',
+    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file],
+    { encoding: 'utf8' },
+  ).trim();
+  if (!(Number(duration) > 0)) throw new Error('合成视频不能播放');
+  return { body: readFileSync(file), duration: Number(duration) };
+}
+
+async function binaryGet(h: Harness, url: string, cookie: string) {
+  const response = await request(h.api.app.getHttpServer())
+    .get(url)
+    .set('Cookie', cookie)
+    .buffer(true)
+    .parse((res, callback) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    });
+  if (response.status >= 400 && Buffer.isBuffer(response.body)) {
+    response.body = JSON.parse(response.body.toString('utf8'));
+  }
+  return response;
 }
 
 async function submit(
@@ -141,9 +184,39 @@ test('a fan can submit a photo and a video, and only event staff can review them
   expect(duplicate.status).toBe('rejected');
   expect(duplicate.duplicateOf).toBe(photo.id);
 
-  const clip = videoFile();
+  const clipFile = playableClip();
+  const clip = clipFile.body;
+  expect(clipFile.duration).toBeGreaterThan(0);
+  expect(clip.length).toBeGreaterThan(32);
   const video = await submit(h, contributor, publicEventId, 'video', 'goal.mp4', clip);
   expect(video).toMatchObject({ status: 'pending_review', kind: 'video' });
+
+  const previewPath = `/v1/orgs/${h.owner.orgId}/events/${eventId}/fan-media/${video.id}/preview`;
+  const originalPath = `/v1/orgs/${h.owner.orgId}/events/${eventId}/fan-media/${video.id}/original?purpose=promo`;
+  const preview = await binaryGet(h, previewPath, h.owner.cookie);
+  expect(preview.status).toBe(200);
+  expect(preview.headers['content-type']).toMatch(/video\/mp4/);
+  expect(sha256(preview.body)).toBe(sha256(clip));
+  error(await binaryGet(h, previewPath, outsider.cookie), 404);
+  error(await binaryGet(h, previewPath, contributor.cookie), 404);
+
+  const reviewed = data<{ id: string; status: string }>(
+    await call(
+      h.api,
+      'post',
+      `/v1/orgs/${h.owner.orgId}/events/${eventId}/fan-media/${video.id}/review`,
+      {
+        cookie: h.owner.cookie,
+        body: { command: 'approve', reason: '合成视频入库' },
+      },
+    ),
+  );
+  expect(reviewed).toMatchObject({ id: video.id, status: 'accepted' });
+  const downloaded = await binaryGet(h, originalPath, h.owner.cookie);
+  expect(downloaded.status).toBe(200);
+  expect(sha256(downloaded.body)).toBe(sha256(clip));
+  error(await binaryGet(h, originalPath, outsider.cookie), 404);
+  error(await binaryGet(h, originalPath, contributor.cookie), 404);
 
   const replay = data<{ id: string }>(
     await call(h.api, 'post', '/v1/fan-media/assets', {

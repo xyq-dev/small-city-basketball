@@ -66,7 +66,8 @@ const pages = [
     name: 'home',
     route: 'pages/home/index',
     data: {
-      uiPreview: true,
+      uiPreview: false,
+      moreOpen: false,
       citySelection: {
         mode: 'CITY',
         label: '高州',
@@ -120,6 +121,114 @@ const pages = [
     route: 'pages/account/index',
     data: { ...fixture('c19-account-participant.json'), contentHeight },
   },
+  {
+    name: 'roster-apply',
+    route: 'pages/roster-apply/index',
+    data: {
+      token: '合成邀请口令',
+      summary: { eventName: '城市篮球邀请赛', teamName: '合成高州队', open: true },
+      displayName: '合成球员',
+      applicationStatus: '',
+      statusLabel: '',
+      busy: false,
+      done: false,
+      needsLogin: false,
+    },
+  },
+  {
+    name: 'roster-workbench',
+    route: 'pages/roster-workbench/index',
+    fullPage: true,
+    data: {
+      events: [{ id: 'sheet-event', name: '城市篮球邀请赛' }],
+      eventIndex: 0,
+      error: '',
+      notice: '',
+      busy: false,
+      maxUses: '12',
+      hours: '168',
+      rejectReason: '',
+      unitName: '合成高州队',
+      leaderName: '合成领队',
+      coachName: '合成教练',
+      liaisonName: '合成联络',
+      board: {
+        role: 'CAPTAIN',
+        foreignPlayers: 3,
+        maxForeignPlayers: 3,
+        invites: [{ id: 'invite-1', use_count: 9, max_uses: 12, revoked_at: null }],
+        applications: [
+          { id: 'app-1', display_name: '合成球员12', status: 'PENDING', version: 1 },
+          { id: 'app-2', display_name: '合成球员11', status: 'APPROVED', version: 2 },
+        ],
+        entries: [
+          { id: 'entry-1', player_name: '合成球员1', jersey_number: '1' },
+          { id: 'entry-2', player_name: '合成球员4', jersey_number: '4' },
+        ],
+      },
+    },
+  },
+  {
+    name: 'roster-album',
+    route: 'pages/roster-album/index',
+    data: {
+      page: 0,
+      pageCount: 1,
+      error: '',
+      busy: false,
+      image: '',
+    },
+  },
+  {
+    name: 'fan-upload',
+    route: 'pages/fan-upload/index',
+    data: {
+      eventId: 'figma-ui-preview',
+      matchId: '',
+      choosing: true,
+      events: [
+        { publicEventId: '', name: '请选择' },
+        { publicEventId: 'figma-ui-preview', name: '城市篮球邀请赛' },
+      ],
+      eventIndex: 1,
+      eventLabel: '城市篮球邀请赛',
+      matches: [
+        { publicMatchId: '', label: '请选择' },
+        { publicMatchId: 'live-match', label: '高州队 VS 客队 19:30' },
+      ],
+      matchIndex: 1,
+      matchLabel: '高州队 VS 客队 19:30',
+      choiceError: '',
+      files: [{ clientAssetId: 'clip-1', name: '合成进球.mp4', progress: 100 }],
+      displayName: '合成投稿人',
+      note: '第三节补篮',
+      highlights: '42',
+      promoConsent: true,
+      commercialConsent: false,
+      minorDepicted: false,
+      identifiablePeople: false,
+      categoryIndex: 0,
+      categoryLabels: [
+        '精彩进球',
+        '突破',
+        '三分',
+        '扣篮',
+        '防守',
+        '球迷助威',
+        '赛场花絮',
+        '球队合照',
+        '颁奖',
+        '其他',
+      ],
+      imageLimit: '10 MB',
+      videoLimit: '500 MB',
+      termsPromo: '授权主办方在期限内把素材用于本赛事的宣传、集锦和回放。',
+      termsCommercial: '授权主办方在期限内把素材用于标明品牌的商业广告。',
+      message: '',
+      busy: false,
+      overall: 0,
+    },
+  },
 ];
 
 const chrome = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome'].find((file) =>
@@ -147,12 +256,56 @@ try {
         deviceScaleFactor: 1,
       });
       await page.setContent(preview.phone, { waitUntil: 'load' });
+      if (pageDef.name === 'home') {
+        const board = await page.locator('button.home-focus').evaluate((node) => {
+          const style = getComputedStyle(node);
+          const score = node.querySelector('.home-focus__score');
+          return {
+            background: style.backgroundColor,
+            score: score ? getComputedStyle(score).color : '',
+            text: node.textContent || '',
+          };
+        });
+        if (board.background !== 'rgb(17, 24, 39)' || board.score !== 'rgb(255, 255, 255)') {
+          throw new Error('首页比分板对比度不符合深色底：' + JSON.stringify(board));
+        }
+      }
       const file = path.join(outDir, `${pageDef.name}-${width}.png`);
-      await page.screenshot({ path: file, fullPage: false });
+      await page.screenshot({ path: file, fullPage: pageDef.fullPage === true });
       await page.close();
       console.log(file);
     }
   }
+  const disabled = buildPreview({
+    root: wechat,
+    route: 'pages/home/index',
+    data: { ...pages[0].data, uiPreview: true },
+    width: 390,
+    height: phoneHeight,
+  });
+  const check = await browser.newPage({ viewport: { width: 390, height: phoneHeight } });
+  await check.setContent(disabled.phone, { waitUntil: 'load' });
+  const disabledBoard = await check.locator('button.home-focus').evaluate((node) => {
+    const style = getComputedStyle(node);
+    const score = node.querySelector('.home-focus__score');
+    const teams = node.querySelector('.home-focus__teams');
+    return {
+      disabled: node.disabled,
+      background: style.backgroundColor,
+      score: score ? getComputedStyle(score).color : '',
+      teams: teams ? getComputedStyle(teams).color : '',
+    };
+  });
+  await check.close();
+  if (
+    !disabledBoard.disabled ||
+    disabledBoard.background !== 'rgb(17, 24, 39)' ||
+    disabledBoard.score !== 'rgb(255, 255, 255)' ||
+    disabledBoard.teams !== 'rgb(229, 231, 235)'
+  ) {
+    throw new Error('预览状态比分板不可读：' + JSON.stringify(disabledBoard));
+  }
+  console.log('preview-disabled-scoreboard', JSON.stringify(disabledBoard));
 } finally {
   await browser.close();
 }
