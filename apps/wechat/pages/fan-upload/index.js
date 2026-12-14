@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
+const directory = require('../../utils/directory');
 const { sha256 } = require('../../utils/media-request');
 const PART = 5 * 1024 * 1024;
 const CATEGORIES = [
@@ -61,6 +62,14 @@ Page({
   data: {
     eventId: '',
     matchId: '',
+    choosing: false,
+    events: [],
+    eventIndex: 0,
+    eventLabel: '请选择',
+    matches: [],
+    matchIndex: 0,
+    matchLabel: '请选择',
+    choiceError: '',
     files: [],
     displayName: '',
     note: '',
@@ -83,11 +92,100 @@ Page({
   },
   onLoad(query) {
     this.batchId = uuid();
+    const eventId = typeof query.event === 'string' ? query.event : '';
+    const matchId = typeof query.match === 'string' ? query.match : '';
+    this.setData({ eventId, matchId, choosing: !/^[A-Za-z0-9_-]{43}$/.test(eventId) });
+    if (this.data.choosing) this.loadChoices();
+    else this.loadLimits();
+  },
+  async loadChoices() {
+    const seq = (this._choiceSeq = (this._choiceSeq || 0) + 1);
+    try {
+      const page = await directory.collect(api.getClient());
+      if (seq !== this._choiceSeq) return;
+      const events = [{ publicEventId: '', name: '请选择' }].concat(page.items || []);
+      const selected = events.findIndex(
+        (item) => item.publicEventId && item.publicEventId === this.data.eventId,
+      );
+      const eventIndex = selected > 0 ? selected : 0;
+      this.setData({
+        events,
+        eventIndex,
+        eventId: eventIndex ? events[eventIndex].publicEventId : '',
+        eventLabel: eventIndex ? events[eventIndex].name : '请选择',
+        choiceError: page.items && page.items.length ? '' : '当前没有可投稿的公开赛事。',
+      });
+    } catch (error) {
+      if (seq !== this._choiceSeq) return;
+      this.setData({ choiceError: directory.failure(error) });
+    }
+  },
+  async pickEvent(e) {
+    const eventIndex = Number(e.detail.value) || 0;
+    const event = this.data.events[eventIndex];
+    if (!event) return;
+    if (!event.publicEventId) {
+      this._matchSeq = (this._matchSeq || 0) + 1;
+      this.setData({
+        eventIndex: 0,
+        eventId: '',
+        eventLabel: '请选择',
+        matchId: '',
+        matches: [],
+        matchIndex: 0,
+        matchLabel: '请选择',
+      });
+      return;
+    }
+    const seq = (this._matchSeq = (this._matchSeq || 0) + 1);
+    const eventId = event.publicEventId;
     this.setData({
-      eventId: typeof query.event === 'string' ? query.event : '',
-      matchId: typeof query.match === 'string' ? query.match : '',
+      eventIndex,
+      eventId,
+      eventLabel: event.name || '请选择',
+      matchId: '',
+      matches: [{ publicMatchId: '', label: '请选择' }],
+      matchIndex: 0,
+      matchLabel: '请选择',
     });
-    this.loadLimits();
+    try {
+      const rows = await api.allSchedule(api.getClient(), eventId);
+      if (seq !== this._matchSeq || this.data.eventId !== eventId) return;
+      this.setData({
+        matches: [{ publicMatchId: '', label: '请选择' }].concat(
+          rows.map((match) => ({
+            publicMatchId: match.publicMatchId,
+            label:
+              api.publicTime(match.startsAt) +
+              ' ' +
+              (match.home && match.home.teamName ? match.home.teamName : '主队') +
+              ' VS ' +
+              (match.away && match.away.teamName ? match.away.teamName : '客队'),
+          })),
+        ),
+        matchIndex: 0,
+        matchId: '',
+        matchLabel: '请选择',
+        choiceError: rows.length ? '' : '这场赛事还没有已发布的比赛。',
+      });
+      this.loadLimits();
+    } catch (error) {
+      if (seq !== this._matchSeq || this.data.eventId !== eventId) return;
+      this.setData({ choiceError: ui.message(error) });
+    }
+  },
+  pickMatch(e) {
+    const matchIndex = Number(e.detail.value) || 0;
+    const match = this.data.matches[matchIndex];
+    if (!match || !match.publicMatchId) {
+      this.setData({ matchIndex: 0, matchId: '', matchLabel: '请选择' });
+      return;
+    }
+    this.setData({
+      matchIndex,
+      matchId: match.publicMatchId,
+      matchLabel: match.label || '请选择',
+    });
   },
   async loadLimits() {
     if (!/^[A-Za-z0-9_-]{43}$/.test(this.data.eventId)) return;
@@ -174,7 +272,11 @@ Page({
   async submit() {
     if (this.data.busy) return;
     if (!/^[A-Za-z0-9_-]{43}$/.test(this.data.eventId)) {
-      this.setData({ message: '请从赛事或比赛页进入后再上传' });
+      this.setData({ message: '请先选择赛事。' });
+      return;
+    }
+    if (this.data.choosing && !/^[A-Za-z0-9_-]{43}$/.test(this.data.matchId)) {
+      this.setData({ message: '请先选择比赛。' });
       return;
     }
     const client = api.getClient();

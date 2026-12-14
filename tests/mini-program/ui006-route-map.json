@@ -306,5 +306,25 @@
   {
     "route": "pages/fan-submissions/index",
     "figmaNode": "170:9002"
+  },
+  {
+    "route": "pages/roster-workbench/index",
+    "figmaNode": "182:4213"
+  },
+  {
+    "route": "pages/roster-apply/index",
+    "figmaNode": "182:4219"
+  },
+  {
+    "route": "pages/roster-profile/index",
+    "figmaNode": "182:4224"
+  },
+  {
+    "route": "pages/roster-album/index",
+    "figmaNode": "182:4234"
+  },
+  {
+    "route": "pages/roster-review/index",
+    "figmaNode": "182:4229"
   }
 ]

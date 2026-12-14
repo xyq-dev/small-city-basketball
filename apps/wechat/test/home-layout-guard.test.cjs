@@ -75,10 +75,13 @@ test('layout checks register fixture routes from the main package and subpackage
   assert.ok(routes.includes('pages/city-select/index'));
   assert.ok(routes.length > manifest.pages.length);
   assert.ok(routes.includes('pages/watch/index'));
-  // MOBILE27 keeps the rebuilt homepage in the same matrix with current reviewed geometry.
+  // MOBILE27 keeps the rebuilt homepage in the same matrix. The basketball
+  // illustration is gone; the court photo is the measured poster.
   assert.match(spec, /expect\(metrics\.header\?\.height\)\.toBe\(94\)/);
-  assert.match(spec, /expect\(metrics\.hero\?\.x\)\.toBe\(16\)/);
-  assert.match(spec, /expect\(metrics\.hero\?\.height\)\.toBe\(158\)/);
+  assert.match(spec, /expect\(metrics\.hero\)\.toBeNull\(\)/);
+  assert.match(spec, /expect\(metrics\.courtIllustration\)\.toBe\(0\)/);
+  assert.match(spec, /expect\(metrics\.poster\?\.x\)\.toBe\(16\)/);
+  assert.match(spec, /expect\(metrics\.poster\?\.height\)\.toBe\(188\)/);
   assert.match(spec, /latest:MOBILE27:/);
   // UI006 uses a 44px status inset plus a 44px navigation row on rebuilt secondary pages.
   assert.match(spec, /expect\(metrics\.header\?\.height\)\.toBe\(88\)/);

@@ -460,6 +460,33 @@ function pathAllowed(path, method = 'GET') {
   if (matches(team + '/members/' + uuidPattern + '/claims')) return noQuery && method === 'POST';
   if (matches(team + '/member-claims/' + uuidPattern + '/revoke'))
     return noQuery && method === 'POST';
+  const rosterEvent = team + '/events/' + uuidPattern;
+  if (matches(org + '/events/' + uuidPattern + '/roster-rule')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster')) return noQuery && method === 'GET';
+  if (matches(rosterEvent + '/roster-invites')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-invites/' + uuidPattern + '/revoke'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-sheet')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-sheet/(submit|return|lock)'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-applications/' + uuidPattern + '/review'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/kind'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-album')) return noQuery && method === 'POST';
+  if (
+    [
+      '/v1/roster-invites/resolve',
+      '/v1/roster-applications',
+      '/v1/roster-exports/download',
+      '/v1/me/roster-profile',
+    ].includes(base)
+  )
+    return noQuery && method === 'POST';
+  if (matches('/v1/me/roster-entries/' + uuidPattern + '/(avatar|submit)'))
+    return noQuery && method === 'POST';
+  if (base === '/v1/me/roster-applications') return noQuery && method === 'GET';
+  if (matches('/v1/me/roster-applications/' + uuidPattern)) return noQuery && method === 'GET';
   // Event follows (own account only).
   if (base === me + '/follows')
     return method === 'POST'
@@ -537,7 +564,7 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'PUT';
   return (
     method === 'GET' &&
-    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}(?:\/(standings|knockout|groups|schedule|matches\/[A-Za-z0-9_-]{43}(?:\/media)?))?(?:\?limit=50(?:&cursor=[A-Za-z0-9_%.-]+)?)?$/.test(
+    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}(?:\/(standings|knockout|groups|schedule|player-rankings|matches\/[A-Za-z0-9_-]{43}(?:\/media)?))?(?:\?limit=50(?:&cursor=[A-Za-z0-9_%.-]+)?)?$/.test(
       path,
     )
   );

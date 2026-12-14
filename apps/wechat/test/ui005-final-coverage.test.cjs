@@ -13,8 +13,8 @@ const read = (filename) => JSON.parse(fs.readFileSync(filename, 'utf8'));
 
 test('UI005 final matrix keeps all 77 registered routes backed by an isolated fixture', () => {
   const routes = registeredRoutes(read(path.join(root, 'app.json')));
-  assert.equal(routes.length, 77);
-  assert.equal(new Set(routes).size, 77);
+  assert.equal(routes.length, 82);
+  assert.equal(new Set(routes).size, 82);
   const covered = new Set(
     fs
       .readdirSync(fixtures)

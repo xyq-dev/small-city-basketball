@@ -26,7 +26,13 @@
       <block wx:if="{{user && !securityOpen}}">
         <view class="uir01-card account-profile">
           <view class="account-profile__identity"><view class="account-profile__initial">{{user.displayName ? user.displayName[0] : '我'}}</view><view class="account-profile__copy"><view class="account-profile__name">{{user.displayName || '未填写显示名称'}}</view><view class="uir01-card__meta">{{roleSummary || (teamCount ? '已授权球队账号' : '个人账号')}}</view></view></view>
-          <view class="account-profile__links"><button data-page="participant-materials" bindtap="go" disabled="{{uiPreview || busy}}">我的报名</button><button bindtap="toggleOrders" disabled="{{uiPreview || busy}}">我的预约</button><button data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}">我的订单</button></view>
+          <view class="account-shortcuts">
+            <button data-page="participant-materials" bindtap="go" disabled="{{uiPreview || busy}}">我的报名</button>
+            <button bindtap="toggleOrders" disabled="{{uiPreview || busy}}">我的预约</button>
+            <button data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}">我的订单</button>
+            <button data-page="roster-apply" bindtap="go" disabled="{{uiPreview || busy}}">我的入队申请</button>
+          </view>
+          <button class="account-upload" data-page="fan-upload" bindtap="go" disabled="{{uiPreview || busy}}">上传素材</button>
         </view>
         <view class="uir01-menu">
           <button class="uir01-menu-row" data-page="teams" bindtap="go" disabled="{{uiPreview || busy}}"><text>我的球队</text><text class="uir01-menu-row__hint">球队工作台</text></button>

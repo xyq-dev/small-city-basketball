@@ -185,6 +185,26 @@
       "pages": ["index"]
     },
     {
+      "root": "pages/roster-workbench",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/roster-apply",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/roster-profile",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/roster-album",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/roster-review",
+      "pages": ["index"]
+    },
+    {
       "root": "pages/memberships",
       "pages": ["index"]
     },

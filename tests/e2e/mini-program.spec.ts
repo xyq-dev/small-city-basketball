@@ -523,10 +523,13 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       duplicateNativeHeader: document.querySelectorAll('.mini-native-bar').length,
       statusBars: document.querySelectorAll('.mini-custom-status').length,
       hero: measure('.home-hero'),
+      courtIllustration: document.querySelectorAll('img[src*="court-edition"]').length,
+      poster: measure('.home-poster'),
+      posterTitle: measure('.home-poster__title'),
+      scoreboard: measure('.home-focus'),
       homeSearch: measure('.uir01-search'),
       homeQuick: measure('.uir01-quick'),
       quickItems: document.querySelectorAll('.uir01-quick > button').length,
-      heroTitle: measure('.home-hero .uir01-hero__title'),
       uir01Root: measure('.uir01-page'),
       uir01Content: measure('.uir01-content,.account-content'),
       uir01Title: measure('.figma-header__uir01-title'),
@@ -607,13 +610,22 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.homeSearch?.background).toBe('rgb(255, 255, 255)');
     }
     if (group === 'home') {
-      expect(metrics.hero?.x).toBe(16);
-      expect(metrics.hero?.width).toBe(width - 32);
-      expect(metrics.hero?.radius).toBe(26);
-      expect(metrics.hero?.height).toBe(158);
-      expect(metrics.hero?.background).toBe('rgb(19, 44, 73)');
-      expect(metrics.heroTitle?.fontSize).toBe(width <= 350 ? 22 : 26);
-      expect(metrics.heroTitle?.lineHeight).toBe(38);
+      expect(metrics.hero).toBeNull();
+      expect(metrics.courtIllustration).toBe(0);
+      expect(metrics.poster?.x).toBe(16);
+      expect(metrics.poster?.width).toBe(width - 32);
+      expect(metrics.poster?.height).toBe(188);
+      expect(metrics.poster?.radius).toBe(16);
+      expect(metrics.poster?.background).toBe('rgb(19, 44, 73)');
+      expect(metrics.posterTitle?.fontSize).toBe(22);
+      expect(metrics.posterTitle?.lineHeight).toBe(32);
+      expect(metrics.posterTitle?.color).toBe('rgb(255, 255, 255)');
+      if (metrics.scoreboard) {
+        expect(metrics.scoreboard.x).toBe(16);
+        expect(metrics.scoreboard.width).toBe(width - 32);
+        expect(metrics.scoreboard.radius).toBe(16);
+        expect(metrics.scoreboard.background).toBe('rgb(17, 24, 39)');
+      }
     }
     if (group === 'home' || group === 'local') {
       expect(metrics.homeQuick?.x).toBe(16);

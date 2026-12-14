@@ -44,6 +44,10 @@ export function isGovernanceAttachmentRequest(request: Pick<ApiRequest, 'method'
     /^\/v1\/me\/governance\/cases\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}$/i.test(request.path)
   );
 }
+const rosterAvatarPath = /^\/v1\/me\/roster-entries\/[0-9a-f-]{36}\/avatar$/i;
+export function isRosterAvatarRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
+  return request.method === 'POST' && rosterAvatarPath.test(request.path);
+}
 export function isGuardianProofRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return (
     request.method === 'POST' &&
@@ -89,6 +93,12 @@ export function requestBodyMiddleware(): RequestHandler {
     timeoutMs: 120_000,
     parser: raw({ limit: FAN_PART_BYTES, inflate: false, type: () => true }),
   };
+  const rosterAvatar: Lane = {
+    active: 0,
+    max: 2,
+    timeoutMs: 30_000,
+    parser: json({ limit: '3mb', inflate: false }),
+  };
   const posterStudio: Lane = {
     active: 0,
     max: 2,
@@ -108,17 +118,19 @@ export function requestBodyMiddleware(): RequestHandler {
     const lane =
       request.method === 'POST' && request.path === posterStudioPath
         ? posterStudio
-        : isGuardianProofRequest(request)
-          ? guardian
-          : isGovernanceAttachmentRequest(request)
-            ? governance
-            : isMediaUploadRequest(request)
-              ? upload
-              : isMediaChunkRequest(request)
-                ? chunk
-                : isFanPartRequest(request)
-                  ? fanPart
-                  : null;
+        : isRosterAvatarRequest(request)
+          ? rosterAvatar
+          : isGuardianProofRequest(request)
+            ? guardian
+            : isGovernanceAttachmentRequest(request)
+              ? governance
+              : isMediaUploadRequest(request)
+                ? upload
+                : isMediaChunkRequest(request)
+                  ? chunk
+                  : isFanPartRequest(request)
+                    ? fanPart
+                    : null;
     if (!lane) return ordinary(request, response, next);
     if (lane.active >= lane.max) {
       response.setHeader('Retry-After', '1');

@@ -1,0 +1,20 @@
+<scb-header mode="uir01" title="本人资料" back="{{true}}"/>
+<view class="scb-ui-page roster-page">
+  <view>只有通过审核的本人可以填写。头像按 3:4 裁切，位置信息会在上传时去除。</view>
+  <figma-feedback wx:if="{{error}}" type="error" title="资料没有保存" body="{{error}}"/>
+  <view wx:if="{{notice}}">{{notice}}</view>
+  <input class="roster-control" value="{{playerName}}" bindinput="input" data-key="playerName" placeholder="姓名"/>
+  <input class="roster-control" value="{{jerseyNumber}}" bindinput="input" data-key="jerseyNumber" placeholder="号码，0 和 00 不同"/>
+  <picker range="{{positions}}" value="{{positionIndex}}" bindchange="pickPosition"><view class="roster-control">{{positions[positionIndex]}}</view></picker>
+  <input class="roster-control" type="number" value="{{heightCm}}" bindinput="input" data-key="heightCm" placeholder="身高厘米，可空"/>
+  <input class="roster-control" type="number" value="{{weightKg}}" bindinput="input" data-key="weightKg" placeholder="体重公斤，可空"/>
+  <picker range="{{kinds}}" range-key="label" value="{{kindIndex}}" bindchange="pickKind"><view class="roster-control">{{kinds[kindIndex].label}}</view></picker>
+  <checkbox-group bindchange="toggleConsent">
+    <label class="roster-consent"><checkbox value="album" checked="{{albumConsent}}"/>我同意将所填资料和头像用于本届运动员相册。公开宣传需另行征得同意。</label>
+  </checkbox-group>
+  <button class="roster-ghost" bindtap="choose">选择或拍摄头像</button>
+  <view class="roster-frame"><image wx:if="{{preview}}" src="{{preview}}" mode="aspectFill"/></view>
+  <button class="roster-primary" bindtap="save" disabled="{{busy}}">保存资料</button>
+  <button class="roster-ghost" bindtap="upload" disabled="{{busy || !preview || !entryId || !consentSaved}}">上传裁切后的头像</button>
+  <button class="roster-primary" bindtap="submit" disabled="{{busy || !entryId}}">提交给领队</button>
+</view>

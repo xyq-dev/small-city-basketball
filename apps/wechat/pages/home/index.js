@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const highlights = require('../../utils/public-highlights');
 const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const directory = require('../../utils/directory');
@@ -20,6 +21,9 @@ Page({
     uiPreview: false,
     moreOpen: false,
     featuredMatch: null,
+    upcomingMatches: [],
+    highlights: [],
+    highlightsLoaded: false,
     scheduleLoading: false,
     scheduleError: '',
     contentHeight: 608,
@@ -183,6 +187,9 @@ Page({
       citySelection: selection,
       publicEvents: [],
       featuredMatch: null,
+      upcomingMatches: [],
+      highlights: [],
+      highlightsLoaded: false,
       scheduleError: '',
       scheduleLoading: false,
       publicLoading: true,
@@ -201,6 +208,16 @@ Page({
           publicLoaded: true,
         });
       if (current() && result.items.length) this.loadSchedule(result.items[0].publicEventId, load);
+      else if (current()) {
+        const upcoming = await directory.fetchPage(api.getClient(), {
+          group: 'UPCOMING',
+          ...cities.query(selection),
+        });
+        if (current() && upcoming.items.length) {
+          this.setData({ publicEvents: upcoming.items.slice(0, 1) });
+          this.loadSchedule(upcoming.items[0].publicEventId, load);
+        }
+      }
     } catch (error) {
       if (current()) this.setData({ publicLoading: false, publicError: directory.failure(error) });
     }
@@ -210,32 +227,79 @@ Page({
   },
   async loadSchedule(id, generation) {
     const current = () => this._alive !== false && !this._hidden && generation === this._publicLoad;
-    this.setData({ scheduleLoading: true, featuredMatch: null, scheduleError: '' });
+    this.setData({
+      scheduleLoading: true,
+      featuredMatch: null,
+      scheduleError: '',
+      highlights: [],
+      highlightsLoaded: false,
+    });
     try {
       const matches = await api.allSchedule(api.getClient(), id);
       const sorted = matches
         .slice()
         .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-      const next =
-        sorted.find((m) => Date.parse(m.startsAt) >= Date.now()) || sorted[sorted.length - 1];
+      const live = sorted.find((m) => m.status === 'LIVE' || m.status === 'IN_PROGRESS');
+      const future = sorted.find((m) => Date.parse(m.startsAt) >= Date.now());
+      const next = live || future || sorted[sorted.length - 1];
+      const upcoming = sorted
+        .filter((m) => Date.parse(m.startsAt) >= Date.now())
+        .slice(0, 4)
+        .map((m) => ({
+          publicMatchId: m.publicMatchId,
+          startLabel: api.publicTime(m.startsAt),
+          home: m.home && m.home.teamName,
+          away: m.away && m.away.teamName,
+        }));
+      const published = await highlights.published(
+        api.getClient(),
+        id,
+        sorted.filter(
+          (match) => match === next || match.status === 'FINISHED' || match.status === 'FINAL',
+        ),
+      );
+      if (!current()) return;
+      const liveVideo = Boolean(
+        next &&
+        (next.status === 'LIVE' || next.status === 'IN_PROGRESS') &&
+        published.some(
+          (item) => item.publicMatchId === next.publicMatchId && item.kind === 'VIDEO',
+        ),
+      );
+      this.setData({
+        scheduleLoading: false,
+        highlightsLoaded: true,
+        highlights: published,
+        upcomingMatches: upcoming,
+        featuredMatch: next
+          ? {
+              ...publicResults.match(next),
+              eventId: id,
+              startLabel: api.publicTime(next.startsAt),
+              watchLabel: liveVideo ? '看直播' : '看比分',
+            }
+          : null,
+      });
+    } catch (error) {
       if (current())
         this.setData({
           scheduleLoading: false,
-          featuredMatch: next
-            ? {
-                ...publicResults.match(next),
-                eventId: id,
-                startLabel: api.publicTime(next.startsAt),
-              }
-            : null,
+          highlightsLoaded: true,
+          highlights: [],
+          scheduleError: ui.message(error),
         });
-    } catch (error) {
-      if (current()) this.setData({ scheduleLoading: false, scheduleError: ui.message(error) });
     }
   },
   reloadSchedule() {
     const first = this.data.publicEvents[0];
     if (first && !this.uiPreview) this.loadSchedule(first.publicEventId, this._publicLoad);
+  },
+  openHighlight(e) {
+    if (this.uiPreview) return;
+    ui.open('match', {
+      event: api.publicId(e.currentTarget.dataset.event),
+      match: api.publicId(e.currentTarget.dataset.match),
+    });
   },
   openFeaturedMatch() {
     if (this.uiPreview || !this.data.featuredMatch) return;

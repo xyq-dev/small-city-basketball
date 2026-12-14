@@ -44,6 +44,15 @@ export class PublicArchivesController {
   ) {
     return envelope(r, await this.service.sourceCommand(r.headers.cookie, id, b));
   }
+  @Get('public/events/:publicEventId/player-rankings') async eventRankings(
+    @Req() r: ApiRequest,
+    @Param('publicEventId') id: string,
+  ) {
+    return envelope(
+      r,
+      await this.service.eventPlayerRankings(id, r.ip || r.socket.remoteAddress || 'unknown'),
+    );
+  }
   @Get('public/archives/rankings') async rankings(@Req() r: ApiRequest, @Query() q: unknown) {
     return envelope(r, await this.service.rankings(q, r.ip || r.socket.remoteAddress || 'unknown'));
   }

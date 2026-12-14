@@ -13,8 +13,10 @@ test('UIR01 home uses the light shared chrome, four service shortcuts and no sec
   assert.match(preview.phone, /搜索赛事、球队、球场/);
   for (const name of ['event', 'court', 'player', 'camera'])
     assert.ok(preview.assets.some((asset) => asset.path === `assets/uir01/icons/${name}.svg`));
-  for (const text of ['让热爱，有主场', '看赛事', '找球场', '找球员', '图片视频', '全部 8 项服务'])
+  for (const text of ['看赛事', '找球场', '找球员', '图片视频', '全部 8 项服务'])
     assert.ok(preview.phone.includes(text), text);
+  assert.ok(preview.assets.some((asset) => asset.path === 'assets/home/event-court.jpg'));
+  assert.equal(preview.phone.includes('court-edition.svg'), false);
   assert.ok(preview.assets.every((asset) => !/approved-six-screen|design\/C11/.test(asset.path)));
   const events = buildPreview({ root, route: 'pages/watch/index' });
   assert.match(events.phone, /<header class="mini-custom-status"/);

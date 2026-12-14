@@ -241,6 +241,8 @@ import {
   TeamMembershipController,
   SCB_TEAM_MEMBERSHIP_SERVICE,
 } from './team-membership-controller.js';
+import { RosterService } from './roster-service.js';
+import { RosterController, SCB_ROSTER_SERVICE } from './roster-controller.js';
 import { EventFollowService } from './event-follow-service.js';
 import { EventFollowController, SCB_EVENT_FOLLOW_SERVICE } from './event-follow-controller.js';
 import {
@@ -629,6 +631,7 @@ export async function createApi(
           : createFanStoreResolver(pool),
     );
     const teamMembership = new TeamMembershipService(pool, options);
+    const roster = new RosterService(pool, options);
     const eventFollows = new EventFollowService(pool, options);
     const seasons = new SeasonService(pool, options);
     const commerce = new CommerceService(pool, options, input.commercePayments);
@@ -719,6 +722,7 @@ export async function createApi(
         FanMediaController,
         FanMediaStaffController,
         TeamMembershipController,
+        RosterController,
         EventFollowController,
         SeasonController,
       ],
@@ -773,6 +777,7 @@ export async function createApi(
         { provide: SCB_MEDIA_REQUEST_SERVICE, useValue: mediaRequests },
         { provide: SCB_FAN_MEDIA_SERVICE, useValue: fanMedia },
         { provide: SCB_TEAM_MEMBERSHIP_SERVICE, useValue: teamMembership },
+        { provide: SCB_ROSTER_SERVICE, useValue: roster },
         { provide: SCB_EVENT_FOLLOW_SERVICE, useValue: eventFollows },
         { provide: SCB_SEASON_SERVICE, useValue: seasons },
       ],

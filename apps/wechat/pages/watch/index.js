@@ -3,6 +3,7 @@ const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const recent = require('../../utils/recent');
 const directory = require('../../utils/directory');
+const highlights = require('../../utils/public-highlights');
 const cities = require('../../utils/city-preference');
 
 const privateDefaults = {
@@ -32,6 +33,8 @@ Page({
     // Public directory: anonymous and independent of the signed-in account's private list.
     dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
+    remindNote: '',
+    liveBoard: { loaded: false, current: [], preview: [], replays: [] },
     dirGroups: [
       { value: 'ALL', label: '全部' },
       { value: 'UPCOMING', label: '待开赛' },
@@ -144,6 +147,10 @@ Page({
           items,
         }),
       });
+      if (this.data.liveOnly) {
+        if (items.length) this.loadLiveBoard(items, gen);
+        else this.setData({ liveBoard: { loaded: true, current: [], preview: [], replays: [] } });
+      }
     } catch (error) {
       if (gen !== this._dirGen || this._alive === false) return;
       this.setData({
@@ -251,6 +258,102 @@ Page({
       'dir.cityError': '',
     });
     this.loadDirectory();
+  },
+  async loadLiveBoard(items, gen) {
+    const current = [];
+    const preview = [];
+    const finished = [];
+    for (const event of (items || []).slice(0, 3)) {
+      let matches = [];
+      try {
+        matches = await api.allSchedule(api.getClient(), event.publicEventId);
+      } catch {
+        continue;
+      }
+      if (gen !== this._dirGen || this._alive === false) return;
+      for (const match of matches) {
+        const row = {
+          eventId: event.publicEventId,
+          publicMatchId: match.publicMatchId,
+          label:
+            (match.home && match.home.teamName ? match.home.teamName : '主队') +
+            ' VS ' +
+            (match.away && match.away.teamName ? match.away.teamName : '客队'),
+          startLabel: api.publicTime(match.startsAt),
+          home: match.home,
+          away: match.away,
+          status: match.status,
+          scoreLabel:
+            match.score &&
+            Number.isFinite(Number(match.score.home)) &&
+            Number.isFinite(Number(match.score.away))
+              ? Number(match.score.home) + ' : ' + Number(match.score.away)
+              : '',
+        };
+        if (match.status === 'LIVE' || match.status === 'IN_PROGRESS') current.push(row);
+        else if (Date.parse(match.startsAt) > Date.now()) preview.push(row);
+        else if (match.status === 'FINISHED' || match.status === 'FINAL') finished.push(row);
+      }
+    }
+    const published = await highlights.videos(
+      api.getClient(),
+      finished[0] && finished[0].eventId,
+      finished,
+    );
+    if (gen !== this._dirGen || this._alive === false) return;
+    const replays = published.map((item) => ({
+      ...item,
+      title: item.title,
+    }));
+    this.setData({
+      liveBoard: {
+        loaded: true,
+        current: current.slice(0, 4),
+        preview: preview.slice(0, 4),
+        replays: replays.slice(0, 4),
+      },
+    });
+  },
+  async remind() {
+    const client = api.getClient();
+    if (!client.hasSession()) {
+      ui.login('/pages/watch/index?mode=live');
+      return;
+    }
+    try {
+      const settings = await client.request('/v1/me/notifications/settings');
+      const data = settings && settings.data ? settings.data : {};
+      const starting = (Array.isArray(data.kinds) ? data.kinds : []).find(
+        (item) => item && item.kind === 'MATCH_STARTING' && item.templateId,
+      );
+      if (!data.wechatEnabled || !starting) {
+        this.setData({
+          remindNote: '开赛提醒暂未开放。关注赛事不会发送开赛提醒。',
+        });
+        return;
+      }
+      ui.open('notification-settings');
+    } catch (error) {
+      this.setData({ remindNote: ui.message(error) });
+    }
+  },
+  openReplay(e) {
+    ui.open('match', {
+      event: api.publicId(e.currentTarget.dataset.event),
+      match: api.publicId(e.currentTarget.dataset.match),
+    });
+  },
+  openSection(e) {
+    try {
+      const event = api.publicId(e.currentTarget.dataset.id);
+      const section = e.currentTarget.dataset.section;
+      if (section === 'teams') ui.open('event', { event, panel: 'teams' });
+      else if (section === 'ranking') ui.open('event', { event, tab: 'ranking', view: 'points' });
+      else if (section === 'stats') ui.open('public-archive', { event });
+      else ui.open('event', { event, tab: 'schedule' });
+    } catch {
+      this.loadDirectory();
+    }
   },
   openDirectory(e) {
     try {
