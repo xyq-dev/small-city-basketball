@@ -308,6 +308,10 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []
     },
+    "event_roster_rules": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["max_foreign_players", "updated_at", "updated_by"]
+    },
     "event_staff": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["role", "status", "updated_at"]
@@ -980,6 +984,72 @@
     "schedule_revisions": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["status", "version", "updated_at"]
+    },
+    "roster_applications": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "status",
+        "review_reason",
+        "reviewer_id",
+        "reviewed_at",
+        "version",
+        "updated_at"
+      ]
+    },
+    "roster_audit": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "roster_avatars": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["bytes", "content_type", "updated_at"]
+    },
+    "roster_entries": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "player_name",
+        "jersey_number",
+        "position",
+        "height_cm",
+        "weight_kg",
+        "kind",
+        "kind_confirmed",
+        "confirm_reason",
+        "album_consent",
+        "status",
+        "locked_snapshot",
+        "version",
+        "updated_at"
+      ]
+    },
+    "roster_export_tokens": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["revoked_at"]
+    },
+    "roster_exports": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["revoked_at"]
+    },
+    "roster_invites": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["use_count", "revoked_at", "revoked_by"]
+    },
+    "roster_sheets": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "unit_name",
+        "leader_name",
+        "coach_name",
+        "assistant_name",
+        "liaison_name",
+        "liaison_phone",
+        "status",
+        "submitted_by",
+        "locked_by",
+        "locked_at",
+        "version",
+        "updated_at"
+      ]
     },
     "schema_migrations": {
       "privileges": ["SELECT"],

@@ -4,13 +4,13 @@
 
 唯一新增表`software_membership_periods`；原比赛、计时、赛事状态和付款/退款账本复用。001—051原文保持，052执行与验收按[任务卡](tasks/MEMBER02.md)区分代码、隔离及生产事实。
 
-| 持久事实 | 扩展及来源 | 不变约束 |
-|---|---|---|
-| `billing_plan_versions` | EVENT默认，或ORG_MEMBERSHIP+PRO/BUSINESS+固定30/365天额度 | 不可变价格版本；旧EVENT报价/hash保持原形 |
-| `billing_orders` | 会员event_id=NULL，org显式FK，target_kind及可选previous_period来源 | 原订单/支付/独立核验/退款；同机构一个未决会员单、一个有效下期 |
-| `software_membership_periods` | 原已核验订单唯一购买期：org/order/等级/固定秒数窗口/全期届数/每届限制 | 原报价派生、精确付款窗口、同org未撤销期不得重叠；来源与期限/额度不可改 |
-| `event_commercial_activations` | 新MEMBERSHIP来源及membership_period_id | 原event主键与不可变账本即唯一消费记录；不另建余额或分配事实表 |
-| `payment_notifications` | 原单验签CLOSED的不可变通知proof | 同order/kind/固定original trade ID；没有可信证明不能将Native订单取消 |
+| 持久事实                       | 扩展及来源                                                            | 不变约束                                                               |
+| ------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `billing_plan_versions`        | EVENT默认，或ORG_MEMBERSHIP+PRO/BUSINESS+固定30/365天额度             | 不可变价格版本；旧EVENT报价/hash保持原形                               |
+| `billing_orders`               | 会员event_id=NULL，org显式FK，target_kind及可选previous_period来源    | 原订单/支付/独立核验/退款；同机构一个未决会员单、一个有效下期          |
+| `software_membership_periods`  | 原已核验订单唯一购买期：org/order/等级/固定秒数窗口/全期届数/每届限制 | 原报价派生、精确付款窗口、同org未撤销期不得重叠；来源与期限/额度不可改 |
+| `event_commercial_activations` | 新MEMBERSHIP来源及membership_period_id                                | 原event主键与不可变账本即唯一消费记录；不另建余额或分配事实表          |
+| `payment_notifications`        | 原单验签CLOSED的不可变通知proof                                       | 同order/kind/固定original trade ID；没有可信证明不能将Native订单取消   |
 
 激活时在原事务使用机构SHARE→会员mutex→原订单→购买期锁，赛事保留原event/schedule锁且会员路径不反向取赛事锁。mutex UUID统一小写；用量是原激活表全期COUNT，不使用有界DTO数目。发布失败全部回滚；同event重放不再扣；草稿/预演不扣。未决按届款阻止隐式会员扣减；已核验按届先使用。
 
@@ -309,10 +309,13 @@ SE首轮比赛数n−nextPow2(n)/2，后轮只能精确同事务凭证追加全�
 
 修改密码沿用users既有password_hash/credential_reset_at及sessions、account_action_tokens、audit_logs，账号标识、机构和角色保持不变，不新增通用IAM结构。账号独占advisory锁、session→user锁序和候选hash复核与登录/找回/离线维护配合，原子更新密码和时间屏障、撤销全部旧会话及未消费恢复令牌并审计；失败全部回滚。runtime继续复用既有users列权限，本轮只增加初始化状态表必要授权，不新增login_name更新、建表或角色管理权限。Migration执行及隔离验证范围见当前任务交接，不代表生产已执行。
 
-
 ## FANMEDIA01 · 055_fan_media
 
 球迷投稿不写入 `media_files` 或 `match_media`。新增 `fan_media_settings`、`fan_media_batches`、`fan_media_assets`、`fan_media_parts`、`fan_media_consents`、`fan_media_reviews`、`fan_media_packs`、`fan_media_pack_items`、`fan_media_downloads`、`fan_media_withdrawals`。原片只记私有 COS 位置，不保存长期密钥。runtime 对这些表 SELECT/INSERT，UPDATE 仅限清单中的列，没有 DELETE。`fan_media_guard()` 只作触发器，不授予 EXECUTE。同一机构内待审核、需修改、已入库、已采用的 sha256 唯一。审核通过只改为已入库，不自动公开。撤回把授权标为 withdrawn，并挡住新的剪辑包取用；已经下载到外部设备的副本不能由服务器删除。001–054 原文不改。本文件不表示生产已执行 055。
+
+## ROSTER02 · 056_roster_season
+
+本届名单和长期 `team_member_bindings` 分开。新增 `event_roster_rules`、`roster_invites`、`roster_applications`、`roster_sheets`、`roster_entries`、`roster_avatars`、`roster_audit`、`roster_exports`、`roster_export_tokens`。邀请和下载令牌只存 SHA-256。头像是去掉位置信息后的 JPEG，存在数据库里，不公开成静态地址。外援上限存在本届规则里，没有默认成 3。runtime 只有 SELECT、INSERT 和清单中的 UPDATE，没有 DELETE。001–055 原文不改。本文件不表示生产已执行 056。
 
 ## AUTH01 · 054_required_password_change
 
