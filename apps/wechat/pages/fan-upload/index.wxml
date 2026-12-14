@@ -5,7 +5,9 @@
       <view class="figma-section__title">现场照片和视频</view>
       <view class="fan-note">{{eventId && matchId ? '将关联所选赛事和这场比赛。' : eventId ? '将关联当前赛事。' : '请选择赛事和比赛后再投稿。'}}</view>
       <block wx:if="{{choosing}}">
+        <view class="fan-label">选择赛事</view>
         <picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent" disabled="{{busy}}"><view class="fan-choice">{{events[eventIndex].name || '选择赛事'}}</view></picker>
+        <view class="fan-label">选择比赛</view>
         <picker range="{{matches}}" range-key="label" value="{{matchIndex}}" bindchange="pickMatch" disabled="{{busy || !matches.length}}"><view class="fan-choice">{{matches[matchIndex].label || '选择比赛'}}</view></picker>
         <view wx:if="{{choiceError}}" class="fan-note">{{choiceError}}</view>
       </block>

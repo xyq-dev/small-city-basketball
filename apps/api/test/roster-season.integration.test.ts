@@ -75,13 +75,14 @@ describe('season roster on isolated PostgreSQL', () => {
       }),
       201,
     );
-    const summary = data<{ teamName: string; open: boolean }>(
+    const summary = data<{ teamName: string; open: boolean; application: null }>(
       await call(api, 'post', '/v1/roster-invites/resolve', {
         cookie: player.cookie,
         body: { token: issued.token },
       }),
     );
     expect(summary.open).toBe(true);
+    expect(summary.application).toBeNull();
     expect(JSON.stringify(summary)).not.toMatch(/phone|avatar|jersey/i);
 
     const requestId = randomUUID();
@@ -420,6 +421,27 @@ describe('season roster on isolated PostgreSQL', () => {
       await call(api, 'get', '/v1/me/roster-applications', { cookie: captain.cookie }),
     );
     expect(captainListed.some((row) => row.id === applied.application.id)).toBe(false);
+    const restored = data<{
+      open: boolean;
+      application: { id: string; status: string; reviewReason: string } | null;
+    }>(
+      await call(api, 'post', '/v1/roster-invites/resolve', {
+        cookie: player.cookie,
+        body: { token: issued.token },
+      }),
+    );
+    expect(restored.application).toMatchObject({
+      id: applied.application.id,
+      status: 'REJECTED',
+      reviewReason: '不是本队球员',
+    });
+    const hidden = data<{ application: { id: string } | null }>(
+      await call(api, 'post', '/v1/roster-invites/resolve', {
+        cookie: captain.cookie,
+        body: { token: issued.token },
+      }),
+    );
+    expect(hidden.application).toBeNull();
     error(
       await call(api, 'post', '/v1/me/roster-profile', {
         cookie: player.cookie,

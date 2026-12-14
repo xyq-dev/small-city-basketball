@@ -230,7 +230,7 @@ export class RosterService extends ApplicationService {
   async resolveInvite(cookie: string | undefined, body: unknown) {
     const token = words(objectInput(body, ['token']).token, 8, 80);
     return this.transaction(async (client) => {
-      await this.lockActor(client, cookie);
+      const actor = await this.lockActor(client, cookie);
       const row = await client.query<{
         team_name: string;
         event_name: string;
@@ -241,8 +241,9 @@ export class RosterService extends ApplicationService {
         created_by: string;
         org_id: string;
         team_id: string;
+        event_id: string;
       }>(
-        `SELECT t.name AS team_name,e.name AS event_name,i.expires_at,i.revoked_at,i.use_count,i.max_uses,i.created_by,i.org_id,i.team_id
+        `SELECT t.name AS team_name,e.name AS event_name,i.expires_at,i.revoked_at,i.use_count,i.max_uses,i.created_by,i.org_id,i.team_id,i.event_id
          FROM roster_invites i
          JOIN teams t ON t.org_id=i.org_id AND t.id=i.team_id
          JOIN events e ON e.org_id=i.org_id AND e.id=i.event_id
@@ -256,7 +257,25 @@ export class RosterService extends ApplicationService {
         invite.expires_at.getTime() > Date.now() &&
         invite.use_count < invite.max_uses &&
         (await this.issuerActive(client, invite.org_id, invite.team_id, invite.created_by));
-      return { teamName: invite.team_name, eventName: invite.event_name, open };
+      const own = await client.query<{
+        id: string;
+        status: string;
+        review_reason: string | null;
+      }>(
+        `SELECT id, status, review_reason FROM roster_applications
+         WHERE applicant_id=$1 AND org_id=$2 AND team_id=$3 AND event_id=$4
+         ORDER BY created_at DESC LIMIT 1`,
+        [actor.user.id, invite.org_id, invite.team_id, invite.event_id],
+      );
+      const found = own.rows[0];
+      return {
+        teamName: invite.team_name,
+        eventName: invite.event_name,
+        open,
+        application: found
+          ? { id: found.id, status: found.status, reviewReason: found.review_reason }
+          : null,
+      };
     });
   }
 

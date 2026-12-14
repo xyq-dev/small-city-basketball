@@ -31,7 +31,7 @@
     <view wx:if="{{liveOnly && liveBoard.loaded}}" class="watch-live-board">
       <block wx:if="{{liveBoard.current.length}}">
         <view class="figma-section__title">当前直播</view>
-        <button wx:for="{{liveBoard.current}}" wx:key="publicMatchId" class="watch-live-row" data-id="{{item.eventId}}" bindtap="openDirectory">{{item.startLabel}} {{item.label}} · 看比分</button>
+        <button wx:for="{{liveBoard.current}}" wx:key="publicMatchId" class="{{index === 0 ? 'watch-scoreboard' : 'watch-live-row'}}" data-id="{{item.eventId}}" bindtap="openDirectory"><view wx:if="{{index === 0}}" class="watch-scoreboard__status">进行中</view><view wx:if="{{index === 0}}" class="watch-scoreboard__teams">{{item.label}}</view><view wx:if="{{index === 0}}" class="watch-scoreboard__score">{{item.scoreLabel || 'VS'}}</view><view wx:if="{{index !== 0}}">{{item.startLabel}} {{item.label}}</view><view wx:if="{{index === 0}}" class="watch-scoreboard__action">看比分</view></button>
       </block>
       <block wx:if="{{liveBoard.preview.length}}">
         <view class="figma-section__title">直播预告</view>

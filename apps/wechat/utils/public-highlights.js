@@ -1,6 +1,19 @@
 const api = require('./api');
 
-async function published(client, eventId, matches) {
+function playableVideo(item) {
+  return Boolean(
+    item &&
+    item.kind === 'VIDEO' &&
+    item.contentType === 'video/mp4' &&
+    typeof item.title === 'string' &&
+    item.title &&
+    typeof item.contentPath === 'string' &&
+    item.contentPath &&
+    !item.externalUrl,
+  );
+}
+
+async function listed(client, eventId, matches, accept) {
   const rows = [];
   for (const match of (matches || []).slice(0, 3)) {
     if (!match || !match.publicMatchId) continue;
@@ -18,8 +31,7 @@ async function published(client, eventId, matches) {
       const media = response && response.data && response.data.media;
       if (!Array.isArray(media)) continue;
       for (const item of media) {
-        if (!item || typeof item.title !== 'string' || !item.title) continue;
-        if (!item.contentPath && !item.externalUrl) continue;
+        if (!accept(item)) continue;
         rows.push({
           publicMediaId: item.publicMediaId,
           title: item.title,
@@ -39,4 +51,15 @@ async function published(client, eventId, matches) {
   return rows.slice(0, 6);
 }
 
-module.exports = { published };
+function published(client, eventId, matches) {
+  return listed(client, eventId, matches, (item) => {
+    if (!item || typeof item.title !== 'string' || !item.title) return false;
+    return Boolean(item.contentPath || item.externalUrl);
+  });
+}
+
+function videos(client, eventId, matches) {
+  return listed(client, eventId, matches, playableVideo);
+}
+
+module.exports = { published, videos, playableVideo };

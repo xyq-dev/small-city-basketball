@@ -5,7 +5,7 @@
     <view wx:if="{{!mine.length}}">还没有入队申请。贴上领队发给你的入口后再申请。</view>
     <view wx:for="{{mine}}" wx:key="id" class="roster-card">
       <view>{{item.eventName}} · {{item.teamName}}</view>
-      <view>{{item.displayName}} · {{item.status}}</view>
+      <view>{{item.displayName}} · {{item.statusLabel}}</view>
       <view wx:if="{{item.reviewReason}}">拒绝原因：{{item.reviewReason}}</view>
       <button wx:if="{{item.status==='APPROVED'}}" class="roster-primary" data-id="{{item.id}}" data-status="{{item.status}}" bindtap="continueOwn">继续填写资料</button>
     </view>
@@ -16,8 +16,8 @@
     <button class="roster-primary" bindtap="useToken">打开邀请</button>
   </view>
   <view wx:if="{{summary}}" class="roster-card"><view>{{summary.eventName}}</view><view>{{summary.teamName}}</view><view>{{summary.open ? '可以申请，通过后才能填写资料' : '邀请已停用或过期'}}</view></view>
-  <view>怎么称呼你</view>
-  <input class="roster-control" value="{{displayName}}" bindinput="input" placeholder="怎么称呼你" maxlength="40"/>
+  <view class="roster-label">怎么称呼你</view>
+  <input class="roster-control" value="{{displayName}}" bindinput="input" placeholder="填写显示名称" maxlength="40"/>
   <button class="roster-primary" bindtap="apply" disabled="{{busy || !summary.open}}">提交申请</button>
   <view wx:if="{{done}}">申请已提交，尚未占用正式名额。</view>
   <view wx:if="{{statusLabel}}">{{statusLabel}}</view>

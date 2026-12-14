@@ -31,6 +31,18 @@ test('season roster routes are explicit and do not accept a token in the query',
     assert.equal(api.pathAllowed(route + '?token=secret', method), false, route);
   }
   assert.equal(api.pathAllowed('/v1/team-joins', 'POST'), true);
+  for (const status of ['LIVE', 'UPCOMING', 'HISTORY']) {
+    assert.equal(
+      api.pathAllowed('/v1/public/directory?status=' + status + '&limit=20', 'GET'),
+      true,
+      status,
+    );
+  }
+  assert.equal(api.pathAllowed('/v1/public/directory?status=ALL&limit=20', 'GET'), false);
+  assert.equal(api.pathAllowed('/v1/public/archives/rankings?kind=PLAYER', 'GET'), true);
+  assert.equal(api.pathAllowed('/v1/public/archives/rankings?kind=TEAM', 'GET'), true);
+  assert.equal(api.pathAllowed('/v1/me/notifications/settings', 'GET'), true);
+  assert.equal(api.pathAllowed('/v1/me/follows', 'POST'), true);
 });
 
 test('the four main pages keep a score action without a fake live control', () => {
@@ -38,6 +50,9 @@ test('the four main pages keep a score action without a fake live control', () =
   const watch = fs.readFileSync(path.join(__dirname, '../pages/watch/index.wxml'), 'utf8');
   assert.match(home, /看比分/);
   assert.match(home, /让热爱，有主场/);
+  assert.match(home, /event-court\.jpg/);
+  assert.equal((home.match(/class="home-focus"/g) || []).length, 1);
+  assert.doesNotMatch(home, /home-match home-score/);
   assert.match(home, /搜索赛事、球队、球场/);
   assert.match(watch, /查看赛程与现场比分/);
   assert.match(watch, /看比分/);
@@ -197,67 +212,140 @@ test('a late invite response cannot attach its link to the event selected afterw
 });
 
 test('home and account upload can choose an event and match before submitting', async () => {
-  const eventId = 'evt' + 'a'.repeat(40);
-  const matchId = 'mat' + 'b'.repeat(40);
+  const eventA = 'a'.repeat(43);
+  const eventB = 'b'.repeat(43);
+  const matchA = 'c'.repeat(43);
+  const matchB = 'd'.repeat(43);
   const calls = [];
+  let releaseFirst = null;
+  function directoryRow(publicEventId, name) {
+    return {
+      publicEventId,
+      name,
+      startDate: '2026-12-01',
+      endDate: '2026-12-02',
+      venueName: '合成馆',
+      status: 'RUNNING',
+      purpose: 'COMPETITION',
+      displayCity: '合成市',
+    };
+  }
   const client = {
     hasSession: () => true,
-    request(url, method = 'GET', body) {
-      calls.push({ url, method, body });
-      if (url === '/v1/fan-media/assets' && method === 'POST') {
-        return Promise.resolve({
-          data: { id: 'asset', partCount: 0, receivedParts: [] },
-          meta: { requestId: 'asset' },
-        });
+    request(path, method = 'GET', body) {
+      assert.equal(api.pathAllowed(path, method), true, path);
+      calls.push({ path, method, body });
+      if (path.startsWith('/v1/public/directory')) {
+        const query = new URL('https://basketball.playhubs.cn' + path).searchParams;
+        assert.notEqual(query.get('status'), 'ALL');
+        assert.equal(['LIVE', 'UPCOMING', 'HISTORY'].includes(query.get('status')), true);
+        if (query.get('status') === 'LIVE' && !query.get('cursor')) {
+          return {
+            data: [directoryRow(eventA, '合成甲')],
+            meta: { requestId: 'live-1', nextCursor: 'cursor-a' },
+          };
+        }
+        if (query.get('status') === 'LIVE' && query.get('cursor') === 'cursor-a') {
+          return {
+            data: [directoryRow(eventB, '合成乙')],
+            meta: { requestId: 'live-2', nextCursor: null },
+          };
+        }
+        return { data: [], meta: { requestId: 'other', nextCursor: null } };
       }
-      return Promise.resolve({
-        data: { maxFileBytes: 1024, imageTypes: ['image/jpeg'] },
-        meta: { requestId: 'limits' },
-      });
+      if (path.includes('/schedule')) {
+        const match = path.includes(eventA)
+          ? {
+              publicMatchId: matchA,
+              startsAt: '2026-12-14T12:00:00.000Z',
+              home: { teamName: '合成主队' },
+              away: { teamName: '合成客队' },
+            }
+          : {
+              publicMatchId: matchB,
+              startsAt: '2026-12-15T12:00:00.000Z',
+              home: { teamName: '合成丙' },
+              away: { teamName: '合成丁' },
+            };
+        const payload = { data: [match], meta: { requestId: 'schedule', nextCursor: null } };
+        if (path.includes(eventA))
+          return new Promise((resolve) => {
+            releaseFirst = () => resolve(payload);
+          });
+        return payload;
+      }
+      if (path.startsWith('/v1/fan-media/limits')) {
+        return {
+          data: { imageMaxBytes: 1024, videoMaxBytes: 2048 },
+          meta: { requestId: 'limits' },
+        };
+      }
+      if (path === '/v1/fan-media/assets' && method === 'POST') {
+        return {
+          data: { id: id(4), partCount: 0, receivedParts: [] },
+          meta: { requestId: 'asset' },
+        };
+      }
+      if (path.endsWith('/complete') && method === 'POST') {
+        return { data: { status: 'SUBMITTED' }, meta: { requestId: 'complete' } };
+      }
+      throw new Error('unexpected ' + method + ' ' + path);
     },
-    sendFile: () => Promise.resolve(),
+    requestPublic(path) {
+      return this.request(path, 'GET');
+    },
   };
-  const harness = page(
-    'pages/fan-upload/index',
-    async () => ({ data: {}, meta: { requestId: 'unused' } }),
-    {
-      '../../utils/api': {
-        getClient: () => client,
-        allSchedule: async () => [
-          {
-            publicMatchId: matchId,
-            startsAt: '2026-12-14T12:00:00.000Z',
-            home: { teamName: '合成主队' },
-            away: { teamName: '合成客队' },
-          },
-        ],
-        publicTime: () => '12/14 20:00',
-        publicId: (value) => value,
-      },
-      '../../utils/directory': {
-        fetchPage: async () => ({ items: [{ publicEventId: eventId, name: '合成本届' }] }),
-        failure: () => '目录失败',
-      },
+  const harness = page('pages/fan-upload/index', client.request.bind(client), {
+    '../../utils/api': {
+      getClient: () => client,
+      allSchedule: api.allSchedule,
+      publicTime: api.publicTime,
+      publicId: api.publicId,
     },
-  );
+  });
   harness.page.onLoad({});
   await harness.page.loadChoices();
+  const directoryCalls = calls.filter((item) => item.path.startsWith('/v1/public/directory'));
+  const statuses = directoryCalls.map((item) =>
+    new URL('https://basketball.playhubs.cn' + item.path).searchParams.get('status'),
+  );
+  assert.equal(statuses.includes('LIVE'), true);
+  assert.equal(statuses.includes('UPCOMING'), true);
+  assert.equal(statuses.includes('HISTORY'), true);
+  assert.equal(statuses.includes('ALL'), false);
+  assert.equal(
+    directoryCalls.some((item) => item.path.includes('cursor=cursor-a')),
+    true,
+  );
+  assert.equal(harness.page.data.events.length, 2);
   await harness.page.submit();
   assert.equal(harness.page.data.message, '请先选择赛事。');
-  await harness.page.pickEvent({ detail: { value: '0' } });
+  const late = harness.page.pickEvent({ detail: { value: '0' } });
+  await harness.page.pickEvent({ detail: { value: '1' } });
+  assert.equal(typeof releaseFirst, 'function');
+  releaseFirst();
+  await late;
+  assert.equal(harness.page.data.eventId, eventB);
+  assert.equal(harness.page.data.matches[0].publicMatchId, matchB);
   await harness.page.submit();
   assert.equal(harness.page.data.message, '请先选择比赛。');
   harness.page.pickMatch({ detail: { value: '0' } });
   harness.page.setData({
     displayName: '合成投稿',
-    files: [{ path: '/tmp/synthetic.jpg', name: 'synthetic.jpg' }],
+    files: [
+      { clientAssetId: 'file-1', path: '/tmp/synthetic.jpg', name: 'synthetic.jpg', kind: 'image' },
+    ],
   });
   await harness.page.submit();
   const posted = calls.find(
-    (item) => item.url === '/v1/fan-media/assets' && item.method === 'POST',
+    (item) => item.path === '/v1/fan-media/assets' && item.method === 'POST',
   );
-  assert.equal(posted.body.publicEventId, eventId);
-  assert.equal(posted.body.publicMatchId, matchId);
+  assert.equal(posted.body.publicEventId, eventB);
+  assert.equal(posted.body.publicMatchId, matchB);
+  assert.equal(
+    calls.some((item) => item.path === '/v1/fan-media/assets/' + id(4) + '/complete'),
+    true,
+  );
 });
 
 test('published highlights drop untitled rows and live board separates preview, live and replay', async () => {
@@ -272,7 +360,21 @@ test('published highlights drop untitled rows and live board separates preview, 
           publicMediaId: 'media1',
           title: '合成回放',
           kind: 'VIDEO',
+          contentType: 'video/mp4',
           contentPath: '/published/synthetic',
+        },
+        {
+          publicMediaId: 'photo',
+          title: '合成照片',
+          kind: 'IMAGE',
+          contentType: 'image/jpeg',
+          contentPath: '/published/photo',
+        },
+        {
+          publicMediaId: 'link',
+          title: '外部链接',
+          kind: 'VIDEO',
+          externalUrl: 'https://example.invalid/clip',
         },
         { publicMediaId: 'blank', title: '', kind: 'IMAGE', contentPath: '/skip' },
       ],
@@ -290,8 +392,17 @@ test('published highlights drop untitled rows and live board separates preview, 
       away: { teamName: '合成丁' },
     },
   ]);
-  assert.equal(rows.length, 1);
+  assert.equal(rows.length, 3);
   assert.equal(rows[0].title, '合成回放');
+  const playable = await highlights.videos({ request }, eventId, [
+    {
+      publicMatchId: doneId,
+      home: { teamName: '合成丙' },
+      away: { teamName: '合成丁' },
+    },
+  ]);
+  assert.equal(playable.length, 1);
+  assert.equal(playable[0].title, '合成回放');
   const harness = page('pages/watch/index', request, {
     '../../utils/api': {
       getClient: () => ({ request }),
@@ -325,6 +436,7 @@ test('published highlights drop untitled rows and live board separates preview, 
   await harness.page.loadLiveBoard([{ publicEventId: eventId }]);
   assert.equal(harness.page.data.liveBoard.current[0].publicMatchId, liveId);
   assert.equal(harness.page.data.liveBoard.preview[0].publicMatchId, soonId);
+  assert.equal(harness.page.data.liveBoard.replays.length, 1);
   assert.equal(harness.page.data.liveBoard.replays[0].title, '合成回放');
   assert.equal(harness.page.data.liveBoard.replays[0].publicMatchId, doneId);
 });
@@ -365,8 +477,9 @@ test('each event shortcut opens that event section', () => {
   assert.doesNotMatch(decodeURIComponent(urls[0]), new RegExp(first));
   assert.match(urls[1], /panel=teams/);
   assert.match(decodeURIComponent(urls[1]), new RegExp(first));
-  assert.match(urls[2], /tab=stats/);
-  assert.match(decodeURIComponent(urls[2]), new RegExp(second));
+  assert.match(urls[2], /pages\/public-archive\/index/);
+  assert.match(urls[2], /kind=PLAYER/);
+  assert.doesNotMatch(urls[2], /tab=stats/);
   assert.match(urls[3], /tab=schedule/);
 });
 
@@ -414,6 +527,13 @@ test('an applicant keeps the application and opens their own profile after appro
   assert.equal(harness.page.data.summary, null);
   assert.equal(harness.page.data.mine[0].reviewReason, '不是本队球员');
   assert.equal(harness.page.data.mine[0].status, 'REJECTED');
+  assert.equal(harness.page.data.mine[0].statusLabel, '未通过');
+  const applySource = fs.readFileSync(
+    path.join(__dirname, '../pages/roster-apply/index.wxml'),
+    'utf8',
+  );
+  assert.match(applySource, /displayName}} · {{item\.statusLabel}}/);
+  assert.doesNotMatch(applySource, /displayName}} · {{item\.status}}/);
   harness.page.setData({ tokenInput: '/pages/roster-apply/index?token=pasted-token' });
   await harness.page.useToken();
   const resolved = calls.find((item) => item.url === '/v1/roster-invites/resolve');
@@ -462,4 +582,148 @@ test('profile save and album download read the response data', async () => {
   assert.equal(album.page.data.token, 'export-token');
   assert.equal(album.page.data.png, 'abc');
   assert.equal(album.page.data.image, 'data:image/png;base64,abc');
+});
+
+test('a late roster board does not replace the later event', async () => {
+  const first = id(21);
+  const second = id(22);
+  let release = null;
+  const harness = page('pages/roster-workbench/index', async (url) => {
+    if (url.endsWith('/events/' + first + '/roster')) {
+      return new Promise((resolve) => {
+        release = () =>
+          resolve({
+            data: { role: 'PLAYER', eventName: '上一届' },
+            meta: { requestId: 'old' },
+          });
+      });
+    }
+    if (url.endsWith('/events/' + second + '/roster')) {
+      return { data: { role: 'CAPTAIN', eventName: '本届' }, meta: { requestId: 'new' } };
+    }
+    throw new Error(url);
+  });
+  harness.page.onLoad({ orgId: id(3), teamId: id(4) });
+  harness.page.setData({
+    events: [
+      { id: first, name: '上一届' },
+      { id: second, name: '本届' },
+    ],
+    eventIndex: 0,
+  });
+  const late = harness.page.load();
+  await Promise.resolve();
+  harness.page.pickEvent({ detail: { value: '1' } });
+  await harness.page.load();
+  assert.equal(typeof release, 'function');
+  release();
+  await late;
+  assert.equal(harness.page.data.board.eventName, '本届');
+  assert.equal(harness.page.data.board.role, 'CAPTAIN');
+});
+
+test('reopening the original invite restores the caller application in Chinese', async () => {
+  const applicationId = id(11);
+  const harness = page('pages/roster-apply/index', async (url, method, body) => {
+    assert.equal(url, '/v1/roster-invites/resolve');
+    assert.equal(method, 'POST');
+    assert.equal(api.pathAllowed(url, method), true);
+    if (body.token === 'approved-token') {
+      return {
+        data: {
+          teamName: '合成队',
+          eventName: '合成本届',
+          open: true,
+          application: { id: applicationId, status: 'APPROVED', reviewReason: null },
+        },
+        meta: { requestId: 'approved' },
+      };
+    }
+    if (body.token === 'withdrawn-token') {
+      return {
+        data: {
+          teamName: '合成队',
+          eventName: '合成本届',
+          open: false,
+          application: { id: applicationId, status: 'WITHDRAWN', reviewReason: null },
+        },
+        meta: { requestId: 'withdrawn' },
+      };
+    }
+    return {
+      data: {
+        teamName: '合成队',
+        eventName: '合成本届',
+        open: false,
+        application: {
+          id: applicationId,
+          status: 'REJECTED',
+          reviewReason: '不是本队球员',
+        },
+      },
+      meta: { requestId: 'rejected' },
+    };
+  });
+  harness.page.onLoad({ token: 'original-token' });
+  await harness.page.onShow();
+  assert.equal(harness.page.data.applicationStatus, 'REJECTED');
+  assert.equal(harness.page.data.statusLabel, '未通过');
+  assert.equal(harness.page.data.reviewReason, '不是本队球员');
+  assert.equal(harness.page.data.statusLabel.includes('REJECTED'), false);
+  harness.page.setData({ token: 'approved-token' });
+  await harness.page.resolve();
+  assert.equal(harness.page.data.statusLabel, '已通过，可以填写本人资料');
+  harness.page.openProfile();
+  const opened = harness.wx.calls.find((item) => item.type === 'navigateTo');
+  assert.match(opened.url, /roster-profile/);
+  harness.page.setData({ token: 'withdrawn-token' });
+  await harness.page.resolve();
+  assert.equal(harness.page.data.statusLabel, '已撤回');
+});
+
+test('live reminder reads subscription settings and stays closed when WeChat is not enabled', async () => {
+  const calls = [];
+  function harnessFor(settings) {
+    return loadPage({
+      root: path.resolve(__dirname, '..'),
+      route: 'pages/watch/index',
+      wx: createWx(),
+      modules: {
+        '../../utils/api': {
+          getClient: () => ({
+            hasSession: () => true,
+            request: async (url, method = 'GET') => {
+              calls.push({ url, method });
+              assert.equal(api.pathAllowed(url, method), true, url);
+              assert.equal(url.includes('/follows'), false);
+              return { data: settings, meta: { requestId: 'settings' } };
+            },
+          }),
+        },
+      },
+    });
+  }
+  const closed = harnessFor({
+    wechatEnabled: false,
+    kinds: [{ kind: 'MATCH_STARTING', templateId: null }],
+  });
+  await closed.page.remind({ currentTarget: { dataset: { event: 'e'.repeat(43) } } });
+  assert.match(closed.page.data.remindNote, /暂未开放/);
+  assert.equal(
+    calls.some((item) => item.url.includes('/follows')),
+    false,
+  );
+  assert.equal(calls[0].url, '/v1/me/notifications/settings');
+  calls.length = 0;
+  const open = harnessFor({
+    wechatEnabled: true,
+    kinds: [{ kind: 'MATCH_STARTING', templateId: 'tmpl-synthetic' }],
+  });
+  await open.page.remind({ currentTarget: { dataset: { event: 'e'.repeat(43) } } });
+  const destination = open.wx.calls.find((item) => item.type === 'navigateTo');
+  assert.match(destination.url, /notification-settings/);
+  assert.equal(
+    calls.some((item) => item.url.includes('/follows')),
+    false,
+  );
 });

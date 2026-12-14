@@ -18,7 +18,8 @@ function statusLabel(status) {
   if (status === 'APPROVED') return '已通过，可以填写本人资料';
   if (status === 'REJECTED') return '未通过';
   if (status === 'PENDING') return '待领队审核，通过后才能填写资料';
-  return '';
+  if (status === 'WITHDRAWN') return '已撤回';
+  return '状态待核对';
 }
 
 function requestId() {
@@ -67,7 +68,10 @@ Page({
     try {
       const rows = payload(await api.getClient().request('/v1/me/roster-applications', 'GET'));
       this.setData({
-        mine: Array.isArray(rows) ? rows : [],
+        mine: (Array.isArray(rows) ? rows : []).map((row) => ({
+          ...row,
+          statusLabel: statusLabel(row && row.status),
+        })),
         mineLoaded: true,
         error: '',
       });
@@ -120,7 +124,18 @@ Page({
           .getClient()
           .request('/v1/roster-invites/resolve', 'POST', { token: this.data.token }),
       );
-      this.setData({ summary, error: '' });
+      const application =
+        summary && summary.application && typeof summary.application === 'object'
+          ? summary.application
+          : null;
+      this.setData({
+        summary,
+        error: '',
+        applicationId: application && application.id ? application.id : '',
+        applicationStatus: application && application.status ? application.status : '',
+        statusLabel: application ? statusLabel(application.status) : '',
+        reviewReason: application && application.reviewReason ? application.reviewReason : '',
+      });
     } catch (error) {
       this.setData({ error: ui.message(error), summary: null });
     }

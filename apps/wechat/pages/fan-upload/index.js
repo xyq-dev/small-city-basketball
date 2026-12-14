@@ -97,11 +97,14 @@ Page({
     else this.loadLimits();
   },
   async loadChoices() {
+    const seq = (this._choiceSeq = (this._choiceSeq || 0) + 1);
     try {
-      const page = await directory.fetchPage(api.getClient(), { group: 'ALL' });
+      const page = await directory.collect(api.getClient());
+      if (seq !== this._choiceSeq) return;
       const events = page.items || [];
       this.setData({ events, choiceError: events.length ? '' : '当前没有可投稿的公开赛事。' });
     } catch (error) {
+      if (seq !== this._choiceSeq) return;
       this.setData({ choiceError: directory.failure(error) });
     }
   },
@@ -109,15 +112,18 @@ Page({
     const eventIndex = Number(e.detail.value) || 0;
     const event = this.data.events[eventIndex];
     if (!event) return;
+    const seq = (this._matchSeq = (this._matchSeq || 0) + 1);
+    const eventId = event.publicEventId;
     this.setData({
       eventIndex,
-      eventId: event.publicEventId,
+      eventId,
       matchId: '',
       matches: [],
       matchIndex: 0,
     });
     try {
-      const rows = await api.allSchedule(api.getClient(), event.publicEventId);
+      const rows = await api.allSchedule(api.getClient(), eventId);
+      if (seq !== this._matchSeq || this.data.eventId !== eventId) return;
       this.setData({
         matches: rows.map((match) => ({
           publicMatchId: match.publicMatchId,
@@ -132,6 +138,7 @@ Page({
       });
       this.loadLimits();
     } catch (error) {
+      if (seq !== this._matchSeq || this.data.eventId !== eventId) return;
       this.setData({ choiceError: ui.message(error) });
     }
   },

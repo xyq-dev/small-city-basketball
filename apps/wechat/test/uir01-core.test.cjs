@@ -307,9 +307,23 @@ test('Live is public, kept separate from Events and opens the selected schedule'
   h.page.onShow();
   await h.flush();
   assert.equal(h.page.data.liveOnly, true);
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.calls[0].url.searchParams.get('status'), 'LIVE');
-  assert.equal(h.calls[0].options.method, 'GET');
+  const directoryCalls = h.calls.filter((call) => call.url.pathname === '/v1/public/directory');
+  const scheduleCalls = h.calls.filter((call) => /\/schedule$/.test(call.url.pathname));
+  assert.equal(directoryCalls.length, 1);
+  assert.equal(directoryCalls[0].url.searchParams.get('status'), 'LIVE');
+  assert.equal(directoryCalls[0].options.method, 'GET');
+  assert.equal(scheduleCalls.length, 1);
+  assert.equal(scheduleCalls[0].url.pathname, '/v1/public/events/' + 'l'.repeat(43) + '/schedule');
+  assert.equal(scheduleCalls[0].url.searchParams.get('limit'), '50');
+  assert.equal(scheduleCalls[0].options.method, 'GET');
+  assert.equal(h.calls.length, directoryCalls.length + scheduleCalls.length);
+  for (const call of h.calls) {
+    const header = call.options.header || {};
+    assert.equal(
+      Object.keys(header).some((key) => key.toLowerCase() === 'cookie'),
+      false,
+    );
+  }
   const view = buildPreview({ root, route: 'pages/watch/index', data: h.page.data });
   assert.match(view.phone, /查看赛程与现场比分/);
   assert.doesNotMatch(view.phone, /我的赛事与最近观看|视频直播中|搜索赛事名称/);

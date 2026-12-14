@@ -3,7 +3,6 @@ const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const recent = require('../../utils/recent');
 const directory = require('../../utils/directory');
-const follows = require('../../utils/follows');
 const highlights = require('../../utils/public-highlights');
 const cities = require('../../utils/city-preference');
 
@@ -284,13 +283,19 @@ Page({
           home: match.home,
           away: match.away,
           status: match.status,
+          scoreLabel:
+            match.score &&
+            Number.isFinite(Number(match.score.home)) &&
+            Number.isFinite(Number(match.score.away))
+              ? Number(match.score.home) + ' : ' + Number(match.score.away)
+              : '',
         };
         if (match.status === 'LIVE' || match.status === 'IN_PROGRESS') current.push(row);
         else if (Date.parse(match.startsAt) > Date.now()) preview.push(row);
         else if (match.status === 'FINISHED' || match.status === 'FINAL') finished.push(row);
       }
     }
-    const published = await highlights.published(
+    const published = await highlights.videos(
       api.getClient(),
       finished[0] && finished[0].eventId,
       finished,
@@ -309,16 +314,25 @@ Page({
       },
     });
   },
-  async remind(e) {
-    const eventId = e.currentTarget.dataset.event;
+  async remind() {
     const client = api.getClient();
     if (!client.hasSession()) {
       ui.login('/pages/watch/index?mode=live');
       return;
     }
     try {
-      await follows.create(client, eventId);
-      this.setData({ remindNote: '已关注这场赛事。' + follows.REMINDER_OFF });
+      const settings = await client.request('/v1/me/notifications/settings');
+      const data = settings && settings.data ? settings.data : {};
+      const starting = (Array.isArray(data.kinds) ? data.kinds : []).find(
+        (item) => item && item.kind === 'MATCH_STARTING' && item.templateId,
+      );
+      if (!data.wechatEnabled || !starting) {
+        this.setData({
+          remindNote: '开赛提醒暂未开放。关注赛事不会发送开赛提醒。',
+        });
+        return;
+      }
+      ui.open('notification-settings');
     } catch (error) {
       this.setData({ remindNote: ui.message(error) });
     }
@@ -335,7 +349,7 @@ Page({
       const section = e.currentTarget.dataset.section;
       if (section === 'teams') ui.open('event', { event, panel: 'teams' });
       else if (section === 'ranking') ui.open('event', { event, tab: 'ranking', view: 'points' });
-      else if (section === 'stats') ui.open('event', { event, tab: 'stats' });
+      else if (section === 'stats') ui.open('public-archive', { kind: 'PLAYER' });
       else ui.open('event', { event, tab: 'schedule' });
     } catch {
       this.loadDirectory();

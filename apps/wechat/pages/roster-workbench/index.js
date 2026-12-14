@@ -86,6 +86,7 @@ Page({
   },
   async load() {
     const eventId = this.eventId();
+    const seq = this._inviteSeq || 0;
     if (!eventId) {
       this.setData({ error: '请先选择本届赛事。' });
       return;
@@ -105,8 +106,10 @@ Page({
               '/roster',
           ),
       );
+      if ((this._inviteSeq || 0) !== seq || this.eventId() !== eventId) return;
       this.setData({ board, busy: false });
     } catch (error) {
+      if ((this._inviteSeq || 0) !== seq || this.eventId() !== eventId) return;
       this.setData({ busy: false, error: ui.message(error) });
     }
   },

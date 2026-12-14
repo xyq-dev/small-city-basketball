@@ -42,3 +42,20 @@
 Figma：https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=185-4191
 
 球场照片用了一次 Figma 图像生成，素材节点 `186:4186`。
+
+## 2026-12-14 独立复核
+
+复查基线 `9d98e924bc589d4d195025ae221f047aa0d1cf9f`。截图是原生模板静态预览，不能单独当作功能完成。功能由下面的接口和页面测试覆盖。
+
+| 问题 | 结果 |
+| --- | --- |
+| 直播请求次数 | 仍要求恰好一次匿名 `status=LIVE` 目录请求，且没有 Cookie。新增的一次必须是该赛事 `GET /v1/public/events/{id}/schedule?limit=50`。除此之外的请求会使测试失败。 |
+| 上传目录 | `directory.collect` 分别请求 LIVE、UPCOMING、HISTORY，跟随 `nextCursor`，按公开编号去重。`fetchPage` 拒绝 `ALL`。投稿测试使用真实目录函数，并由 `pathAllowed` 拒绝非法路径。 |
+| 切换赛事 | 上传页的比赛列表和名册工作台的名单都带序号。后选赛事已经返回后，上一届的迟到响应不能覆盖。 |
+| 球员榜 | 打开 `/pages/public-archive/index?kind=PLAYER`，不打开 `tab=stats` 的比赛列表。 |
+| 比赛回放 | 只保留 `kind=VIDEO`、`contentType=video/mp4`、有本站 `contentPath` 且没有外部地址的已发布视频。图片和外部链接仍可出现在精彩瞬间，不进入回放。 |
+| 开赛提醒 | 读取 `GET /v1/me/notifications/settings`。未启用或没有开赛模板时显示「开赛提醒暂未开放」。不调用关注接口。已配置时进入通知设置页，由该页发起微信订阅。 |
+| 原邀请链接 | 解析邀请时只查询当前登录人的申请。重新打开后恢复状态、拒绝原因和资料入口。APPROVED、REJECTED、PENDING、WITHDRAWN 分别显示为中文。领队解析同一链接看不到球员申请。 |
+| 四个主页面 | 首页保留口号、球场照片、一块 86:79 比分板和四项底栏，近期赛程不再重复同一场比分。赛事卡片、直播比分板和我的四项入口与视觉稿对应。申请页使用圆角卡片和中文状态。 |
+
+已执行：`npm run test:wechat` 1736 通过、1 项跳过、0 失败。API `tsc --noEmit` 通过。`roster-season.integration.test.ts` 在 `scb_test_roster` 4 项通过，临时口令已清。320、390、430 截图已按上表文件名重新生成。微信开发者工具和真机未执行。生产未部署，生产 Migration 未执行，生产数据未改。GitHub CI 以推送后的检查结果为准。
