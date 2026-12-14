@@ -71,7 +71,9 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 
 Windows 实际验收曾在 `accept-full.ps1` 第 68 行失败：`Cannot convert value "23" to type "System.Int32"`。原因是 `FORCE_COLOR` 让 `node -p` 给版本号加上颜色控制字符。现在用 `process.stdout.write` 只写纯数字，退出码必须为 0，输出必须整段匹配数字，再用 `TryParse` 转成整数。`accept-full.ps1`、内嵌的 `accept-full.cmd` 和 `accept-wxnav04.ps1` 使用同一段检查。
 
-本地 `npm run test:wechat` 只使用已经安装的 Node，不下载其他版本。Windows 上这段检查使用 Windows PowerShell 5.1，不要求安装 PowerShell 7。`FORCE_COLOR=0/1`、带颜色的非法输出和非零退出码仍会拒绝。Node 22、23、24 与 PowerShell 5.1、7 的完整矩阵由 GitHub Actions 作业 `Node 22-24 and PowerShell 5.1-7` 强制执行。只有 Windows PowerShell 5.1 和 Node 23 的验收由作业 `Windows PowerShell 5.1 and Node 23 acceptance` 执行。本机没有 Windows PowerShell 5.1，也没有在这里冒充那次验收。
+本地 `npm run test:wechat` 只使用已经安装的 Node，不下载其他版本。Windows 上这段检查使用 Windows PowerShell 5.1，不要求安装 PowerShell 7。`FORCE_COLOR=0/1`、带颜色的非法输出和非零退出码仍会拒绝。Node 22、23、24 与 PowerShell 5.1、7 的完整矩阵由 GitHub Actions 作业 `Node 22-24 and PowerShell 5.1-7` 强制执行。只有 Windows PowerShell 5.1 和 Node 23 的验收由作业 `Windows PowerShell 5.1 and Node 23 acceptance` 执行。`883eeb7` 的该作业于 2026-12-15 07:27 Asia/Shanghai 成功：`npm run test:wechat` 1747 通过、1 跳过、0 失败。深色返回图标测试通过。`Windows cmd entry executes the embedded acceptance script` 与 `PowerShell full acceptance scenarios` 通过。跳过的是 `accept-wxnav04-script.test.mjs` 的 `PowerShell acceptance scenarios`，原因是该作业不安装 `pwsh`。同一脚本在作业 `Node 22-24 and PowerShell 5.1-7` 中覆盖。本机没有 Windows PowerShell 5.1，上述次数来自该作业日志，不是本机结果。
+
+`883eeb7` 的 7 项 GitHub CI 于 2026-12-15 07:56 Asia/Shanghai 全部成功：admin、api、account-security、production、Windows preparation and SDK contract、Node 22-24 and PowerShell 5.1-7、Windows PowerShell 5.1 and Node 23 acceptance。api 与 admin 各有一条既有告警：`actions/upload-artifact` 仍声明 Node.js 20，运行器改用 Node.js 24。检查结论仍是成功。
 
 ## 一键验收
 
