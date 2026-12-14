@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import sharp from 'sharp';
@@ -538,6 +538,7 @@ describe('season roster on isolated PostgreSQL', () => {
       201,
     );
     const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
+    const portraits = new Set<string>();
     for (let index = 0; index < 12; index += 1) {
       const actor = await participant(api, `sheet-${index}`);
       const foreign = index < 3;
@@ -571,16 +572,8 @@ describe('season roster on isolated PostgreSQL', () => {
           },
         }),
       );
-      const portrait = await sharp({
-        create: {
-          width: 90,
-          height: 120,
-          channels: 3,
-          background: { r: 20 + index * 12, g: 40 + index * 8, b: 80 + index * 6 },
-        },
-      })
-        .jpeg()
-        .toBuffer();
+      const portrait = await portraitJpeg(index);
+      portraits.add(createHash('sha256').update(portrait).digest('hex'));
       data(
         await call(api, 'post', `/v1/me/roster-entries/${entry.id}/avatar`, {
           cookie: actor.cookie,
@@ -602,6 +595,7 @@ describe('season roster on isolated PostgreSQL', () => {
         }),
       );
     }
+    expect(portraits.size).toBe(12);
     const phone = '13800001234';
     data(
       await call(api, 'post', sheet('/roster-sheet'), {
@@ -652,6 +646,27 @@ describe('season roster on isolated PostgreSQL', () => {
     error(blocked, 404);
   });
 });
+
+async function portraitJpeg(index: number) {
+  const skins = ['#f3c7a6', '#e2aa78', '#c47d4e', '#8d5524', '#f6d3b4', '#d89a6a'];
+  const hairs = ['#1a1a1a', '#4a2c17', '#c4a35a', '#2b2118', '#111827', '#6b3a2a'];
+  const shirts = ['#1d4e89', '#c4161c', '#087e4a', '#132c49', '#ff5a18', '#5c4b8a'];
+  const skin = skins[index % skins.length]!;
+  const hair = hairs[Math.floor(index / 2) % hairs.length]!;
+  const shirt = shirts[index % shirts.length]!;
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="240">
+  <rect width="180" height="240" fill="#d7e2f0"/>
+  <ellipse cx="90" cy="196" rx="74" ry="50" fill="${shirt}"/>
+  <circle cx="90" cy="96" r="50" fill="${skin}"/>
+  <path d="M40 92 Q90 ${18 + (index % 4) * 10} 140 92 Q122 40 90 36 Q58 40 40 92" fill="${hair}"/>
+  <circle cx="72" cy="98" r="5" fill="#1b1b1b"/>
+  <circle cx="108" cy="98" r="5" fill="#1b1b1b"/>
+  <path d="M76 ${120 + (index % 3) * 2} Q90 ${132 + (index % 4)} 104 ${120 + (index % 3) * 2}" stroke="#7a3b2e" fill="none" stroke-width="3"/>
+  <text x="90" y="214" text-anchor="middle" font-size="28" fill="#ffffff">${index + 1}</text>
+</svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+}
 
 function profile(applicationId: string, jersey: string, kind: 'REGULAR' | 'FOREIGN') {
   return {

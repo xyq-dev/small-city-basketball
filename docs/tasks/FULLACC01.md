@@ -21,6 +21,8 @@ Migration `056_roster_season.sql` 已编写。本次只在本机隔离库 `scb_t
 
 微信开发者工具编译、模拟器点击和真机测试没有在这台 Linux 环境执行。`docs/evidence/FULLACC01/` 里除名册原图以外的 PNG 是原生模板静态预览，不能代替上述三项。
 
-`roster-album-2480x3508.png` 是隔离库实际导出的 2480×3508 名册，不是页面截图。
+`roster-album-2480x3508.png` 是隔离库实际导出的 2480×3508 名册，不是页面截图。12 张合成头像互不相同，外援只有红色五角星，位置为中文。
+
+领队工作台页面显示中文身份和审核状态，接口里的枚举值保留。名册未生成、只有一页或到达最后一页时，下一页禁用，脚本也不会发出越界请求。
 
 一键入口：`docs/tasks/accept-full.cmd` 已包含完整脚本，双击不依赖旁边的 ps1。合并后默认读取 `main`。说明见 `docs/evidence/FULLACC01/ACCEPTANCE.md` 和 `docs/handoffs/FULLACC01.md`。

@@ -6,7 +6,7 @@
   <view class="roster-field"><text>赛事</text><picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent"><view class="roster-control">{{events[eventIndex].name || '选择本届赛事'}}</view></picker></view>
   <button class="roster-primary" bindtap="load" disabled="{{busy}}">读取本届</button>
   <block wx:if="{{board}}">
-    <view class="roster-card"><text>身份 {{board.role}}</text><text>外援 {{board.foreignPlayers}} / {{board.maxForeignPlayers === null ? '未设置' : board.maxForeignPlayers}}</text></view>
+    <view class="roster-card"><text>身份 {{board.role==='CAPTAIN'?'领队':board.role==='ORGANIZER'?'主办方':board.role==='COACH'?'教练':board.role==='PLAYER'?'球员':'身份待核对'}}</text><text>外援 {{board.foreignPlayers}} / {{board.maxForeignPlayers === null ? '未设置' : board.maxForeignPlayers}}</text></view>
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>可通过人数</text><input class="roster-control" type="number" value="{{maxUses}}" bindinput="input" data-key="maxUses"/></view>
     <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>有效小时</text><input class="roster-control" type="number" value="{{hours}}" bindinput="input" data-key="hours"/></view>
     <button wx:if="{{board.role!=='PLAYER'}}" class="roster-primary" bindtap="issue" disabled="{{busy}}">生成群邀请</button>
@@ -20,7 +20,7 @@
     </view>
     <block wx:if="{{board.role==='PLAYER'}}">
       <view wx:for="{{board.applications}}" wx:key="id" class="roster-card">
-        <view>{{item.display_name}} · {{item.status}}</view>
+        <view>{{item.display_name}} · {{item.status==='PENDING'?'待审核':item.status==='APPROVED'?'已通过':item.status==='REJECTED'?'未通过':item.status==='WITHDRAWN'?'已撤回':item.status==='DRAFT'?'草稿':item.status==='SUBMITTED'?'已提交':item.status==='LOCKED'?'已锁定':item.status==='RETURNED'?'已退回':'状态待核对'}}</view>
         <view wx:if="{{item.review_reason}}">审核说明：{{item.review_reason}}</view>
         <button wx:if="{{item.status==='APPROVED'}}" class="roster-primary" data-id="{{item.id}}" bindtap="openOwnProfile">填写本人资料</button>
       </view>
@@ -29,7 +29,7 @@
     <block wx:else>
       <view class="roster-field"><text>拒绝原因</text><input class="roster-control" value="{{rejectReason}}" bindinput="input" data-key="rejectReason" placeholder="拒绝时必填"/></view>
       <view wx:for="{{board.applications}}" wx:key="id" class="roster-card">
-        <view>{{item.display_name}} · {{item.status}}</view>
+        <view>{{item.display_name}} · {{item.status==='PENDING'?'待审核':item.status==='APPROVED'?'已通过':item.status==='REJECTED'?'未通过':item.status==='WITHDRAWN'?'已撤回':item.status==='DRAFT'?'草稿':item.status==='SUBMITTED'?'已提交':item.status==='LOCKED'?'已锁定':item.status==='RETURNED'?'已退回':'状态待核对'}}</view>
         <view wx:if="{{item.review_reason}}">原因：{{item.review_reason}}</view>
         <button wx:if="{{item.status==='PENDING'}}" class="roster-primary" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="APPROVED" bindtap="review" disabled="{{busy}}">通过</button>
         <button wx:if="{{item.status==='PENDING'}}" class="roster-ghost" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="REJECTED" bindtap="review" disabled="{{busy}}">拒绝</button>

@@ -41,7 +41,9 @@ describe('roster album pages', () => {
       );
       expect(pages).toHaveLength(Math.ceil(size / 12));
       expect(pages[0]).toContain('球员0');
+      expect(pages[0]).toContain('控卫');
       expect(pages[0]).toContain('★');
+      expect(pages[0]).not.toContain('width="22" height="22" fill="#c4161c"');
       expect(pages[0]).toContain('★ 表示外援球员');
       expect(pages.join('\n')).not.toContain('联络电话');
       expect(pages[0]).toContain(`第 1 / ${pages.length} 页`);

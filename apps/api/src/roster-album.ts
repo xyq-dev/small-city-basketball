@@ -29,8 +29,18 @@ const HEIGHT = 3508;
 const COLS = 4;
 const ROWS = 3;
 
+const POSITION_LABELS: Record<string, string> = {
+  PG: '控卫',
+  SG: '分卫',
+  SF: '小前',
+  PF: '大前',
+  C: '中锋',
+};
+
 const escape = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const positionLabel = (value: string) => POSITION_LABELS[value] ?? value;
 
 function cell(player: AlbumPlayer | undefined, x: number, y: number, w: number, h: number): string {
   const face = `font-family="${FONT}"`;
@@ -41,9 +51,9 @@ function cell(player: AlbumPlayer | undefined, x: number, y: number, w: number, 
     : `<rect x="${x + 36}" y="${y + 28}" width="${w - 72}" height="${Math.round((w - 72) * 1.25)}" fill="#f4f4f4" stroke="#111"/>
        <text x="${x + w / 2}" y="${y + 180}" text-anchor="middle" font-size="28" ${face} fill="#666">未授权头像</text>`;
   const star = player.foreign
-    ? `<rect x="${x + 40}" y="${y + h - 168}" width="22" height="22" fill="#c4161c"/><text x="${x + 78}" y="${y + h - 148}" font-size="28" font-family="${FONT}" fill="#c4161c">★</text>`
+    ? `<text x="${x + 40}" y="${y + h - 148}" font-size="28" font-family="${FONT}" fill="#c4161c">★</text>`
     : '';
-  const nameX = player.foreign ? x + 110 : x + 40;
+  const nameX = player.foreign ? x + 78 : x + 40;
   const measure = [
     player.heightCm ? `${player.heightCm}cm` : '身高未填',
     player.weightKg ? `${player.weightKg}kg` : '体重未填',
@@ -51,7 +61,7 @@ function cell(player: AlbumPlayer | undefined, x: number, y: number, w: number, 
   return `${frame}${photo}
     <text x="${nameX}" y="${y + h - 148}" font-size="32" ${face} fill="#111">${escape(player.name)}</text>
     ${star}
-    <text x="${x + 40}" y="${y + h - 100}" font-size="26" ${face} fill="#111">${escape(player.jersey)} ${escape(player.position)}</text>
+    <text x="${x + 40}" y="${y + h - 100}" font-size="26" ${face} fill="#111">${escape(player.jersey)} ${escape(positionLabel(player.position))}</text>
     <text x="${x + 40}" y="${y + h - 58}" font-size="24" ${face} fill="#333">${escape(measure)}</text>`;
 }
 

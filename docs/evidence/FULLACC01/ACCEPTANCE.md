@@ -36,19 +36,21 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 | 名册页 | `roster-album-320.png` `roster-album-390.png` `roster-album-430.png` |
 | 素材上传 | `fan-upload-320.png` `fan-upload-390.png` `fan-upload-430.png` |
 
-`roster-album-2480x3508.png` 不是上面的页面截图。它是隔离库锁定名单后实际导出的一页，2480×3508。12 名合成球员，其中 1、2、3 号带红色外援星。每格有头像色块、姓名、号码、位置、身高和体重。页眉有领队、教练和联络人。联络电话没有写进 PNG。
+`roster-album-2480x3508.png` 不是上面的页面截图。它是隔离库锁定名单后实际导出的一页，2480×3508。12 名合成球员使用 12 张不同的合成头像，不是纯色块。1、2、3 号姓名旁只有红色五角星，没有红色方块。位置写中文：控卫、分卫、小前、大前、中锋。页眉有领队、教练和联络人。未勾选相册同意时仍显示「未授权头像」。联络电话没有写进 PNG。
+
+静态预览里，领队工作台显示「领队」「待审核」「已通过」，服务端枚举仍是 `CAPTAIN`、`PENDING`、`APPROVED`。名册页在未生成、只有一页或停在最后一页时，「下一页」为禁用。
 
 ## 隔离库
 
 库名 `scb_test_fullacc`，只在本机 127.0.0.1。口令未写入仓库。
 
-`roster-season.integration.test.ts` 5 项通过，2026-12-15 01:00 Asia/Shanghai：
+`roster-season.integration.test.ts` 5 项通过，2026-12-15 01:12 Asia/Shanghai：
 
 - 邀请、审核、外援上限、号码冲突、越权头像、相册同意、锁定后导出、旧下载失效。
 - 最后一个名额不能被批准两次。
 - 拒绝、未授权相册和被替换的邀请会被拦住。
 - 领队授权停用后，旧邀请不能继续使用。
-- 12 名合成球员、3 名外援生成一页 2480×3508 名册。旁观者不能下载。电话号码不在 PNG 字节里。
+- 12 名合成球员、3 名外援生成一页 2480×3508 名册。12 张头像的 SHA-256 互不相同。旁观者不能下载。电话号码不在 PNG 字节里。
 
 `fan-media.integration.test.ts` 1 项通过，2026-12-15 01:01 Asia/Shanghai。内存对象存储，没有调用云存储。视频是 ffmpeg `testsrc` 生成的可播放 MP4，ffprobe 时长大于 0：
 
@@ -65,7 +67,7 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 
 ## 小程序测试
 
-`npm run test:wechat`：1743 通过，1 跳过，0 失败，2026-12-15 01:02 Asia/Shanghai。跳过项是 Windows 批处理桥，在 Linux 上不执行。脚本测试覆盖独立目录、从 `main` 快进、指定任务分支、脏目录停止、不能快进时不覆盖、开发目录不被改写、测试失败时不打开工具、找不到工具时打印导入目录并退出 2。cmd 内嵌脚本与 ps1 一致。
+`npm run test:wechat`：1745 通过，2 跳过，0 失败，2026-12-15 01:13 Asia/Shanghai。跳过项是 Windows 批处理桥，以及实际执行 `accept-full.cmd` 的测试；这两项只在 Windows 上执行。脚本测试覆盖独立目录、从 `main` 快进、指定任务分支、脏目录停止、不能快进时不覆盖、开发目录不被改写、测试失败时不打开工具、找不到工具时打印导入目录并退出 2。名册翻页在未生成、只有一页和最后一页时不会发出越界下载。领队工作台页面显示中文，数据里的角色和状态仍是服务端枚举。cmd 内嵌脚本与 ps1 一致。
 
 ## 一键验收
 
@@ -73,7 +75,7 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 
 `docs\tasks\accept-full.cmd -Branch cursor/full-acceptance-74f3`
 
-`.github/workflows/wechat-ui-tools.yml` 在 `windows-latest` 上解析该脚本，并执行 `node --test tests/wechat-tools/accept-full-script.test.mjs`。本地 PowerShell 场景已通过。GitHub 上的 Windows 作业要等本次推送的 CI。
+`f1b6ff4` 的 Windows CI 失败，是因为测试把 Linux shell 写成了 `cli.bat`，Windows 没有生成 `cli.log`。现在按操作系统分别生成测试脚本。`SCB_DEVTOOLS_SEARCH` 为空时只使用测试给出的路径，不读取本机真实安装目录；正式一键脚本不设置这个变量，仍搜索默认安装目录。Windows 上会实际执行 `accept-full.cmd`。Linux 上的 PowerShell 场景已通过。GitHub 上的 Windows 作业要等本次推送的 CI。
 
 - 从 `https://github.com/xyq-dev/small-city-basketball.git` 读取所选分支。默认是 `main`。
 - 独立目录默认 `D:\Projects\small-city-basketball-full-accept`。

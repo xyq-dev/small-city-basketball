@@ -202,13 +202,19 @@ if ($SkipDevTools) {
     exit 0
 }
 
-$cliCandidates = @(
-    $env:WECHAT_DEVTOOLS_CLI,
-    "${env:ProgramFiles(x86)}\Tencent\微信web开发者工具\cli.bat",
-    "${env:ProgramFiles(x86)}\微信web开发者工具\cli.bat",
-    "$env:ProgramFiles\Tencent\微信web开发者工具\cli.bat",
-    "$env:ProgramFiles\微信web开发者工具\cli.bat"
-) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }
+# An empty SCB_DEVTOOLS_SEARCH skips the install directories. Unset keeps the normal locations.
+$cliCandidates = @($env:WECHAT_DEVTOOLS_CLI)
+if ($null -eq $env:SCB_DEVTOOLS_SEARCH) {
+    $cliCandidates += @(
+        "${env:ProgramFiles(x86)}\Tencent\微信web开发者工具\cli.bat",
+        "${env:ProgramFiles(x86)}\微信web开发者工具\cli.bat",
+        "$env:ProgramFiles\Tencent\微信web开发者工具\cli.bat",
+        "$env:ProgramFiles\微信web开发者工具\cli.bat"
+    )
+} else {
+    $cliCandidates += @($env:SCB_DEVTOOLS_SEARCH -split ';' | Where-Object { $_ })
+}
+$cliCandidates = @($cliCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
 $cli = $cliCandidates | Select-Object -First 1
 $project = [IO.Path]::Combine($destFull, 'apps', 'wechat')
 if (-not $cli) {

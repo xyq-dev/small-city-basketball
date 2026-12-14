@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const api = require('../utils/api');
 const { createWx, loadPage } = require('./helpers/native-page.cjs');
+const { buildPreview } = require('./helpers/native-preview.cjs');
 
 const id = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
@@ -607,6 +608,101 @@ test('profile save and album download read the response data', async () => {
   assert.equal(album.page.data.token, 'export-token');
   assert.equal(album.page.data.png, 'abc');
   assert.equal(album.page.data.image, 'data:image/png;base64,abc');
+});
+
+test('album paging stops before a missing page and at the last page', async () => {
+  const calls = [];
+  const album = page('pages/roster-album/index', async (url, method, body) => {
+    calls.push({ url, method, body });
+    if (String(url).endsWith('/roster-album')) {
+      return { data: { token: 'export-token', pageCount: 2 }, meta: { requestId: 'album' } };
+    }
+    return {
+      data: { page: body.page, pageCount: 2, pngBase64: 'page-' + body.page },
+      meta: { requestId: 'download' },
+    };
+  });
+  await album.page.next();
+  await album.page.previous();
+  assert.equal(calls.length, 0);
+  album.page.onLoad({ orgId: id(1), teamId: id(2), eventId: id(3) });
+  await album.page.render();
+  album.page.setData({ pageCount: 1, page: 0 });
+  await album.page.next();
+  album.page.setData({ pageCount: 2, page: 0 });
+  await album.page.next();
+  assert.equal(album.page.data.page, 1);
+  await album.page.next();
+  assert.equal(album.page.data.page, 1);
+  await album.page.previous();
+  assert.equal(album.page.data.page, 0);
+  await album.page.previous();
+  const downloads = calls.filter((item) => String(item.url).includes('/roster-exports/download'));
+  assert.deepEqual(
+    downloads.map((item) => item.body.page),
+    [0, 1, 0],
+  );
+  const root = path.resolve(__dirname, '..');
+  for (const data of [
+    { page: 0, pageCount: 0 },
+    { page: 0, pageCount: 1 },
+    { page: 1, pageCount: 2 },
+  ]) {
+    const preview = buildPreview({
+      root,
+      route: 'pages/roster-album/index',
+      data,
+      width: 390,
+      height: 844,
+    });
+    assert.match(preview.phone, /下一页/);
+    assert.match(preview.phone, /<button[^>]*>下一页<\/button>/);
+    assert.match(preview.phone, /<button[^>]*disabled[^>]*>下一页<\/button>/);
+  }
+  const middle = buildPreview({
+    root,
+    route: 'pages/roster-album/index',
+    data: { page: 0, pageCount: 2 },
+    width: 390,
+    height: 844,
+  });
+  assert.doesNotMatch(middle.phone, /<button[^>]*disabled[^>]*>下一页<\/button>/);
+});
+
+test('the workbench shows Chinese labels and keeps the server enums', () => {
+  const root = path.resolve(__dirname, '..');
+  const preview = buildPreview({
+    root,
+    route: 'pages/roster-workbench/index',
+    data: {
+      events: [{ id: id(3), name: '城市篮球邀请赛' }],
+      eventIndex: 0,
+      board: {
+        role: 'CAPTAIN',
+        foreignPlayers: 1,
+        maxForeignPlayers: 3,
+        invites: [],
+        applications: [
+          { id: id(4), display_name: '合成甲', status: 'PENDING', version: 1 },
+          { id: id(5), display_name: '合成乙', status: 'APPROVED', version: 2 },
+          { id: id(6), display_name: '合成丙', status: 'REJECTED', version: 3 },
+          { id: id(7), display_name: '合成丁', status: 'WITHDRAWN', version: 4 },
+        ],
+        entries: [],
+      },
+    },
+    width: 390,
+    height: 1400,
+  });
+  assert.match(preview.phone, /身份 领队/);
+  assert.match(preview.phone, /合成甲 · 待审核/);
+  assert.match(preview.phone, /合成乙 · 已通过/);
+  assert.match(preview.phone, /合成丙 · 未通过/);
+  assert.match(preview.phone, /合成丁 · 已撤回/);
+  assert.doesNotMatch(preview.phone, /身份 CAPTAIN/);
+  assert.doesNotMatch(preview.phone, / · PENDING| · APPROVED| · REJECTED| · WITHDRAWN/);
+  assert.equal(preview.data.board.role, 'CAPTAIN');
+  assert.equal(preview.data.board.applications[0].status, 'PENDING');
 });
 
 test('a late roster board does not replace the later event', async () => {

@@ -59,6 +59,9 @@ Page({
     }
   },
   async open(page) {
+    const pageCount = Number(this.data.pageCount) || 0;
+    const index = Number(page);
+    if (!Number.isInteger(index) || index < 0 || pageCount < 1 || index >= pageCount) return;
     try {
       const file = payload(
         await api
@@ -76,10 +79,15 @@ Page({
     }
   },
   previous() {
-    if (this.data.page > 0) this.open(this.data.page - 1);
+    const page = Number(this.data.page) || 0;
+    if (page <= 0) return;
+    return this.open(page - 1);
   },
   next() {
-    this.open(this.data.page + 1);
+    const pageCount = Number(this.data.pageCount) || 0;
+    const page = Number(this.data.page) || 0;
+    if (pageCount < 1 || page + 1 >= pageCount) return;
+    return this.open(page + 1);
   },
   save() {
     const path = wx.env.USER_DATA_PATH + '/roster-page-' + (this.data.page + 1) + '.png';

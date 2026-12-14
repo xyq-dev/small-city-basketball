@@ -114,6 +114,18 @@ function makeGithub(root) {
   return { bare, sha, work };
 }
 
+function writeFakeCli(file) {
+  if (process.platform === 'win32') {
+    fs.writeFileSync(
+      file,
+      ['@echo off', '>>"%ACCEPT_CLI_LOG%" echo %*', 'exit /b 0', ''].join('\r\n'),
+    );
+    return;
+  }
+  fs.writeFileSync(file, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$ACCEPT_CLI_LOG"\nexit 0\n');
+  fs.chmodSync(file, 0o755);
+}
+
 function runScript(args, env = {}) {
   const result = spawnSync(
     pwsh,
@@ -125,6 +137,7 @@ function runScript(args, env = {}) {
         GIT_CONFIG_GLOBAL: '/dev/null',
         GIT_CONFIG_SYSTEM: '/dev/null',
         WECHAT_DEVTOOLS_CLI: '',
+        SCB_DEVTOOLS_SEARCH: '',
         ...env,
       },
     },
@@ -143,6 +156,7 @@ test('full acceptance script is UTF-8 with BOM and does not clone the local chec
   assert.match(text, /首页/);
   assert.match(text, /refs\/heads\/\$Branch/);
   assert.match(text, /\[string\]\$Branch = 'main'/);
+  assert.match(text, /SCB_DEVTOOLS_SEARCH/);
   assert.match(text, /https:\/\/github.com\/xyq-dev\/small-city-basketball\.git/);
   assert.match(text, /merge --ff-only/);
   assert.match(text, /请在开发者工具中导入/);
@@ -257,8 +271,7 @@ test(
 
       const cliLog = path.join(root, 'cli.log');
       const cli = path.join(root, 'cli.bat');
-      fs.writeFileSync(cli, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$ACCEPT_CLI_LOG"\nexit 0\n');
-      fs.chmodSync(cli, 0o755);
+      writeFakeCli(cli);
       const opened = runScript(['-Dest', repaired, ...common, '-SkipTests'], {
         WECHAT_DEVTOOLS_CLI: cli,
         ACCEPT_CLI_LOG: cliLog,
@@ -300,6 +313,57 @@ test(
       assert.equal(git(repaired, ['rev-parse', 'HEAD']), badSha);
       const logAfterFailure = fs.readFileSync(cliLog, 'utf8');
       assert.equal(logAfterFailure.split('\n').filter(Boolean).length, 1);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  'Windows cmd entry executes the embedded acceptance script',
+  { skip: process.platform === 'win32' ? false : 'accept-full.cmd is executed on Windows' },
+  () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fullacc-cmd-'));
+    try {
+      const dev = makeDev(root);
+      const before = devSnapshot(dev);
+      const { bare, sha } = makeGithub(root);
+      const dest = path.join(root, 'accept');
+      const result = spawnSync(
+        'cmd.exe',
+        [
+          '/d',
+          '/c',
+          cmdPath,
+          '-Dest',
+          dest,
+          '-Github',
+          bare,
+          '-Branch',
+          branch,
+          '-DevDir',
+          dev,
+          '-SkipDevTools',
+        ],
+        {
+          encoding: 'utf8',
+          input: '\r\n',
+          timeout: 120000,
+          env: {
+            ...process.env,
+            GIT_CONFIG_GLOBAL: '/dev/null',
+            GIT_CONFIG_SYSTEM: '/dev/null',
+            WECHAT_DEVTOOLS_CLI: '',
+            SCB_DEVTOOLS_SEARCH: '',
+          },
+        },
+      );
+      const output = `${result.stdout || ''}\n${result.stderr || ''}`;
+      assert.equal(result.status, 0, output);
+      assert.match(output, new RegExp(`验收提交 ${sha}`));
+      assert.equal(git(dest, ['rev-parse', 'HEAD']), sha);
+      assert.equal(fs.readFileSync(path.join(dest, 'tested.txt'), 'utf8'), 'ok');
+      assert.deepEqual(devSnapshot(dev), before);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

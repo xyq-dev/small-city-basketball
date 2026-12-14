@@ -6,7 +6,7 @@
   <view wx:if="{{pageCount}}">共 {{pageCount}} 页，当前第 {{page + 1}} 页。</view>
   <button class="roster-primary" bindtap="render" disabled="{{busy}}">生成高清名册</button>
   <button class="roster-primary" bindtap="previous" disabled="{{page<=0}}">上一页</button>
-  <button class="roster-primary" bindtap="next">下一页</button>
+  <button class="roster-primary" bindtap="next" disabled="{{pageCount < 1 || page + 1 >= pageCount}}">下一页</button>
   <button class="roster-primary" bindtap="save" disabled="{{!image}}">保存当前页</button>
   <image wx:if="{{image}}" src="{{image}}" mode="widthFix"/>
 </view>
