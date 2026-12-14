@@ -11,6 +11,8 @@ import type { Actor, ApiOptions } from './service.js';
 import { createYouthPublicationGuard, knownYouthAccount } from './youth-guardians-publication.js';
 import type { YouthPublicationGuard } from './youth-guardians-publication.js';
 import { ApiError, forbidden, notFound } from './errors.js';
+import { publicViewingAllowed } from './event-lifecycle-domain.js';
+import type { EventStatus } from '@small-city-basketball/contracts';
 import { objectInput, text } from './validation.js';
 import {
   archiveCommandInput,
@@ -750,10 +752,11 @@ export class PublicArchivesService extends ApplicationService {
       asOf,
     );
   }
-  private async rankingProjections(c: PoolClient, profiles: Row[], asOf: string) {
+  private async rankingProjections(c: PoolClient, profiles: Row[], asOf: string, eventId?: string) {
     if (!profiles.length) return [];
-    const ids = profiles.map((p) => p.id),
-      sources = await this.currentArchiveSources(c, profiles);
+    const ids = profiles.map((p) => p.id);
+    let sources = await this.currentArchiveSources(c, profiles);
+    if (eventId) sources = sources.filter((source) => source.event_id === eventId);
     const byCount = new Map<string, number>();
     for (const s of sources) byCount.set(s.profile_id, (byCount.get(s.profile_id) ?? 0) + 1);
     // Apply the current purpose allowlist inside each bounded proof query, before LIMIT.
@@ -861,6 +864,73 @@ export class PublicArchivesService extends ApplicationService {
         }),
         notice:
           '公开跨届榜单按已授权的逐人／球队有效确认样本场均得分、总分排序；并列保留相同名次。展示前50名；个人榜排除未逐人采集或归属不完整的档案。不把未公开、未授权、未确认、行政结果或来源异常的档案填零参评。',
+      };
+    });
+  }
+  async eventPlayerRankings(publicEventId: string, peer: string) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(publicEventId)) throw notFound();
+    await this.rateLimit('public-archive-event-rank:' + archiveHash(peer).slice(0, 32), 60, 3600);
+    return this.snapshotRead(async (c) => {
+      const ref = (
+        await c.query<{ org_id: string; event_id: string; status: EventStatus; purpose: string }>(
+          `SELECT p.org_id,p.event_id,e.status,p.purpose
+           FROM public_event_publications p
+           JOIN events e ON e.org_id=p.org_id AND e.id=p.event_id
+           JOIN organizations o ON o.id=p.org_id AND o.status='ACTIVE'
+           WHERE p.public_event_id=$1 AND p.revoked_at IS NULL
+           FOR SHARE OF p, e`,
+          [publicEventId],
+        )
+      ).rows[0];
+      if (!ref || !publicViewingAllowed(ref.status, ref.purpose)) throw notFound();
+      const profiles = (
+        await c.query<Row>(
+          `SELECT p.*,k.consented_at FROM public_archive_profiles p
+           JOIN public_archive_publications k ON k.profile_id=p.id AND k.public_key=p.public_key AND k.status='ACTIVE'
+           JOIN users u ON u.id=p.owner_user_id
+           WHERE p.kind='PLAYER' AND p.status='PUBLISHED' AND u.status='ACTIVE'
+           AND EXISTS(SELECT 1 FROM public_archive_sources g WHERE g.profile_id=p.id AND g.org_id=$1 AND g.event_id=$2 AND g.status<>'REVOKED')
+           ORDER BY p.id LIMIT 1001`,
+          [ref.org_id, ref.event_id],
+        )
+      ).rows;
+      if (profiles.length > 1000)
+        throw new ApiError(
+          503,
+          'ARCHIVE_RANKING_CAPACITY',
+          '公开档案数量超过本次完整计算容量，榜单暂不可用',
+        );
+      await this.lockPublicSources(c, profiles);
+      const asOf = iso((await c.query<Row>('SELECT statement_timestamp() AS now')).rows[0]!.now);
+      const data: PublicArchiveData[] = (
+        await this.rankingProjections(c, profiles, asOf, ref.event_id)
+      ).filter(
+        (d) =>
+          d.recordedMatchCount &&
+          d.invalidMatchCount === 0 &&
+          d.teamOnlyMatchCount === 0 &&
+          d.attributionIncompleteMatchCount === 0,
+      );
+      data.sort(
+        (a, b) =>
+          (b.pointsPerRecordedMatch ?? -1) - (a.pointsPerRecordedMatch ?? -1) ||
+          (b.points ?? -1) - (a.points ?? -1) ||
+          a.publicKey.localeCompare(b.publicKey),
+      );
+      let rank = 0,
+        prior: string | null = null;
+      return {
+        kind: 'PLAYER' as const,
+        asOf,
+        publicEventId,
+        entries: data.slice(0, 50).map((archive, i) => {
+          const score = String(archive.pointsPerRecordedMatch) + ':' + archive.points;
+          if (score !== prior) rank = i + 1;
+          prior = score;
+          return { rank, archive };
+        }),
+        notice:
+          '本届球员榜只统计这场已公开赛事里、当前仍然有效的授权确认样本。未授权、未公开、未确认或其他赛事的记录不参评。跨届榜单单独查看。',
       };
     });
   }

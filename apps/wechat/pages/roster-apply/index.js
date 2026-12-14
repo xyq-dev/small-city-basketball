@@ -56,6 +56,7 @@ Page({
     reviewReason: '',
     mine: [],
     mineLoaded: false,
+    needsLogin: false,
   },
   onLoad(query) {
     this.setData({ token: query.token || '', clientRequestId: requestId() });
@@ -134,11 +135,31 @@ Page({
         applicationId: application && application.id ? application.id : '',
         applicationStatus: application && application.status ? application.status : '',
         statusLabel: application ? statusLabel(application.status) : '',
-        reviewReason: application && application.reviewReason ? application.reviewReason : '',
+        reviewReason:
+          application && application.status === 'REJECTED' && application.reviewReason
+            ? application.reviewReason
+            : '',
+        needsLogin: false,
       });
     } catch (error) {
-      this.setData({ error: ui.message(error), summary: null });
+      if (error && error.code === 'UNAUTHENTICATED') {
+        this.setData({
+          needsLogin: true,
+          error: '',
+          summary: null,
+          applicationId: '',
+          applicationStatus: '',
+          statusLabel: '',
+          reviewReason: '',
+        });
+        return;
+      }
+      this.setData({ error: ui.message(error), summary: null, needsLogin: false });
     }
+  },
+  wechatLogin() {
+    if (!this.data.token) return;
+    ui.login('/pages/roster-apply/index?token=' + encodeURIComponent(this.data.token));
   },
   async apply() {
     this.setData({ busy: true, error: '' });
@@ -175,7 +196,7 @@ Page({
         busy: false,
         applicationStatus: row.status || '',
         statusLabel: statusLabel(row.status),
-        reviewReason: row.reviewReason || '',
+        reviewReason: row.status === 'REJECTED' && row.reviewReason ? row.reviewReason : '',
       });
     } catch (error) {
       this.setData({ busy: false, error: ui.message(error) });

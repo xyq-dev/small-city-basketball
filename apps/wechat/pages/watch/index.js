@@ -349,7 +349,7 @@ Page({
       const section = e.currentTarget.dataset.section;
       if (section === 'teams') ui.open('event', { event, panel: 'teams' });
       else if (section === 'ranking') ui.open('event', { event, tab: 'ranking', view: 'points' });
-      else if (section === 'stats') ui.open('public-archive', { kind: 'PLAYER' });
+      else if (section === 'stats') ui.open('public-archive', { event });
       else ui.open('event', { event, tab: 'schedule' });
     } catch {
       this.loadDirectory();

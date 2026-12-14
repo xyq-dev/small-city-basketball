@@ -6,7 +6,7 @@
     <view wx:for="{{mine}}" wx:key="id" class="roster-card">
       <view>{{item.eventName}} · {{item.teamName}}</view>
       <view>{{item.displayName}} · {{item.statusLabel}}</view>
-      <view wx:if="{{item.reviewReason}}">拒绝原因：{{item.reviewReason}}</view>
+      <view wx:if="{{item.status==='REJECTED' && item.reviewReason}}">拒绝原因：{{item.reviewReason}}</view>
       <button wx:if="{{item.status==='APPROVED'}}" class="roster-primary" data-id="{{item.id}}" data-status="{{item.status}}" bindtap="continueOwn">继续填写资料</button>
     </view>
   </view>
@@ -15,13 +15,16 @@
     <input class="roster-control" value="{{tokenInput}}" bindinput="inputToken" placeholder="申请入口或邀请口令"/>
     <button class="roster-primary" bindtap="useToken">打开邀请</button>
   </view>
-  <view wx:if="{{summary}}" class="roster-card"><view>{{summary.eventName}}</view><view>{{summary.teamName}}</view><view>{{summary.open ? '可以申请，通过后才能填写资料' : '邀请已停用或过期'}}</view></view>
-  <view class="roster-label">怎么称呼你</view>
-  <input class="roster-control" value="{{displayName}}" bindinput="input" placeholder="填写显示名称" maxlength="40"/>
-  <button class="roster-primary" bindtap="apply" disabled="{{busy || !summary.open}}">提交申请</button>
+  <view wx:if="{{needsLogin}}" class="roster-card"><view>登录后返回这份邀请，并恢复你自己的申请状态。</view><button class="roster-primary" bindtap="wechatLogin">微信登录</button></view>
+  <view wx:if="{{summary}}" class="roster-card"><view>{{summary.eventName}}</view><view>{{summary.teamName}}</view><view>{{applicationStatus==='APPROVED' || applicationStatus==='PENDING' ? statusLabel : (summary.open ? '可以申请，通过后才能填写资料' : '邀请已停用或过期')}}</view></view>
+  <block wx:if="{{!needsLogin && applicationStatus!=='APPROVED' && applicationStatus!=='PENDING'}}">
+    <view class="roster-label">怎么称呼你</view>
+    <input class="roster-control" value="{{displayName}}" bindinput="input" placeholder="填写显示名称" maxlength="40"/>
+    <button class="roster-primary" bindtap="apply" disabled="{{busy || !summary.open}}">提交申请</button>
+  </block>
   <view wx:if="{{done}}">申请已提交，尚未占用正式名额。</view>
   <view wx:if="{{statusLabel}}">{{statusLabel}}</view>
-  <view wx:if="{{reviewReason}}">拒绝原因：{{reviewReason}}</view>
+  <view wx:if="{{applicationStatus==='REJECTED' && reviewReason}}">拒绝原因：{{reviewReason}}</view>
   <button wx:if="{{applicationId}}" class="roster-ghost" bindtap="refresh" disabled="{{busy}}">查看审核结果</button>
   <button wx:if="{{applicationStatus==='APPROVED'}}" class="roster-primary" bindtap="openProfile">填写本人资料</button>
 </view>

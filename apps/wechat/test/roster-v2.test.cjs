@@ -41,6 +41,10 @@ test('season roster routes are explicit and do not accept a token in the query',
   assert.equal(api.pathAllowed('/v1/public/directory?status=ALL&limit=20', 'GET'), false);
   assert.equal(api.pathAllowed('/v1/public/archives/rankings?kind=PLAYER', 'GET'), true);
   assert.equal(api.pathAllowed('/v1/public/archives/rankings?kind=TEAM', 'GET'), true);
+  assert.equal(
+    api.pathAllowed('/v1/public/events/' + 'p'.repeat(43) + '/player-rankings', 'GET'),
+    true,
+  );
   assert.equal(api.pathAllowed('/v1/me/notifications/settings', 'GET'), true);
   assert.equal(api.pathAllowed('/v1/me/follows', 'POST'), true);
 });
@@ -49,9 +53,15 @@ test('the four main pages keep a score action without a fake live control', () =
   const home = fs.readFileSync(path.join(__dirname, '../pages/home/index.wxml'), 'utf8');
   const watch = fs.readFileSync(path.join(__dirname, '../pages/watch/index.wxml'), 'utf8');
   assert.match(home, /看比分/);
-  assert.match(home, /让热爱，有主场/);
+  assert.match(home, /event-court\.jpg/);
+  assert.doesNotMatch(home, /court-edition\.svg/);
+  assert.match(home, /看赛事/);
   assert.match(home, /event-court\.jpg/);
   assert.equal((home.match(/class="home-focus"/g) || []).length, 1);
+  assert.match(
+    home,
+    /upcomingMatches\.length \|\| \(publicLoaded && !publicError && !featuredMatch\)/,
+  );
   assert.doesNotMatch(home, /home-match home-score/);
   assert.match(home, /搜索赛事、球队、球场/);
   assert.match(watch, /查看赛程与现场比分/);
@@ -317,19 +327,33 @@ test('home and account upload can choose an event and match before submitting', 
     directoryCalls.some((item) => item.path.includes('cursor=cursor-a')),
     true,
   );
-  assert.equal(harness.page.data.events.length, 2);
+  assert.equal(harness.page.data.events.length, 3);
+  assert.equal(harness.page.data.eventId, '');
+  assert.equal(harness.page.data.eventLabel, '请选择');
+  assert.equal(harness.page.data.matchLabel, '请选择');
   await harness.page.submit();
   assert.equal(harness.page.data.message, '请先选择赛事。');
-  const late = harness.page.pickEvent({ detail: { value: '0' } });
-  await harness.page.pickEvent({ detail: { value: '1' } });
+  const late = harness.page.pickEvent({ detail: { value: '1' } });
+  await harness.page.pickEvent({ detail: { value: '2' } });
   assert.equal(typeof releaseFirst, 'function');
   releaseFirst();
   await late;
   assert.equal(harness.page.data.eventId, eventB);
-  assert.equal(harness.page.data.matches[0].publicMatchId, matchB);
+  assert.equal(harness.page.data.eventLabel, '合成乙');
+  assert.equal(harness.page.data.events[harness.page.data.eventIndex].publicEventId, eventB);
+  assert.equal(harness.page.data.matchId, '');
+  assert.equal(harness.page.data.matchLabel, '请选择');
+  assert.equal(harness.page.data.matches[1].publicMatchId, matchB);
   await harness.page.submit();
   assert.equal(harness.page.data.message, '请先选择比赛。');
   harness.page.pickMatch({ detail: { value: '0' } });
+  assert.equal(harness.page.data.matchId, '');
+  assert.equal(harness.page.data.matchLabel, '请选择');
+  await harness.page.submit();
+  assert.equal(harness.page.data.message, '请先选择比赛。');
+  harness.page.pickMatch({ detail: { value: '1' } });
+  assert.equal(harness.page.data.matchId, matchB);
+  assert.equal(harness.page.data.matches[harness.page.data.matchIndex].publicMatchId, matchB);
   harness.page.setData({
     displayName: '合成投稿',
     files: [
@@ -478,7 +502,8 @@ test('each event shortcut opens that event section', () => {
   assert.match(urls[1], /panel=teams/);
   assert.match(decodeURIComponent(urls[1]), new RegExp(first));
   assert.match(urls[2], /pages\/public-archive\/index/);
-  assert.match(urls[2], /kind=PLAYER/);
+  assert.match(decodeURIComponent(urls[2]), new RegExp('event=' + second));
+  assert.doesNotMatch(urls[2], /kind=PLAYER/);
   assert.doesNotMatch(urls[2], /tab=stats/);
   assert.match(urls[3], /tab=schedule/);
 });
@@ -726,4 +751,94 @@ test('live reminder reads subscription settings and stays closed when WeChat is 
     calls.some((item) => item.url.includes('/follows')),
     false,
   );
+});
+
+test('an unsigned invite offers WeChat login and returns to the same invite', async () => {
+  const token = 'invite-token-synthetic';
+  let signedIn = false;
+  const harness = page('pages/roster-apply/index', async () => {
+    if (!signedIn) {
+      const error = new Error('未登录');
+      error.code = 'UNAUTHENTICATED';
+      throw error;
+    }
+    return {
+      data: {
+        teamName: '合成队',
+        eventName: '合成本届',
+        open: true,
+        application: { id: id(12), status: 'REJECTED', reviewReason: '不是本队球员' },
+      },
+      meta: { requestId: 'restore' },
+    };
+  });
+  harness.page.onLoad({ token });
+  await harness.page.onShow();
+  assert.equal(harness.page.data.needsLogin, true);
+  assert.equal(harness.page.data.summary, null);
+  harness.page.wechatLogin();
+  const opened = harness.wx.calls.find((item) => item.type === 'navigateTo');
+  assert.match(opened.url, /\/pages\/account\/index\?/);
+  const returned = decodeURIComponent(opened.url);
+  assert.match(returned, /\/pages\/roster-apply\/index\?token=invite-token-synthetic/);
+  signedIn = true;
+  await harness.page.onShow();
+  assert.equal(harness.page.data.needsLogin, false);
+  assert.equal(harness.page.data.applicationStatus, 'REJECTED');
+  assert.equal(harness.page.data.reviewReason, '不是本队球员');
+  assert.equal(harness.page.data.statusLabel, '未通过');
+});
+
+test('approved and pending applications hide the form and only rejection shows the reason', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../pages/roster-apply/index.wxml'), 'utf8');
+  assert.match(source, /applicationStatus!=='APPROVED' && applicationStatus!=='PENDING'/);
+  assert.match(source, /applicationStatus==='REJECTED' && reviewReason/);
+  assert.match(source, /item\.status==='REJECTED' && item\.reviewReason/);
+  assert.doesNotMatch(source, /wx:if="\{\{reviewReason\}\}"/);
+  assert.doesNotMatch(source, /wx:if="\{\{item\.reviewReason\}\}"/);
+});
+
+test('an event player board requests that event and keeps the cross-event board separate', async () => {
+  const eventId = 'p'.repeat(43);
+  const calls = [];
+  const client = {
+    requestPublic(path) {
+      calls.push(path);
+      assert.equal(api.pathAllowed(path, 'GET'), true, path);
+      return Promise.resolve({
+        data: {
+          kind: 'PLAYER',
+          entries: [],
+          notice: path.includes('/player-rankings') ? '本届' : '跨届',
+          asOf: '2026-12-14T00:00:00.000Z',
+        },
+        meta: { requestId: 'rank' },
+      });
+    },
+    sessionRevision: () => 0,
+    onSessionChange: () => () => {},
+    viewerId: () => null,
+  };
+  const apiMock = { getClient: () => client, publicId: api.publicId };
+  const harness = loadPage({
+    root: path.resolve(__dirname, '..'),
+    route: 'pages/public-archive/index',
+    wx: createWx(),
+    modules: {
+      '../../utils/api': apiMock,
+      [path.resolve(__dirname, '../utils/api.js')]: apiMock,
+    },
+  });
+  harness.page.onLoad({ event: eventId });
+  await harness.page.load();
+  assert.equal(calls[0], '/v1/public/events/' + eventId + '/player-rankings');
+  assert.equal(
+    calls.some((path) => path.includes('/archives/rankings')),
+    false,
+  );
+  assert.equal(harness.page.data.eventBoard, true);
+  await harness.page.rankings();
+  assert.equal(calls.at(-1), '/v1/public/archives/rankings?kind=PLAYER');
+  assert.equal(harness.page.data.eventBoard, false);
+  assert.equal(harness.page.data.notice, '跨届');
 });

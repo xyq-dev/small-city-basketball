@@ -3,7 +3,6 @@
   <scroll-view class="home-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
   <view class="uir01-content home-content">
     <view class="court-lead"><view class="court-index">COURTSIDE　/　01</view><view class="court-title">球场首页</view></view>
-    <view class="uir01-hero home-hero"><image class="court-art" aria-hidden="true" mode="aspectFit" src="/assets/uir01/court-edition.svg"/><view class="court-overline">●　COURTSIDE　/　城市球场</view><view class="uir01-hero__title">让热爱，有主场</view><view class="uir01-hero__meta">在小城市，把每一场球打精彩。</view><view class="home-hero__city">{{citySelection.label}}</view></view>
     <view class="uir01-quick" aria-label="快捷入口">
       <button class="uir01-quick-item" bindtap="openEvents" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="24"/><view>看赛事</view></button>
       <button class="uir01-quick-item" bindtap="openCourt" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="court" size="24"/><view>找球场</view></button>
@@ -25,7 +24,7 @@
     <figma-feedback mode="uir01" wx:elif="{{publicError}}" type="error" title="公开赛事暂时无法读取" body="{{publicError}}" action-label="重新读取" bind:action="loadPublicEvents"/>
     <figma-feedback mode="uir01" wx:elif="{{publicLoaded && !publicEvents.length}}" type="empty" title="{{citySelection.label}}暂无进行中赛事" body="可查看其他阶段，或选择其他城市。" action-label="查看全部赛事" bind:action="openEvents"/>
     <button wx:for="{{publicEvents}}" wx:key="publicEventId" class="uir01-card home-event-card" data-id="{{item.publicEventId}}" bindtap="openPublicEvent" disabled="{{uiPreview}}"><view class="uir01-card__status">{{item.statusLabel}}</view><view class="uir01-card__title">{{item.name}}</view><view class="uir01-card__meta">{{item.displayCity}} · {{item.venueName}}</view><view class="uir01-card__action">查看赛程、积分与比赛数据</view></button>
-    <view class="uir01-section-head"><view class="uir01-section-title">近期赛程</view><button class="uir01-text-action" bindtap="openEvents" disabled="{{uiPreview}}">全部赛事</button></view>
+    <view wx:if="{{scheduleLoading || scheduleError || upcomingMatches.length || (publicLoaded && !publicError && !featuredMatch)}}" class="uir01-section-head"><view class="uir01-section-title">近期赛程</view><button class="uir01-text-action" bindtap="openEvents" disabled="{{uiPreview}}">全部赛事</button></view>
     <figma-skeleton mode="uir01" wx:if="{{scheduleLoading}}" rows="2"/>
     <figma-feedback mode="uir01" wx:elif="{{scheduleError}}" type="error" title="赛程暂时无法读取" body="{{scheduleError}}" action-label="重新读取" bind:action="reloadSchedule"/>
     <figma-feedback mode="uir01" wx:elif="{{publicLoaded && !publicError && !featuredMatch}}" type="empty" title="暂无已发布赛程" body="主办方发布后可查看比赛安排。"/>

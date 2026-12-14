@@ -4,7 +4,7 @@
     "route": "pages/home/index",
     "figmaNode": "3:138",
     "fixture": "ui002-root-home-public.json",
-    "expectText": ["让热爱，有主场", "城市篮球邀请赛", "本地赛事", "全部 8 项服务"],
+    "expectText": ["球场首页", "城市篮球邀请赛", "本地赛事", "全部 8 项服务"],
     "data": {
       "citySelection": {
         "label": "高州",

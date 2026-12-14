@@ -1,12 +1,24 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 Page({
-  data: { loading: false, error: '', archive: null, entries: [], kind: 'PLAYER', notice: '' },
+  data: {
+    loading: false,
+    error: '',
+    archive: null,
+    entries: [],
+    kind: 'PLAYER',
+    notice: '',
+    eventBoard: false,
+  },
   onLoad(q) {
     this._alive = true;
     try {
       this.key = q && q.key ? api.publicId(q.key) : null;
-      this.setData({ kind: q && q.kind === 'TEAM' ? 'TEAM' : 'PLAYER' });
+      this.eventId = q && q.event ? api.publicId(q.event) : '';
+      this.setData({
+        kind: q && q.kind === 'TEAM' ? 'TEAM' : 'PLAYER',
+        eventBoard: !!this.eventId && !this.key,
+      });
       this.load();
     } catch (e) {
       this.setData({ error: '公开档案地址无效。' });
@@ -22,7 +34,9 @@ Page({
     try {
       const path = this.key
         ? '/v1/public/archives/' + this.key
-        : '/v1/public/archives/rankings?kind=' + this.data.kind;
+        : this.eventId
+          ? '/v1/public/events/' + this.eventId + '/player-rankings'
+          : '/v1/public/archives/rankings?kind=' + this.data.kind;
       const data = (await api.getClient().requestPublic(path)).data;
       if (!ui.live(this, token)) return;
       this.setData({
@@ -39,6 +53,7 @@ Page({
             }
           : null,
         entries: this.key ? [] : data.entries.map((e) => ({ ...e, key: e.archive.publicKey })),
+        eventBoard: !!this.eventId && !this.key,
         notice: this.key ? data.coverageNotice : data.notice,
       });
     } catch (e) {
@@ -76,7 +91,9 @@ Page({
   },
   rankings() {
     this.key = null;
-    this.load();
+    this.eventId = '';
+    this.setData({ eventBoard: false, kind: this.data.kind === 'TEAM' ? 'TEAM' : 'PLAYER' });
+    return this.load();
   },
   onShareAppMessage() {
     return {

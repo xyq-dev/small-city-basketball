@@ -74,7 +74,8 @@ test('first visit: anonymous events and dismissible city guide', async () => {
   const html = buildPreview({ root, route: h.page.route, data: h.page.data }).phone;
   assert.match(html, /合成公开赛事a/);
   assert.match(html, /搜索赛事、球队、球场/);
-  assert.match(html, /让热爱，有主场/);
+  assert.match(html, /event-court\.jpg|球场首页/);
+  assert.equal(html.includes('court-edition.svg'), false);
   assert.equal(
     d.wx.calls.some((call) => /getLocation|getFuzzyLocation/.test(call.type)),
     false,
