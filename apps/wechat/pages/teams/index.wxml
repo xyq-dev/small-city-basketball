@@ -14,6 +14,7 @@
       <button class="uir01-menu-row" data-id="{{primaryTeam.id}}" bindtap="team" disabled="{{busy || loading || uncertain || newName!==''}}"><text>{{primaryTeam.capabilities.canManage ? '管理成员' : '球队成员'}}</text><text class="uir01-menu-row__hint">{{primaryTeam.members.length}} 人</text></button>
       <button class="uir01-menu-row" data-id="{{primaryTeam.id}}" bindtap="events" disabled="{{busy || loading || uncertain || newName!=='' || !primaryTeam.canRegister}}"><text>报名赛事</text><text class="uir01-menu-row__hint">{{primaryTeam.canRegister ? '查看' : '需报名授权'}}</text></button>
       <button class="uir01-menu-row" bindtap="invitation" disabled="{{busy || loading || uncertain || newName!==''}}"><text>邀请与加入</text><text class="uir01-menu-row__hint">我的邀请</text></button>
+      <button class="uir01-menu-row" bindtap="openRoster" disabled="{{busy || loading || uncertain || newName!==''}}"><text>本届工作台</text><text class="uir01-menu-row__hint">名单与相册</text></button>
     </view>
     <view class="uir01-section-head"><view class="uir01-section-title">正在参加</view><button class="uir01-text-action" data-id="{{primaryTeam.id}}" bindtap="events" disabled="{{busy || loading || uncertain || newName!=='' || !primaryTeam.canRegister}}">全部赛事</button></view>
     <figma-skeleton mode="uir01" wx:if="{{teamEventsLoading}}" rows="2"/>

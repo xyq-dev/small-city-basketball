@@ -155,7 +155,7 @@ test('develop without preview and non-develop with preview retain normal data lo
       home.page.data.publicEvents.some((item) => item.publicEventId === 'figma-ui-preview'),
       false,
     );
-    assert.equal(directoryReads, 1);
+    assert.equal(directoryReads, 2);
   }
 
   const calls = [];

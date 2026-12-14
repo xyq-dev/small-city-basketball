@@ -1,5 +1,9 @@
 # 任务看板
 
+## ROSTER02 · 本届名单与运动员相册
+
+本届群邀请、领队审核、球员资料、外援上限和锁定后的高清名册。见 [任务](tasks/ROSTER02.md)。生产与微信发布分开，按 [部署交接](handoffs/ROSTER02_DEPLOY.md) 交给人执行。
+
 ## FANMEDIA01 · 球迷素材投稿
 
 小程序从图片视频、赛事视频、比赛详情和我的投稿进入。后台在现有赛事中心增加球迷素材。商业广告授权默认不勾选。详见 [任务](tasks/FANMEDIA01.md) 与 [部署交接](handoffs/FANMEDIA01_DEPLOY.md)。

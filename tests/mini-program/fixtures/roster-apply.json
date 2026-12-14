@@ -1,0 +1,6 @@
+{
+  "name": "roster-apply",
+  "route": "pages/roster-apply/index",
+  "syntheticData": true,
+  "expectText": ["入队申请", "提交申请"]
+}

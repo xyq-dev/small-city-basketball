@@ -460,6 +460,31 @@ function pathAllowed(path, method = 'GET') {
   if (matches(team + '/members/' + uuidPattern + '/claims')) return noQuery && method === 'POST';
   if (matches(team + '/member-claims/' + uuidPattern + '/revoke'))
     return noQuery && method === 'POST';
+  const rosterEvent = team + '/events/' + uuidPattern;
+  if (matches(org + '/events/' + uuidPattern + '/roster-rule')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster')) return noQuery && method === 'GET';
+  if (matches(rosterEvent + '/roster-invites')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-invites/' + uuidPattern + '/revoke'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-sheet')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-sheet/(submit|return|lock)'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-applications/' + uuidPattern + '/review'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/kind'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-album')) return noQuery && method === 'POST';
+  if (
+    [
+      '/v1/roster-invites/resolve',
+      '/v1/roster-applications',
+      '/v1/roster-exports/download',
+      '/v1/me/roster-profile',
+    ].includes(base)
+  )
+    return noQuery && method === 'POST';
+  if (matches('/v1/me/roster-entries/' + uuidPattern + '/(avatar|submit)'))
+    return noQuery && method === 'POST';
   // Event follows (own account only).
   if (base === me + '/follows')
     return method === 'POST'

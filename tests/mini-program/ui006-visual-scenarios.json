@@ -3179,5 +3179,40 @@
     "figmaNode": "170:9002",
     "fixture": "fan-media-submissions.json",
     "expectText": ["我的投稿", "还没有投稿", "同一批文件会逐份审核"]
+  },
+  {
+    "name": "roster-workbench",
+    "route": "pages/roster-workbench/index",
+    "figmaNode": "182:4213",
+    "fixture": "roster-workbench.json",
+    "expectText": ["球队本届名单", "读取本届"]
+  },
+  {
+    "name": "roster-apply",
+    "route": "pages/roster-apply/index",
+    "figmaNode": "182:4219",
+    "fixture": "roster-apply.json",
+    "expectText": ["提交申请", "怎么称呼你"]
+  },
+  {
+    "name": "roster-profile",
+    "route": "pages/roster-profile/index",
+    "figmaNode": "182:4224",
+    "fixture": "roster-profile.json",
+    "expectText": ["选择或拍摄头像", "保存资料"]
+  },
+  {
+    "name": "roster-album",
+    "route": "pages/roster-album/index",
+    "figmaNode": "182:4234",
+    "fixture": "roster-album.json",
+    "expectText": ["生成高清名册", "★ 表示外援球员"]
+  },
+  {
+    "name": "roster-review",
+    "route": "pages/roster-review/index",
+    "figmaNode": "182:4229",
+    "fixture": "roster-review.json",
+    "expectText": ["保存外援上限", "审核并锁定名单"]
   }
 ]

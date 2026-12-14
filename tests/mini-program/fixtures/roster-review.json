@@ -1,0 +1,6 @@
+{
+  "name": "roster-review",
+  "route": "pages/roster-review/index",
+  "syntheticData": true,
+  "expectText": ["主办方审核", "审核并锁定名单"]
+}

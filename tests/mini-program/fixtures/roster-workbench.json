@@ -1,0 +1,6 @@
+{
+  "name": "roster-workbench",
+  "route": "pages/roster-workbench/index",
+  "syntheticData": true,
+  "expectText": ["本届工作台", "生成群邀请"]
+}

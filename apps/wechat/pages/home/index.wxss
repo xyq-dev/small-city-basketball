@@ -8,6 +8,8 @@ page { background:#f5f7fa; }
 .home-hero .uir01-hero__title { font-size:28px; line-height:42px; }
 .home-hero__city { font-size:12px; line-height:18px; }
 .home-match__teams { font-size:18px; font-weight:700; line-height:28px; }
+.home-score__action { min-height:44px; color:#ff5a18; font-size:16px; font-weight:700; line-height:44px; }
+.home-upcoming { display:flex; justify-content:space-between; gap:8px; min-height:44px; padding:8px 0; color:#111; font-size:14px; }
 .home-extra { display:flex; flex-direction:column; gap:12px; padding:16px; background:#fff; border-radius:12px; }
 .home-section__head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .home-section__title { font-size:18px; font-weight:700; line-height:28px; }

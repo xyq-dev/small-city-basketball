@@ -1,0 +1,9 @@
+<scb-header mode="uir01" title="入队申请" back="{{true}}"/>
+<view class="scb-ui-page roster-page">
+  <figma-feedback wx:if="{{error}}" type="error" title="申请没有提交" body="{{error}}" action-label="重试" bind:action="resolve"/>
+  <view wx:if="{{summary}}" class="roster-card"><view>{{summary.eventName}}</view><view>{{summary.teamName}}</view><view>{{summary.open ? '可以申请，通过后才能填写资料' : '邀请已停用或过期'}}</view></view>
+  <view>怎么称呼你</view>
+  <input class="roster-control" value="{{displayName}}" bindinput="input" placeholder="怎么称呼你" maxlength="40"/>
+  <button class="roster-primary" bindtap="apply" disabled="{{busy || !summary.open}}">提交申请</button>
+  <view wx:if="{{done}}">申请已提交，尚未占用正式名额。</view>
+</view>

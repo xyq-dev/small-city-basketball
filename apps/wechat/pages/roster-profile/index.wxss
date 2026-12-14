@@ -1,0 +1,6 @@
+.roster-page { background: #fff; color: #111; min-height: 100vh; padding: 24rpx 32rpx 80rpx; }
+.roster-control { min-height: 88rpx; border: 1px solid #111; padding: 16rpx 20rpx; margin: 12rpx 0 20rpx; }
+.roster-primary, .roster-ghost { min-height: 88rpx; margin-top: 16rpx; }
+.roster-primary { background: #ff5a18; color: #fff; }
+.roster-frame { width: 240rpx; height: 320rpx; overflow: hidden; border: 1px solid #111; background: #f4f4f4; }
+.roster-frame image { width: 100%; height: 100%; }

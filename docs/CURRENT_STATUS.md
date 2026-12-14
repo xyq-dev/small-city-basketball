@@ -1,5 +1,9 @@
 # 当前状态
 
+## ROSTER02 · 本届名单与运动员相册
+
+四项导航已随 PR #72 进入 main（`d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`）。本届名单、外援审核和高清名册在后续分支实现。Migration `056_roster_season.sql` 已编写，只在隔离库执行过。生产未部署，微信小程序未上传、未提审、未发布。见 [任务](tasks/ROSTER02.md) 和 [部署交接](handoffs/ROSTER02_DEPLOY.md)。
+
 ## FANMEDIA01 · 球迷素材投稿
 
 新增小程序、H5 与赛事中心「球迷素材」。原片走私有对象存储分片，和工作人员「本场媒体」分开。Migration `055_fan_media.sql` 只在隔离环境执行，生产由 Hermes 按 [部署交接](handoffs/FANMEDIA01_DEPLOY.md) 处理。既有 117 个界面没有整套重画。见 [任务](tasks/FANMEDIA01.md)。

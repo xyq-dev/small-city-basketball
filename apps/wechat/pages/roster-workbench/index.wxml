@@ -1,0 +1,25 @@
+<scb-header mode="uir01" title="本届工作台" back="{{true}}"/>
+<scroll-view class="scb-ui-page roster-page" scroll-y>
+  <view class="roster-lead">球队本届名单与相册。管理邀请不会进入微信群分享。</view>
+  <figma-feedback wx:if="{{error}}" type="error" title="工作台暂时无法读取" body="{{error}}" action-label="重新读取" bind:action="load"/>
+  <figma-feedback wx:if="{{notice}}" type="pending" title="操作结果" body="{{notice}}"/>
+  <view class="roster-field"><text>赛事</text><picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent"><view class="roster-control">{{events[eventIndex].name || '选择本届赛事'}}</view></picker></view>
+  <button class="roster-primary" bindtap="load" disabled="{{busy}}">读取本届</button>
+  <block wx:if="{{board}}">
+    <view class="roster-card"><text>身份 {{board.role}}</text><text>外援 {{board.foreignPlayers}} / {{board.maxForeignPlayers === null ? '未设置' : board.maxForeignPlayers}}</text></view>
+    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>可通过人数</text><input class="roster-control" type="number" value="{{maxUses}}" bindinput="input" data-key="maxUses"/></view>
+    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>有效小时</text><input class="roster-control" type="number" value="{{hours}}" bindinput="input" data-key="hours"/></view>
+    <button wx:if="{{board.role!=='PLAYER'}}" class="roster-primary" bindtap="issue" disabled="{{busy}}">生成群邀请</button>
+    <view wx:if="{{inviteToken}}" class="roster-card">邀请口令只显示一次，请发给本队球员。{{inviteToken}}</view>
+    <button wx:for="{{board.applications}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="APPROVED" bindtap="review">通过 {{item.display_name}} · {{item.status}}</button>
+    <button wx:for="{{board.entries}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-kind="FOREIGN" bindtap="confirm">核定外援 {{item.player_name}} {{item.jersey_number}}</button>
+    <button class="roster-ghost" bindtap="openProfile">填写本人资料</button>
+    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>单位</text><input class="roster-control" value="{{unitName}}" bindinput="input" data-key="unitName"/></view>
+    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>领队</text><input class="roster-control" value="{{leaderName}}" bindinput="input" data-key="leaderName"/></view>
+    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>教练</text><input class="roster-control" value="{{coachName}}" bindinput="input" data-key="coachName"/></view>
+    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>联络人</text><input class="roster-control" value="{{liaisonName}}" bindinput="input" data-key="liaisonName"/></view>
+    <button wx:if="{{board.role!=='PLAYER'}}" class="roster-ghost" bindtap="submitSheet" disabled="{{busy}}">保存并提交名单</button>
+    <button class="roster-ghost" bindtap="openAlbum">预览相册</button>
+    <button class="roster-ghost" bindtap="openReview">主办方审核</button>
+  </block>
+</scroll-view>

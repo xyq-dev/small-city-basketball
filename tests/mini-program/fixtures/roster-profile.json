@@ -1,0 +1,6 @@
+{
+  "name": "roster-profile",
+  "route": "pages/roster-profile/index",
+  "syntheticData": true,
+  "expectText": ["本人资料", "外援球员"]
+}

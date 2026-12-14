@@ -245,6 +245,20 @@ Page({
       return;
     ui.open('invitation');
   },
+  openRoster() {
+    if (
+      this._alive === false ||
+      this.data.busy ||
+      this.data.loading ||
+      this.data.uncertain ||
+      this.data.newName ||
+      !this.data.primaryTeam
+    )
+      return;
+    const org = this.data.organizations[this.data.orgIndex];
+    if (!org) return;
+    ui.open('roster-workbench', { orgId: org.id, teamId: this.data.primaryTeam.id });
+  },
   openTeamEntry(e) {
     if (
       this._alive === false ||

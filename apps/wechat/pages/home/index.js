@@ -20,6 +20,7 @@ Page({
     uiPreview: false,
     moreOpen: false,
     featuredMatch: null,
+    upcomingMatches: [],
     scheduleLoading: false,
     scheduleError: '',
     contentHeight: 608,
@@ -183,6 +184,7 @@ Page({
       citySelection: selection,
       publicEvents: [],
       featuredMatch: null,
+      upcomingMatches: [],
       scheduleError: '',
       scheduleLoading: false,
       publicLoading: true,
@@ -201,6 +203,16 @@ Page({
           publicLoaded: true,
         });
       if (current() && result.items.length) this.loadSchedule(result.items[0].publicEventId, load);
+      else if (current()) {
+        const upcoming = await directory.fetchPage(api.getClient(), {
+          group: 'UPCOMING',
+          ...cities.query(selection),
+        });
+        if (current() && upcoming.items.length) {
+          this.setData({ publicEvents: upcoming.items.slice(0, 1) });
+          this.loadSchedule(upcoming.items[0].publicEventId, load);
+        }
+      }
     } catch (error) {
       if (current()) this.setData({ publicLoading: false, publicError: directory.failure(error) });
     }
@@ -216,16 +228,31 @@ Page({
       const sorted = matches
         .slice()
         .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-      const next =
-        sorted.find((m) => Date.parse(m.startsAt) >= Date.now()) || sorted[sorted.length - 1];
+      const live = sorted.find((m) => m.status === 'LIVE' || m.status === 'IN_PROGRESS');
+      const future = sorted.find((m) => Date.parse(m.startsAt) >= Date.now());
+      const next = live || future || sorted[sorted.length - 1];
+      const upcoming = sorted
+        .filter((m) => Date.parse(m.startsAt) >= Date.now())
+        .slice(0, 4)
+        .map((m) => ({
+          publicMatchId: m.publicMatchId,
+          startLabel: api.publicTime(m.startsAt),
+          home: m.home && m.home.teamName,
+          away: m.away && m.away.teamName,
+        }));
+      const playable = Boolean(
+        next && next.playback && next.playback.playable && next.playback.authorized,
+      );
       if (current())
         this.setData({
           scheduleLoading: false,
+          upcomingMatches: upcoming,
           featuredMatch: next
             ? {
                 ...publicResults.match(next),
                 eventId: id,
                 startLabel: api.publicTime(next.startsAt),
+                watchLabel: playable ? '看直播' : '看比分',
               }
             : null,
         });
