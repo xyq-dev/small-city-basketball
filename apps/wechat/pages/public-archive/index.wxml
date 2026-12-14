@@ -13,7 +13,7 @@
       <button class="team-public-action team-public-action--disabled" disabled="{{true}}">管理长期成员</button>
       <view class="team-public-caption">公开档案不包含管理权限。成员关系和管理权限需分别核验。</view>
     </block>
-    <view class="archive-tabs"><button class="archive-tab {{archive || kind==='PLAYER' ? 'is-active' : ''}}" data-kind="PLAYER" bindtap="kind" disabled="{{!!archive}}">{{archive ? '公开主页' : '球员'}}</button><button class="archive-tab {{!archive && kind==='TEAM' ? 'is-active' : ''}}" bindtap="secondaryTab">{{archive ? '跨届榜单' : '球队'}}</button></view>
+    <view class="archive-tabs"><button class="archive-tab {{archive || kind==='PLAYER' ? 'is-active' : ''}}" data-kind="PLAYER" bindtap="kind" disabled="{{!!archive}}">{{archive ? '公开主页' : '球员'}}</button><button wx:if="{{archive || !eventBoard}}" class="archive-tab {{!archive && kind==='TEAM' ? 'is-active' : ''}}" bindtap="secondaryTab">{{archive ? '跨届榜单' : '球队'}}</button></view>
     <view wx:if="{{loading}}" class="figma-section"><figma-skeleton rows="{{5}}"/></view>
     <figma-feedback wx:if="{{error}}" type="error" title="公开档案读取失败" body="{{error}}" action-label="重新读取" bind:action="load"/>
     <block wx:if="{{archive}}">

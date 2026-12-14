@@ -842,3 +842,98 @@ test('an event player board requests that event and keeps the cross-event board 
   assert.equal(harness.page.data.eventBoard, false);
   assert.equal(harness.page.data.notice, '跨届');
 });
+
+test('two event boards share and reopen their own rankings, and only the cross-event board switches teams', async () => {
+  const eventA = 'a'.repeat(43);
+  const eventB = 'b'.repeat(43);
+  const names = { [eventA]: '合成甲组', [eventB]: '合成乙组' };
+  const calls = [];
+  function openBoard() {
+    const client = {
+      requestPublic(requestPath) {
+        calls.push(requestPath);
+        assert.equal(api.pathAllowed(requestPath, 'GET'), true, requestPath);
+        const eventId = requestPath.includes('/player-rankings') ? requestPath.split('/')[4] : '';
+        return Promise.resolve({
+          data: {
+            kind: requestPath.includes('kind=TEAM') ? 'TEAM' : 'PLAYER',
+            eventName: names[eventId] || '',
+            entries: [],
+            notice: eventId ? '本届' + names[eventId] : '跨届',
+            asOf: '2026-12-14T00:00:00.000Z',
+          },
+          meta: { requestId: 'rank' },
+        });
+      },
+      sessionRevision: () => 0,
+      onSessionChange: () => () => {},
+      viewerId: () => null,
+    };
+    const apiMock = { getClient: () => client, publicId: api.publicId };
+    return loadPage({
+      root: path.resolve(__dirname, '..'),
+      route: 'pages/public-archive/index',
+      wx: createWx(),
+      modules: {
+        '../../utils/api': apiMock,
+        [path.resolve(__dirname, '../utils/api.js')]: apiMock,
+      },
+    });
+  }
+  const { buildPreview } = require('./helpers/native-preview.cjs');
+  const first = openBoard();
+  first.page.onLoad({ event: eventA });
+  await first.page.load();
+  const shareA = first.page.onShareAppMessage();
+  assert.equal(shareA.path, '/pages/public-archive/index?event=' + eventA);
+  assert.equal(shareA.title, '合成甲组本届球员榜');
+  assert.equal(shareA.path.includes(eventB), false);
+  assert.equal(shareA.title.includes('跨届'), false);
+  const eventHtml = buildPreview({
+    root: path.resolve(__dirname, '..'),
+    route: 'pages/public-archive/index',
+    data: first.page.data,
+  }).phone;
+  assert.match(eventHtml, /查看公开跨届榜单/);
+  assert.equal(eventHtml.includes('>球队<'), false);
+
+  const reopened = openBoard();
+  reopened.page.onLoad({ event: shareA.path.split('event=')[1] });
+  await reopened.page.load();
+  assert.equal(calls.at(-1), '/v1/public/events/' + eventA + '/player-rankings');
+  assert.equal(reopened.page.onShareAppMessage().title, '合成甲组本届球员榜');
+  assert.equal(
+    calls.some((requestPath) => requestPath.includes(eventB)),
+    false,
+  );
+
+  const second = openBoard();
+  second.page.onLoad({ event: eventB });
+  await second.page.load();
+  const shareB = second.page.onShareAppMessage();
+  assert.equal(shareB.path, '/pages/public-archive/index?event=' + eventB);
+  assert.equal(shareB.title, '合成乙组本届球员榜');
+  assert.equal(shareB.path.includes(eventA), false);
+  const beforeCross = calls.length;
+  await second.page.rankings();
+  assert.equal(second.page.data.eventBoard, false);
+  assert.equal(calls.at(-1), '/v1/public/archives/rankings?kind=PLAYER');
+  const crossShare = second.page.onShareAppMessage();
+  assert.equal(crossShare.path, '/pages/public-archive/index?kind=PLAYER');
+  assert.equal(crossShare.title, '篮球公开跨届榜单');
+  const crossHtml = buildPreview({
+    root: path.resolve(__dirname, '..'),
+    route: 'pages/public-archive/index',
+    data: second.page.data,
+  }).phone;
+  assert.match(crossHtml, />球队</);
+  await second.page.secondaryTab();
+  assert.equal(calls.at(-1), '/v1/public/archives/rankings?kind=TEAM');
+  assert.equal(second.page.onShareAppMessage().path, '/pages/public-archive/index?kind=TEAM');
+  await second.page.kind({ currentTarget: { dataset: { kind: 'PLAYER' } } });
+  assert.equal(calls.at(-1), '/v1/public/archives/rankings?kind=PLAYER');
+  assert.equal(
+    calls.slice(beforeCross).some((requestPath) => requestPath.includes('/player-rankings')),
+    false,
+  );
+});

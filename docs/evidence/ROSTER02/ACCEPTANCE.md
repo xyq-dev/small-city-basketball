@@ -76,4 +76,15 @@ Figma：https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=185-4191
 
 `fc6f9fd` 的 [CI 49257704565](https://github.com/xyq-dev/small-city-basketball/actions/runs/49257704565) 里 admin 失败，其余 api、account-security、production 和 Windows 准备检查通过。失败点是首页仍按已删除的 `.home-hero` 插画测量。布局检查已改成球场照片 `.home-poster`，并确认插画不存在；快捷入口和四项底栏仍按原尺寸检查。本地桌面 Playwright 首页相关 39 项通过。
 
-`677bc5f` 的 [CI 49264548414](https://github.com/xyq-dev/small-city-basketball/actions/runs/49264548414) 里 admin 在 `home-layout-guard` 失败，因为源码守卫仍要求规格写出旧插画坐标。该守卫已改成插画为空、插画资源为 0、球场照片横坐标 16 且高度 188。其余检查在该提交通过。新提交的 GitHub CI 以远端结果为准。
+`677bc5f` 的 [CI 49264548414](https://github.com/xyq-dev/small-city-basketball/actions/runs/49264548414) 里 admin 在 `home-layout-guard` 失败，因为源码守卫仍要求规格写出旧插画坐标。该守卫已改成插画为空、插画资源为 0、球场照片横坐标 16 且高度 188。其余检查在该提交通过。`40c5e42` 的五项检查已全部成功。
+
+## 2026-12-14 分享收尾
+
+复查基线 `40c5e42503b90b941c2f6970f5c4355e79e171d2`。
+
+| 问题 | 结果 |
+| --- | --- |
+| 本届分享 | `onShareAppMessage` 在本届榜使用 `event={公开编号}`，标题是该赛事名称加「本届球员榜」。重新打开后只请求这场赛事的 `/player-rankings`。两场赛事的分享路径互不包含对方编号。 |
+| 球队切换 | 本届榜隐藏「球队」标签，保留「查看公开跨届榜单」。进入跨届榜后，球员和球队切换分别请求 `kind=PLAYER` 与 `kind=TEAM`，不再请求本届接口。 |
+
+新提交的 GitHub CI 以远端结果为准。生产未部署，生产 Migration 未执行。

@@ -872,8 +872,14 @@ export class PublicArchivesService extends ApplicationService {
     await this.rateLimit('public-archive-event-rank:' + archiveHash(peer).slice(0, 32), 60, 3600);
     return this.snapshotRead(async (c) => {
       const ref = (
-        await c.query<{ org_id: string; event_id: string; status: EventStatus; purpose: string }>(
-          `SELECT p.org_id,p.event_id,e.status,p.purpose
+        await c.query<{
+          org_id: string;
+          event_id: string;
+          status: EventStatus;
+          event_name: string;
+          purpose: string;
+        }>(
+          `SELECT p.org_id,p.event_id,e.status,e.name AS event_name,p.purpose
            FROM public_event_publications p
            JOIN events e ON e.org_id=p.org_id AND e.id=p.event_id
            JOIN organizations o ON o.id=p.org_id AND o.status='ACTIVE'
@@ -923,6 +929,7 @@ export class PublicArchivesService extends ApplicationService {
         kind: 'PLAYER' as const,
         asOf,
         publicEventId,
+        eventName: ref.event_name,
         entries: data.slice(0, 50).map((archive, i) => {
           const score = String(archive.pointsPerRecordedMatch) + ':' + archive.points;
           if (score !== prior) rank = i + 1;
