@@ -122,6 +122,9 @@ test('acceptance script is UTF-8 with BOM and does not clone the local checkout'
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(3));
   assert.match(text, /首页/);
   assert.match(text, /refs\/pull\/\$PullRequest\/head/);
+  assert.match(text, /process\.stdout\.write/);
+  assert.match(text, /\$versionCode -ne 0/);
+  assert.doesNotMatch(text, /node -p/);
   assert.match(text, /https:\/\/github.com\/xyq-dev\/small-city-basketball\.git/);
   assert.match(text, /merge --ff-only/);
   assert.doesNotMatch(text, /clone --no-local/);

@@ -32,6 +32,25 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Get-NodeMajor {
+    # Printing an expression colors the number when FORCE_COLOR is set. PowerShell then
+    # rejects the visible digits: Cannot convert value "23" to type System.Int32.
+    # Write the major version as digits only, and accept it only after the exit code is 0.
+    $nodeCommand = Get-Command node -ErrorAction SilentlyContinue
+    if (-not $nodeCommand) { Fail '未找到 Node.js。需要 22 或更高版本。' }
+    $versionText = & $nodeCommand.Source -e "process.stdout.write(String(process.versions.node.split('.')[0]) + '\n')"
+    $versionCode = $LASTEXITCODE
+    if ($versionCode -ne 0) { Fail "无法读取 Node.js 版本，已停止。退出码 $versionCode。" }
+    if ($versionText -is [System.Array]) { Fail 'Node.js 版本输出无效，已停止。' }
+    $versionRaw = ''
+    if ($null -ne $versionText) { $versionRaw = ([string]$versionText).TrimEnd("`r", "`n") }
+    if ($versionRaw -notmatch '^[0-9]+$') { Fail 'Node.js 版本输出无效，已停止。' }
+    $parsed = 0
+    if (-not [int]::TryParse($versionRaw, [ref]$parsed)) { Fail 'Node.js 版本输出无效，已停止。' }
+    return $parsed
+}
+
+
 function Normalize-Remote([string]$Url) {
     if ([string]::IsNullOrWhiteSpace($Url)) { return '' }
     $text = $Url.Trim()
@@ -64,8 +83,7 @@ if ((Test-SameOrInside $devFull $destFull) -or (Test-SameOrInside $destFull $dev
 }
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail '未找到 git。' }
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail '未找到 Node.js。需要 22 或更高版本。' }
-$nodeMajor = [int](& node -p "Number(process.versions.node.split('.')[0])")
+$nodeMajor = Get-NodeMajor
 if ($nodeMajor -lt 22) { Fail "Node.js 版本过低：$nodeMajor。需要 22 或更高版本。" }
 if (-not $SkipTests) {
     if ($env:OS -eq 'Windows_NT') {

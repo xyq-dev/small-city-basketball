@@ -9,6 +9,7 @@ on:
       - 'tools/wechat-ui/**'
       - 'docs/tasks/accept-full.ps1'
       - 'docs/tasks/accept-full.cmd'
+      - 'docs/tasks/accept-wxnav04.ps1'
       - '.github/workflows/wechat-ui-tools.yml'
   push:
     branches: [main]
@@ -20,6 +21,7 @@ on:
       - 'tools/wechat-ui/**'
       - 'docs/tasks/accept-full.ps1'
       - 'docs/tasks/accept-full.cmd'
+      - 'docs/tasks/accept-wxnav04.ps1'
       - '.github/workflows/wechat-ui-tools.yml'
 permissions:
   contents: read
@@ -27,9 +29,27 @@ jobs:
   windows-tooling:
     name: Windows preparation and SDK contract (not WeChat runtime)
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - name: Record Node.js 22
+        shell: pwsh
+        run: '"NODE_TEST_22=$((Get-Command node).Source)" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '23'
+      - name: Record Node.js 23
+        shell: pwsh
+        run: '"NODE_TEST_23=$((Get-Command node).Source)" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Record Node.js 24
+        shell: pwsh
+        run: '"NODE_TEST_24=$((Get-Command node).Source)" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '22'
@@ -38,7 +58,7 @@ jobs:
         run: |
           $errors = $null
           $tokens = $null
-          foreach ($file in @('scripts/accept-wechat-ui.ps1', 'scripts/start-wechat-ui-cli.ps1', 'docs/tasks/accept-full.ps1')) {
+          foreach ($file in @('scripts/accept-wechat-ui.ps1', 'scripts/start-wechat-ui-cli.ps1', 'docs/tasks/accept-full.ps1', 'docs/tasks/accept-wxnav04.ps1')) {
             [void][System.Management.Automation.Language.Parser]::ParseFile(
               (Join-Path $env:GITHUB_WORKSPACE $file),
               [ref]$tokens, [ref]$errors)

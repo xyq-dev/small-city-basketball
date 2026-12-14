@@ -26,3 +26,5 @@ Migration `056_roster_season.sql` 已编写。本次只在本机隔离库 `scb_t
 领队工作台页面显示中文身份和审核状态，接口里的枚举值保留。名册未生成、只有一页或到达最后一页时，下一页禁用，脚本也不会发出越界请求。
 
 一键入口：`docs/tasks/accept-full.cmd` 已包含完整脚本，双击不依赖旁边的 ps1。合并后默认读取 `main`。说明见 `docs/evidence/FULLACC01/ACCEPTANCE.md` 和 `docs/handoffs/FULLACC01.md`。
+
+`FORCE_COLOR` 不再影响 Node 主版本判断。脚本只接受纯数字版本号。`accept-wxnav04.ps1` 使用同一判断。

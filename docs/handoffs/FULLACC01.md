@@ -1,11 +1,11 @@
 # FULLACC01 交接
 
-日期：2026-12-15 01:45 Asia/Shanghai。基线 `81bb535189b92bc65e575b0fe5edff0421df0f23`。分支 `cursor/full-acceptance-74f3`。代码提交 `4af5ded18dec756c19dd584d2362f494e3ddadc6`。状态 REVIEW。未合并，未删除分支。
+日期：2026-12-15 06:50 Asia/Shanghai。基线 `81bb535189b92bc65e575b0fe5edff0421df0f23`。分支 `cursor/full-acceptance-74f3`。状态 REVIEW。未合并，未删除分支。
 
 ## 已核对
 
 - 首页和直播比分板在按钮禁用时仍使用 `#111827`。静态预览里正常状态和 `uiPreview` 禁用状态的计算背景都是 `rgb(17, 24, 39)`，比分是白色。四项底栏保留。
-- `npm run test:wechat`：1745 通过，2 项跳过（Windows 批处理桥、实际执行 `accept-full.cmd`），0 失败。包含比分板、名册翻页、领队中文标签和 `accept-full-script.test.mjs`。
+- `npm run test:wechat`：1746 通过，2 项跳过（Windows 批处理桥、实际执行 `accept-full.cmd`），0 失败，2026-12-15 06:50 Asia/Shanghai。新增 Node 22、23、24 与 `FORCE_COLOR=0/1` 的版本号检查。Windows PowerShell 5.1 只在 Windows CI 执行。
 - `tsc --project apps/api/tsconfig.json --noEmit` 与 `tsc --project tsconfig.tests.json --noEmit` 通过。
 - 隔离库 `scb_test_fullacc`：`roster-season.integration.test.ts` 5 项通过，2026-12-15 01:12 Asia/Shanghai。12 名合成球员使用 12 张不同头像，3 名外援姓名旁只有红色五角星。位置为中文。实际导出 2480×3508 PNG，电话号码没有写进文件。未授权头像仍显示「未授权头像」。图片在 `docs/evidence/FULLACC01/roster-album-2480x3508.png`。
 - 同一隔离库在清空后重跑：`fan-media.integration.test.ts` 通过。ffmpeg 生成可播放 MP4，预览和授权原片的 SHA-256 与上传字节一致。旁观者和投稿人预览、下载都是 404。内存存储，没有访问对象存储。
@@ -15,6 +15,8 @@
 ## 一键入口
 
 Windows 双击 `docs/tasks/accept-full.cmd`。cmd 内嵌完整 PowerShell，不要求同目录另有 ps1。合并后默认读取 `main`；复核未合并分支时传入 `-Branch`。脚本快进到 `D:\Projects\small-city-basketball-full-accept`，不读写 `D:\Projects\small-city-basketball`。
+
+Windows 验收曾因 `FORCE_COLOR` 给 `node -p` 的版本号加颜色而无法转成整数。三个入口现在只接受 `process.stdout.write` 写出的纯数字，并先核对退出码。本次提交的 CI 还要等 GitHub。
 
 `f1b6ff4` 的 Windows CI 失败：测试用 Linux shell 冒充 `cli.bat`，Windows 无法写出 `cli.log`。现按操作系统生成测试脚本，并用 `SCB_DEVTOOLS_SEARCH` 把真实安装目录隔开。Windows 测试会实际执行 `accept-full.cmd`。正式脚本不设置该变量。`4af5ded` 的 5 项 GitHub CI 于 2026-12-15 01:44 Asia/Shanghai 全部成功，其中 Windows 作业执行了 `accept-full.cmd`。api 与 admin 的 Node.js 20 artifact 告警是既有运行器提示，检查结论仍是成功。
 
