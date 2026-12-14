@@ -8,6 +8,10 @@
 
 [任务原始记录](tasks/UIR01.md) · [设计交接](handoffs/UIR01.md) · [V1](design/ui-review-v1/README.md) · [V2.1](design/ui-review-v2/README.md)。历史设计中的功能取舍仍须以已确认的实施记录为准。
 
+## USER01 · 设计提案归档
+
+[设计提案](design/USER01_USER_MANAGEMENT.md) · [原始任务卡](tasks/USER01.md) · [交接记录](handoffs/USER01.md)。实施范围与验收条件待业务评审。
+
 ## FANMEDIA01 · 球迷素材投稿
 
 小程序从图片视频、赛事视频、比赛详情和我的投稿进入。后台在现有赛事中心增加球迷素材。商业广告授权默认不勾选。详见 [任务](tasks/FANMEDIA01.md) 与 [部署交接](handoffs/FANMEDIA01_DEPLOY.md)。

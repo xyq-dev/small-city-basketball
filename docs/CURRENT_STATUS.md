@@ -8,6 +8,10 @@
 
 [设计初稿](design/ui-review-v1/README.md) 和 [V2.1 评审稿](design/ui-review-v2/README.md) 保留了 PR #62、#63 的设计依据及 28 张预览图。实施情况见 [实施稿](design/uir01-implementation/FIGMA.md) 与 [验收记录](evidence/UIR01-COMPLETE/CI_REVIEW.md)。历史稿中的待办和分支状态以当时为准。
 
+## USER01 · 后台权限设计提案
+
+[用户与权限 V1](design/USER01_USER_MANAGEMENT.md) 记录了账号查询、机构成员管理与权限审核的设计。此次仅收录文档，现行角色、接口和授权规则保持不变。
+
 ## FANMEDIA01 · 球迷素材投稿
 
 新增小程序、H5 与赛事中心「球迷素材」。原片走私有对象存储分片，和工作人员「本场媒体」分开。Migration `055_fan_media.sql` 只在隔离环境执行，生产由 Hermes 按 [部署交接](handoffs/FANMEDIA01_DEPLOY.md) 处理。既有 117 个界面没有整套重画。见 [任务](tasks/FANMEDIA01.md)。
