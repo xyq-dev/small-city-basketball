@@ -19,15 +19,12 @@ const crlfToLf = (bytes) => {
 const assetIdentity = (bytes) =>
   crypto.createHash('sha256').update(crlfToLf(bytes)).digest('hex').toUpperCase();
 
-test('UIR01 home uses the design quick icons separately from the Teams bottom destination', () => {
+test('UIR01 home uses the design quick icons separately from the Live bottom destination', () => {
   const home = read('pages/home/index.wxml');
   for (const icon of ['event', 'court', 'player', 'camera'])
     assert.match(home, new RegExp('<figma-icon mode="uir01" name="' + icon + '" size="24"'));
   assert.match(home, /<scb-nav mode="uir01" active="Home"/);
-  assert.match(
-    read('components/navigation/index.js'),
-    /key: 'Teams', label: '球队', icon: 'teams'/,
-  );
+  assert.match(read('components/navigation/index.js'), /key: 'Live', label: '直播', icon: 'live'/);
 });
 
 test('home header slots use the exact transparent Figma exports and recorded fingerprints', () => {

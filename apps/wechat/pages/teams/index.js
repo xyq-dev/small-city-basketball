@@ -2,7 +2,6 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const registration = require('../../utils/registration');
 Page({
-  onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     moreOpen: false,
     teamEntries: [],

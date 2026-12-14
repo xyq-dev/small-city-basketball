@@ -181,7 +181,7 @@ function searchData(items = []) {
   };
 }
 
-test('nationwide navigation has five finite destinations and preserves video through events', () => {
+test('nationwide navigation has four finite destinations and preserves video through events', () => {
   const h = loadComponent({
     root,
     route: 'components/navigation/index',
@@ -189,14 +189,20 @@ test('nationwide navigation has five finite destinations and preserves video thr
   });
   equal(
     h.instance.data.items.map((v) => v.label),
-    ['首页', '赛事', '同城', '球队', '我的'],
+    ['首页', '赛事', '直播', '我的'],
   );
   h.instance.go(tap({ key: 'Events' }));
   assert.equal(h.wx.calls.length, 0);
   h.instance.go(tap({ key: 'Local' }));
-  assert.equal(h.wx.calls.at(-1).url, '/pages/local/index');
   h.instance.go(tap({ key: 'Teams' }));
-  assert.equal(h.wx.calls.at(-1).url, '/pages/teams/index');
+  assert.equal(h.wx.calls.length, 0);
+  h.instance.go(tap({ key: 'Live' }));
+  assert.equal(h.wx.calls.at(-1).url, '/pages/watch/index?mode=live');
+  const services = loadPage({ root, route: 'pages/all-services/index' });
+  for (const key of ['teams', 'local']) {
+    services.page.open(tap({ key }));
+    assert.equal(services.wx.calls.at(-1).url, '/pages/' + key + '/index');
+  }
   assert.match(fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8'), /图片视频/);
 });
 

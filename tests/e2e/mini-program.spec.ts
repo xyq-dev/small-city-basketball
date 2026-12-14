@@ -582,18 +582,23 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     expect(metrics.uir01Title?.color).toBe('rgb(19, 44, 73)');
     expect(metrics.uir01Root?.background).toBe('rgb(241, 244, 249)');
     expect(metrics.uir01Content?.padding).toBe(16);
-    expect(metrics.homeNav?.x).toBe(16);
-    expect(metrics.homeNav?.y).toBe(844 - 76);
-    expect(metrics.homeNav?.width).toBe(width - 32);
-    expect(metrics.homeNav?.height).toBe(76);
-    expect(metrics.navItems).toBe(5);
-    expect(metrics.homeSelectedNav?.height).toBe(54);
-    expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 230, 214)');
-    expect(metrics.homeSelectedNav?.color).toBe('rgb(100, 116, 139)');
-    expect(metrics.navIcon?.width).toBe(24);
-    expect(metrics.navIcon?.height).toBe(24);
-    expect(metrics.navLabel?.fontSize).toBe(12);
-    expect(metrics.navLabel?.lineHeight).toBe(18);
+    if (group === 'home' || group === 'watch' || group === 'account') {
+      expect(metrics.homeNav?.x).toBe(16);
+      expect(metrics.homeNav?.y).toBe(844 - 76);
+      expect(metrics.homeNav?.width).toBe(width - 32);
+      expect(metrics.homeNav?.height).toBe(76);
+      expect(metrics.navItems).toBe(4);
+      expect(metrics.homeSelectedNav?.height).toBe(54);
+      expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 230, 214)');
+      expect(metrics.homeSelectedNav?.color).toBe('rgb(100, 116, 139)');
+      expect(metrics.navIcon?.width).toBe(24);
+      expect(metrics.navIcon?.height).toBe(24);
+      expect(metrics.navLabel?.fontSize).toBe(12);
+      expect(metrics.navLabel?.lineHeight).toBe(18);
+    } else {
+      expect(metrics.navItems).toBe(0);
+      expect(metrics.homeNav).toBeNull();
+    }
     if (group === 'home' || group === 'watch') {
       expect(metrics.homeSearch?.x).toBe(16);
       expect(metrics.homeSearch?.width).toBe(width - 32);

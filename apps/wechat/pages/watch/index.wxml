@@ -1,7 +1,7 @@
-<scb-header mode="uir01" show-city="{{true}}" title="{{figmaState==='watch-empty' ? '暂无公开赛事' : '赛事'}}" back="{{!!figmaState}}" city-label="{{!figmaState ? citySelection.label : ''}}" bind:city="chooseCity"/>
+<scb-header mode="uir01" show-city="{{true}}" title="{{figmaState==='watch-empty' ? '暂无公开赛事' : (liveOnly ? '直播' : '赛事')}}" back="{{!!figmaState}}" city-label="{{!figmaState ? citySelection.label : ''}}" bind:city="chooseCity"/>
 <view class="figma-page watch-page uir01-page">
   <view class="uir01-content">
-    <view wx:if="{{!figmaState}}" class="court-lead"><view class="court-index">GAME DAY　/　02</view><view class="court-title">赛事日历</view></view>
+    <view wx:if="{{!figmaState}}" class="court-lead"><view class="court-index">{{liveOnly ? 'LIVE　/　03' : 'GAME DAY　/　02'}}</view><view class="court-title">{{liveOnly ? '进行中的赛事' : '赛事日历'}}</view></view>
     <block wx:if="{{figmaState==='watch-empty'}}">
       <view class="watch-state-intro"><view class="figma-section__title">暂无公开赛事</view><view class="watch-state-intro__body">目前所选条件下没有已发布赛事，可切换地区或清除筛选。</view></view>
       <view class="figma-section"><view class="figma-section__title">当前条件</view><view class="watch-state-row"><view class="watch-state-dot"/><view class="figma-row__copy"><view class="figma-row__title">浏览地区</view><view class="figma-row__subtitle">广东 · 高州</view></view><view class="figma-status figma-status--orange">已选</view></view><view class="watch-state-row"><view class="watch-state-dot"/><view class="figma-row__copy"><view class="figma-row__title">赛事阶段</view><view class="figma-row__subtitle">进行中</view></view><view class="figma-status figma-status--orange">已选</view></view></view>
@@ -10,19 +10,19 @@
 
 
     <block wx:else>
-    <button class="uir01-search" bindtap="openSearch">搜索赛事名称</button>
-    <view class="uir01-tabs" role="tablist"><button wx:for="{{dirGroups}}" wx:key="value" class="uir01-tab {{dir.group===item.value ? 'is-active' : ''}}" data-group="{{item.value}}" bindtap="pickDirGroup" disabled="{{dir.loading}}" role="tab" aria-selected="{{dir.group===item.value}}">{{item.label}}</button></view>
+    <button wx:if="{{!liveOnly}}" class="uir01-search" bindtap="openSearch">搜索赛事名称</button>
+    <view wx:if="{{!liveOnly}}" class="uir01-tabs" role="tablist"><button wx:for="{{dirGroups}}" wx:key="value" class="uir01-tab {{dir.group===item.value ? 'is-active' : ''}}" data-group="{{item.value}}" bindtap="pickDirGroup" disabled="{{dir.loading}}" role="tab" aria-selected="{{dir.group===item.value}}">{{item.label}}</button></view>
     <view id="watch-directory" class="watch-directory">
       <figma-skeleton mode="uir01" wx:if="{{dir.loading}}" rows="3"/>
       <figma-feedback mode="uir01" wx:elif="{{dir.error}}" type="error" title="公开赛事读取失败" body="{{dir.error}}" action-label="重新读取" bind:action="loadDirectory"/>
-      <figma-feedback mode="uir01" wx:elif="{{directoryEmpty}}" type="empty" title="暂无公开赛事" body="目前所选条件下没有已发布赛事，可切换地区或清除筛选。" action-label="清除阶段筛选" bind:action="resetDirGroup"/>
-      <button wx:for="{{dir.items}}" wx:key="publicEventId" class="uir01-card" data-id="{{item.publicEventId}}" bindtap="openDirectory"><view class="uir01-card__status">{{item.statusLabel}}</view><view class="uir01-card__title">{{item.name}}</view><view class="uir01-card__meta">{{item.displayCity}} · {{item.venueName}}</view><view class="uir01-card__action">{{item.group==='finished' ? '查看赛果与比赛影像' : '查看赛程、积分与比赛数据'}}</view></button>
+      <figma-feedback mode="uir01" wx:elif="{{directoryEmpty}}" type="empty" title="{{liveOnly ? '暂无进行中的赛事' : '暂无公开赛事'}}" body="{{liveOnly ? '切换城市或查看其他赛程。' : '目前所选条件下没有已发布赛事，可切换地区或清除筛选。'}}" action-label="{{liveOnly ? '查看全部赛事' : '清除阶段筛选'}}" bind:action="resetDirGroup"/>
+      <button wx:for="{{dir.items}}" wx:key="publicEventId" class="uir01-card" data-id="{{item.publicEventId}}" bindtap="openDirectory"><view class="uir01-card__status">{{item.statusLabel}}</view><view class="uir01-card__title">{{item.name}}</view><view class="uir01-card__meta">{{item.displayCity}} · {{item.venueName}}</view><view class="uir01-card__action">{{liveOnly ? '查看赛程与现场比分' : (item.group==='finished' ? '查看赛果与比赛影像' : '查看赛程、积分与比赛数据')}}</view></button>
       <figma-feedback mode="uir01" wx:if="{{dir.moreError}}" type="error" title="后续赛事读取失败" body="{{dir.moreError}}" action-label="重试" bind:action="loadMoreDirectory"/>
       <button wx:if="{{dir.loaded && !dir.done}}" class="inline-action" bindtap="loadMoreDirectory" disabled="{{dir.loadingMore}}" loading="{{dir.loadingMore}}">加载更多赛事</button>
     </view>
     <view class="watch-browse-actions"><button class="uir01-text-action" bindtap="chooseCity">切换城市</button><text class="uir01-caption">或</text><button class="uir01-text-action" bindtap="clearDirCity">查看全国赛事</button></view>
-    <button class="uir01-text-action" bindtap="toggleMore">{{moreOpen ? '收起其他赛事入口' : '招募、我的赛事与最近观看'}}</button>
-    <block wx:if="{{moreOpen}}">
+    <button wx:if="{{!liveOnly}}" class="uir01-text-action" bindtap="toggleMore">{{moreOpen ? '收起其他赛事入口' : '招募、我的赛事与最近观看'}}</button>
+    <block wx:if="{{!liveOnly && moreOpen}}">
     <view class="figma-section">
       <view class="figma-section__title">赛事入口</view>
       <view class="figma-grid">
@@ -82,4 +82,4 @@
   </view>
   <view wx:if="{{figmaState==='watch-empty'}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="clearDirCity">查看全国赛事</button><button class="figma-action figma-action--orange" bindtap="chooseCity">切换浏览城市</button></view>
 </view>
-<scb-nav wx:if="{{!figmaState}}" mode="uir01" active="Events" compact="{{dockCompact}}"/>
+<scb-nav wx:if="{{!figmaState}}" mode="uir01" active="{{liveOnly ? 'Live' : 'Events'}}" compact="{{dockCompact}}"/>

@@ -20,6 +20,7 @@ Page({
   onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     figmaState: '',
+    liveOnly: false,
     moreOpen: false,
     value: '',
     error: '',
@@ -39,20 +40,22 @@ Page({
     ],
     citySelection: { label: '全国', source: '全国浏览', guide: true, warning: '' },
   },
-  onLoad() {
+  onLoad(query = {}) {
     this._alive = true;
+    // LIVE is an event stage. It does not guarantee a published video stream.
+    if (query.mode === 'live') this.setData({ liveOnly: true, 'dir.group': 'LIVE' });
   },
   onShow() {
     this._dirHidden = false;
     const selection = cities.snapshot();
     this.setData({
-      recentEvents: recent.list(),
+      recentEvents: this.data.liveOnly ? [] : recent.list(),
       citySelection: selection,
       'dir.city': selection.city,
       'dir.cityInput': selection.city,
       'dir.cityError': '',
     });
-    this.load();
+    if (!this.data.liveOnly) this.load();
     // Re-entering always starts the directory from its first page.
     this.loadDirectory();
   },
@@ -211,10 +214,12 @@ Page({
     };
   },
   resetDirGroup() {
+    if (this.data.liveOnly) return wx.redirectTo({ url: '/pages/watch/index' });
     if (this.data.dir.group !== 'ALL') this.setData({ 'dir.group': 'ALL' });
     this.loadDirectory();
   },
   pickDirGroup(e) {
+    if (this.data.liveOnly) return;
     const group = e.currentTarget.dataset.group;
     if (!this.data.dirGroups.some((g) => g.value === group) || group === this.data.dir.group)
       return;
@@ -249,7 +254,8 @@ Page({
   },
   openDirectory(e) {
     try {
-      ui.open('event', { event: api.publicId(e.currentTarget.dataset.id) });
+      const event = api.publicId(e.currentTarget.dataset.id);
+      ui.open('event', this.data.liveOnly ? { event, tab: 'schedule', from: 'live' } : { event });
     } catch {
       this.loadDirectory();
     }

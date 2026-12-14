@@ -1,8 +1,7 @@
 const destinations = {
   Home: '/pages/home/index',
   Events: '/pages/watch/index',
-  Local: '/pages/local/index',
-  Teams: '/pages/teams/index',
+  Live: '/pages/watch/index?mode=live',
   Account: '/pages/account/index',
 };
 Component({
@@ -19,8 +18,7 @@ Component({
     items: [
       { key: 'Home', label: '首页', icon: 'home', uirIcon: '/assets/uir01/nav-home.svg' },
       { key: 'Events', label: '赛事', icon: 'event', uirIcon: '/assets/uir01/nav-events.svg' },
-      { key: 'Local', label: '同城', icon: 'local', uirIcon: '/assets/uir01/nav-local.svg' },
-      { key: 'Teams', label: '球队', icon: 'teams', uirIcon: '/assets/uir01/nav-teams.svg' },
+      { key: 'Live', label: '直播', icon: 'live', uirIcon: '/assets/uir01/icons/live.svg' },
       { key: 'Account', label: '我的', icon: 'account', uirIcon: '/assets/uir01/nav-account.svg' },
     ],
   },

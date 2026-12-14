@@ -126,9 +126,9 @@ test('Figma tabs and fixed actions are isolated from legacy global button spacin
   assert.doesNotMatch(header, /\.figma-header__title\s*\{[^}]*position:absolute/s);
 });
 
-test('UIR01 main routes opt into the shared light header and five-item navigation without altering legacy chrome', () => {
+test('UIR01 main routes opt into the shared light header and four-item navigation without altering legacy chrome', () => {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-  for (const page of ['home', 'watch', 'local', 'teams', 'account']) {
+  for (const page of ['home', 'watch', 'account']) {
     const source = read(`pages/${page}/index.wxml`);
     assert.match(source, /<scb-header[^>]*mode="uir01"/, page);
     assert.match(source, /<scb-nav[^>]*mode="uir01"/, page);
