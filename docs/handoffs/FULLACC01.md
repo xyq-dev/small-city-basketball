@@ -1,6 +1,6 @@
 # FULLACC01 交接
 
-日期：2026-12-15 01:13 Asia/Shanghai。基线 `81bb535189b92bc65e575b0fe5edff0421df0f23`。分支 `cursor/full-acceptance-74f3`。状态 REVIEW。未合并，未删除分支。
+日期：2026-12-15 01:45 Asia/Shanghai。基线 `81bb535189b92bc65e575b0fe5edff0421df0f23`。分支 `cursor/full-acceptance-74f3`。代码提交 `4af5ded18dec756c19dd584d2362f494e3ddadc6`。状态 REVIEW。未合并，未删除分支。
 
 ## 已核对
 
@@ -16,7 +16,7 @@
 
 Windows 双击 `docs/tasks/accept-full.cmd`。cmd 内嵌完整 PowerShell，不要求同目录另有 ps1。合并后默认读取 `main`；复核未合并分支时传入 `-Branch`。脚本快进到 `D:\Projects\small-city-basketball-full-accept`，不读写 `D:\Projects\small-city-basketball`。
 
-`f1b6ff4` 的 Windows CI 失败：测试用 Linux shell 冒充 `cli.bat`，Windows 无法写出 `cli.log`。现按操作系统生成测试脚本，并用 `SCB_DEVTOOLS_SEARCH` 把真实安装目录隔开。Windows 测试会实际执行 `accept-full.cmd`。正式脚本不设置该变量。Windows CI 仍要等本次推送。
+`f1b6ff4` 的 Windows CI 失败：测试用 Linux shell 冒充 `cli.bat`，Windows 无法写出 `cli.log`。现按操作系统生成测试脚本，并用 `SCB_DEVTOOLS_SEARCH` 把真实安装目录隔开。Windows 测试会实际执行 `accept-full.cmd`。正式脚本不设置该变量。`4af5ded` 的 5 项 GitHub CI 于 2026-12-15 01:44 Asia/Shanghai 全部成功，其中 Windows 作业执行了 `accept-full.cmd`。api 与 admin 的 Node.js 20 artifact 告警是既有运行器提示，检查结论仍是成功。
 
 ## 未做
 

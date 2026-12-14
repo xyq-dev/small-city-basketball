@@ -75,7 +75,7 @@ Figma 内容稿：首页 `185:4192`（390×576）、赛事 `185:4222`（390×270
 
 `docs\tasks\accept-full.cmd -Branch cursor/full-acceptance-74f3`
 
-`f1b6ff4` 的 Windows CI 失败，是因为测试把 Linux shell 写成了 `cli.bat`，Windows 没有生成 `cli.log`。现在按操作系统分别生成测试脚本。`SCB_DEVTOOLS_SEARCH` 为空时只使用测试给出的路径，不读取本机真实安装目录；正式一键脚本不设置这个变量，仍搜索默认安装目录。Windows 上会实际执行 `accept-full.cmd`。Linux 上的 PowerShell 场景已通过。GitHub 上的 Windows 作业要等本次推送的 CI。
+`f1b6ff4` 的 Windows CI 失败，是因为测试把 Linux shell 写成了 `cli.bat`，Windows 没有生成 `cli.log`。现在按操作系统分别生成测试脚本。`SCB_DEVTOOLS_SEARCH` 为空时只使用测试给出的路径，不读取本机真实安装目录；正式一键脚本不设置这个变量，仍搜索默认安装目录。Windows 上会实际执行 `accept-full.cmd`。Linux 上的 PowerShell 场景已通过。`4af5ded` 的 GitHub CI 于 2026-12-15 01:44 Asia/Shanghai 全部完成：admin、api、account-security、production、Windows preparation and SDK contract 均为成功。Windows 作业实际执行了 `accept-full.cmd`。api 与 admin 各有一条既有告警：`actions/upload-artifact` 仍声明 Node.js 20，运行器改用 Node.js 24。这不是本次失败。
 
 - 从 `https://github.com/xyq-dev/small-city-basketball.git` 读取所选分支。默认是 `main`。
 - 独立目录默认 `D:\Projects\small-city-basketball-full-accept`。
