@@ -28,3 +28,5 @@ Migration `056_roster_season.sql` 已编写。本次只在本机隔离库 `scb_t
 一键入口：`docs/tasks/accept-full.cmd` 已包含完整脚本，双击不依赖旁边的 ps1。合并后默认读取 `main`。说明见 `docs/evidence/FULLACC01/ACCEPTANCE.md` 和 `docs/handoffs/FULLACC01.md`。
 
 `FORCE_COLOR` 不再影响 Node 主版本判断。脚本只接受纯数字版本号。`accept-wxnav04.ps1` 使用同一判断。本地验收使用已安装的 Node 和 Windows PowerShell 5.1，不下载其他 Node，也不要求 PowerShell 7。
+
+深色返回图标按统一换行后的 213 字节和原 SHA-256 核对。原始 SVG 未改。路径或颜色变化仍会使哈希不同。
