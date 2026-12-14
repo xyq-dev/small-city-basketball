@@ -1,0 +1,641 @@
+{
+  "task": "UIR01",
+  "version": "V1-review",
+  "date": "2026-12-03 Asia/Shanghai",
+  "status": "REVIEW; user decisions pending",
+  "repository": "xyq-dev/small-city-basketball",
+  "sourceBaseline": "428ca59fcd53334c0e3aa4fa6c9faaf08934f077",
+  "documentBranch": "docs/ui-review-v1",
+  "figma": {
+    "fileKey": "IrrwDct53ICnRQ3YOYwQAE",
+    "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE",
+    "pages": {
+      "components": "0:1",
+      "mobile": "2:39",
+      "admin": "2:40",
+      "states": "2:41"
+    },
+    "cover": "2:171",
+    "components": {
+      "Button/Primary": "2:126",
+      "Button/Secondary": "2:128",
+      "Button/Disabled": "2:130",
+      "Field": "2:132",
+      "Navigation/Default": "2:134",
+      "Tab/Default": "2:136",
+      "Navigation/Selected": "2:138",
+      "Tab/Selected": "2:140",
+      "Row/Mobile": "2:142",
+      "Card/Event": "2:145",
+      "Card/Match": "2:150",
+      "Card/Metric": "2:154",
+      "Card/Service": "2:158",
+      "Row/Admin": "2:162",
+      "Card/Feature": "2:167"
+    },
+    "icons": {
+      "home": "2:46",
+      "event": "2:50",
+      "local": "2:55",
+      "teams": "2:60",
+      "account": "2:65",
+      "search": "2:69",
+      "chevron-left": "2:72",
+      "court": "2:77",
+      "poster": "2:83",
+      "settings": "2:89",
+      "workbench": "2:94",
+      "registration": "2:99",
+      "schedule": "2:104",
+      "scoreboard": "2:109",
+      "player": "2:115",
+      "referee": "2:119",
+      "camera": "2:124"
+    },
+    "variables": {
+      "navy": "VariableID:2:15",
+      "orange": "VariableID:2:16",
+      "text": "VariableID:2:17",
+      "muted": "VariableID:2:18",
+      "border": "VariableID:2:19",
+      "surface": "VariableID:2:20",
+      "canvas": "VariableID:2:21",
+      "tint": "VariableID:2:22",
+      "blueTint": "VariableID:2:23",
+      "green": "VariableID:2:24",
+      "red": "VariableID:2:25",
+      "space4": "VariableID:2:26",
+      "space8": "VariableID:2:27",
+      "space12": "VariableID:2:28",
+      "space16": "VariableID:2:29",
+      "space24": "VariableID:2:30",
+      "space32": "VariableID:2:31",
+      "radius": "VariableID:2:32",
+      "control": "VariableID:2:33"
+    },
+    "styles": {
+      "Title": "S:a94afecd38e715e23ccc1364991c7b6442bec2ff,",
+      "Heading": "S:c8ff3ad4144ad0ecf0953aeedb4fa71d2900693b,",
+      "Body": "S:573e0b034cec5bcb0745e21e84f3932ad5f2fa25,",
+      "Label": "S:9a578b56c7483b713124478d6136b3db505cf14b,",
+      "Caption": "S:87ebe34acc54064eb80874472c5673917687461a,"
+    }
+  },
+  "screens": [
+    {
+      "id": "3:138",
+      "name": "U01 · 小城市篮球",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=3-138"
+    },
+    {
+      "id": "3:216",
+      "name": "U02 · 赛事",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=3-216"
+    },
+    {
+      "id": "3:279",
+      "name": "U03 · 赛事详情",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=3-279"
+    },
+    {
+      "id": "3:328",
+      "name": "U04 · 同城服务",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=3-328"
+    },
+    {
+      "id": "3:408",
+      "name": "U05 · 球队",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=3-408"
+    },
+    {
+      "id": "3:474",
+      "name": "U06 · 我的",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=3-474"
+    },
+    {
+      "id": "4:161",
+      "name": "B01 · 工作台",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=4-161"
+    },
+    {
+      "id": "4:251",
+      "name": "B02 · 赛事工作空间",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=4-251"
+    },
+    {
+      "id": "4:341",
+      "name": "B03 · 同城服务管理",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=4-341"
+    },
+    {
+      "id": "4:425",
+      "name": "B04 · 系统与扩展功能",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=4-425"
+    },
+    {
+      "id": "4:488",
+      "name": "B05 · 海报工具",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=4-488"
+    },
+    {
+      "id": "4:559",
+      "name": "B06 · 球队与球员",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=4-559"
+    },
+    {
+      "id": "5:6",
+      "name": "S00 · 两端共用状态",
+      "width": 1440,
+      "height": 1100,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=5-6"
+    },
+    {
+      "id": "5:46",
+      "name": "D01 · 功能去留审核表",
+      "width": 1440,
+      "height": 1140,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=5-46"
+    },
+    {
+      "id": "5:114",
+      "name": "B07 · 管理工作台 / 手机",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=5-114"
+    },
+    {
+      "id": "5:149",
+      "name": "B08 · 定位与地图",
+      "width": 1440,
+      "height": 1000,
+      "url": "https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE?node-id=5-149"
+    }
+  ],
+  "additionalComponents": {
+    "mobileNavigation": "3:7",
+    "mobileNavItem": "3:2",
+    "adminSidebar": "4:2",
+    "adminHeader": "4:157",
+    "statePanel": "5:2"
+  },
+  "icons": [
+    {
+      "name": "home",
+      "source": "apps/wechat/assets/figma/home.svg"
+    },
+    {
+      "name": "event",
+      "source": "apps/wechat/assets/figma/event.svg"
+    },
+    {
+      "name": "local",
+      "source": "apps/wechat/assets/figma/local.svg"
+    },
+    {
+      "name": "teams",
+      "source": "apps/wechat/assets/figma/teams.svg"
+    },
+    {
+      "name": "account",
+      "source": "apps/wechat/assets/figma/account.svg"
+    },
+    {
+      "name": "search",
+      "source": "apps/wechat/assets/figma/search.svg"
+    },
+    {
+      "name": "chevron-left",
+      "source": "apps/wechat/assets/figma/chevron-left.svg"
+    },
+    {
+      "name": "court",
+      "source": "apps/wechat/assets/figma/court.svg"
+    },
+    {
+      "name": "poster",
+      "source": "apps/wechat/assets/figma/poster.svg"
+    },
+    {
+      "name": "settings",
+      "source": "apps/wechat/assets/figma/settings.svg"
+    },
+    {
+      "name": "workbench",
+      "source": "apps/wechat/assets/figma/workbench.svg"
+    },
+    {
+      "name": "registration",
+      "source": "apps/wechat/assets/figma/registration.svg"
+    },
+    {
+      "name": "schedule",
+      "source": "apps/wechat/assets/figma/schedule.svg"
+    },
+    {
+      "name": "scoreboard",
+      "source": "apps/wechat/assets/figma/scoreboard.svg"
+    },
+    {
+      "name": "player",
+      "source": "apps/wechat/assets/figma/player.svg"
+    },
+    {
+      "name": "referee",
+      "source": "apps/wechat/assets/figma/referee.svg"
+    },
+    {
+      "name": "camera",
+      "source": "apps/wechat/assets/figma/camera.svg"
+    }
+  ],
+  "typography": {
+    "figmaFamily": "Noto Sans SC",
+    "weights": [
+      "Regular",
+      "Medium",
+      "Bold"
+    ],
+    "note": "Admin production uses a different font fallback stack. Pixel equivalence is not claimed."
+  },
+  "layout": {
+    "mobile": [
+      390,
+      844
+    ],
+    "desktop": [
+      1440,
+      900
+    ],
+    "desktopSidebar": 224,
+    "desktopTopbar": 72,
+    "cardRadius": 12,
+    "controlRadius": 8,
+    "controlHeight": 44,
+    "spacing": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ]
+  },
+  "colors": {
+    "navy": "#132C49",
+    "orange": "#FF6B2D",
+    "text": "#152C43",
+    "muted": "#64748B",
+    "border": "#E1E7EF",
+    "surface": "#FFFFFF",
+    "canvas": "#F5F7FA"
+  },
+  "sourceRouteCount": 74,
+  "prototype": {
+    "configuredNavigationLinks": 58,
+    "allLinksPlayedBack": false,
+    "businessMutationActionsConnected": false
+  },
+  "validation": {
+    "screens": [
+      {
+        "id": "3:138",
+        "name": "U01 · 小城市篮球",
+        "total": 83,
+        "counts": {
+          "FRAME": 8,
+          "TEXT": 28,
+          "INSTANCE": 22,
+          "VECTOR": 25
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 17,
+        "variableBoundNodes": 48,
+        "links": 5
+      },
+      {
+        "id": "3:216",
+        "name": "U02 · 赛事",
+        "total": 64,
+        "counts": {
+          "FRAME": 5,
+          "TEXT": 27,
+          "INSTANCE": 19,
+          "VECTOR": 13
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 12,
+        "variableBoundNodes": 46,
+        "links": 5
+      },
+      {
+        "id": "3:279",
+        "name": "U03 · 赛事详情",
+        "total": 47,
+        "counts": {
+          "FRAME": 9,
+          "TEXT": 25,
+          "INSTANCE": 12,
+          "VECTOR": 1
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 8,
+        "variableBoundNodes": 45,
+        "links": 1
+      },
+      {
+        "id": "3:328",
+        "name": "U04 · 同城服务",
+        "total": 84,
+        "counts": {
+          "FRAME": 8,
+          "TEXT": 27,
+          "INSTANCE": 25,
+          "VECTOR": 24
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 15,
+        "variableBoundNodes": 50,
+        "links": 4
+      },
+      {
+        "id": "3:408",
+        "name": "U05 · 球队",
+        "total": 67,
+        "counts": {
+          "FRAME": 8,
+          "TEXT": 28,
+          "INSTANCE": 18,
+          "VECTOR": 13
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 9,
+        "variableBoundNodes": 48,
+        "links": 4
+      },
+      {
+        "id": "3:474",
+        "name": "U06 · 我的",
+        "total": 74,
+        "counts": {
+          "FRAME": 10,
+          "TEXT": 32,
+          "INSTANCE": 19,
+          "VECTOR": 13
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 10,
+        "variableBoundNodes": 54,
+        "links": 4
+      },
+      {
+        "id": "4:161",
+        "name": "B01 · 工作台",
+        "total": 89,
+        "counts": {
+          "INSTANCE": 21,
+          "FRAME": 13,
+          "TEXT": 55
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 30,
+        "variableBoundNodes": 88,
+        "links": 6
+      },
+      {
+        "id": "4:251",
+        "name": "B02 · 赛事工作空间",
+        "total": 89,
+        "counts": {
+          "INSTANCE": 25,
+          "FRAME": 13,
+          "TEXT": 51
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 22,
+        "variableBoundNodes": 88,
+        "links": 6
+      },
+      {
+        "id": "4:341",
+        "name": "B03 · 同城服务管理",
+        "total": 83,
+        "counts": {
+          "INSTANCE": 23,
+          "FRAME": 13,
+          "TEXT": 47
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 22,
+        "variableBoundNodes": 82,
+        "links": 6
+      },
+      {
+        "id": "4:425",
+        "name": "B04 · 系统与扩展功能",
+        "total": 62,
+        "counts": {
+          "INSTANCE": 15,
+          "FRAME": 11,
+          "TEXT": 36
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 20,
+        "variableBoundNodes": 61,
+        "links": 5
+      },
+      {
+        "id": "4:488",
+        "name": "B05 · 海报工具",
+        "total": 70,
+        "counts": {
+          "INSTANCE": 20,
+          "FRAME": 11,
+          "TEXT": 39
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 22,
+        "variableBoundNodes": 69,
+        "links": 6
+      },
+      {
+        "id": "4:559",
+        "name": "B06 · 球队与球员",
+        "total": 76,
+        "counts": {
+          "INSTANCE": 21,
+          "FRAME": 12,
+          "TEXT": 43
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 21,
+        "variableBoundNodes": 75,
+        "links": 6
+      },
+      {
+        "id": "5:6",
+        "name": "S00 · 两端共用状态",
+        "total": 39,
+        "counts": {
+          "TEXT": 27,
+          "FRAME": 4,
+          "INSTANCE": 8
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 27,
+        "variableBoundNodes": 39,
+        "links": 0
+      },
+      {
+        "id": "5:46",
+        "name": "D01 · 功能去留审核表",
+        "total": 67,
+        "counts": {
+          "TEXT": 53,
+          "FRAME": 2,
+          "INSTANCE": 12
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 27,
+        "variableBoundNodes": 67,
+        "links": 0
+      },
+      {
+        "id": "5:114",
+        "name": "B07 · 管理工作台 / 手机",
+        "total": 34,
+        "counts": {
+          "FRAME": 5,
+          "TEXT": 23,
+          "INSTANCE": 6
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 13,
+        "variableBoundNodes": 34,
+        "links": 0
+      },
+      {
+        "id": "5:149",
+        "name": "B08 · 定位与地图",
+        "total": 39,
+        "counts": {
+          "TEXT": 22,
+          "FRAME": 8,
+          "INSTANCE": 9
+        },
+        "fonts": [
+          "Noto Sans SC"
+        ],
+        "imageFilledNodes": [],
+        "horizontalOverflow": [],
+        "styleBoundText": 17,
+        "variableBoundNodes": 39,
+        "links": 0
+      }
+    ],
+    "totalLinks": 58,
+    "all16ScreensVisuallyInspected": true,
+    "postFixInspected": [
+      "3:138",
+      "3:216",
+      "3:408",
+      "4:341",
+      "4:251"
+    ],
+    "applicationTestsRun": false,
+    "productionTouched": false,
+    "migrationWritten": false,
+    "migrationExecuted": false
+  },
+  "limitations": [
+    "Core pages only, not all 74 routes",
+    "S00 contains state guidance panels; dedicated per-page variants remain to design",
+    "User function keep/remove decisions not recorded",
+    "No app implementation or integration testing",
+    "B08 is a content-area design without the full admin shell",
+    "V1 typography and hero imagery differ from earlier generated concept images"
+  ]
+}

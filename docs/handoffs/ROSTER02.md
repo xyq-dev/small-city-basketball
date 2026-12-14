@@ -2,7 +2,7 @@
 
 日期：2026-12-14 Asia/Shanghai。
 
-PR #72 已合并到 `d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`，远端分支 `cursor/ps-r2-redesign-74f3` 已删除。本届名单在新分支 `cursor/wechat-team-roster-v2-74f3`。
+PR #72 已合并到 `d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`，远端分支 `cursor/ps-r2-redesign-74f3` 已删除。本届名单已随 [PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 合并至 `main`（`b92cce05ab2e5ee92cf4a653d43cd02c9b2fad54`）。合并前复核了两届榜单分享、重新打开和跨届球队切换。微信开发者工具与真机验收仍待完成。
 
 ## 已落地
 

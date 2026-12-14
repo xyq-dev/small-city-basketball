@@ -2,7 +2,11 @@
 
 ## ROSTER02 · 本届名单与运动员相册
 
-本届群邀请、领队审核、球员资料、外援上限和锁定后的高清名册。见 [任务](tasks/ROSTER02.md)。生产与微信发布分开，按 [部署交接](handoffs/ROSTER02_DEPLOY.md) 交给人执行。
+[PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 已合并，包含本届群邀请、领队审核、球员资料、外援上限和锁定后的高清名册。见 [任务](tasks/ROSTER02.md)。生产与微信发布分开，按 [部署交接](handoffs/ROSTER02_DEPLOY.md) 交给人执行。
+
+## UIR01 · 设计评审资料归档
+
+[任务原始记录](tasks/UIR01.md) · [设计交接](handoffs/UIR01.md) · [V1](design/ui-review-v1/README.md) · [V2.1](design/ui-review-v2/README.md)。历史设计中的功能取舍仍须以已确认的实施记录为准。
 
 ## FANMEDIA01 · 球迷素材投稿
 

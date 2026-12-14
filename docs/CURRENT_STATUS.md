@@ -2,7 +2,11 @@
 
 ## ROSTER02 · 本届名单与运动员相册
 
-四项导航已随 PR #72 进入 main（`d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`）。本届名单、外援审核和高清名册在后续分支实现。Migration `056_roster_season.sql` 已编写，只在隔离库执行过。生产未部署，微信小程序未上传、未提审、未发布。见 [任务](tasks/ROSTER02.md) 和 [部署交接](handoffs/ROSTER02_DEPLOY.md)。
+四项导航已随 PR #72 进入 main（`d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`）。本届名单、外援审核和高清名册已通过 [PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 合并至 `main`（`b92cce05`）。Migration `056_roster_season.sql` 已编写，只在隔离库执行过。生产未部署，微信小程序未上传、未提审、未发布。见 [任务](tasks/ROSTER02.md) 和 [部署交接](handoffs/ROSTER02_DEPLOY.md)。
+
+## UIR01 · 历史设计资料
+
+[设计初稿](design/ui-review-v1/README.md) 和 [V2.1 评审稿](design/ui-review-v2/README.md) 保留了 PR #62、#63 的设计依据及 28 张预览图。实施情况见 [实施稿](design/uir01-implementation/FIGMA.md) 与 [验收记录](evidence/UIR01-COMPLETE/CI_REVIEW.md)。历史稿中的待办和分支状态以当时为准。
 
 ## FANMEDIA01 · 球迷素材投稿
 

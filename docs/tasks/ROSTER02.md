@@ -1,6 +1,6 @@
 # ROSTER02 · 本届名单与运动员相册
 
-状态：验收问题已补回归测试和 320/390/430 截图。PR #73 保持打开，不合并、不删分支，等独立复核。生产未部署，生产 Migration 未执行，微信小程序未上传、未提审、未发布。
+[PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 已合并至 `main`（`b92cce05`）。[应用检查](https://github.com/xyq-dev/small-city-basketball/actions/runs/49311819051) 和 [Windows 准备检查](https://github.com/xyq-dev/small-city-basketball/actions/runs/49311818972) 均通过。下方按阶段保留合并前的复核记录。生产未部署，生产 Migration 未执行，微信小程序未上传、未提审、未发布。
 
 负责人：本次交接任务。基线是已合并的四项导航 `d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`（PR #72）。新工作在 `cursor/wechat-team-roster-v2-74f3`，不进入已删除的 PR #72 分支。
 
