@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
+const { validNewPassword } = require('../../utils/password-policy');
 const root = '/v1/account-recovery';
 const pendingKey = 'scb-account-recovery-pending-v1';
 function clearPending(id) {
@@ -111,6 +112,10 @@ Page({
   },
   async consume() {
     if (this.data.busy || !this.data.enabled || this.data.pending) return;
+    if (this.data.newPassword && !validNewPassword(this.data.newPassword)) {
+      this.setData({ error: '新密码需为6–128个字符，且包含英文大写和小写字母' });
+      return;
+    }
     const t = ui.hold(this);
     this.setData({ busy: true, error: '' });
     let operationId;

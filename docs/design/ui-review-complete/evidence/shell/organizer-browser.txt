@@ -1,0 +1,41 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:31) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:44) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:44) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 12 tests using 4 workers
+
+(node:80) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:81) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:82) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:83) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   3 [desktop] › tests/e2e/organizer-console.spec.ts:95:5 › 取消创建与取消编辑均不保存未提交输入 (2.8s)
+  ✓   2 [desktop] › tests/e2e/organizer-console.spec.ts:75:5 › 表单错误保留输入，空地点以待定显示 (3.1s)
+  ✓   4 [desktop] › tests/e2e/organizer-console.spec.ts:110:5 › 刷新会重置内存数据，失效详情给出恢复入口 (3.3s)
+  ✓   5 [desktop] › tests/e2e/organizer-console.spec.ts:129:5 › 不存在的赛事不能展示其他赛事资料 (1.1s)
+(node:462) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:471) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   6 [desktop] › tests/e2e/organizer-console.spec.ts:137:5 › 导航在窄屏可操作且关键页面无水平溢出 (2.7s)
+  ✓   1 [desktop] › tests/e2e/organizer-console.spec.ts:18:5 › 创建、编辑与组合筛选使用同一份演示赛事数据 (6.2s)
+(node:637) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:645) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   8 [mobile] › tests/e2e/organizer-console.spec.ts:75:5 › 表单错误保留输入，空地点以待定显示 (5.8s)
+  ✓   9 [mobile] › tests/e2e/organizer-console.spec.ts:95:5 › 取消创建与取消编辑均不保存未提交输入 (9.6s)
+  ✓  11 [mobile] › tests/e2e/organizer-console.spec.ts:129:5 › 不存在的赛事不能展示其他赛事资料 (6.5s)
+  ✓   7 [mobile] › tests/e2e/organizer-console.spec.ts:18:5 › 创建、编辑与组合筛选使用同一份演示赛事数据 (13.2s)
+  ✓  10 [mobile] › tests/e2e/organizer-console.spec.ts:110:5 › 刷新会重置内存数据，失效详情给出恢复入口 (10.9s)
+  ✓  12 [mobile] › tests/e2e/organizer-console.spec.ts:137:5 › 导航在窄屏可操作且关键页面无水平溢出 (5.3s)
+
+  12 passed (24.4s)

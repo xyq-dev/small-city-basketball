@@ -20,10 +20,12 @@ describe('first owner private input boundary', () => {
       displayName: '首位负责人',
       organizationName: '合成机构',
     });
+    expect(parseBootstrapOwnerInput({ ...input, password: 'Abcdef' }).password).toBe('Abcdef');
     for (const invalid of [
       { ...input, role: 'ORG_OWNER' },
       { ...input, userId: 'existing' },
       { ...input, password: 'short' },
+      ...['Abcde', 'abcdef', 'ABCDEF'].map((password) => ({ ...input, password })),
       { ...input, organizationName: 'bad\u0000name' },
       { ...input, email: 'bad' },
     ])

@@ -1,0 +1,247 @@
+{
+  "type": "Final local Chromium UI candidate with synthetic API",
+  "localSourceHead": "06f1058b430f7a7acda49fb539dd273dfaeeff93",
+  "posterSourceTree": "2d4be18d4c15a85adae2f7b991832a32114c8b6e",
+  "sourceBase": "8464093c04c221be6475fb4d6df7fefc7e641f7e",
+  "visualFixes": [
+    "51b47e3c6392fa0df79e9b749ab4aa08eef80041",
+    "d54422f57d80a215d59c027f693b09f35b015957"
+  ],
+  "results": {
+    "poster02": {
+      "passed": 14,
+      "failed": 0,
+      "plannedDesktopOnlySkips": 18,
+      "command": "PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium ./node_modules/.bin/playwright test --config=playwright.poster02.config.ts --project=poster02-1440 --project=poster02-390 --project=poster02-320 --project=poster02-430",
+      "duration": "1.1m"
+    },
+    "originalPoster": {
+      "passed": 6,
+      "failed": 0
+    },
+    "uir01B05Only": {
+      "passed": 8,
+      "failed": 0
+    },
+    "poster02_1024": {
+      "command": "PLAYWRIGHT_EXECUTABLE_PATH=/tmp/chromium ./node_modules/.bin/playwright test --config=playwright.poster02.config.ts --project=poster02-1024",
+      "passed": 2,
+      "failed": 0,
+      "plannedDesktopOnlySkips": 6,
+      "duration": "13.1s",
+      "separateRun": true
+    }
+  },
+  "screenshots": [
+    {
+      "file": "desktop-editor.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/editor.png",
+      "bytes": 328928,
+      "sha256": "c1a4119bdbbdc82daf030baaad6d0a5a85ff7412717f9c2c126d719275c10967",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "mobile-editor.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/editor.png",
+      "bytes": 67102,
+      "sha256": "b743e114f81667a8f4ce52c9ce1943c320cc55542ffe54ea7554ffaae2f86fc9",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "editor-320.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-320/editor.png",
+      "bytes": 61842,
+      "sha256": "e79453691091c1481ef3fe809575964bf604cba8f48c97092f65e1d6620b2cc5",
+      "width": 320,
+      "height": 844
+    },
+    {
+      "file": "editor-430.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-430/editor.png",
+      "bytes": 68803,
+      "sha256": "4a7581ec7304118608ddda3ce5ba20fc34e22e38cc16975470ecead68d372ec4",
+      "width": 430,
+      "height": 844
+    },
+    {
+      "file": "desktop-templates.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/template-choice.png",
+      "bytes": 198665,
+      "sha256": "1974664b6e5fc5c1f93421cb1257685abeb6bcc7816efd5b5f1138c0e5a3c169",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "mobile-templates.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/template-choice.png",
+      "bytes": 52887,
+      "sha256": "994cecc21498dbce429f820c3b1e16fcfece43d20a4350ebb5c2364d539f02f5",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "desktop-style.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/style.png",
+      "bytes": 360613,
+      "sha256": "b504bc8892629dc5777fc98d308e42cd46248f744c523ad57653bcadc3a89f56",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "desktop-output.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/output.png",
+      "bytes": 356794,
+      "sha256": "a485af67850a58dfb3c5251f6fb00afc8636248b25047b5e60d24427d19f7d3e",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "mobile-preview.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/default-preview.png",
+      "bytes": 182961,
+      "sha256": "51d9a5e5d5e7116cf72384b68d40bf5cecb2340d49f3aa4378d9117f5f9dafee",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "desktop-ai-partial.png",
+      "source": "test-results/poster02/poster02-AI-confirmation-r-801bc-iginal-snapshot-after-edits-poster02-1440/ai-partial.png",
+      "bytes": 282321,
+      "sha256": "8e5e5342e4c8b2684f3985a6935ec8f70765f5479bfc617785962daea25f0e52",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "desktop-schedule.png",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-1440/schedule.png",
+      "bytes": 206895,
+      "sha256": "8440d31f269c25029014be8e9420fe947f2e8835d518ac30aaa44528f1d22019",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "mobile-schedule.png",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-390/schedule.png",
+      "bytes": 113336,
+      "sha256": "abc2b577bd2c8af9fd23fb1560493802a84d3370b4029eb02012d6ea0de543fb",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "desktop-draw.png",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-1440/draw-partial.png",
+      "bytes": 269090,
+      "sha256": "318bd26155b57ed9a43a64266b0df4afbd2a9d5790d4f583912e5699146d6d96",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "mobile-draw.png",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-390/draw-partial.png",
+      "bytes": 129104,
+      "sha256": "ab235ce3e9c78f1b36c69b0c29dde30535abb39897bdcae618e9d61fce47fc47",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "desktop-draft-failed.png",
+      "source": "test-results/poster02/poster02-unreadable-saved--8f079--explicit-retry-restores-it-poster02-1440/draft-read-error.png",
+      "bytes": 306254,
+      "sha256": "7cd756dcaedd715e9e9f20600889d16a20a6912e4d2c6b98178746f4aa14da72",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "desktop-ai-forbidden.png",
+      "source": "test-results/poster02/poster02-non-platform-orga-d74e5-ge-capability-or-generation-poster02-1440/ai-forbidden.png",
+      "bytes": 349736,
+      "sha256": "6c24404b67f27c005a5119531c06e3d945c9f9f33d23bea3884971b6387094ad",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "editor-1024.png",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1024/editor.png",
+      "bytes": 303232,
+      "sha256": "6d139d0cfefabfe1bedea61ba8235bf2b40bb5c9da61c039c5224216ae413c94",
+      "width": 1024,
+      "height": 900
+    }
+  ],
+  "layouts": [
+    {
+      "file": "layout-1440.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1440/editor-layout.json",
+      "bytes": 2332,
+      "sha256": "c9600ec4a5deefe5b1e5601de2e5a7e66b16aad37e29afc666491562d21e8b31"
+    },
+    {
+      "file": "layout-390.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-390/editor-layout.json",
+      "bytes": 2341,
+      "sha256": "a4d3712ddc9246a6d490533cf0278cec3575225b505d7f621f604e9d9dc22fc7"
+    },
+    {
+      "file": "layout-320.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-320/editor-layout.json",
+      "bytes": 2318,
+      "sha256": "3a5d5c59ccf0abc79ded9877d1f4a1111a618ffa8ef6fec8a9fe9e90c332ee3d"
+    },
+    {
+      "file": "layout-430.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-430/editor-layout.json",
+      "bytes": 2287,
+      "sha256": "cf4461da339d1795e462c36f303b7ce4fa784989b6576bf989ee23f70950b4cc"
+    },
+    {
+      "file": "layout-1024.json",
+      "source": "test-results/poster02/poster02-one-editor-preser-20702-e-output-and-mobile-preview-poster02-1024/editor-layout.json",
+      "bytes": 2328,
+      "sha256": "da73c8b8d4ca173d24c4b24f96e706699d28238341d644ec0bf7c84bdf9dbd7b"
+    }
+  ],
+  "downloads": [
+    {
+      "file": "tournament-backup-1440.json.raw",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-1440/tournament-backup.json",
+      "bytes": 1708,
+      "sha256": "b91e0c53ca6a0abde2fc0e8c001cb099a65c8d9d959f05296b7e2610842cd787",
+      "assertedName": "合成V2赛事",
+      "downloadedFilename": "合成V2赛事-赛事备份.json"
+    },
+    {
+      "file": "tournament-backup-390.json.raw",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-390/tournament-backup.json",
+      "bytes": 1708,
+      "sha256": "98c5c6fdef67ef3e6bee7b9f3e32dbe2bd67a9fad4b0f3d06febbea724dc1832",
+      "assertedName": "合成V2赛事",
+      "downloadedFilename": "合成V2赛事-赛事备份.json"
+    },
+    {
+      "file": "tournament-backup-320.json.raw",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-320/tournament-backup.json",
+      "bytes": 1708,
+      "sha256": "7cef8d156294d67c0805d0001d06d44eb98eeaae780e86177e5aa197ef04cc3c",
+      "assertedName": "合成V2赛事",
+      "downloadedFilename": "合成V2赛事-赛事备份.json"
+    },
+    {
+      "file": "tournament-backup-430.json.raw",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-430/tournament-backup.json",
+      "bytes": 1708,
+      "sha256": "f86c541c412cd84837cde501eef4d72da4ccf5dff0e29e322168b050e9ad6c10",
+      "assertedName": "合成V2赛事",
+      "downloadedFilename": "合成V2赛事-赛事备份.json"
+    },
+    {
+      "file": "tournament-backup-1024.json.raw",
+      "source": "test-results/poster02/poster02-preliminary-sched-bc1a6-eal-controls-at-every-width-poster02-1024/tournament-backup.json",
+      "bytes": 1708,
+      "sha256": "63b701cdbf33d37017ab978a3e7ab857ee33a4599c4cb1980bb75bd5bfd806e9",
+      "assertedName": "合成V2赛事",
+      "downloadedFilename": "合成V2赛事-赛事备份.json"
+    }
+  ]
+}

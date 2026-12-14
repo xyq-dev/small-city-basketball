@@ -42,10 +42,14 @@ export function text(value: unknown, field: string, minimum: number, maximum: nu
 export function passwordInput(value: unknown): string {
   if (
     typeof value !== 'string' ||
-    Array.from(value).length < 12 ||
-    Array.from(value).length > 128
+    Array.from(value).length < 6 ||
+    Array.from(value).length > 128 ||
+    !/[A-Z]/.test(value) ||
+    !/[a-z]/.test(value)
   ) {
-    invalid('请检查填写的资料', { password: '密码需为12–128个字符' });
+    invalid('请检查填写的资料', {
+      password: '密码需为6–128个字符，且包含英文大写和小写字母',
+    });
   }
   return value;
 }

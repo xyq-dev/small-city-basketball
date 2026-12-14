@@ -1,0 +1,10 @@
+{
+  "designSource": "Fan media upload; synthetic empty selection",
+  "static": true,
+  "name": "fan-media-upload",
+  "route": "pages/fan-upload/index",
+  "state": "empty",
+  "figmaNode": "170:9001",
+  "data": {},
+  "expectText": ["上传素材", "赛事宣传使用授权", "商业广告使用授权"]
+}

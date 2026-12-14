@@ -1,0 +1,1063 @@
+{
+  "fileKey": "IrrwDct53ICnRQ3YOYwQAE",
+  "readAt": "2026-12-03T09:31:38.115Z",
+  "source": "Figma get_metadata; read-only inventory, not implementation acceptance",
+  "nodes": [
+    {
+      "page": "0:1",
+      "id": "2:42",
+      "name": "原项目 SVG 图标",
+      "width": 712,
+      "height": 72,
+      "metadataType": "frame"
+    },
+    {
+      "page": "0:1",
+      "id": "2:125",
+      "name": "组件资产 · 修改主组件可同步实例",
+      "width": 1200,
+      "height": 1488,
+      "metadataType": "frame"
+    },
+    {
+      "page": "0:1",
+      "id": "2:171",
+      "name": "UIR01 · 设计与交接导览",
+      "width": 1440,
+      "height": 315,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:2",
+      "name": "Mobile/Nav item",
+      "width": 78,
+      "height": 62,
+      "metadataType": "symbol"
+    },
+    {
+      "page": "2:39",
+      "id": "3:7",
+      "name": "Mobile/Bottom Navigation",
+      "width": 438,
+      "height": 548,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:138",
+      "name": "U01 · 小城市篮球",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:216",
+      "name": "U02 · 赛事",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:279",
+      "name": "U03 · 赛事详情",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:328",
+      "name": "U04 · 同城服务",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:408",
+      "name": "U05 · 球队",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:39",
+      "id": "3:474",
+      "name": "U06 · 我的",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:2",
+      "name": "Admin/Sidebar",
+      "width": 1048,
+      "height": 1908,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:157",
+      "name": "Admin/Global Header",
+      "width": 1216,
+      "height": 72,
+      "metadataType": "symbol"
+    },
+    {
+      "page": "2:40",
+      "id": "4:161",
+      "name": "B01 · 工作台",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:251",
+      "name": "B02 · 赛事工作空间",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:341",
+      "name": "B03 · 同城服务管理",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:425",
+      "name": "B04 · 系统与扩展功能",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:488",
+      "name": "B05 · 海报工具",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:40",
+      "id": "4:559",
+      "name": "B06 · 球队与球员",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:41",
+      "id": "5:2",
+      "name": "State/Panel",
+      "width": 660,
+      "height": 190,
+      "metadataType": "symbol"
+    },
+    {
+      "page": "2:41",
+      "id": "5:6",
+      "name": "S00 · 两端共用状态",
+      "width": 1440,
+      "height": 1100,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:41",
+      "id": "5:46",
+      "name": "D01 · 功能去留审核表",
+      "width": 1440,
+      "height": 1140,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:41",
+      "id": "5:114",
+      "name": "B07 · 管理工作台 / 手机",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "2:41",
+      "id": "5:149",
+      "name": "B08 · 定位与地图",
+      "width": 1440,
+      "height": 1000,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "14:2",
+      "name": "V2 · 组件资产",
+      "width": 3042,
+      "height": 947,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:5",
+      "name": "V2-U07 · 全部服务",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:141",
+      "name": "V2-U07 · 全部服务 / 加载",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:192",
+      "name": "V2-U07 · 全部服务 / 读取错误",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:243",
+      "name": "V2-U08 · 预约详情",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:308",
+      "name": "V2-U08 · 预约详情 / 加载",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:356",
+      "name": "V2-U08 · 预约详情 / 读取错误",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:405",
+      "name": "V2-U08 · 预约详情 / 未登录",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:630",
+      "name": "V2-U09 · 球队详情 / 领队",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:707",
+      "name": "V2-U09 · 球队详情 / 球员",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:778",
+      "name": "V2-U09 · 球队详情 / 访客",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:840",
+      "name": "V2-U09 · 入队申请 / 提交中",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "15:892",
+      "name": "V2-U09 · 球队详情 / 无权限",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:656",
+      "name": "V2-B09 · 报名审核明细",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:746",
+      "name": "V2-B09 · 报名审核 / 加载",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:809",
+      "name": "V2-B09 · 报名审核 / 空白",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:870",
+      "name": "V2-B09 · 报名审核 / 读取错误",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:1026",
+      "name": "V2-B09 · 报名审核 / 无权限",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:1079",
+      "name": "V2-B09 · 报名审核 / 提交中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:1156",
+      "name": "V2-B09 · 报名审核 / 版本冲突",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "16:1226",
+      "name": "V2-B09 · 报名审核 / 手机",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "17:955",
+      "name": "V2-B10 · 正式排赛冲突",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "17:1029",
+      "name": "V2-B10 · 发布确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "17:1101",
+      "name": "V2-B10 · 发布确认 / 提交中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "17:1158",
+      "name": "V2-B11 · 关闭预约影响确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "17:1215",
+      "name": "V2-B11 · 关闭预约 / 结果待核对",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "18:1154",
+      "name": "V2-B12 · 手机后台菜单抽屉",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "18:1196",
+      "name": "V2-B12 · 菜单抽屉 / 无权限",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "18:1211",
+      "name": "V2-B13 · 定位设置 / 检测失败",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "18:1268",
+      "name": "V2-S01a · 320 适配示例",
+      "width": 320,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "18:1367",
+      "name": "V2-S01b · 430 适配示例",
+      "width": 430,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "18:1466",
+      "name": "V2-S01 · 320/430 适配规则",
+      "width": 1440,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:2",
+      "name": "V2-U08 · 预约详情 / 不可取消",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:19",
+      "name": "V2-U08 · 取消影响确认 / 未满足条件",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:36",
+      "name": "V2-U08 · 取消影响确认 / 已填写并确认",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:53",
+      "name": "V2-U08 · 取消预约 / 提交中",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:70",
+      "name": "V2-U08 · 取消预约 / 已取消",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:87",
+      "name": "V2-U08 · 取消预约 / 版本冲突",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "29:104",
+      "name": "V2-U08 · 取消预约 / 结果待核对",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:364",
+      "name": "V2-B09 · 报名审核 / 未选中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:398",
+      "name": "V2-B09 · 报名明细 / 石鼓青锋",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:432",
+      "name": "V2-B09 · 报名审核手机 / 未选中",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:450",
+      "name": "V2-B10 · 冲突已解除可发布",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:474",
+      "name": "V2-B11 · 原因已填未确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:495",
+      "name": "V2-B11 · 已填写且已确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:516",
+      "name": "V2-B11 · 关闭时段 / 提交中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "13:2",
+      "id": "30:537",
+      "name": "V2.1 · 审核说明（画板外）",
+      "width": 1440,
+      "height": 1280,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:121",
+      "name": "IMP-U07 · 全部服务",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:139",
+      "name": "IMP-U07 · 全部服务 / 加载",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:151",
+      "name": "IMP-U07 · 全部服务 / 读取错误",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:161",
+      "name": "IMP-U08 · 预约详情",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:178",
+      "name": "IMP-U08 · 预约详情 / 加载",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:187",
+      "name": "IMP-U08 · 预约详情 / 读取错误",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:196",
+      "name": "IMP-U08 · 预约详情 / 未登录",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:206",
+      "name": "IMP-U09 · 球队详情 / 领队",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:228",
+      "name": "IMP-U09 · 球队详情 / 球员",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:249",
+      "name": "IMP-U09 · 球队详情 / 访客",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:268",
+      "name": "IMP-U09 · 入队申请 / 提交中",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:279",
+      "name": "IMP-U09 · 球队详情 / 无权限",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:288",
+      "name": "IMP-B09 · 报名审核明细",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:328",
+      "name": "IMP-B09 · 报名审核 / 加载",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:355",
+      "name": "IMP-B09 · 报名审核 / 空白",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:379",
+      "name": "IMP-B09 · 报名审核 / 读取错误",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:403",
+      "name": "IMP-B09 · 报名审核 / 无权限",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:422",
+      "name": "IMP-B09 · 报名审核 / 提交中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:452",
+      "name": "IMP-B09 · 报名审核 / 版本冲突",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:480",
+      "name": "IMP-B09 · 报名审核 / 手机",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:502",
+      "name": "IMP-B10 · 正式排赛冲突",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:526",
+      "name": "IMP-B10 · 发布确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:553",
+      "name": "IMP-B10 · 发布确认 / 提交中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:575",
+      "name": "IMP-B11 · 关闭预约影响确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:596",
+      "name": "IMP-B11 · 关闭预约 / 结果待核对",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:612",
+      "name": "IMP-B12 · 手机后台菜单抽屉",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:632",
+      "name": "IMP-B12 · 菜单抽屉 / 无权限",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:644",
+      "name": "IMP-S01a · 320 适配示例",
+      "width": 320,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:669",
+      "name": "IMP-S01b · 430 适配示例",
+      "width": 430,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:684",
+      "name": "IMP-U08 · 预约详情 / 不可取消",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:701",
+      "name": "IMP-U08 · 取消影响确认 / 未满足条件",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:719",
+      "name": "IMP-U08 · 取消影响确认 / 已填写并确认",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:738",
+      "name": "IMP-U08 · 取消预约 / 提交中",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:755",
+      "name": "IMP-U08 · 取消预约 / 已取消",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:771",
+      "name": "IMP-U08 · 取消预约 / 版本冲突",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:788",
+      "name": "IMP-U08 · 取消预约 / 结果待核对",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:806",
+      "name": "IMP-B09 · 报名审核 / 未选中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:846",
+      "name": "IMP-B09 · 报名明细 / 石鼓青锋",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:880",
+      "name": "IMP-B09 · 报名审核手机 / 未选中",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:902",
+      "name": "IMP-B10 · 冲突已解除可发布",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:926",
+      "name": "IMP-B11 · 原因已填未确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:947",
+      "name": "IMP-B11 · 已填写且已确认",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "41:968",
+      "name": "IMP-B11 · 关闭时段 / 提交中",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "42:1947",
+      "name": "IMP/DetailSection",
+      "width": 358,
+      "height": 76,
+      "metadataType": "symbol"
+    },
+    {
+      "page": "41:120",
+      "id": "42:1950",
+      "name": "IMP-B09 · 手机报名明细 / 石鼓青锋",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "42:1972",
+      "name": "IMP-B09 · 手机报名明细 / 祥山待补正",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "44:1992",
+      "name": "IMP-U08 · 原操作回执 / 正在核对原结果",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "44:2010",
+      "name": "IMP-U08 · 原操作回执 / 原操作已确认成功",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "44:2028",
+      "name": "IMP-U08 · 原操作回执 / 暂未查到原操作结果",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "44:2046",
+      "name": "IMP-U08 · 原操作回执 / 暂时无法核对结果",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "44:2064",
+      "name": "IMP-U08 · 原操作回执 / 本次取消未被接受",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "45:2347",
+      "name": "IMP-B11 · 手机内联关闭 / 未确认",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "45:2364",
+      "name": "IMP-B09 · 报名明细 / 祥山待补正",
+      "width": 1440,
+      "height": 900,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "52:2339",
+      "name": "IMP-U08 · 原因已填 / 未确认影响",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "52:2358",
+      "name": "IMP-B09 · 手机报名明细 / 沙田青年",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "53:2389",
+      "name": "IMP-B11 · 手机内联关闭 / 320",
+      "width": 320,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "53:2413",
+      "name": "IMP-B11 · 手机内联关闭 / 430",
+      "width": 430,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "56:1565",
+      "name": "IMP-B09 · 手机拒绝确认 / 原因空白 / 表单视口",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "56:1582",
+      "name": "IMP-B10 · 手机发布确认 / 430 / 表单视口",
+      "width": 430,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "59:1572",
+      "name": "IMP-U08 · 我的预约 / 空白",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    },
+    {
+      "page": "41:120",
+      "id": "59:1580",
+      "name": "IMP-U09 · 球队管理 / 加载",
+      "width": 390,
+      "height": 844,
+      "metadataType": "frame"
+    }
+  ]
+}

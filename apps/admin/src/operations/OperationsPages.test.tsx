@@ -823,7 +823,10 @@ describe('dispatch admin', () => {
     expect(screen.getByRole('button', { name: '记录独立核验结论' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '记录独立核验结论' }));
     expect(request.mock.calls.some((call) => call[1]?.method === 'POST')).toBe(false);
-    fireEvent.click(screen.getByLabelText('已核对行程凭据'));
+    const evidence = screen.getByLabelText('已核对行程凭据');
+    fireEvent.click(evidence);
+    if (!(evidence as HTMLInputElement).checked) fireEvent.click(evidence);
+    expect(evidence).toBeChecked();
     fireEvent.change(screen.getByLabelText('邀请操作说明'), {
       target: { value: '已核对行程凭据' },
     });

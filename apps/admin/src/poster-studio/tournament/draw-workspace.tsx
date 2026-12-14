@@ -11,8 +11,8 @@ import {
   LockKeyhole,
   Pencil,
   Plus,
-  ShieldCheck,
   Shuffle,
+  ShieldCheck,
   Star,
   Trash2,
   Upload,
@@ -83,6 +83,7 @@ export default function DrawWorkspace({
   const [redrawing, setRedrawing] = useState<'redraw' | 'edit' | null>(null);
   const [reason, setReason] = useState('');
   const [large, setLarge] = useState(false);
+  const [drawView, setDrawView] = useState<'prepare' | 'stage' | 'history'>('prepare');
   const [sharing, setSharing] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
   const [seedPickerOpen, setSeedPickerOpen] = useState(false);
@@ -103,6 +104,7 @@ export default function DrawWorkspace({
         const restored = parseDrawBook(raw);
         bookRef.current = restored;
         setBook(restored);
+        if (restored.activeId) setDrawView('stage');
         setBulk(restored.draft.teams.join('\n'));
         setNotice('已恢复抽签记录与揭晓进度。');
       } else {
@@ -131,7 +133,7 @@ export default function DrawWorkspace({
   }, []);
   useEffect(() => {
     if (redrawing) redrawRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [redrawing]);
+  }, [redrawing, drawView]);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setLarge(false);
@@ -263,6 +265,7 @@ export default function DrawWorkspace({
         activeId: round.id,
       });
       setConfirming(false);
+      setDrawView('stage');
       setAgreed(false);
       setEditing(null);
       setNotice('名单与规则已锁定，点击「抽下一队」逐队揭晓。');
@@ -307,6 +310,7 @@ export default function DrawWorkspace({
         activeId: next?.id ?? null,
       });
       setRedrawing(null);
+      setDrawView(next ? 'stage' : 'prepare');
       setReason('');
       setConfirming(false);
       setBulk(round.config.teams.join('\n'));
@@ -378,6 +382,7 @@ export default function DrawWorkspace({
       setEditing(null);
       setConfirming(false);
       setRedrawing(null);
+      setDrawView(next.activeId ? 'stage' : 'prepare');
       setNotice('抽签记录和揭晓进度已恢复。');
     } catch (e) {
       setError((e as Error).message);
@@ -452,17 +457,24 @@ export default function DrawWorkspace({
 
   return (
     <div className="scbp-dws-workspace">
-      <div className="scbp-dws-intro">
-        <div>
-          <span className="scbp-tw-eyebrow">LIVE DRAW / 球队抽签</span>
-          <h2>名单公开，结果一起见证。</h2>
-          <p>现场由主持人操作，各队领队共同确认名单、种子与规则。</p>
-        </div>
-        <span className="scbp-dws-trust">
-          <ShieldCheck size={18} />
-          随机抽取 · 重抽留记录
-        </span>
-      </div>
+      <nav className="scbp-dws-view-tabs" aria-label="抽签工作区">
+        {(
+          [
+            ['prepare', '抽签准备'],
+            ['stage', '揭晓舞台'],
+            ['history', '结果与历史'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={drawView === value}
+            onClick={() => setDrawView(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <div className="scbp-dws-savebar">
         <span role="status">{notice}</span>
         <div>
@@ -522,7 +534,7 @@ export default function DrawWorkspace({
           </button>
         </div>
       )}
-      <section className="scbp-dws-card">
+      <section className="scbp-dws-card" hidden={drawView !== 'prepare'}>
         <div className="scbp-dws-step">
           <span>01</span>
           <div>
@@ -592,6 +604,7 @@ export default function DrawWorkspace({
                 className="scbp-tw-button"
                 disabled={!ready || !writable}
                 onClick={() => {
+                  setDrawView('history');
                   setRedrawing('edit');
                   setReason('');
                   setError('');
@@ -652,7 +665,7 @@ export default function DrawWorkspace({
           )}
         </div>
       </section>
-      <section className="scbp-dws-card">
+      <section className="scbp-dws-card" hidden={drawView !== 'prepare'}>
         <div className="scbp-dws-step">
           <span>02</span>
           <div>
@@ -675,7 +688,7 @@ export default function DrawWorkspace({
                   placeholder="输入一支球队名称"
                   onChange={(event) => setNewName(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                       event.preventDefault();
                       addTeam();
                     }
@@ -768,8 +781,20 @@ export default function DrawWorkspace({
           </p>
         )}
       </section>
+      {drawView === 'prepare' && (
+        <button
+          className="scbp-tw-button scbp-tw-primary scbp-dws-go-stage"
+          type="button"
+          disabled={!ready}
+          onClick={() => setDrawView('stage')}
+        >
+          前往舞台核对名单与规则
+          <ArrowRight size={16} />
+        </button>
+      )}
       <section
         ref={stageRef}
+        hidden={drawView !== 'stage' && !large}
         className={`scbp-dws-stage${large ? ' scbp-is-large' : ''}`}
         aria-label="抽签舞台"
       >
@@ -925,7 +950,7 @@ export default function DrawWorkspace({
           </p>
         )}
       </section>
-      <section className="scbp-dws-card">
+      <section className="scbp-dws-card" hidden={drawView !== 'history'}>
         <div className="scbp-dws-step">
           <span>04</span>
           <div>
@@ -1012,6 +1037,7 @@ export default function DrawWorkspace({
                 className="scbp-tw-button"
                 disabled={!writable}
                 onClick={() => {
+                  setDrawView('history');
                   setRedrawing('redraw');
                   setReason('');
                   setError('');
@@ -1024,6 +1050,7 @@ export default function DrawWorkspace({
                 className="scbp-tw-text-button"
                 disabled={!writable}
                 onClick={() => {
+                  setDrawView('history');
                   setRedrawing('edit');
                   setReason('');
                   setError('');

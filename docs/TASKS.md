@@ -1,10 +1,60 @@
 # 任务看板
 
-## UIR01（2026-12-03 Asia/Shanghai；REVIEW / BRANCH_ONLY；设计候选，用户未签收）
+## ROSTER02 · 本届名单与运动员相册
 
-前后端改版审核资料在 `docs/ui-review-v1` 分支整理：六个小程序主要页、六个后台主要页，另有手机后台、地图配置、八类通用状态说明和功能审核表，共16张业务/说明画板。可编辑Figma、58条主要导航、功能证据/待决定矩阵、修改计划与Claude Code/Grok交接已形成；本记录不把候选方案记为业务实现或main已发布。
+[PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 已合并，包含本届群邀请、领队审核、球员资料、外援上限和锁定后的高清名册。见 [任务](tasks/ROSTER02.md)。生产与微信发布分开，按 [部署交接](handoffs/ROSTER02_DEPLOY.md) 交给人执行。
 
-[设计入口](design/ui-review-v1/README.md) · [任务](tasks/UIR01.md) · [交接提示词](handoffs/UIR01.md)。功能去留由用户决定；未逐页覆盖74路由，未修改业务代码/权限/价格、执行应用测试、Migration或生产操作。旧设计及现有业务保持，后续接手者先核验最新分支/HEAD与未提交工作。
+## UIR01 · 设计评审资料归档
+
+[任务原始记录](tasks/UIR01.md) · [设计交接](handoffs/UIR01.md) · [V1](design/ui-review-v1/README.md) · [V2.1](design/ui-review-v2/README.md)。历史设计中的功能取舍仍须以已确认的实施记录为准。
+
+## FANMEDIA01 · 球迷素材投稿
+
+小程序从图片视频、赛事视频、比赛详情和我的投稿进入。后台在现有赛事中心增加球迷素材。商业广告授权默认不勾选。详见 [任务](tasks/FANMEDIA01.md) 与 [部署交接](handoffs/FANMEDIA01_DEPLOY.md)。
+
+## MOBILE27 · 城市球场双端界面
+
+[PR 68](https://github.com/xyq-dev/small-city-basketball/pull/68) 跟踪五栏 H5 与小程序公共界面。见[设计](design/mobile27/README.md)和[交接](handoffs/MOBILE27.md)。合并与检查以 PR 状态为准，生产与微信发布独立进行。
+
+## POSTER02（2026-12-04 Asia/Shanghai；DONE / MAIN；未部署）
+
+[PR67](https://github.com/xyq-dev/small-city-basketball/pull/67)已正常合并为 `cc790be13507f5df9ffc8c2c5518f1f9b4c124e9`。海报V2完成单一编辑/结构预览、12模板、样式/素材、提示词与AI确认/原快照恢复、赛程/抽签和备份导出；31个可编辑Figma视图、17组件/18变量/14文字样式已归档。手机为后台响应式H5，其他UIR02范围保持。
+
+受检source `c703ae2ae698522e9cb4285bb5b6d7fb4321800f`的[CI294](https://github.com/xyq-dev/small-city-basketball/actions/runs/47137793254) attempt1四作业全部SUCCESS，完整结束日志已读取。管理端981/API源码1515、默认浏览器1629+1705计划跳过、新V2五宽16+24计划跳过、旧海报6、UIR完整84、首次改密10、真实PG147+26+679、原生真实HTTP22、API桌面12/手机12及HTTPS/重启/完整恢复/owned清理均通过。独立源码与最后CSS复审无P1/P2；source/测试merge/实际merge tree相同。
+
+远端/本地开发分支及五个临时worktree/任务分支已删除，USER01保留。已修首屏23px遮挡与320/1024原生文字裁切，保留失败证据及字体/平台/换行差异，不称逐像素或真机通过。[最终证据](evidence/POSTER02/CI_REVIEW.md)、[任务](tasks/POSTER02.md)、[交接](handoffs/POSTER02.md)。API/契约/依赖锁/001–054/小程序未改；未生产部署、执行生产Migration、修改账号或调用真实付费AI。下一步按[固定SHA Web部署](handoffs/POSTER02_DEPLOY.md)交给224 Hermes；FF API保持独立。
+
+## UIR02（2026-12-03 Asia/Shanghai；DESIGN_REVIEW；后台 + 手机H5优先）
+
+用户最新范围：“小城市篮球的ui，先设计后台管理和手机端h5，微信小程序暂时不设计”。后续UI设计和开发排期以此为准；既有UIR01合并成果保留，暂停小程序新增设计、修改和发布，不从旧任务的全稿范围继续扩展小程序。
+
+手机H5按普通用户端规划：首页、赛事、同城、球队、我的；后台沿用七组导航及现有权限。当前已在会话交付后台工作台、H5首页两张藏蓝/橙色方向稿，合成示例数据，供用户确认；不是整套完成、可编辑Figma或运行截图。确认视觉后补齐适用页面/状态，再整理Figma组件、素材、尺寸和交互；新H5应用/路由/登录与接口适配须核验后另实施。本轮未改业务代码、测试/构建/部署/Migration均未执行。见[任务](tasks/UIR02.md)与[交接](handoffs/UIR02.md)。
+
+## UIR01-COMPLETE（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
+
+[PR #66](https://github.com/xyq-dev/small-city-basketball/pull/66) 已正常合并为 `653c379cb93efd8b058be15cede5e5765a325eb9`。Figma 已画且适用的 U01–U09、B01–B13 与共享状态完成，后台实际替换为工作台、赛事中心、球队与球员、同城服务、海报工具、更多应用、系统管理七组导航；132个顶层记录已归类，旧功能路由和权限保留。未决定的F01–F12删停、批量审核、统一人员后台、新支付没有据图擅自实施。
+
+受检HEAD `260eedf9c1f27f73e66967f7722f5cbe7e949eb6` 的 [CI #290](https://github.com/xyq-dev/small-city-basketball/actions/runs/47097216013) 四作业全部SUCCESS；root和独立审查者均读取完成日志：后台958/API单测1515、微信1708+1平台skip；完整浏览器1629+1689明确skip、四宽84、海报6、场馆16、首次改密10、1614布局证据通过；PG147+26+679、原生真实API22、真实API桌面12/手机12、账号HTTPS与完整恢复均通过。独立复审及同HEAD自动审查无剩余已确认阻塞；源码、测试merge和实际merge tree相同。实际合并后main的[CI #291](https://github.com/xyq-dev/small-city-basketball/actions/runs/47102927279)另在运行，不能将其预报为通过。
+
+本次远端/本地开发分支、六个临时工作树及任务分支已删除，当前checkout只有main，设计PR63及其他远端分支保留。B05必要的场次字段增量、字体与平台差异已登记；没有声称原稿零差异或微信真机通过。[完整证据](evidence/UIR01-COMPLETE/CI_REVIEW.md)、[任务](tasks/UIR01-COMPLETE.md)、[交接](handoffs/UIR01-COMPLETE.md)。
+
+API、共享契约、依赖锁、Migration001–054无变更；仅隔离CI执行既有迁移链，未部署生产、执行生产Migration、修改账号/密钥/数据或上传微信。Figma播放器、微信工具/真机、Safari、真实高德及生产授权账户未验。下一步Hermes按[固定SHA部署交接](handoffs/UIR01_COMPLETE_DEPLOY.md)核验目标环境及main精确SHA检查后，仅更新兼容的Web静态；登录后的七组菜单与四宽验收不可由匿名200替代。
+
+## UIR01 V2.1（2026-12-03 Asia/Shanghai；DONE / MAIN；未部署）
+
+[PR65](https://github.com/xyq-dev/small-city-basketball/pull/65) 已正常合并为 `fce99f4f0f133be0ae21ff34b5624f489d2c1b3c`。本轮完成全部服务八入口、取消预约与原编号恢复、球队权限、单条报名审核、排赛发布确认、关闭时段和手机后台菜单；首页/五底栏保留，F01—F12、入口合并、批量审核和功能去留仍待决定。可编辑Figma与运行截图已归档，独立验收修复了异常/错对象回执丢原编号及菜单立即Escape竞态。
+
+受检source `de43aa19976e3772e3b30573652cc44ed37a0d46` 的[CI285](https://github.com/xyq-dev/small-city-basketball/actions/runs/47048476957)四作业与[Windows65](https://github.com/xyq-dev/small-city-basketball/actions/runs/47048477048)全部SUCCESS；admin943/API源码1515，微信1667+1平台skip，主PG679、R6 PG147、会员26、原生真实HTTP22、真实API桌面12/手机12、隔离HTTPS与完整恢复通过。用户改为Codex直接验收，独立审查17+2+3、浏览器19+3通过，同HEAD自动复审无finding；source/测试merge/实际merge tree一致。任务远端/本地分支及临时worktree已清理，设计PR63/分支保留。[最终证据](evidence/UIR01/CI_REVIEW.md)。
+
+Figma原型实际回放受WebGL/Loading限制仍未通过，微信真机与Safari未验；没有冒称逐像素还原或生产通过。无API/契约/依赖/Migration001—054变更，未生产部署、执行生产迁移、修改密钥/真实数据或上传微信。下一步由Hermes按[部署交接](handoffs/UIR01_DEPLOY.md)核验固定合并SHA与目标环境，适配时仅更新Web静态；微信单独发布。main自动复跑按其实际状态另验。
+
+## AUTH02（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待发布）
+
+新设置密码统一为6–128个Unicode码点，包含英文大写A–Z和小写a–z各至少一个，不强制数字/符号，保留原文。API注册/初始化/重置/改密/维护/seed，以及Admin和小程序相关入口、文案均已同步；登录和当前密码仍1–128，旧凭据继续核对原哈希。无新Migration，001–054、ACL、哈希、限流、会话撤销和首次改密标记逻辑保持。
+
+[PR61](https://github.com/xyq-dev/small-city-basketball/pull/61)正常merge为 `a08568dc0265e054e33bc7b7f1bf525bfc8fd0ba`。最终source5f98c59的[CI281](https://github.com/xyq-dev/small-city-basketball/actions/runs/47030810299)四作业全部SUCCESS，结束日志已读取：API1515/admin936、主PG679、runtime22、原生真实HTTP22、真实API桌面12/手机12、首次改密专用10及完整恢复通过。source/测试merge/实际merge tree相同，任务远端和本地分支已删除。首CI280遗漏旧纯emoji正例导致1项失败，修正测试后完整复验，不拼接不同head；见[证据](evidence/AUTH02/CI_REVIEW.md)。
+
+六张双尺寸运行截图已实看并归档，手机新提示自然换两行；沿用原布局，AUTH01旧Figma/PNG保留且文案修订有说明。没有生产部署、真实账号/密码重置或生产Migration执行；Hermes按固定SHA和[部署说明](handoffs/AUTH02_DEPLOY.md)仅更新224小城市篮球，保留现有管理员凭据，FF API保持独立。
 
 ## AUTH01（2026-12-03 Asia/Shanghai；DONE / MAIN；生产待执行）
 

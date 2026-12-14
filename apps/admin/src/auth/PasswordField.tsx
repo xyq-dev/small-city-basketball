@@ -56,5 +56,5 @@ export function PasswordField({
 
 export function validNewPassword(password: string): boolean {
   const length = Array.from(password).length;
-  return length >= 12 && length <= 128;
+  return length >= 6 && length <= 128 && /[A-Z]/.test(password) && /[a-z]/.test(password);
 }

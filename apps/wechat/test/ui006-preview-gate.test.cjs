@@ -155,7 +155,7 @@ test('develop without preview and non-develop with preview retain normal data lo
       home.page.data.publicEvents.some((item) => item.publicEventId === 'figma-ui-preview'),
       false,
     );
-    assert.equal(directoryReads, 1);
+    assert.equal(directoryReads, 2);
   }
 
   const calls = [];
@@ -298,7 +298,7 @@ test('preview renders every visible action disabled, including header and shared
     route: 'components/navigation/index',
     properties: { disabled: true },
   });
-  for (const key of ['Home', 'Events', 'Local', 'Teams', 'Account'])
+  for (const key of ['Home', 'Events', 'Live', 'Account'])
     nav.instance.go({ currentTarget: { dataset: { key } } });
   assert.equal(nav.wx.calls.length, 0);
   const header = loadComponent({

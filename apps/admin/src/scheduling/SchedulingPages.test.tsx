@@ -349,6 +349,7 @@ describe('场地与排赛业务界面', () => {
     await user.click(await screen.findByRole('button', { name: '检查赛程冲突' }));
     expect(await screen.findByText('场地时间重叠')).toBeVisible();
     expect(screen.getByRole('button', { name: '发布正式赛程' })).toBeDisabled();
+    expect(screen.getByText('当前版本须通过冲突检查，才能进入发布确认。')).toBeVisible();
     await user.click(screen.getByRole('button', { name: '定位第1轮第1场' }));
     expect(screen.getByLabelText('查看轮次')).toHaveValue('1');
     await user.selectOptions(screen.getByLabelText('查看轮次'), 'all');
@@ -364,6 +365,12 @@ describe('场地与排赛业务界面', () => {
     await screen.findByText('当前版本检查通过');
     await user.click(screen.getByRole('button', { name: '发布正式赛程' }));
     expect(screen.getByRole('region', { name: '正式发布确认' })).toHaveTextContent('3场正式比赛');
+    expect(screen.getByRole('region', { name: '正式发布确认' })).toHaveTextContent(
+      `本次发布：${overview.event.name} · 赛程版本 v${saved.version}`,
+    );
+    expect(screen.getByRole('region', { name: '正式发布确认' })).toHaveTextContent(
+      `赛事 v${saved.eventVersion}`,
+    );
     expect(screen.getByRole('region', { name: '正式发布确认' })).toHaveTextContent(
       '否则会消耗本机构会员1届额度',
     );

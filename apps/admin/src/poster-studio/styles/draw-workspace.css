@@ -986,3 +986,97 @@
     display: none !important;
   }
 }
+
+/* POSTER02: preparation, live reveal, and records remain separate task views. */
+.scbp-dws-view-tabs {
+  margin: 0 0 24px;
+}
+.scbp-dws-workspace .scbp-dws-card {
+  border-color: #e8edf2;
+  border-radius: 12px;
+  padding: 24px;
+}
+.scbp-dws-workspace .scbp-dws-savebar {
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 22px;
+  color: #53677b;
+}
+.scbp-dws-workspace .scbp-dws-savebar > div {
+  flex-wrap: wrap;
+}
+.scbp-dws-workspace .scbp-dws-step h3 {
+  font-size: 18px;
+  line-height: 26px;
+}
+.scbp-dws-workspace input:not([type='checkbox']):not([type='radio']),
+.scbp-dws-workspace textarea {
+  font-size: 16px;
+  line-height: 24px;
+  min-height: 44px;
+}
+.scbp-dws-workspace button {
+  min-height: 44px;
+}
+.scbp-dws-workspace .scbp-dws-team-list li > button {
+  min-width: 44px;
+}
+.scbp-dws-workspace .scbp-dws-storage-note,
+.scbp-dws-workspace .scbp-dws-seeds > p,
+.scbp-dws-workspace .scbp-dws-bulk > small,
+.scbp-dws-workspace .scbp-dws-seed-hint,
+.scbp-dws-workspace .scbp-dws-stage-note {
+  font-size: 14px;
+  line-height: 22px;
+  color: #53677b;
+}
+.scbp-dws-workspace .scbp-dws-stage-note {
+  color: #d4dfeb;
+}
+.scbp-dws-go-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 24px;
+}
+.scbp-dws-workspace .scbp-dws-share-buttons {
+  flex-wrap: wrap;
+}
+@container scb-poster-layout (max-width: 650px) {
+  .scbp-dws-view-tabs {
+    gap: 0;
+  }
+  .scbp-dws-view-tabs button {
+    flex: 1;
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  .scbp-dws-workspace .scbp-dws-card {
+    padding: 16px;
+  }
+  .scbp-dws-workspace .scbp-dws-savebar {
+    flex-direction: column;
+  }
+}
+
+.scbp-dws-workspace .scbp-dws-modes strong,
+.scbp-dws-workspace .scbp-dws-modes small,
+.scbp-dws-workspace .scbp-dws-settings > label,
+.scbp-dws-workspace .scbp-dws-team-list strong {
+  font-size: 14px;
+  line-height: 22px;
+}
+.scbp-dws-workspace .scbp-dws-modes small {
+  color: #53677b;
+}
+.scbp-dws-workspace .scbp-dws-start {
+  background: #132c49;
+  color: #fff;
+  font-size: 16px;
+}
+.scbp-dws-workspace .scbp-dws-stage .scbp-dws-start {
+  background: #ff6b2d;
+  color: #132c49;
+}

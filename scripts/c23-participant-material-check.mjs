@@ -29,7 +29,7 @@ export async function captureParticipantMaterials({ call, readPool, orgId, owner
     method: 'POST',
     body: {
       email: `materials-${suffix}@example.test`,
-      password: randomBytes(24).toString('base64url'),
+      password: 'Aa' + randomBytes(24).toString('base64url'),
       displayName: '合成恢复球员',
     },
   });

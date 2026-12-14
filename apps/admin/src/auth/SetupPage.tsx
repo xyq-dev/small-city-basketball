@@ -42,7 +42,8 @@ export function SetupPage({ client: providedClient }: { client?: ApiClient }) {
       next.email = '请填写有效管理员邮箱';
     if (!displayName.trim() || Array.from(displayName.trim()).length > 80)
       next.displayName = '显示名称需为1–80个字符';
-    if (!validNewPassword(password)) next.password = '密码需为12–128个字符';
+    if (!validNewPassword(password))
+      next.password = '密码需为6–128个字符，且包含英文大写和小写字母';
     if (!confirmPassword || password !== confirmPassword)
       next.confirmPassword = '两次输入的密码不一致';
     setErrors(next);
@@ -181,7 +182,7 @@ export function SetupPage({ client: providedClient }: { client?: ApiClient }) {
                   error={errors.confirmPassword}
                 />
                 <span className="runtime-input-hint">
-                  密码长度为12–128个字符，请使用密码管理器妥善保管。
+                  密码需为6–128个字符，且包含英文大写和小写字母，请使用密码管理器妥善保管。
                 </span>
                 {error && (
                   <div className="runtime-error" role="alert">

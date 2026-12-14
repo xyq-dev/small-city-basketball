@@ -87,13 +87,12 @@ test('dark back uses the 115:237 export and still rejects a path or color change
 test('manuscript section links stay text, and the extra row arrows stay removed', () => {
   const home = text('pages/home/index.wxml');
   const style = text('pages/home/index.wxss');
-  assert.match(home, />更多赛事 ›<\/button>/);
-  assert.match(home, />查看全部 ›<\/button>/);
+  assert.match(home, />全部 8 项服务<\/button>/);
+  assert.match(home, />全部赛事<\/button>/);
   assert.match(home, />全部赛事 ›<\/button>/);
   assert.doesNotMatch(home, /chevron-right\.svg/);
-  assert.match(style, /\.home-rebuild \.home-section__more\s*\{[^}]*font-size:12px/);
-  assert.match(style, /\.home-rebuild \.home-section__more\s*\{[^}]*line-height:17px/);
-  assert.match(style, /\.home-rebuild \.home-section__more\s*\{[^}]*color:#51657d/);
+  assert.match(style, /\.home-section__more\s*\{[^}]*font-size:12px/);
+  assert.match(style, /\.home-section__more\s*\{[^}]*color:#64748b/);
   for (const file of [
     'pages/trade-order/index.wxml',
     'pages/trade-manage/index.wxml',

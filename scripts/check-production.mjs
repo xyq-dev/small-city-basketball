@@ -92,7 +92,7 @@ const passwords = Object.fromEntries(
 );
 const owner = {
   email: `owner-${suffix}@example.test`,
-  password: randomBytes(24).toString('base64url'),
+  password: 'Aa' + randomBytes(24).toString('base64url'),
   displayName: '生产包验证负责人',
   organizationName: '隔离生产包验证机构',
 };

@@ -7,7 +7,8 @@
   "data": {
     "value": "合成无效观赛链接",
     "error": "请输入主办方提供的有效观赛链接或43位公开编号。",
-    "linkOpen": true
+    "linkOpen": true,
+    "moreOpen": true
   },
   "referenceKind": "derived"
 }

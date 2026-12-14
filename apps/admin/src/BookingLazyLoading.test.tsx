@@ -29,9 +29,15 @@ describe('预约模块代码分割', () => {
     vi.stubGlobal('crypto', undefined);
     window.history.replaceState({}, '', '/events');
     render(<App repository={createMemoryEventRepository({ seed: [], latencyMs: 0 })} />);
-    const entry = await screen.findByRole('link', { name: '球员预约' });
+    const services = await screen.findByRole('link', { name: '同城服务' });
+    expect(services).toHaveAttribute('href', '/services');
     expect(loadBooking).not.toHaveBeenCalled();
-    await userEvent.setup().click(entry);
+    const user = userEvent.setup();
+    await user.click(services);
+    const entry = await screen.findByRole('link', { name: '球员预约' });
+    expect(entry).toHaveAttribute('href', '/players');
+    expect(loadBooking).not.toHaveBeenCalled();
+    await user.click(entry);
     expect(await screen.findByRole('heading', { name: '预约模块已按需加载' })).toBeVisible();
     expect(loadBooking).toHaveBeenCalledOnce();
   });

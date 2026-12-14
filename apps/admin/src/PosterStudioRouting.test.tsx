@@ -69,10 +69,14 @@ describe('后台海报工作台的身份、路由与草稿范围', () => {
   });
 
   it('机构负责人可用本地工具，但不取得平台付费成图权限', async () => {
+    window.history.replaceState({}, '', '/events');
     const { client, fetcher } = clientFor(session());
     render(<RuntimeApp mode="api" client={client} />);
+    const posters = await screen.findByRole('link', { name: '海报工具' });
+    expect(posters).toHaveAttribute('href', '/posters');
+    await userEvent.setup().click(posters);
     expect(await screen.findByRole('heading', { name: '海报工作台已加载' })).toBeVisible();
-    expect(screen.getByRole('link', { name: '海报制作' })).toHaveAttribute('href', '/posters');
+    expect(screen.getByRole('link', { name: '海报工具' })).toHaveAttribute('href', '/posters');
     expect(screen.getByText('仅本地海报工具')).toBeVisible();
     expect(screen.getByLabelText('草稿范围')).toHaveTextContent(
       JSON.stringify(['poster-user', 'org-poster-a']),
@@ -87,7 +91,7 @@ describe('后台海报工作台的身份、路由与草稿范围', () => {
     expect(
       await screen.findByRole('heading', { name: '当前身份无法使用海报工作台' }),
     ).toBeVisible();
-    expect(screen.queryByRole('link', { name: '海报制作' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '海报工具' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: '海报工作台已加载' })).not.toBeInTheDocument();
   });
 

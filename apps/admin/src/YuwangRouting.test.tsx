@@ -65,15 +65,25 @@ describe('场馆预约沿用现有身份与机构边界', () => {
     expect(screen.queryByRole('heading', { name: '场馆预约测试入口' })).not.toBeInTheDocument();
   });
   it.each(['ORG_OWNER', 'ORG_ADMIN'] as const)('%s可见菜单且模块只收到当前机构', async (role) => {
+    window.history.replaceState({}, '', '/events');
     render(<RuntimeApp mode="api" client={client(session(role))} />);
+    const service = await screen.findByRole('link', { name: '同城服务' });
+    expect(service).toHaveAttribute('href', '/yuwang');
+    await userEvent.setup().click(service);
     expect(await screen.findByRole('heading', { name: '场馆预约测试入口' })).toBeVisible();
-    expect(screen.getByRole('link', { name: '场馆预约' })).toHaveAttribute('href', '/yuwang');
+    expect(service).toHaveAttribute('aria-current', 'page');
     expect(screen.getByLabelText('机构范围')).toHaveTextContent('court-org-a');
   });
   it.each(['EVENT_MANAGER', 'REVIEWER'] as const)('%s不能凭深链取得场馆管理入口', async (role) => {
     render(<RuntimeApp mode="api" client={client(session(role))} />);
     expect(await screen.findByRole('heading', { name: '当前身份无法管理场馆预约' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: '场馆预约' })).not.toBeInTheDocument();
+    const service = screen.getByRole('link', { name: '同城服务' });
+    expect(service).toHaveAttribute('href', '/services');
+    expect(screen.queryByRole('heading', { name: '场馆预约测试入口' })).not.toBeInTheDocument();
+    await userEvent.setup().click(service);
+    expect(await screen.findByRole('heading', { name: '同城服务' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: '球场与开放时段' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '预约记录' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: '场馆预约测试入口' })).not.toBeInTheDocument();
   });
   it('切换机构更换完整身份范围，卸载前一机构页面', async () => {

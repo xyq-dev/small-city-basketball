@@ -74,6 +74,7 @@ function view(raw) {
 }
 
 async function fetchPage(client, { group, city, regionId, catalogVersion, cursor }) {
+  if (!GROUPS.some((item) => item.value === group)) throw new Error('公开赛事阶段无效');
   const query = ['status=' + group, 'limit=' + PAGE_SIZE];
   if (regionId) {
     if (city || !catalogVersion) throw new Error('地区筛选参数无效，请重新选择。');
@@ -90,6 +91,42 @@ async function fetchPage(client, { group, city, regionId, catalogVersion, cursor
   if (next !== null && next !== undefined && !/^[A-Za-z0-9_-]{1,512}$/.test(next))
     throw new Error('公开赛事分页资料无效');
   return { items: response.data.map(view), nextCursor: next || null };
+}
+
+/** Every public stage, followed page by page. `ALL` is not a directory status. */
+async function collect(client, options = {}) {
+  const groups = GROUPS.map((item) => item.value);
+  const cursors = {};
+  const seen = new Set();
+  const items = [];
+  for (let round = 0; round < 20; round += 1) {
+    const active = groups.filter((group) => round === 0 || cursors[group]);
+    if (!active.length) break;
+    const pages = await Promise.all(
+      active.map((group) =>
+        fetchPage(client, {
+          group,
+          city: options.city,
+          regionId: options.regionId,
+          catalogVersion: options.catalogVersion,
+          cursor: cursors[group],
+        }),
+      ),
+    );
+    let progressed = false;
+    active.forEach((group, index) => {
+      items.push(...pages[index].items);
+      const next = pages[index].nextCursor;
+      const key = group + ':' + (next || '');
+      if (next && !seen.has(key)) {
+        seen.add(key);
+        cursors[group] = next;
+        progressed = true;
+      } else cursors[group] = undefined;
+    });
+    if (!progressed) break;
+  }
+  return { items: merge([], items) };
 }
 
 /** Concurrent listing changes can shift pages; keep the first occurrence of each event. */
@@ -128,6 +165,7 @@ module.exports = {
   initialState,
   normalizeCity,
   fetchPage,
+  collect,
   merge,
   failure,
   successfulEmpty,

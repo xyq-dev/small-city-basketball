@@ -8,7 +8,7 @@ const trade = require('../pages/trade-order/client');
 const root = path.resolve(__dirname, '..');
 const id = '10000000-0000-4000-8000-000000000001';
 const pageNames = ['matching', 'dispatch', 'training', 'training-manage', 'sponsor-commerce'];
-test('all five R6 pages are registered with safe login return paths while navigation retains five tabs', () => {
+test('all five R6 pages are registered with safe login return paths outside the four primary tabs', () => {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   for (const name of pageNames) {
     const route = 'pages/' + name + '/index';

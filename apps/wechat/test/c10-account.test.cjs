@@ -127,7 +127,7 @@ test('blank credentials stay on the page and a failed wechat capability read sta
   h.page.register();
   await h.flush();
   assert.equal(urls.includes('/v1/auth/register-participant'), false);
-  assert.match(h.page.data.message, /密码需为12–128个字符/);
+  assert.match(h.page.data.message, /密码需为6–128个字符，且包含英文大写和小写字母/);
   h.page.setData({
     user: { id: '10000000-0000-4000-8000-000000000001' },
     enabled: true,
@@ -312,7 +312,8 @@ test('all account and planned visual fixtures expand real WXML and retain disabl
             !/^assets[\\/]approved-ui[\\/]icon-[a-z-]+\.png$/.test(asset.path) &&
             !/^assets[\\/]ui002[\\/][^\\/]+\.svg$/.test(asset.path) &&
             !accountBrand.test(asset.path) &&
-            !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path),
+            !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path) &&
+            !/^assets[\\/]uir01[\\/](?:icons[\\/])?[a-z-]+\.svg$/.test(asset.path),
         ),
         [],
         name,

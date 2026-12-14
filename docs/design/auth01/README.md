@@ -1,5 +1,7 @@
 # AUTH01 v1 — 首次登录强制改密
 
+AUTH02 文案修订（2026-12-03）：当前新密码策略已改为6–128个Unicode码点且包含英文大写和小写各一个，不强制数字或符号。以下AUTH01原始画板/PNG及历史描述保留，布局继续复用；涉及12字符的旧文案不作为当前密码规则，实际页面以AUTH02实现为准。
+
 2026-12-03，设计交付 / MAIN。AUTH01已由PR60合并，生产待部署；精确代码及CI见 [合并证据](../../evidence/AUTH01/CI_REVIEW.md)。
 
 实际目录 `/workspace/scratch/7ac4ead1fd7e/scb-first-password`，设计开工分支 `feat/admin-first-login-password-change`（已合并删除），基线 `7a2d2700f73357044ab0cc67d774f31d33deecf9`，远端 `xyq-dev/small-city-basketball`。root负责整合、Git及汇总；设计和截图均已随代码提交，最终本地main与远端同步。

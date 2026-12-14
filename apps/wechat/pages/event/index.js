@@ -38,6 +38,11 @@ Page({
     sponsorCatalogVersion: '',
     sponsorEventPublicId: '',
     sponsorVisible: false,
+    infoPanel: '',
+    moreOpen: false,
+    publicTeams: [],
+    matchDates: [],
+    selectedDay: '',
     event: null,
     matches: [],
     overviewPoints: [],
@@ -59,9 +64,15 @@ Page({
   onLoad(query) {
     try {
       this.id = api.publicId(query.event);
+      this.fromLive = query.tab === 'schedule' && query.from === 'live';
       this.setData({ sponsorEventPublicId: this.id });
-      if (['schedule', 'ranking', 'media'].includes(query.tab))
-        this.setData({ tab: query.tab, overview: false });
+      if (['schedule', 'ranking', 'media', 'stats'].includes(query.tab))
+        this.setData({
+          tab: query.tab,
+          overview: false,
+          standingsView: query.tab === 'ranking' && query.view === 'points' ? 'points' : 'schedule',
+        });
+      if (query.panel === 'teams') this.setData({ infoPanel: 'teams' });
     } catch {
       this.setData({ error: '观赛链接不可用', unavailable: true });
       return;
@@ -108,6 +119,9 @@ Page({
       const matches = (await api.allSchedule(client, this.id)).map((m) => ({
         ...publicResults.match(m),
         startLabel: api.publicTime(m.startsAt),
+        dayKey: Number.isFinite(Date.parse(m.startsAt))
+          ? new Date(Date.parse(m.startsAt) + 8 * 3600000).toISOString().slice(0, 10)
+          : '',
       }));
       let standings = null,
         groups = null,
@@ -130,6 +144,36 @@ Page({
       }
       if (!this.closed) recent.remember({ ...event, publicEventId: this.id });
       const firstView = !this.data.event;
+      const days = [...new Set(matches.map((match) => match.dayKey).filter(Boolean))].sort();
+      const liveDay =
+        this.fromLive && firstView
+          ? matches.find((match) => match.status === 'LIVE' && !match.adjudication && match.dayKey)
+              ?.dayKey
+          : '';
+      const matchDates = days.map((key) => ({
+        key,
+        label:
+          key.slice(5).replace('-', '/') +
+          ' 周' +
+          '日一二三四五六'[new Date(key + 'T00:00:00Z').getUTCDay()],
+      }));
+      const teamMap = new Map();
+      for (const match of matches)
+        for (const team of [match.home, match.away])
+          if (team && team.teamName)
+            teamMap.set(team.teamKey || team.teamName, {
+              key: team.teamKey || team.teamName,
+              name: team.teamName,
+            });
+      for (const row of [
+        ...(standings?.rows || []),
+        ...(groups?.groups || []).flatMap((group) => group.rows || []),
+      ])
+        if (row.teamName)
+          teamMap.set(row.teamKey || row.teamName, {
+            key: row.teamKey || row.teamName,
+            name: row.teamName,
+          });
       const overviewPoints = (
         groups && groups.groups && groups.groups.length
           ? groups.groups[0].rows || []
@@ -141,6 +185,11 @@ Page({
         this.setData({
           event,
           matches,
+          matchDates,
+          selectedDay: days.includes(this.data.selectedDay)
+            ? this.data.selectedDay
+            : liveDay || days[0] || '',
+          publicTeams: [...teamMap.values()],
           overviewPoints,
           standings,
           groups,
@@ -166,6 +215,9 @@ Page({
             follow: { ...FOLLOW_START, state: this.followFallback() },
             event: null,
             matches: [],
+            matchDates: [],
+            publicTeams: [],
+            selectedDay: '',
             overviewPoints: [],
             standings: null,
             groups: null,
@@ -182,10 +234,22 @@ Page({
       if (!this.closed) this.setData({ loading: false });
     }
   },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
+  },
+  eventInfo(e) {
+    const panel = e.currentTarget.dataset.panel;
+    if (['', 'intro', 'teams', 'announcements'].includes(panel))
+      this.setData({ infoPanel: panel === this.data.infoPanel ? '' : panel });
+  },
+  selectDay(e) {
+    const key = e.currentTarget.dataset.day;
+    if (this.data.matchDates.some((day) => day.key === key)) this.setData({ selectedDay: key });
+  },
   tab(e) {
     if (this.data.loading) return;
     const tab = e.currentTarget.dataset.tab;
-    if (['schedule', 'ranking', 'media'].includes(tab))
+    if (['schedule', 'ranking', 'media', 'stats'].includes(tab))
       this.setData({
         tab,
         overview: false,
@@ -200,6 +264,9 @@ Page({
   },
   openMedia() {
     if (!this.data.loading) this.setData({ overview: false, tab: 'media' });
+  },
+  uploadFan() {
+    if (this.id) ui.open('fan-upload', { event: this.id });
   },
   standingsTab(e) {
     if (this.data.loading) return;

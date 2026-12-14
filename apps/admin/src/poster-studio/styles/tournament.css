@@ -2045,3 +2045,281 @@
     font-size: 11px;
   }
 }
+
+/* POSTER02: task-focused local tournament workspace, inside the existing admin shell. */
+.scbp-tournament-shell {
+  --tw-blue: #132c49;
+  --tw-orange: #ff6b2d;
+  --tw-muted: #53677b;
+  color: #152c43;
+}
+.scbp-tournament-shell [hidden] {
+  display: none !important;
+}
+.scbp-tw-v2-heading {
+  padding: 24px 24px 0;
+}
+.scbp-tw-v2-heading > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.scbp-tw-v2-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 750;
+  color: #132c49;
+}
+.scbp-tw-local-label {
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: #53677b;
+  background: #e8edf2;
+  font-size: 14px;
+}
+.scbp-tw-v2-heading p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: #53677b;
+}
+.scbp-tw-v2-tools,
+.scbp-tw-section-tabs,
+.scbp-dws-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid #e8edf2;
+}
+.scbp-tw-v2-tools {
+  margin: 12px 24px 0;
+}
+.scbp-tw-v2-tools a,
+.scbp-tw-section-tabs button,
+.scbp-dws-view-tabs button {
+  min-height: 44px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #53677b;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.scbp-tw-v2-tools a[aria-current='page'],
+.scbp-tw-section-tabs button[aria-pressed='true'],
+.scbp-dws-view-tabs button[aria-pressed='true'] {
+  color: #132c49;
+  border-bottom-color: #ff6b2d;
+  background: #fff2e9;
+}
+.scbp-tw-v2-main {
+  padding: 24px;
+  max-width: none;
+}
+.scbp-tw-v2-main .scbp-tw-workspace-bar {
+  gap: 16px;
+  align-items: flex-start;
+}
+.scbp-tw-v2-main .scbp-tw-workspace-bar strong {
+  font-size: 14px;
+  line-height: 22px;
+  color: #152c43;
+}
+.scbp-tw-v2-main .scbp-tw-workspace-bar small,
+.scbp-tw-v2-main .scbp-tw-field > small,
+.scbp-tw-v2-main .scbp-tw-notice,
+.scbp-tw-v2-main .scbp-tw-rule-note p,
+.scbp-tw-v2-main .scbp-tw-footer,
+.scbp-tw-v2-main .scbp-tw-dirty-note {
+  font-size: 14px;
+  line-height: 22px;
+  color: #53677b;
+}
+.scbp-tw-v2-main .scbp-tw-notice:empty {
+  display: none;
+}
+.scbp-tw-section-tabs {
+  margin: 0 0 24px;
+}
+.scbp-tw-v2-main .scbp-tw-v2-workspace {
+  display: block;
+  min-width: 0;
+}
+.scbp-tw-v2-workspace .scbp-tw-setup {
+  max-width: 960px;
+  border: 1px solid #e8edf2;
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 24px;
+}
+.scbp-tw-v2-workspace .scbp-tw-setup fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+.scbp-tw-v2-workspace .scbp-tw-section-head,
+.scbp-tw-v2-workspace .scbp-tw-v2-settings,
+.scbp-tw-v2-workspace .scbp-tw-teams-field,
+.scbp-tw-v2-workspace .scbp-tw-group-editor,
+.scbp-tw-v2-workspace .scbp-tw-generate,
+.scbp-tw-v2-workspace .scbp-tw-dirty-note {
+  grid-column: 1 / -1;
+}
+.scbp-tw-v2-workspace .scbp-tw-section-head {
+  margin-bottom: 24px;
+}
+.scbp-tw-v2-workspace .scbp-tw-section-head h3 {
+  font-size: 18px;
+  line-height: 26px;
+}
+.scbp-tw-v2-main .scbp-tw-field input,
+.scbp-tw-v2-main .scbp-tw-field select,
+.scbp-tw-v2-main .scbp-tw-field textarea {
+  font-size: 16px !important;
+  line-height: 24px;
+  min-height: 44px;
+}
+.scbp-tw-v2-main .scbp-tw-field label,
+.scbp-tw-v2-main .scbp-tw-input-grid label,
+.scbp-tw-v2-main .scbp-tw-format-options strong,
+.scbp-tw-v2-main .scbp-tw-team,
+.scbp-tw-v2-main .scbp-tw-tabs button,
+.scbp-tw-v2-main .scbp-tw-filter button {
+  font-size: 14px;
+  color: #152c43;
+}
+.scbp-tw-v2-main .scbp-tw-format-options small {
+  font-size: 14px;
+  line-height: 22px;
+  color: #53677b;
+}
+.scbp-tw-v2-main button,
+.scbp-tw-v2-main summary,
+.scbp-tw-v2-main .scbp-tw-group-columns button,
+.scbp-tw-v2-main .scbp-tw-group-editor .scbp-tw-label-row button {
+  min-height: 44px;
+}
+.scbp-tw-v2-main .scbp-tw-generate,
+.scbp-tw-v2-main .scbp-tw-primary {
+  color: #fff;
+  background: #132c49;
+  font-size: 16px;
+}
+.scbp-tw-export-menu {
+  position: relative;
+  min-width: 0;
+}
+.scbp-tw-export-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #d5dee8;
+  border-radius: 8px;
+  color: #132c49;
+  background: white;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+  list-style: none;
+}
+.scbp-tw-export-menu summary::-webkit-details-marker {
+  display: none;
+}
+.scbp-tw-export-menu summary:focus-visible {
+  outline: 3px solid #ff6b2d;
+  outline-offset: 3px;
+}
+.scbp-tw-export-options {
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 280px;
+  max-width: calc(100vw - 48px);
+  border: 1px solid #e8edf2;
+  border-radius: 12px;
+  padding: 8px;
+  background: white;
+  box-shadow: 0 8px 24px #132c4914;
+}
+.scbp-tw-export-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 8px;
+  color: #152c43;
+  background: white;
+  font-size: 14px;
+  line-height: 22px;
+}
+.scbp-tw-export-options button:hover {
+  background: #f5f7fa;
+}
+.scbp-tw-export-options small {
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #53677b;
+}
+@container scb-poster-layout (max-width: 650px) {
+  .scbp-tw-v2-heading {
+    padding: 20px 16px 0;
+  }
+  .scbp-tw-v2-tools {
+    margin-inline: 16px;
+    gap: 0;
+  }
+  .scbp-tw-v2-tools a {
+    flex: 1;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .scbp-tw-v2-main {
+    padding: 16px;
+  }
+  .scbp-tw-section-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .scbp-tw-section-tabs button {
+    padding: 10px 8px;
+    font-size: 14px;
+  }
+  .scbp-tw-v2-workspace .scbp-tw-setup {
+    padding: 16px;
+  }
+  .scbp-tw-v2-workspace .scbp-tw-setup fieldset,
+  .scbp-tw-v2-workspace .scbp-tw-input-grid {
+    display: block;
+  }
+  .scbp-tw-v2-main .scbp-tw-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .scbp-tw-v2-main .scbp-tw-toolbar > button {
+    flex: initial;
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .scbp-tw-export-options {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 64px);
+  }
+}

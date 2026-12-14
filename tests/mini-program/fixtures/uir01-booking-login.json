@@ -1,0 +1,13 @@
+{
+  "name": "uir01-booking-login",
+  "route": "pages/local-bookings/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": "41:196",
+  "expectText": [
+    "登录后查看本人订单"
+  ],
+  "data": {
+    "loginRequired": true
+  }
+}

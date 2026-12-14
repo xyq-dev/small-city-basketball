@@ -17,11 +17,20 @@ async function expectNoHorizontalOverflow(page: Page) {
 
 test('创建、编辑与组合筛选使用同一份演示赛事数据', async ({ page }, testInfo) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /欢迎回来/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /今天，把比赛安排好|今日工作/ }),
+  ).toBeVisible();
   await expect(page.getByLabel('赛事概览')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('dashboard.png'), fullPage: true });
 
-  await page.getByRole('link', { name: '创建一届赛事' }).click();
+  await page
+    .getByRole('link', {
+      name: testInfo.project.name === 'mobile' ? '进入赛事中心' : '创建赛事',
+      exact: true,
+    })
+    .click();
+  if (testInfo.project.name === 'mobile')
+    await page.getByRole('link', { name: '创建赛事', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: '创建赛事' })).toBeVisible();
   await fillDraft(page, '社区友谊篮球赛');
   await page.getByLabel('比赛地点').fill('城市体育馆');
@@ -140,13 +149,13 @@ test('导航在窄屏可操作且关键页面无水平溢出', async ({ page }, 
     await open.click();
     await page
       .getByRole('navigation', { name: '主要导航' })
-      .getByRole('link', { name: '赛事管理', exact: true })
+      .getByRole('link', { name: '赛事中心', exact: true })
       .click();
     await expect(page.getByRole('dialog', { name: '机构工作台导航' })).toHaveCount(0);
   } else {
     await page
       .getByRole('navigation', { name: '主要导航' })
-      .getByRole('link', { name: '赛事管理', exact: true })
+      .getByRole('link', { name: '赛事中心', exact: true })
       .click();
   }
 

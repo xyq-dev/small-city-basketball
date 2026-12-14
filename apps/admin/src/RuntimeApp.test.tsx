@@ -71,7 +71,7 @@ describe('API模式登录与机构边界', () => {
     await user.type(identity, 'admin_26');
     await user.type(screen.getByLabelText('密码'), 'strong-test-password');
     await user.click(screen.getByRole('button', { name: '登录工作台' }));
-    expect(await screen.findByText('业务服务 · 数据持久保存')).toBeVisible();
+    expect(await screen.findByLabelText('切换机构')).toBeVisible();
     const request = fetcher.mock.calls.find(([url]) => url === '/v1/auth/login');
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({
       email: 'admin_26',
@@ -101,7 +101,7 @@ describe('API模式登录与机构边界', () => {
     const exact = ' Ab 密🔒';
     fireEvent.change(password, { target: { value: exact } });
     await user.click(screen.getByRole('button', { name: '登录工作台' }));
-    expect(await screen.findByText('业务服务 · 数据持久保存')).toBeVisible();
+    expect(await screen.findByLabelText('切换机构')).toBeVisible();
     const request = fetcher.mock.calls.find(([url]) => url === '/v1/auth/login');
     expect(JSON.parse(String(request?.[1]?.body)).password).toBe(exact);
   });
@@ -129,7 +129,7 @@ describe('API模式登录与机构边界', () => {
     await user.click(screen.getByRole('button', { name: '登录工作台' }));
     expect(await screen.findByRole('link', { name: '机构甲赛事' })).toBeVisible();
     expect(screen.getByLabelText('切换机构')).toHaveValue('org-a');
-    expect(screen.getByText('业务服务 · 数据持久保存')).toBeVisible();
+    expect(screen.getByLabelText('切换机构')).toBeVisible();
     expect(screen.queryByText('演示模式 · Mock 数据')).not.toBeInTheDocument();
   });
 
@@ -216,16 +216,16 @@ describe('API模式登录与机构边界', () => {
     await user.type(screen.getByLabelText('称呼'), '新用户');
     await user.type(screen.getByLabelText('机构名称'), '新机构');
     await user.click(screen.getByRole('button', { name: '创建账号并进入' }));
-    expect(screen.getByText('密码需为12–128个字符')).toBeVisible();
+    expect(screen.getByText('密码需为6–128个字符，且包含英文大写和小写字母')).toBeVisible();
     expect(fetcher.mock.calls.some(([url]) => url === '/v1/auth/register')).toBe(false);
     await user.clear(screen.getByLabelText('密码'));
-    await user.type(screen.getByLabelText('密码'), 'strong-test-password');
+    await user.type(screen.getByLabelText('密码'), 'Abcdef');
     await user.click(screen.getByRole('button', { name: '创建账号并进入' }));
     expect(await screen.findByRole('button', { name: '退出' })).toBeVisible();
     const call = fetcher.mock.calls.find(([url]) => url === '/v1/auth/register')!;
     expect(JSON.parse(String(call[1]?.body))).toEqual({
       email: 'new@example.test',
-      password: 'strong-test-password',
+      password: 'Abcdef',
       displayName: '新用户',
       organizationName: '新机构',
     });
@@ -276,11 +276,13 @@ describe('API模式登录与机构边界', () => {
       .mockImplementation(async (url) => (url === '/v1/auth/session' ? ok(reader) : ok([])));
     window.history.replaceState({}, '', '/');
     render(<RuntimeApp mode="api" client={createApiClient({ fetcher })} />);
-    expect(await screen.findByRole('heading', { name: /欢迎回来，只读机构/ })).toBeVisible();
-    expect(await screen.findByText('当前没有可见赛事')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: /今天，把比赛安排好/ })).toBeVisible();
+    expect(await screen.findByLabelText('正在进行的赛事：0')).toBeVisible();
     expect(screen.queryByRole('link', { name: '创建一届赛事' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '创建赛事' })).not.toBeInTheDocument();
-    expect(screen.getByText('当前角色不可创建赛事；仅能编辑明确授权的草稿。')).toBeVisible();
+    await userEvent.setup().click(screen.getByRole('link', { name: '赛事中心' }));
+    expect(await screen.findByText('当前没有可见赛事')).toBeVisible();
+    expect(screen.queryByRole('link', { name: '创建赛事' })).not.toBeInTheDocument();
   });
 
   it('无效模式明确失败，不静默回退演示', () => {
@@ -368,6 +370,9 @@ describe('领队个人账号与绑定邀请', () => {
       if (url === '/v1/orgs/org-a/events/event-a/registration') return ok(registration);
       if (String(url).startsWith('/v1/orgs/org-a/events/event-a/entries?')) return ok([]);
       if (String(url).startsWith('/v1/orgs/org-a/events?')) return ok([event('机构甲赛事')]);
+      if (String(url).startsWith('/v1/orgs/org-a/scoring-matches?')) return ok([]);
+      if (String(url) === '/v1/orgs/org-a/local-services/bookings')
+        return ok({ items: [], limit: 200 });
       if (url === '/v1/orgs/org-c/teams/team-c')
         return ok({
           id: 'team-c',
@@ -396,7 +401,7 @@ describe('领队个人账号与绑定邀请', () => {
     expect(teamCalls.some((url) => url.includes('/events/'))).toBe(false);
     const beforeOrganization = fetcher.mock.calls.length;
     await user.selectOptions(screen.getByLabelText('工作空间'), 'organization');
-    expect((await screen.findAllByRole('link', { name: '机构甲赛事' }))[0]).toBeVisible();
+    expect(await screen.findByRole('heading', { name: /今天，把比赛安排好/ })).toBeVisible();
     expect(window.location.pathname).toBe('/');
     expect(screen.getByLabelText('切换机构')).toHaveValue('org-a');
     expect(screen.queryByRole('heading', { name: '当前暂无可报名赛事' })).not.toBeInTheDocument();
@@ -404,9 +409,14 @@ describe('领队个人账号与绑定邀请', () => {
       .slice(beforeOrganization)
       .map(([url]) => String(url));
     expect(organizationCalls.length).toBeGreaterThan(0);
-    expect(organizationCalls.every((url) => url.startsWith('/v1/orgs/org-a/events?'))).toBe(true);
-    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/orgs//'))).toBe(false);
+    expect(organizationCalls.every((url) => url.startsWith('/v1/orgs/org-a/'))).toBe(true);
+    expect(
+      organizationCalls.some((url) => url.includes('/org-c/') || url.includes('/events/event-a/')),
+    ).toBe(false);
     expect(window.history.state.usr).toEqual({ from: 'registration' });
+    await user.click(screen.getByRole('link', { name: '赛事中心' }));
+    expect(await screen.findByRole('link', { name: '机构甲赛事' })).toBeVisible();
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/orgs//'))).toBe(false);
   });
 
   it('直接刷新保留本队详情，显式切换同机构球队则回主场并清掉前队数据', async () => {
@@ -472,7 +482,7 @@ describe('领队个人账号与绑定邀请', () => {
     expect(screen.getByRole('heading', { name: '创建领队账号' })).toBeVisible();
     expect(screen.queryByLabelText('机构名称')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/邮箱/), participant.user.email);
-    await user.type(screen.getByLabelText('密码'), 'strong-test-password');
+    await user.type(screen.getByLabelText('密码'), 'Abcdef');
     await user.type(screen.getByLabelText('称呼'), participant.user.displayName);
     await user.click(screen.getByRole('button', { name: '创建账号并进入' }));
     expect(await screen.findByRole('heading', { name: '你的球队主场，从邀请开始' })).toBeVisible();
@@ -480,7 +490,7 @@ describe('领队个人账号与绑定邀请', () => {
     const call = fetcher.mock.calls.find(([url]) => url === '/v1/auth/register-participant');
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({
       email: participant.user.email,
-      password: 'strong-test-password',
+      password: 'Abcdef',
       displayName: participant.user.displayName,
     });
     expect(store).not.toHaveBeenCalled();

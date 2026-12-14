@@ -255,7 +255,7 @@ export async function captureExpansionInsurance({
       method: 'POST',
       body: {
         email: 'e03-review-' + randomUUID() + '@example.test',
-        password: randomBytes(24).toString('base64url'),
+        password: 'Aa' + randomBytes(24).toString('base64url'),
         displayName: '合成保险独立预审员',
       },
     });

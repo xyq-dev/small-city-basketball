@@ -286,7 +286,7 @@ async function helpers(context) {
     local = new LocalServicesService(context.runtimePool, options),
     paidLocal = new LocalServicesService(context.runtimePool, options, undefined, undefined, trade);
   const registerSynthetic = async (name) => {
-    const password = randomBytes(24).toString('base64url');
+    const password = 'Aa' + randomBytes(24).toString('base64url');
     const r = await registration.registerParticipant(
       { email: `r6-${randomUUID()}@example.test`, password, displayName: name },
       `isolated-r6:${randomUUID()}`,

@@ -20,6 +20,10 @@ Page({
   open() {
     wx.redirectTo({ url: '/pages/watch/index' });
   },
+  upload() {
+    const event = this.data.featuredEvent;
+    ui.open('fan-upload', event ? { event: event.publicEventId } : {});
+  },
   openFeatured() {
     const event = this.data.featuredEvent;
     if (!event) return this.open();

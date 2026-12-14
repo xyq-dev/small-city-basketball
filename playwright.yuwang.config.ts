@@ -35,6 +35,15 @@ export default defineConfig({
         hasTouch: true,
       },
     },
+    ...[320, 430].map((width) => ({
+      name: `yuwang-mobile-${width}`,
+      use: {
+        browserName: 'chromium' as const,
+        viewport: { width, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    })),
   ],
   webServer: {
     command:

@@ -70,6 +70,8 @@ test('uses real bootstrap semantics with random memory-only credentials and clos
         'displayName,email,organizationName,password',
       );
       assert.equal(/^[A-Za-z0-9_-]{64}$/.test(input.password), true);
+      assert.match(input.password, /[A-Z]/);
+      assert.match(input.password, /[a-z]/);
       assert.equal(/^browser-bootstrap-[a-f0-9]{32}@example.test$/.test(input.email), true);
       assert.equal(input.displayName, '隔离浏览器初始化负责人');
       initialized += 1;

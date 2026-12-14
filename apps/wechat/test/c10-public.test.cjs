@@ -107,9 +107,7 @@ test('revoked event clears old content before the new unavailable state is rende
   assert.equal(h.page.data.unavailable, false);
   assert.match(before.phone, /old-hidden-title/);
   assert.match(before.phone, /合成主队/);
-  assert.ok(
-    before.assets.some((asset) => asset.path === 'assets/home/hero.jpg' && asset.bytes > 0),
-  );
+  assert.match(before.phone, /class="uir01-hero event-hero"/);
   await h.page.load();
   const preview = buildPreview({ root, route: 'pages/event/index', data: h.page.data });
   assert.equal(h.page.data.unavailable, true);
@@ -128,8 +126,8 @@ test('revoked event clears old content before the new unavailable state is rende
   for (const asset of preview.assets) assert.ok(asset.bytes > 0, asset.path);
   assert.deepEqual(preview.assets.map((asset) => asset.path).sort(), [
     'assets/figma/chevron-left.svg',
-    'assets/figma/share.svg',
-    'assets/figma/workbench.svg',
+    'assets/uir01/icons/share.svg',
+    'assets/uir01/icons/workbench.svg',
   ]);
 });
 

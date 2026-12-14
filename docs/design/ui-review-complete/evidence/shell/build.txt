@@ -1,0 +1,62 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @small-city-basketball/admin@0.1.0 build
+> vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 2222 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.86 kB │ gzip:   0.46 kB
+dist/assets/Bracket-D6vHDp6J.css                1.40 kB │ gzip:   0.59 kB
+dist/assets/CommercePages-BHYoktGk.css          1.55 kB │ gzip:   0.61 kB
+dist/assets/YuwangWorkspacePage-CpUqjfOL.css    2.83 kB │ gzip:   0.86 kB
+dist/assets/MembershipPages-vI4x0hiX.css        5.12 kB │ gzip:   1.40 kB
+dist/assets/storage-settings-y8o7UPya.css      13.75 kB │ gzip:   3.47 kB
+dist/assets/BookingPages-8w1j-4TE.css          54.01 kB │ gzip:  10.95 kB
+dist/assets/index-DqYY9QIw.css                158.48 kB │ gzip:  29.07 kB
+dist/assets/PosterStudioPage-BReK3a9i.css     170.37 kB │ gzip:  28.28 kB
+dist/assets/circle-check-B3uF_8Qj.js            0.24 kB │ gzip:   0.20 kB
+dist/assets/database-Bsb6bSTT.js                0.27 kB │ gzip:   0.22 kB
+dist/assets/arrow-up-DbQRz3Eb.js                0.33 kB │ gzip:   0.23 kB
+dist/assets/users-HjYb3fYc.js                   0.34 kB │ gzip:   0.24 kB
+dist/assets/printer-Dj8gF_HT.js                 0.55 kB │ gzip:   0.33 kB
+dist/assets/sparkles-BKm_fr6h.js                0.68 kB │ gzip:   0.37 kB
+dist/assets/InsurancePage-DaD5zt6p.js           3.28 kB │ gzip:   1.76 kB
+dist/assets/refresh-cw-DKZvvcFG.js              3.53 kB │ gzip:   1.70 kB
+dist/assets/WechatAccountPage-DxHceQs4.js       4.27 kB │ gzip:   2.07 kB
+dist/assets/GroupTables-DcMY5luQ.js             4.42 kB │ gzip:   1.79 kB
+dist/assets/StandingsTable-B7dJllt_.js          4.99 kB │ gzip:   1.85 kB
+dist/assets/shared-86HiWaLG.js                  5.43 kB │ gzip:   2.19 kB
+dist/assets/Bracket-CFcdW8nV.js                 5.56 kB │ gzip:   1.79 kB
+dist/assets/jsx-runtime-DyZJNswf.js             8.78 kB │ gzip:   3.33 kB
+dist/assets/client-DMpWdVKt.js                  8.85 kB │ gzip:   3.84 kB
+dist/assets/viewing-cTi0QBP4.js                 8.92 kB │ gzip:   3.50 kB
+dist/assets/LifecyclePage-B4Y9Bmth.js           9.01 kB │ gzip:   4.00 kB
+dist/assets/KnockoutPage-D8rRj4GX.js            9.83 kB │ gzip:   4.07 kB
+dist/assets/GroupKnockoutPage-CWw3DGnk.js      10.09 kB │ gzip:   4.21 kB
+dist/assets/LocationSettingsPage-B0pVz0GN.js   11.78 kB │ gzip:   4.29 kB
+dist/assets/PlayerStatisticsPage-eW3t8rrX.js   11.96 kB │ gzip:   4.27 kB
+dist/assets/OverlaySource-BsErxh5L.js          12.52 kB │ gzip:   4.73 kB
+dist/assets/SponsorPage-PP1mmeLY.js            12.75 kB │ gzip:   4.61 kB
+dist/assets/PrivatePages-Ha3oUI8F.js           13.55 kB │ gzip:   5.25 kB
+dist/assets/YuwangWorkspacePage-B3aK492W.js    15.16 kB │ gzip:   5.58 kB
+dist/assets/PrivatePages-CzEsJ8YX.js           17.84 kB │ gzip:   6.14 kB
+dist/assets/TrainingPage-b-nzzDUc.js           18.18 kB │ gzip:   5.17 kB
+dist/assets/DispatchPage-CmanmKho.js           18.33 kB │ gzip:   5.87 kB
+dist/assets/browser-pGK4eRVU.js                23.45 kB │ gzip:   8.86 kB
+dist/assets/CommercePages-CBtccP3n.js          23.78 kB │ gzip:   8.33 kB
+dist/assets/StorageSettingsPage-uo49fd8a.js    26.28 kB │ gzip:   9.06 kB
+dist/assets/PublicPages-DFpXIFRD.js            31.25 kB │ gzip:  10.59 kB
+dist/assets/MembershipPages-CZCcS9Su.js        35.50 kB │ gzip:  11.64 kB
+dist/assets/BookingPages-D2NjGyUM.js          131.77 kB │ gzip:  37.56 kB
+dist/assets/PosterStudioPage-C1uIXQZL.js      397.32 kB │ gzip: 126.96 kB
+dist/assets/index-D6CmrE2Q.js                 588.38 kB │ gzip: 173.49 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.34s

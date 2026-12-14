@@ -143,7 +143,7 @@
   margin-bottom: 18px;
   min-width: 0;
 }
-.registration-form-panel input:not([type='checkbox']),
+.registration-form-panel input:not([type='checkbox']):not([type='radio']),
 .registration-confirm textarea,
 .registration-issued textarea {
   width: 100%;
@@ -413,6 +413,14 @@
 .registration-confirm textarea {
   resize: vertical;
 }
+.registration-confirm .button-primary:disabled {
+  background: #eaf0f7;
+  color: #64748b;
+  border-color: #eaf0f7;
+  box-shadow: none;
+  opacity: 1;
+  filter: none;
+}
 .registration-process {
   display: flex;
   gap: 12px;
@@ -542,28 +550,85 @@
 .registration-entry-list {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.registration-entry-list legend {
+  font-size: 13px;
+  color: #64748b;
+  margin-bottom: 8px;
 }
 .registration-entry-row {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 19px 0;
+  padding: 19px 12px;
   border-top: 1px solid #e9edf3;
+}
+.registration-entry-row.is-selected {
+  background: #fff7ed;
+  box-shadow: inset 3px 0 #e85e27;
+  border-radius: 8px;
+}
+.registration-entry-choice input[type='radio'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #e85e27;
+}
+.registration-entry-row > .registration-link-text {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.registration-review-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid #e9edf3;
+}
+.registration-review-selection p {
+  margin: 0;
+  color: #132c49;
+  font-size: 14px;
+}
+.registration-review-selection p span {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #64748b;
 }
 .registration-entry-row:first-child {
   border-top: 0;
 }
-.registration-entry-row > div {
+.registration-entry-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex: 1;
   min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
 }
-.registration-entry-row h3 {
+.registration-entry-choice > span {
+  min-width: 0;
+}
+.registration-entry-choice strong {
+  display: block;
   font-size: 17px;
   color: #132c49;
   margin: 0 0 6px;
   overflow-wrap: anywhere;
 }
-.registration-entry-row p {
+.registration-entry-choice > span > span {
+  display: block;
   font-size: 13px;
   color: #64748b;
   margin: 0;
@@ -859,15 +924,14 @@
     font-size: 12px;
   }
   .registration-entry-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 11px;
   }
-  .registration-entry-row > div {
-    flex-basis: calc(100% - 90px);
-  }
   .registration-entry-row > .registration-link-text {
+    grid-column: 1 / -1;
     width: 100%;
-    text-align: right;
+    justify-content: flex-end;
     font-size: 14px;
   }
   .registration-leader-banner {

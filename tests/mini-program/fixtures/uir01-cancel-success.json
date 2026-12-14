@@ -1,0 +1,52 @@
+{
+  "name": "uir01-cancel-success",
+  "route": "pages/local-bookings/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": "41:755",
+  "expectText": [
+    "已取消",
+    "当前预约状态不可取消",
+    "预约不等于付款"
+  ],
+  "data": {
+    "selected": {
+      "id": "00000000-0000-4000-8000-000000000031",
+      "version": 2,
+      "title": "高州体育中心篮球场",
+      "statusText": "已取消",
+      "status": "CANCELLED",
+      "kind": "COURT",
+      "kindText": "球场",
+      "roleText": "需求方",
+      "canActAs": "BUYER",
+      "timeText": "2028-01-01 19:00—21:00（北京时间）",
+      "address": "合成高州市体育中心东侧",
+      "terms": "合成场地与天气取消约定；以服务端记录为准。",
+      "canCancel": false,
+      "actions": [],
+      "reason": "场地使用计划有变，申请取消本次预约。"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000031",
+        "version": 2,
+        "title": "高州体育中心篮球场",
+        "statusText": "已取消",
+        "status": "CANCELLED",
+        "kind": "COURT",
+        "kindText": "球场",
+        "roleText": "需求方",
+        "canActAs": "BUYER",
+        "timeText": "2028-01-01 19:00—21:00（北京时间）",
+        "address": "合成高州市体育中心东侧",
+        "terms": "合成场地与天气取消约定；以服务端记录为准。",
+        "canCancel": false,
+        "actions": [],
+        "reason": "场地使用计划有变，申请取消本次预约。"
+      }
+    ],
+    "filteredCount": 1,
+    "message": "操作已由服务器确认。"
+  }
+}

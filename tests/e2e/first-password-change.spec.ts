@@ -73,9 +73,9 @@ async function noOverflow(page: Page) {
     await page.evaluate(() => innerWidth),
   );
 }
-async function fillPasswords(page: Page, confirmation = 'Synthetic replacement 2026') {
+async function fillPasswords(page: Page, confirmation = 'Abcdef') {
   await page.getByLabel('临时密码', { exact: true }).fill('Synthetic temporary 2026');
-  await page.getByLabel('新密码', { exact: true }).fill('Synthetic replacement 2026');
+  await page.getByLabel('新密码', { exact: true }).fill('Abcdef');
   await page.getByLabel('确认新密码', { exact: true }).fill(confirmation);
 }
 
@@ -99,15 +99,24 @@ test('受限会话刷新和业务深链均只显示强制改密页', async ({ pa
 test('字段校验、显示隐藏、安全错误和改密成功后正常重新登录', async ({ page }, testInfo) => {
   const state = await syntheticApi(page, { rejectPassword: true });
   await page.goto('/events/new');
-  await fillPasswords(page, 'Synthetic different password');
   const submit = page.getByRole('button', { name: '设置新密码并重新登录' });
+  for (const invalid of ['Abcde', 'abcdef', 'ABCDEF']) {
+    await fillPasswords(page, invalid);
+    await page.getByLabel('新密码', { exact: true }).fill(invalid);
+    await submit.click();
+    await expect(
+      page.getByText('新密码需为6–128个字符，且包含英文大写和小写字母', { exact: true }),
+    ).toBeVisible();
+    expect(state.requests.some(({ path }) => path === '/v1/auth/change-password')).toBe(false);
+  }
+  await fillPasswords(page, 'Synthetic different password');
   await submit.click();
   await expect(page.getByText('两次输入的新密码不一致')).toBeVisible();
   expect(state.requests.some(({ path }) => path === '/v1/auth/change-password')).toBe(false);
   await page.getByRole('button', { name: '显示临时密码', exact: true }).click();
   await expect(page.getByLabel('临时密码', { exact: true })).toHaveAttribute('type', 'text');
   await page.getByRole('button', { name: '隐藏临时密码', exact: true }).click();
-  await page.getByLabel('确认新密码', { exact: true }).fill('Synthetic replacement 2026');
+  await page.getByLabel('确认新密码', { exact: true }).fill('Abcdef');
   await submit.click();
   await expect(page.getByRole('alert')).toHaveText('临时密码不正确，请重新输入。');
   await expect(page.getByText('untrusted-secret-canary')).toHaveCount(0);
@@ -149,11 +158,16 @@ test('旧标签页业务请求遇到强制改密403会重读会话', async ({ pa
   await expect(page.getByLabel('切换机构')).toHaveCount(0);
 });
 
-test('普通账号继续使用工作台', async ({ page }) => {
+test('普通账号继续使用工作台', async ({ page, isMobile }) => {
   const state = await syntheticApi(page, { restriction: false });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '设置你的新密码' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '我的赛事', exact: true })).toBeVisible();
-  expect(state.requests.some(({ path }) => path.includes('/orgs/'))).toBe(true);
+  await expect(
+    page.getByRole('heading', {
+      name: isMobile ? '今日工作' : '今天，把比赛安排好',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect.poll(() => state.requests.some(({ path }) => path.includes('/orgs/'))).toBe(true);
   expect(state.requests.some(({ path }) => path === '/v1/auth/change-password')).toBe(false);
 });

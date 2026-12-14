@@ -7,7 +7,7 @@ import { hashPassword, hashToken, verifyPassword } from '../src/security.js';
 import { eventually, PASSWORD, RUN_ID, testDatabaseUrl } from './support.js';
 
 const databaseUrl = testDatabaseUrl();
-const temporaryPassword = 'AUTH01 synthetic temporary maintenance password 2026';
+const temporaryPassword = 'AaBbCc';
 const prefix = `auth01_${RUN_ID.slice(0, 10)}`;
 
 describe('AUTH01 first-password maintenance with real PostgreSQL', () => {

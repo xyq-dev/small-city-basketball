@@ -1,0 +1,14 @@
+{
+  "name": "uir01-booking-error",
+  "route": "pages/local-bookings/index",
+  "state": "synthetic-uir01-implementation",
+  "syntheticData": true,
+  "figmaNode": "41:187",
+  "expectText": [
+    "请核对预约",
+    "重新读取"
+  ],
+  "data": {
+    "error": "网络中断，请稍后重新读取。"
+  }
+}

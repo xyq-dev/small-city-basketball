@@ -32,7 +32,9 @@ Page({
     error: '',
     message: '',
     loginRequired: false,
+    unavailable: false,
     editMode: false,
+    playersOpen: false,
     // C19 player accounts: join codes, bindings and directed claims (managers only).
     codes: [],
     roster: null,
@@ -64,6 +66,7 @@ Page({
         uncertain: false,
         busy: false,
         editMode: false,
+        playersOpen: false,
         codes: [],
         roster: null,
         issuedCode: '',
@@ -102,6 +105,7 @@ Page({
       members: [],
       loading: true,
       error: '',
+      unavailable: false,
       loginRequired: false,
     });
     ui.begin(this);
@@ -128,8 +132,16 @@ Page({
       }
     } catch (error) {
       if (ui.live(this, token))
-        this.setData({ team: null, loading: false, error: ui.message(error) });
+        this.setData({
+          team: null,
+          loading: false,
+          unavailable: [403, 404].includes(error.status),
+          error: ui.message(error),
+        });
     }
+  },
+  openPublicArchive() {
+    if (!this.data.busy) ui.open('public-archive', { kind: 'TEAM' });
   },
   async refresh() {
     if (this.data.busy) return;
@@ -155,6 +167,10 @@ Page({
       members[index].name = e.detail.value;
       this.setData({ members, membersDirty: true });
     }
+  },
+  togglePlayers() {
+    if (this.data.busy || this.data.uncertain || !this.data.team?.capabilities.canManage) return;
+    this.setData({ playersOpen: !this.data.playersOpen });
   },
   toggleEdit() {
     if (this.data.busy || this.data.uncertain || !this.data.team?.capabilities.canManage) return;

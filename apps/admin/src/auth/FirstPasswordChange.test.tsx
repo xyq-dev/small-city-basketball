@@ -27,11 +27,7 @@ function ok(data: unknown) {
 function fail(status: number, code: string, message = 'untrusted-secret-canary') {
   return new Response(JSON.stringify({ error: { code, message } }), { status });
 }
-function fill(
-  current = 'Synthetic temporary 2026',
-  next = 'Synthetic replacement 2026',
-  confirm = next,
-) {
+function fill(current = 'Synthetic temporary 2026', next = 'Abcdef', confirm = next) {
   fireEvent.change(screen.getByLabelText('临时密码'), { target: { value: current } });
   fireEvent.change(screen.getByLabelText('新密码', { exact: true }), { target: { value: next } });
   fireEvent.change(screen.getByLabelText('确认新密码'), { target: { value: confirm } });
@@ -89,8 +85,8 @@ describe('first-login password gate', () => {
     const submit = screen.getByRole('button', { name: '设置新密码并重新登录' });
     fill('temporary', 'short', 'short');
     fireEvent.click(submit);
-    expect(screen.getByText('新密码需为12–128个字符')).toBeVisible();
-    fill('same password 2026', 'same password 2026');
+    expect(screen.getByText('新密码需为6–128个字符，且包含英文大写和小写字母')).toBeVisible();
+    fill('Same password 2026', 'Same password 2026');
     fireEvent.click(submit);
     expect(screen.getByText('新密码不能与临时密码相同')).toBeVisible();
     fill('temporary', 'Synthetic replacement 2026', 'different password 2026');

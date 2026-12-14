@@ -7,7 +7,7 @@ const { buildPreview } = require('./helpers/native-preview.cjs');
 
 const root = path.resolve(__dirname, '..');
 const pages = {
-  local: ['36:54', '同城篮球'],
+  local: ['3:328', '同城服务'],
   players: ['36:76', '选择适合本场的球员'],
   player: ['36:77', '球员服务档案'],
   compare: ['36:78', '同价球员对比'],
@@ -17,7 +17,7 @@ const pages = {
   'player-center': ['36:82', '本人服务档案'],
   performance: ['36:83', '比赛数据授权'],
   'local-manage': ['36:84', '供给与档期管理'],
-  'local-bookings': ['36:85', '同城服务订单'],
+  'local-bookings': ['41:161', '预约详情'],
   'local-matchups': ['36:86', '球队约赛'],
   matching: ['36:87', '全国撮合'],
   dispatch: ['36:88', '跨城人员派单'],
@@ -91,7 +91,7 @@ test('private local workspaces keep scoped state styling without shared-style le
     assert.doesNotMatch(wxss, /@import/);
   }
   assert.match(read('local-manage', 'wxml'), /figma-summary__icon/);
-  assert.match(read('local-bookings', 'wxml'), /figma-summary__icon/);
+  assert.match(read('local-bookings', 'wxml'), /booking-venue/);
   assert.match(read('local-matchups', 'wxml'), /figma-summary__icon/);
   assert.match(
     read('local-manage', 'wxss'),
@@ -99,7 +99,7 @@ test('private local workspaces keep scoped state styling without shared-style le
   );
   assert.match(
     read('local-bookings', 'wxss'),
-    /\.order-tab\.is-active,\s*\.detail-tab\.is-active\s*\{[^}]*background:\s*#123c73[^}]*color:\s*#fff/s,
+    /\.order-tab\.is-active,\s*\.detail-tab\.is-active\s*\{[^}]*background:\s*#132c49[^}]*color:\s*#fff/s,
   );
   assert.match(
     read('local-matchups', 'wxss'),
@@ -192,7 +192,7 @@ test('local base, map and location states render as independent host-route branc
   assert.equal(harness.page.data.filtersOpen, false, '36:54 starts with filters collapsed');
   assert.equal(harness.page.data.mapVisible, false, '36:54 starts in list mode');
   const base = render({ ...harness.page.data, loaded: true, items: [listing] });
-  assert.ok(base.indexOf('按需发现') < base.indexOf('球场与档期'));
+  assert.ok(base.indexOf('uir01-quick') < base.indexOf('local-service-card'));
   assert.doesNotMatch(base, /选城与距离起点|范围与起点|浏览城市与距离起点不同/);
 
   const map = render({

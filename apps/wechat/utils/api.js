@@ -460,6 +460,33 @@ function pathAllowed(path, method = 'GET') {
   if (matches(team + '/members/' + uuidPattern + '/claims')) return noQuery && method === 'POST';
   if (matches(team + '/member-claims/' + uuidPattern + '/revoke'))
     return noQuery && method === 'POST';
+  const rosterEvent = team + '/events/' + uuidPattern;
+  if (matches(org + '/events/' + uuidPattern + '/roster-rule')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster')) return noQuery && method === 'GET';
+  if (matches(rosterEvent + '/roster-invites')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-invites/' + uuidPattern + '/revoke'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-sheet')) return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-sheet/(submit|return|lock)'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-applications/' + uuidPattern + '/review'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/kind'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-album')) return noQuery && method === 'POST';
+  if (
+    [
+      '/v1/roster-invites/resolve',
+      '/v1/roster-applications',
+      '/v1/roster-exports/download',
+      '/v1/me/roster-profile',
+    ].includes(base)
+  )
+    return noQuery && method === 'POST';
+  if (matches('/v1/me/roster-entries/' + uuidPattern + '/(avatar|submit)'))
+    return noQuery && method === 'POST';
+  if (base === '/v1/me/roster-applications') return noQuery && method === 'GET';
+  if (matches('/v1/me/roster-applications/' + uuidPattern)) return noQuery && method === 'GET';
   // Event follows (own account only).
   if (base === me + '/follows')
     return method === 'POST'
@@ -518,9 +545,26 @@ function pathAllowed(path, method = 'GET') {
       uuidRegex.test(query.orgId || '') &&
       uuidRegex.test(query.seasonId || '')
     );
+  if (base === '/v1/fan-media/assets') return noQuery && method === 'POST';
+  if (base === '/v1/fan-media/mine') return noQuery && method === 'GET';
+  if (base === '/v1/fan-media/limits')
+    return (
+      method === 'GET' &&
+      queryAllowed(query, ['publicEventId', 'publicMatchId']) &&
+      opaque.test(query.publicEventId || '') &&
+      (!('publicMatchId' in query) || opaque.test(query.publicMatchId))
+    );
+  if (matches('/v1/fan-media/assets/' + uuidPattern + '/content'))
+    return noQuery && method === 'GET';
+  if (matches('/v1/fan-media/assets/' + uuidPattern + '/complete'))
+    return noQuery && method === 'POST';
+  if (matches('/v1/fan-media/assets/' + uuidPattern + '/commands'))
+    return noQuery && method === 'POST';
+  if (matches('/v1/fan-media/assets/' + uuidPattern + '/parts/(?:[1-9][0-9]{0,3}|10000)'))
+    return noQuery && method === 'PUT';
   return (
     method === 'GET' &&
-    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}(?:\/(standings|knockout|groups|schedule|matches\/[A-Za-z0-9_-]{43}(?:\/media)?))?(?:\?limit=50(?:&cursor=[A-Za-z0-9_%.-]+)?)?$/.test(
+    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}(?:\/(standings|knockout|groups|schedule|player-rankings|matches\/[A-Za-z0-9_-]{43}(?:\/media)?))?(?:\?limit=50(?:&cursor=[A-Za-z0-9_%.-]+)?)?$/.test(
       path,
     )
   );
@@ -857,6 +901,56 @@ function createClient(wxApi) {
           },
           fail() {
             reject({ code: 'NETWORK_ERROR', message: '文件读取中断，请重新核对权限后再试。' });
+          },
+        }),
+      );
+    },
+    uploadOctet(path, body, sha) {
+      if (
+        !pathAllowed(path, 'PUT') ||
+        !(body instanceof ArrayBuffer) ||
+        !/^[0-9a-f]{64}$/.test(sha)
+      )
+        return Promise.reject({ code: 'INVALID_PATH', message: '请求入口无效' });
+      if (!cookie) return Promise.reject({ code: 'UNAUTHENTICATED', message: '请先登录后再操作' });
+      const started = revision;
+      return new Promise((resolve, reject) =>
+        wxApi.request({
+          url: API_ORIGIN + path,
+          method: 'PUT',
+          data: body,
+          timeout: 120000,
+          header: {
+            Accept: 'application/json',
+            'Content-Type': 'application/octet-stream',
+            Origin: API_ORIGIN,
+            Cookie: cookie,
+            'X-Part-Sha256': sha,
+          },
+          success(response) {
+            if (started !== revision) {
+              reject({ code: 'SESSION_CHANGED', message: '登录身份已变化，请重新读取。' });
+              return;
+            }
+            const payload = response.data && typeof response.data === 'object' ? response.data : {};
+            if (response.statusCode === 401) {
+              invalidate('UNAUTHENTICATED');
+              reject({ status: 401, code: 'UNAUTHENTICATED', message: '请先登录后再操作' });
+              return;
+            }
+            if (response.statusCode < 200 || response.statusCode >= 300) {
+              const error = payload.error || {};
+              reject({
+                status: response.statusCode,
+                code: error.code || 'UPLOAD_FAILED',
+                message: error.message || '这一段没有上传成功，请重试',
+              });
+              return;
+            }
+            resolve(payload.data || payload);
+          },
+          fail() {
+            reject({ code: 'NETWORK_ERROR', message: '网络中断，已保留已上传分段，请重试' });
           },
         }),
       );

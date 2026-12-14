@@ -117,9 +117,9 @@ for (const view of ['schedule', 'points', 'groups']) {
     assert.equal(h.page.data.standingsView, view);
 
     for (const [selector, tab, overview, text] of [
-      [overviewSelector, 'schedule', true, '本周赛程'],
-      [topSelectors[1], 'schedule', false, '赛事赛程'],
-      [topSelectors[3], 'media', false, '选择比赛查看媒体'],
+      [overviewSelector, 'schedule', false, '赛果确认后进入正式积分榜'],
+      [topSelectors[1], 'stats', false, '选择比赛查看主办方已公开的比赛数据'],
+      [topSelectors[3], 'media', false, '选择比赛查看已公开影像'],
     ]) {
       assertTopNavigation(h.page);
       click(h.page, selector);
@@ -136,7 +136,7 @@ for (const view of ['schedule', 'points', 'groups']) {
       assert.deepEqual(h.requests, reads, 'Display transitions issue no extra HTTP requests');
     }
     click(h.page, overviewSelector);
-    assert.equal(h.page.data.overview, true);
+    assert.equal(h.page.data.overview, false);
     assert.deepEqual(publicRecords(h.page), original);
     assert.deepEqual(h.requests, reads);
     assert.equal(
@@ -180,7 +180,7 @@ test('loading preserves the public snapshot and disables outer and standings nav
   assert.equal(h.requests.length, 3);
   h.page.setData({ loading: false });
   click(h.page, overviewSelector);
-  assert.equal(h.page.data.overview, true);
+  assert.equal(h.page.data.overview, false);
   h.unload();
 });
 

@@ -30,6 +30,7 @@ import { isBookingPath } from './booking/routes';
 import { OverlayEntry } from './overlay/Entry';
 import { useRegistrationCapabilities } from './auth/useRegistrationCapabilities';
 import { AccountSecurityForm } from './auth/AccountSecurityForm';
+import { validNewPassword } from './auth/PasswordField';
 import { FirstPasswordChangePage } from './auth/FirstPasswordChangePage';
 import { SetupPage } from './auth/SetupPage';
 
@@ -141,8 +142,8 @@ function AuthForm({
     const passwordLength = Array.from(password).length;
     if (!register && (passwordLength < 1 || passwordLength > 128))
       errors.password = '密码需为1–128个字符';
-    if (register && (passwordLength < 12 || passwordLength > 128))
-      errors.password = '密码需为12–128个字符';
+    if (register && !validNewPassword(password))
+      errors.password = '密码需为6–128个字符，且包含英文大写和小写字母';
     if (register && !displayName.trim()) errors.displayName = '请输入称呼';
     if (intent === 'organization' && !organizationName.trim())
       errors.organizationName = '请输入机构名称';
@@ -295,7 +296,9 @@ function AuthForm({
             )}
             {register && (
               <>
-                <span className="runtime-input-hint">密码长度为12–128个字符，请妥善保管。</span>
+                <span className="runtime-input-hint">
+                  密码需为6–128个字符，且包含英文大写和小写字母，请妥善保管。
+                </span>
                 <label htmlFor="auth-displayName">称呼</label>
                 <input
                   {...field('displayName')}

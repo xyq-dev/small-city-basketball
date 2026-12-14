@@ -2,6 +2,7 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const figmaPreview = require('../../utils/figma-preview');
+const { validNewPassword } = require('../../utils/password-policy');
 function codePoints(value) {
   return typeof value === 'string' ? Array.from(value).length : 0;
 }
@@ -33,6 +34,7 @@ function roleView(session) {
   };
 }
 Page({
+  dockScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     uiPreview: false,
     figmaState: '',
@@ -161,7 +163,10 @@ Page({
           ? this._headerHeight
           : statusBarHeight + 44;
       if (Number.isFinite(info.windowHeight))
-        contentHeight = Math.max(320, info.windowHeight - headerHeight - 50 - safeBottom);
+        contentHeight = Math.max(
+          320,
+          info.windowHeight - headerHeight - 62 - Math.max(14, safeBottom),
+        );
     } catch {}
     if (contentHeight !== this.data.contentHeight) this.setData({ contentHeight });
   },
@@ -358,8 +363,11 @@ Page({
       this.setData({ message: '请填写注册邮箱、显示名称和密码', messageTone: 'error' });
       return;
     }
-    if (codePoints(password) < 12 || codePoints(password) > 128) {
-      this.setData({ message: '密码需为12–128个字符', messageTone: 'error' });
+    if (!validNewPassword(password)) {
+      this.setData({
+        message: '密码需为6–128个字符，且包含英文大写和小写字母',
+        messageTone: 'error',
+      });
       return;
     }
     this.setData({ password: '' });

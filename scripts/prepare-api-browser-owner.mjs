@@ -52,7 +52,7 @@ export async function prepareApiBrowserOwner(environment = process.env, dependen
     try {
       await bootstrapOwner(pool, {
         email: `browser-bootstrap-${randomBytes(16).toString('hex')}@example.test`,
-        password: randomBytes(48).toString('base64url'),
+        password: 'Aa' + randomBytes(48).toString('base64url').slice(2),
         displayName: '隔离浏览器初始化负责人',
         organizationName: '隔离浏览器初始化机构',
       });

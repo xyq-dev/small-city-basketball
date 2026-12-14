@@ -35,8 +35,8 @@ async function fillSetup() {
   await user.type(screen.getByLabelText('机构名称'), '合成测试机构');
   await user.type(screen.getByLabelText('管理员邮箱'), 'owner@example.test');
   await user.type(screen.getByLabelText('显示名称'), '测试负责人');
-  await user.type(screen.getByLabelText('密码', { exact: true }), 'synthetic-first-pass');
-  await user.type(screen.getByLabelText('确认密码'), 'synthetic-first-pass');
+  await user.type(screen.getByLabelText('密码', { exact: true }), 'Abcdef');
+  await user.type(screen.getByLabelText('确认密码'), 'Abcdef');
   return user;
 }
 
@@ -118,7 +118,7 @@ describe('first deployment setup page', () => {
     expect(screen.getByText('两次输入的密码不一致')).toBeVisible();
     expect(fetcher).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText('确认密码'));
-    await user.type(screen.getByLabelText('确认密码'), 'synthetic-first-pass');
+    await user.type(screen.getByLabelText('确认密码'), 'Abcdef');
     const form = button.closest('form')!;
     fireEvent.submit(form);
     fireEvent.submit(form);
@@ -154,13 +154,13 @@ describe('account security password change', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: '修改密码并重新登录' }));
     expect(screen.getByText('当前密码需为1–128个字符')).toBeVisible();
-    await user.type(screen.getByLabelText('当前密码'), 'synthetic-old-pass');
-    await user.type(screen.getByLabelText('新密码', { exact: true }), 'synthetic-old-pass');
-    await user.type(screen.getByLabelText('确认新密码'), 'synthetic-old-pass');
+    await user.type(screen.getByLabelText('当前密码'), 'Synthetic-old-pass');
+    await user.type(screen.getByLabelText('新密码', { exact: true }), 'Synthetic-old-pass');
+    await user.type(screen.getByLabelText('确认新密码'), 'Synthetic-old-pass');
     await user.click(screen.getByRole('button', { name: '修改密码并重新登录' }));
     expect(screen.getByText('新密码不能与当前密码相同')).toBeVisible();
     await user.clear(screen.getByLabelText('新密码', { exact: true }));
-    await user.type(screen.getByLabelText('新密码', { exact: true }), 'synthetic-new-pass');
+    await user.type(screen.getByLabelText('新密码', { exact: true }), 'Synthetic-new-pass');
     await user.click(screen.getByRole('button', { name: '修改密码并重新登录' }));
     expect(screen.getByText('两次输入的新密码不一致')).toBeVisible();
     expect(screen.getByLabelText('当前密码')).toHaveAttribute('autocomplete', 'current-password');
@@ -170,7 +170,7 @@ describe('account security password change', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it('sends a short current password unchanged and still requires a 12 character replacement', async () => {
+  it('sends a short current password unchanged and accepts a six-letter mixed-case replacement', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ changed: true }));
     render(
       <AccountSecurityForm
@@ -186,20 +186,24 @@ describe('account security password change', () => {
     expect(screen.getByText('当前密码需为1–128个字符')).toBeVisible();
     fireEvent.change(screen.getByLabelText('当前密码'), { target: { value: current } });
     fireEvent.change(screen.getByLabelText('新密码', { exact: true }), {
-      target: { value: 'short-pass1' },
+      target: { value: 'Abcde' },
     });
-    fireEvent.change(screen.getByLabelText('确认新密码'), { target: { value: 'short-pass1' } });
+    fireEvent.change(screen.getByLabelText('确认新密码'), { target: { value: 'Abcde' } });
     fireEvent.click(screen.getByRole('button', { name: '修改密码并重新登录' }));
-    expect(screen.getByText('新密码需为12–128个字符')).toBeVisible();
+    expect(screen.getByText('新密码需为6–128个字符，且包含英文大写和小写字母')).toBeVisible();
     expect(fetcher).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('新密码', { exact: true }), {
-      target: { value: 'Synthetic new password 2026' },
+      target: { value: 'Abcdef' },
     });
     fireEvent.change(screen.getByLabelText('确认新密码'), {
-      target: { value: 'Synthetic new password 2026' },
+      target: { value: 'Abcdef' },
     });
     fireEvent.click(screen.getByRole('button', { name: '修改密码并重新登录' }));
-    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).currentPassword).toBe(current);
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
+      currentPassword: current,
+      newPassword: 'Abcdef',
+      confirmPassword: 'Abcdef',
+    });
   });
 
   it('locks duplicate submissions, keeps the session on failure and never renders arbitrary error details', async () => {
@@ -221,8 +225,8 @@ describe('account security password change', () => {
     );
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('当前密码'), 'synthetic-old-pass');
-    await user.type(screen.getByLabelText('新密码', { exact: true }), 'synthetic-new-pass');
-    await user.type(screen.getByLabelText('确认新密码'), 'synthetic-new-pass');
+    await user.type(screen.getByLabelText('新密码', { exact: true }), 'Synthetic-new-pass');
+    await user.type(screen.getByLabelText('确认新密码'), 'Synthetic-new-pass');
     const button = screen.getByRole('button', { name: '修改密码并重新登录' });
     fireEvent.submit(button.closest('form')!);
     fireEvent.submit(button.closest('form')!);
@@ -264,8 +268,8 @@ describe('account security password change', () => {
     await user.click(await screen.findByRole('button', { name: '个人 ID / 邀请' }));
     expect(screen.getByRole('heading', { name: '账号安全 → 修改密码' })).toBeVisible();
     await user.type(screen.getByLabelText('当前密码'), 'synthetic-old-pass');
-    await user.type(screen.getByLabelText('新密码', { exact: true }), 'synthetic-new-pass');
-    await user.type(screen.getByLabelText('确认新密码'), 'synthetic-new-pass');
+    await user.type(screen.getByLabelText('新密码', { exact: true }), 'Synthetic-new-pass');
+    await user.type(screen.getByLabelText('确认新密码'), 'Synthetic-new-pass');
     await user.click(screen.getByRole('button', { name: '修改密码并重新登录' }));
     expect(await screen.findByRole('heading', { name: '欢迎回到你的主场' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('所有旧会话已退出，请重新登录');

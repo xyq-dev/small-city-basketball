@@ -18,6 +18,7 @@
       </block>
 
       <block wx:if="{{tab==='media'}}">
+        <button class="figma-action figma-action--orange" bindtap="uploadFan">球迷投稿</button>
         <figma-feedback wx:if="{{!media.length}}" type="empty" title="尚未发布媒体" body="主办方明确发布且授权有效的图片、视频与片段定位会显示在这里。"/>
         <view wx:for="{{media}}" wx:key="publicMediaId" wx:for-item="mediaItem" class="figma-section"><view class="figma-section__title">{{mediaItem.title}}</view><view class="figma-section__hint">已发布媒体 · 不改变原比赛记录</view><image wx:if="{{mediaItem.kind==='IMAGE' && mediaItem.src}}" class="media-image" src="{{mediaItem.src}}" mode="widthFix"/><video wx:if="{{mediaItem.kind==='VIDEO' && mediaItem.src}}" id="media-{{mediaItem.publicMediaId}}" class="media-video" src="{{mediaItem.src}}" controls/><button wx:if="{{mediaItem.externalUrl}}" class="section-action" data-id="{{mediaItem.publicMediaId}}" bindtap="copyExternal">复制外部媒体链接</button><block wx:if="{{mediaItem.markers.length}}"><button wx:for="{{mediaItem.markers}}" wx:key="publicMarkerId" wx:for-item="marker" class="figma-row" data-id="{{mediaItem.publicMediaId}}" data-marker="{{marker.publicMarkerId}}" bindtap="seekMarker"><view class="figma-row__copy"><view class="figma-row__title">{{marker.label}}</view><view class="figma-row__subtitle">定位已发布片段</view></view><figma-icon name="media" size="{{20}}"/></button></block></view>
       </block>

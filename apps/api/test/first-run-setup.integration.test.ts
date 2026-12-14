@@ -13,7 +13,7 @@ import { testDatabaseUrl } from './support.js';
 const origin = 'https://setup.example.test';
 const input = () => ({
   email: `setup-${randomUUID()}@example.test`,
-  password: 'Synthetic owner password 🏀 2026',
+  password: 'Abcdef',
   displayName: '初始化合成用户',
   organizationName: '初始化合成机构',
 });

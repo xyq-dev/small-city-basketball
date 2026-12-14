@@ -1,0 +1,51 @@
+{
+  "baseHead": "dab8294e6d889c1df776915eca2ce9163ef47993",
+  "scope": "Author-captured four-width B05 multi-match shortcut screenshots independently viewed. Candidate shared-worktree delta; not an independent execution of these browser tests.",
+  "sourceFiles": {
+    "apps/admin/src/poster-studio/PosterPage.tsx": "8458ae2753b60bf1431885cd81a63d324ea41f64c82ea635cac79a38a36d83cb",
+    "apps/admin/src/poster-studio/PosterStudioPage.test.tsx": "bc3a71068df523a721806dff3aeb581babe3b4b51ac03b17639e8dae7193c5b2",
+    "tests/e2e/uir01-admin-tools.spec.ts": "d2b5541fdde5b0eaca7c91a0ac9f5e8071861f9e53cb9aabcfd257ab59e12fce"
+  },
+  "images": [
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-1440-editor.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-1440/b05-multi-shortcut-editor.png",
+      "sha256": "70a911621a60db73333f7ecd1ffad8c201bb8feee241e9e5234e133a205f5a25"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-1440-preview.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-1440/b05-multi-shortcut-preview.png",
+      "sha256": "ed772452870a1c0382f15872e40621a052f4e0204077d5ca29c920749fadac44"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-390-editor.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-390/b05-multi-shortcut-editor.png",
+      "sha256": "7ed9f76d0b364662804205bc23bbbff4252226d3a82fa86b4aa0fdc8e7efc7ea"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-390-preview.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-390/b05-multi-shortcut-preview.png",
+      "sha256": "3b4911f4131afa7d402384e1647a241390bd37b408b3013b3b8c194049b9efe2"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-320-editor.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-320/b05-multi-shortcut-editor.png",
+      "sha256": "ff7756dd8e35b9941ec6e7e6bb2d5cf1f7e27b955fb88d35be8dc443e5dacb90"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-320-preview.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-320/b05-multi-shortcut-preview.png",
+      "sha256": "4c269c6529f1baec5953bac0831e56836a3196a2dae7e28836fb9c47e97f3aba"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-430-editor.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-430/b05-multi-shortcut-editor.png",
+      "sha256": "aa1b6ed32727e077816fdde2c270ef56407418cfa6bc7d4b87ccf350c2a17493"
+    },
+    {
+      "file": "docs/evidence/UIR01-COMPLETE/independent/screenshots/B05-multi-430-preview.png",
+      "source": "/workspace/scratch/62df5b551299/uir01-pr66-poster-shortcut/uir01-admin-tools-B05-mult-5950c-ews-and-both-copied-outputs-tools-430/b05-multi-shortcut-preview.png",
+      "sha256": "ca42ac0b15bdcbfc3629a473afe0de61554148178080489e051a53e24ea02747"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+.fan-media {
+  color: #132c49;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fan-head h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.fan-head p {
+  margin: 0;
+  color: #5c6b80;
+}
+.fan-tabs,
+.fan-filters,
+.fan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fan-tabs button,
+.fan-actions button,
+.fan-pack button,
+.fan-filters select {
+  border: 1px solid #d5deea;
+  background: #fff;
+  color: #132c49;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+.fan-tabs button[aria-selected='true'] {
+  background: #132c49;
+  color: #fff;
+}
+.fan-actions button,
+.fan-pack button[type='submit'] {
+  background: #ff793d;
+  color: #fff;
+  border-color: #ff793d;
+}
+.fan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.fan-grid article,
+.fan-pack {
+  background: #fff;
+  border: 1px solid #e4ebf3;
+  border-radius: 12px;
+  padding: 14px;
+}
+.fan-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+}
+.fan-pack input {
+  min-height: 36px;
+  border: 1px solid #d5deea;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+.fan-error {
+  color: #9b3412;
+}
+.fan-ok {
+  color: #0f6b4c;
+}
+.fan-note {
+  color: #5c6b80;
+}

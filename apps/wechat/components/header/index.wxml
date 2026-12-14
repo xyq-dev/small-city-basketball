@@ -1,4 +1,12 @@
-<view wx:if="{{mode==='home' || home}}" class="figma-header figma-header--home {{narrow ? 'is-narrow' : ''}}" style="padding-top:{{statusBarHeight}}px;padding-bottom:{{homeBottomSpace}}px">
+<view wx:if="{{mode==='uir01'}}" class="figma-header figma-header--uir01" style="padding-top:{{statusBarHeight}}px">
+  <view class="figma-header__uir01-row" style="padding-right:{{capsulePresent ? capsuleReserve : 16}}px">
+    <button wx:if="{{back}}" class="figma-header__back" bindtap="goBack" disabled="{{disabled}}" aria-label="返回"><image src="/assets/figma/chevron-left.svg" mode="aspectFit" aria-hidden="true"/></button>
+    <view class="figma-header__uir01-title">{{title}}</view>
+    <button wx:if="{{showCity}}" class="figma-header__uir01-city" bindtap="city" disabled="{{disabled}}" aria-label="选择城市：{{cityLabel}}">{{cityLabel}}</button>
+  </view>
+</view>
+
+<view wx:elif="{{mode==='home' || home}}" class="figma-header figma-header--home {{narrow ? 'is-narrow' : ''}}" style="padding-top:{{statusBarHeight}}px;padding-bottom:{{homeBottomSpace}}px">
   <view class="figma-header__capsule-row" style="height:{{capsuleRowHeight}}px"/>
   <view class="figma-header__home-row" style="padding-right:{{narrow ? 16 : capsuleReserve}}px">
     <view class="figma-header__brand"><image src="/assets/home/header-brandmark-35-41.svg" mode="aspectFit" aria-hidden="true"/><view class="figma-header__brand-name">小城市篮球</view></view>

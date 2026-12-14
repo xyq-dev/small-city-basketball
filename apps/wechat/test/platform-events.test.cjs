@@ -160,6 +160,7 @@ test('signed-out events tab issues no private request and keeps the public watch
   await h.flush();
   assert.deepEqual(h.requests(), []);
   assert.equal(h.page.data.signedIn, false);
+  h.page.toggleMore();
   const preview = buildPreview({ root, route: 'pages/watch/index', data: h.page.data });
   assert.match(preview.phone, /登录后查看你参与的赛事/);
   assert.match(preview.phone, /使用观赛入口/);
@@ -191,6 +192,7 @@ test('a player without an organization role never reads institution events and s
   );
   assert.equal(h.page.data.signedIn, true);
   assert.equal(h.page.data.teamCount, 1);
+  h.page.toggleMore();
   const preview = buildPreview({ root, route: 'pages/watch/index', data: h.page.data });
   assert.match(preview.phone, /当前账号没有机构赛事身份/);
   assert.match(preview.phone, /进入我的球队（1支）/);
@@ -299,12 +301,19 @@ test('home puts events first and keeps the booking extension intact', async () =
     h.page.data.featured.map((e) => e.name),
     ['合成冬季杯'],
   );
+  h.page.toggleMore();
   const preview = buildPreview({ root, route: 'pages/home/index', data: h.page.data });
   const html = preview.phone;
   assert.ok(html.indexOf('我的赛事') < html.indexOf('按位置找球员'));
-  for (const text of ['合成冬季杯', '球队档案', '按位置找球员', '查看我的预约', '进入本人球员中心'])
+  for (const text of [
+    '合成冬季杯',
+    '全部 8 项服务',
+    '按位置找球员',
+    '查看我的预约',
+    '进入本人球员中心',
+  ])
     assert.match(html, new RegExp(text));
-  const signedOut = buildPreview({ root, route: 'pages/home/index' });
+  const signedOut = buildPreview({ root, route: 'pages/home/index', data: { moreOpen: true } });
   assert.match(signedOut.phone, /登录后查看你参与的赛事/);
 });
 

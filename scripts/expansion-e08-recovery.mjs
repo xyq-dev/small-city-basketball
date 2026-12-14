@@ -210,7 +210,7 @@ export async function captureExpansionGuardians({
       method: 'POST',
       body: {
         email: `e08-${label}-${suffix}@example.test`,
-        password: randomBytes(24).toString('base64url'),
+        password: 'Aa' + randomBytes(24).toString('base64url'),
         displayName: '合成E08恢复' + label,
       },
     });

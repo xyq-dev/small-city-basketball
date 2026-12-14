@@ -1,0 +1,25 @@
+{
+  "version": "POSTER02-v2-preview",
+  "businessBaseline": "1640a63b9cd045400843652603d86944846c7440",
+  "libraryBaseline": "5010f570a81f4a27bc215c25206837a18fdcb548",
+  "images": [
+    {
+      "file": "desktop-editor-v2.png",
+      "width": 1487,
+      "height": 1058,
+      "bytes": 1552200,
+      "sha256": "2cbd11312b23dc6d0fd277b99e63742e80270dfe6422b33770a32cd70285c8c4",
+      "kind": "generated-concept-not-runtime-screenshot"
+    },
+    {
+      "file": "mobile-editor-output-v2.png",
+      "width": 1218,
+      "height": 1292,
+      "bytes": 1742250,
+      "sha256": "86820cfb2d3296a771dd695178530c79bbf78b2b6a1d6027163ade3b6bb6c6fb",
+      "kind": "generated-concept-not-runtime-screenshot"
+    }
+  ],
+  "figmaCreated": false,
+  "visualApproved": false
+}
