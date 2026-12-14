@@ -2,6 +2,6 @@
   "name": "roster-apply",
   "route": "pages/roster-apply/index",
   "syntheticData": true,
-  "data": {},
+  "data": { "displayName": "合成球员" },
   "expectText": ["入队申请", "提交申请"]
 }

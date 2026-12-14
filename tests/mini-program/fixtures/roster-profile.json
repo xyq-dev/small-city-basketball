@@ -2,6 +2,6 @@
   "name": "roster-profile",
   "route": "pages/roster-profile/index",
   "syntheticData": true,
-  "data": {},
+  "data": { "playerName": "合成球员" },
   "expectText": ["本人资料", "保存资料"]
 }

@@ -1,6 +1,7 @@
 <scb-header mode="uir01" title="运动员相册" back="{{true}}"/>
 <view class="scb-ui-page roster-page">
   <view>名单锁定后生成高清页。未授权头像显示“未授权头像”，电话不会印在名册上。★ 表示外援球员。</view>
+  <view wx:if="{{notice}}">{{notice}}</view>
   <figma-feedback wx:if="{{error}}" type="error" title="相册没有生成" body="{{error}}"/>
   <view wx:if="{{pageCount}}">共 {{pageCount}} 页，当前第 {{page + 1}} 页。</view>
   <button class="roster-primary" bindtap="render" disabled="{{busy}}">生成高清名册</button>

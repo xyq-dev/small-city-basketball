@@ -1,4 +1,5 @@
 .roster-page { background: #fff; color: #111; min-height: 100vh; padding: 24rpx 32rpx 80rpx; }
-.roster-control { min-height: 88rpx; border: 1px solid #111; padding: 16rpx 20rpx; margin: 16rpx 0; }
-.roster-primary { min-height: 88rpx; background: #ff5a18; color: #fff; }
+.roster-control { min-height: 44px; border: 1px solid #111; padding: 9px 12px; margin: 8px 0; font-size: 16px; line-height: 24px; box-sizing: border-box; }
+.roster-primary, .roster-ghost { min-height: 44px; margin-top: 8px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
+.roster-primary { background: #ff5a18; color: #fff; }
 .roster-card { border: 1px solid #111; padding: 20rpx; margin-bottom: 16rpx; }

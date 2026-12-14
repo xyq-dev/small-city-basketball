@@ -11,6 +11,7 @@ PR #72 已合并到 `d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`，远端分支 `c
 - 相册用模板画 SVG，再由 sharp 输出 2480×3508 PNG。导出令牌约 10 分钟，新版本会作废旧令牌。下载重新检查权限。
 - 小程序页面：`roster-workbench`、`roster-apply`、`roster-profile`、`roster-album`、`roster-review`。旧加入码页面仍在，但不能代替本届邀请。
 - 审查修复：页面读取 `{ data, meta }`；邀请入口指向申请页；申请人用 `GET /v1/me/roster-applications/:id` 查看自己的审核结果；头像先核对登录和本人条目，再做图片处理；导出名册前锁定该队本届名单行并分配版本。
+- 名册页控件最小高度为 44px。已填预览夹具带可见的合成标记。
 
 ## 未做
 
