@@ -1,13 +1,5 @@
 # API 契约
 
-## LIVEUI01
-
-沿用 [StreamingCommand](../packages/contracts/streaming.d.ts) 和公开赛程。无新增路由。旧客户端可忽略附加字段。
-
-- GET /v1/orgs/:orgId/matches/:matchId/streaming 的 match 增加赛事名、主客队名、开赛时间与场地名。目标状态 platformState 为 UNKNOWN 或 MANUALLY_VERIFIED，分别返回可选公开账号 publicAccountName 和可空核验时间 verifiedAt。已连接本身不会发表账号。
-- POST 同路径下的 /commands 增加 VERIFY_TARGET、HIDE_TARGET，使用原有 clientRequestId、sessionId、expectedVersion 和单个 channelId。仅有管理权限者或该会话当前采集用户及登录会话可操作，核验还要求有效主源、推送及账号。操作更新版本，只有绑定当前设备和租约的 HEARTBEAT 可带较早版本续租，不改变意图。
-- GET /v1/public/events/:publicEventId/schedule 的行可增加 groupKey 和 liveChannels。仅冻结的小组循环轮次且双方同组时带组号，淘汰赛不继承。仅公开、LIVE、无裁决的当前有效场次可返回已人工核验的账号数组，每项仅 platform（WECHAT_CHANNELS 或 DOUYIN）、publicAccountName 和 verifiedAt。无可见目标则省略。客户端不可凭组织频道标签或连接状态推断可观赛。
-
 ## MEMBER02：机构软件会员（已合入main；生产未更新）
 
 实际源码合同：[membership.d.ts](../packages/contracts/membership.d.ts)。复用原CommerceService、付款/退款账本、幂等与权限，不从会员身份派生平台、机构管理、记分或确认角色。
@@ -37,6 +29,14 @@
 2026-11-01：[六项设计](design/REMAINING_SIX_FEATURES.md)列出各功能现有路由复用和拟议增量；其中地图需扩展POST搜索视野及DTO，保险复用`/v1/insurance`编排接真实驱动，撮合/派单增加需求与原子转单，培训/广告增加独立交易来源及相应消费者。
 
 本轮没有修改API源码、共享类型或运行路由。专项中标为候选的路径/字段须在实施卡冻结后统一实现，所有现有鉴权、组织归属、版本、命令回执、UNKNOWN恢复及资金事实约束继续生效，禁止只实现前端或将Mock当真实结果。
+
+## LIVEUI01
+
+沿用 [StreamingCommand](../packages/contracts/streaming.d.ts) 和公开赛程。无新增路由。旧客户端可忽略附加字段。
+
+- GET /v1/orgs/:orgId/matches/:matchId/streaming 的 match 增加赛事名、主客队名、开赛时间与场地名。目标状态 platformState 为 UNKNOWN 或 MANUALLY_VERIFIED，分别返回可选公开账号 publicAccountName 和可空核验时间 verifiedAt。已连接本身不会发表账号。
+- POST 同路径下的 /commands 增加 VERIFY_TARGET、HIDE_TARGET，使用原有 clientRequestId、sessionId、expectedVersion 和单个 channelId。仅有管理权限者或该会话当前采集用户及登录会话可操作，核验还要求有效主源、推送及账号。操作更新版本，只有绑定当前设备和租约的 HEARTBEAT 可带较早版本续租，不改变意图。
+- GET /v1/public/events/:publicEventId/schedule 的行可增加 groupKey 和 liveChannels。仅冻结的小组循环轮次且双方同组时带组号，淘汰赛不继承。仅公开、LIVE、无裁决的当前有效场次可返回已人工核验的账号数组，每项仅 platform（WECHAT_CHANNELS 或 DOUYIN）、publicAccountName 和 verifiedAt。无可见目标则省略。客户端不可凭组织频道标签或连接状态推断可观赛。
 
 ## EXPANSION8：分支源码合同（实际外部未验）
 
