@@ -42,3 +42,11 @@ npx playwright test tests/e2e/mini-program.spec.ts --project=desktop --workers=4
 ```
 
 CI/本地需要可用的 Chromium 和中文字体。验收环境使用 Chromium 140 与可显示中文的 Noto Sans CJK 文本字体；未修改生产字体设置。Playwright 原始输出为每个场景的 `native-top.png`、`native-layout.json`，本目录只保留具代表性的截图。
+
+## GitHub CI 首轮回归与修复
+
+[PR #76 首轮 Application checks](https://github.com/xyq-dev/small-city-basketball/actions/runs/49460829639) 的 admin 全量 E2E 为 1695 通过、6 失败、1781 计划跳过（不同浏览器项目固定覆盖范围）。3 个 C19 参与者夹具仍在收起「其他服务与工作台」时要求展开后的权限说明，另 3 个 Courtside 用例还要求新版根页面已移除的重复 `.court-title`。原失败证据保留在该轮 Actions artifact 中。
+
+只修正两处验收入口，并加强判定：C19 按真实展开状态测普通参与者仍看不到所有机构/角色管理入口；Courtside 仍分别检查每个页面真实可见标题及具体文案、原有导航数量和宽度。不新增重复标题、不放宽业务权限、不改生产源码或已归档的主页面截图。
+
+本地重新执行 `npx playwright test tests/e2e/courtside.spec.ts tests/e2e/mini-program.spec.ts --grep '五个主入口与原生兼容预览|c19-account-participant' --workers=4`：原失败的 6 项全部通过；6 项跨项目计划跳过。最终合并依据修复后新 head 全量 CI，不拼接两轮检查。
