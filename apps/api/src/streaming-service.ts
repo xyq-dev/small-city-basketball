@@ -8,6 +8,7 @@ import {
   liveFail,
   openStreamSecret,
   parseStreamingCommand,
+  validPublicAccountName,
   scoreText,
   sealStreamSecret,
   streamHash,
@@ -16,6 +17,8 @@ import {
   channelEndpoint,
   highlightIntervals,
 } from './streaming-domain.js';
+import { publicAccount, targetDecision, verifiedTargets } from './streaming-verification.js';
+import type { PublicLiveChannel } from './streaming-verification.js';
 import type { IngressProvider } from './streaming-provider.js';
 import { LivePreflightError } from './live-media-executor.js';
 import type { LiveExecutor, MediaExecutor, ArtifactResult } from './live-media-executor.js';
@@ -35,6 +38,7 @@ export interface StreamingTargetTemplate {
   host: string;
   appPath: string;
   accountSlot: string;
+  publicAccountName?: string;
   verifiedUntil: string;
   fenPerMinute: number;
 }
@@ -73,11 +77,14 @@ export class StreamingService extends ApplicationService {
     super(pool, options);
     this.config = config;
     this.key = config.encryptionKey ? streamKey(config.encryptionKey) : null;
+    const templateKeys = new Set<string>();
     for (const t of config.templates ?? []) {
       resourceId(t.orgId);
       endpoint('rtmps://' + t.host + '/' + t.appPath, 'rtmps:', [t.host]);
       if (
         !/^[A-Za-z0-9_-]{1,60}$/.test(t.key) ||
+        !validPublicAccountName(t.platform, t.publicAccountName) ||
+        templateKeys.has(t.orgId + ':' + t.key) ||
         !/^\/[A-Za-z0-9/_-]{1,100}$/.test('/' + t.appPath) ||
         !t.accountSlot ||
         t.accountSlot.length > 100 ||
@@ -86,6 +93,7 @@ export class StreamingService extends ApplicationService {
         !Number.isFinite(Date.parse(t.verifiedUntil))
       )
         throw Error('Invalid streaming target configuration');
+      templateKeys.add(t.orgId + ':' + t.key);
     }
   }
   /** Explicitly called only after the enclosing application has initialized successfully. */
@@ -157,13 +165,52 @@ export class StreamingService extends ApplicationService {
     if (!s) throw notFound();
     return s;
   }
+  /** The caller has already resolved an authorized public schedule under the event lock. */
+  async publicLiveChannels(c: PoolClient, orgId: string, eventId: string, matchIds: string[]) {
+    const channels = new Map<string, PublicLiveChannel[]>();
+    if (
+      !this.ready() ||
+      !matchIds.length ||
+      !this.config.templates?.some((t) => t.orgId === orgId && t.publicAccountName)
+    )
+      return channels;
+    const sources = (
+      await c.query<{ id: string }>(
+        `SELECT s.id FROM broadcast_sessions s
+         JOIN published_matches m ON m.org_id=s.org_id AND m.event_id=s.event_id AND m.id=s.match_id
+         WHERE s.org_id=$1 AND s.event_id=$2 AND s.match_id=ANY($3::uuid[])
+           AND s.desired='RUNNING' AND m.status='LIVE'`,
+        [orgId, eventId, matchIds],
+      )
+    ).rows;
+    const authorized: string[] = [];
+    for (const source of sources) {
+      if ((await this.workerSource(c, source.id))?.authorized) authorized.push(source.id);
+    }
+    const targets = await verifiedTargets(c, this.config.templates, orgId, authorized);
+    for (const { matchId, platform, publicAccountName, verifiedAt } of targets.values()) {
+      const list = channels.get(matchId) ?? [];
+      list.push({ platform, publicAccountName, verifiedAt });
+      channels.set(matchId, list);
+    }
+    return channels;
+  }
   private async sessionDto(c: PoolClient, s: Row, actor?: OrgActor): Promise<LiveSessionData> {
     const targets = (
       await c.query<Row>(
-        'SELECT r.*,a.platform,a.label FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id',
+        'SELECT r.*,a.platform,a.label,a.slot_key AS account_slot_key,a.verified_until,a.revoked_at,a.template_key FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id',
         [s.org_id, s.id],
       )
     ).rows;
+    const verified =
+      s.desired === 'RUNNING' &&
+      this.ready() &&
+      targets.some(
+        (r) => r.state === 'CONNECTED' && publicAccount(this.config.templates, s.org_id, r),
+      ) &&
+      (await this.workerSource(c, s.id))?.authorized
+        ? await verifiedTargets(c, this.config.templates, s.org_id, [s.id])
+        : undefined;
     return {
       id: s.id,
       matchId: s.match_id,
@@ -175,7 +222,12 @@ export class StreamingService extends ApplicationService {
       sourceExpiresAt: iso(s.source_expires_at),
       leaseOwned:
         !!actor && s.source_owner_id === actor.user.id && s.source_session_id === actor.sessionId,
-      approved: !!s.approved_at && !s.rights_revoked_at,
+      approved:
+        !!s.approved_at &&
+        !s.rights_revoked_at &&
+        new Date(s.approval_expires_at).getTime() > Date.now(),
+      approvedByMe: !!actor && s.approved_by === actor.user.id,
+      recordEnabled: s.record_enabled,
       recordingApproved: !!s.recording_approved_at && !s.rights_revoked_at,
       maximumSeconds: s.maximum_seconds,
       budgetFen: s.budget_fen,
@@ -187,7 +239,9 @@ export class StreamingService extends ApplicationService {
         epoch: r.epoch,
         state: r.state,
         observedAt: iso(r.observed_at),
-        platformState: 'UNKNOWN',
+        publicAccountName: publicAccount(this.config.templates, s.org_id, r),
+        platformState: verified?.has(r.channel_id) ? 'MANUALLY_VERIFIED' : 'UNKNOWN',
+        verifiedAt: verified?.get(r.channel_id)?.verifiedAt ?? null,
       })),
     };
   }
@@ -211,7 +265,16 @@ export class StreamingService extends ApplicationService {
         )
       ).rows;
       const result = {
-        match: { id: match, eventId: a.event.id, status: a.match.status },
+        match: {
+          id: match,
+          eventId: a.event.id,
+          status: a.match.status,
+          eventName: a.event.name,
+          homeTeamName: a.match.home_team_name,
+          awayTeamName: a.match.away_team_name,
+          startsAt: iso(a.match.starts_at)!,
+          courtName: a.match.court_name,
+        },
         channels: channels.map((x) => ({
           id: x.id,
           platform: x.platform,
@@ -429,6 +492,7 @@ export class StreamingService extends ApplicationService {
         const current = await this.liveSession(c, a, receipt.session_id);
         return this.response(c, a, current, b.type === 'START' || b.type === 'HEARTBEAT');
       }
+      let decision: Record<string, unknown> | undefined;
       let s: Row;
       if (b.type === 'CREATE') {
         if (!['SCHEDULED', 'RUNNING'].includes(a.event.status)) liveFail('STREAM_EVENT_CLOSED');
@@ -467,12 +531,18 @@ export class StreamingService extends ApplicationService {
           );
       } else {
         s = await this.liveSession(c, a, String(b.sessionId), true);
-        if (s.version !== b.expectedVersion)
+        // A manager may verify or hide one target while the phone is capturing. Heartbeats
+        // renew only the current source lease (actor + session + device + generation token below),
+        // never an older stream. All commands that change intent still require the exact version.
+        if (
+          s.version !== b.expectedVersion &&
+          !(b.type === 'HEARTBEAT' && Number(b.expectedVersion) < s.version)
+        )
           liveFail('VERSION_CONFLICT', '直播资料已更新，请重新读取');
         if (b.type === 'APPROVE') {
           if (!a.manager) throw forbidden();
           if (
-            s.desired === 'STOPPED' ||
+            !['DRAFT', 'PAUSED'].includes(s.desired) ||
             s.rights_revoked_at ||
             !['SCHEDULED', 'RUNNING'].includes(a.event.status)
           )
@@ -596,6 +666,25 @@ export class StreamingService extends ApplicationService {
                 [s.id],
               )
             ).rows[0]!;
+        } else if (b.type === 'VERIFY_TARGET' || b.type === 'HIDE_TARGET') {
+          if (
+            !a.manager &&
+            (s.source_owner_id !== a.ctx.user.id || s.source_session_id !== a.ctx.sessionId)
+          )
+            throw forbidden();
+          if (s.desired !== 'RUNNING') liveFail('STREAM_TARGET_UNAVAILABLE');
+          if (
+            b.type === 'VERIFY_TARGET' &&
+            (!this.ready() || !(await this.workerSource(c, s.id))?.authorized)
+          )
+            liveFail('STREAM_SOURCE_EXPIRED', '直播授权或采集租约已失效');
+          decision = await targetDecision(c, this.config.templates, s, String(b.channelId), b.type);
+          s = (
+            await c.query<Row>(
+              'UPDATE broadcast_sessions SET version=version+1 WHERE id=$1 RETURNING *',
+              [s.id],
+            )
+          ).rows[0]!;
         } else {
           if (!a.manager && s.source_owner_id !== a.ctx.user.id) throw forbidden();
           const relay = (
@@ -662,7 +751,7 @@ export class StreamingService extends ApplicationService {
             );
             const r = (
               await c.query<Row>(
-                "UPDATE live_relays SET desired='RUNNING',state='STARTING',epoch=epoch+1,slot_held=true,provider_id=NULL,worker_token=NULL,worker_until=NULL WHERE id=$1 RETURNING *",
+                "UPDATE live_relays SET desired='RUNNING',state='STARTING',epoch=epoch+1,slot_held=true,provider_id=NULL,worker_token=NULL,worker_until=NULL,error_code=NULL,observed_at=NULL WHERE id=$1 RETURNING *",
                 [relay.id],
               )
             ).rows[0]!;
@@ -678,10 +767,18 @@ export class StreamingService extends ApplicationService {
       }
       await this.audit(c, a.ctx.user.id, org, 'STREAM_' + String(b.type), 'broadcast', s.id, {
         epoch: s.epoch,
+        ...decision,
       });
       await c.query(
         'INSERT INTO stream_command_receipts(id,org_id,actor_id,request_hash,session_id,result) VALUES($1,$2,$3,$4,$5,$6)',
-        [b.clientRequestId, org, a.ctx.user.id, fingerprint, s.id, { sessionId: s.id }],
+        [
+          b.clientRequestId,
+          org,
+          a.ctx.user.id,
+          fingerprint,
+          s.id,
+          { sessionId: s.id, ...decision },
+        ],
       );
       return this.response(c, a, s, b.type === 'START' || b.type === 'HEARTBEAT');
     });
@@ -979,13 +1076,32 @@ export class StreamingService extends ApplicationService {
       const state = await this.config.executor.observe(r.provider_id);
       if (state === 'STOPPED') {
         await this.pool.query(
-          "UPDATE live_relays SET state=CASE WHEN desired='STOPPED' THEN 'STOPPED' ELSE 'FAILED' END,desired='STOPPED',slot_held=false,worker_token=NULL,worker_until=NULL,observed_at=clock_timestamp(),error_code=CASE WHEN desired='STOPPED' THEN NULL ELSE 'OUTPUT_ENDED' END WHERE id=$1 AND epoch=$2 AND provider_id=$3",
+          "UPDATE live_relays SET state='STOPPED',desired='STOPPED',slot_held=false,worker_token=NULL,worker_until=NULL,observed_at=clock_timestamp(),error_code=CASE WHEN desired='STOPPED' THEN NULL ELSE 'OUTPUT_ENDED' END WHERE id=$1 AND epoch=$2 AND provider_id=$3",
           [r.id, r.epoch, r.provider_id],
         );
         await this.pool.query(
           "UPDATE stream_jobs SET state='SUCCEEDED',error_code='CONFIRMED_STOPPED',lease_token=NULL,lease_until=NULL WHERE operation_key IN($1,$2)",
           [r.provider_id, String(r.provider_id).replace(/:START$/, ':STOP')],
         );
+      } else if (r.desired === 'RUNNING' && r.state === 'CONNECTED' && state !== 'CONNECTED') {
+        // A previously verified channel that loses continuity must not silently reappear.
+        // Keep the slot until the worker confirms physical stop. No sibling relay is touched.
+        await this.transaction(async (c) => {
+          const s = (
+            await c.query<Row>(
+              "SELECT * FROM broadcast_sessions WHERE id=$1 AND desired='RUNNING' FOR UPDATE",
+              [r.session_id],
+            )
+          ).rows[0];
+          if (!s) return;
+          const disconnected = (
+            await c.query<Row>(
+              "UPDATE live_relays SET desired='STOPPED',state='STOPPING',epoch=epoch+1 WHERE id=$1 AND epoch=$2 AND provider_id=$3 AND desired='RUNNING' AND state='CONNECTED' RETURNING *",
+              [r.id, r.epoch, r.provider_id],
+            )
+          ).rows[0];
+          if (disconnected) await this.stopRelayJob(c, s, disconnected);
+        });
       } else if (r.desired === 'RUNNING') {
         await this.pool.query(
           "UPDATE live_relays SET state=$4,observed_at=clock_timestamp() WHERE id=$1 AND epoch=$2 AND provider_id=$3 AND desired='RUNNING'",

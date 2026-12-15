@@ -567,6 +567,12 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'POST';
   if (matches('/v1/fan-media/assets/' + uuidPattern + '/parts/(?:[1-9][0-9]{0,3}|10000)'))
     return noQuery && method === 'PUT';
+  if (
+    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}\/schedule\?limit=50&view=live(?:&cursor=[A-Za-z0-9_-]+)?$/.test(
+      path,
+    )
+  )
+    return method === 'GET';
   return (
     method === 'GET' &&
     /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}(?:\/(standings|knockout|groups|schedule|player-rankings|matches\/[A-Za-z0-9_-]{43}(?:\/media)?))?(?:\?limit=50(?:&cursor=[A-Za-z0-9_%.-]+)?)?$/.test(
@@ -1032,7 +1038,7 @@ function eventFromInput(value) {
   const match = /^https:\/\/basketball\.playhubs\.cn\/watch\/([A-Za-z0-9_-]{43})\/?$/.exec(input);
   return publicId(match ? match[1] : input);
 }
-async function allSchedule(client, event) {
+async function allSchedule(client, event, view) {
   let cursor = null;
   let rows = [];
   for (let page = 0; page < 20; page++) {
@@ -1040,6 +1046,7 @@ async function allSchedule(client, event) {
       '/v1/public/events/' +
         publicId(event) +
         '/schedule?limit=50' +
+        (view === 'live' ? '&view=live' : '') +
         (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
       'GET',
       undefined,

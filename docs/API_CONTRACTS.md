@@ -45,6 +45,14 @@
 
 本轮没有修改API源码、共享类型或运行路由。专项中标为候选的路径/字段须在实施卡冻结后统一实现，所有现有鉴权、组织归属、版本、命令回执、UNKNOWN恢复及资金事实约束继续生效，禁止只实现前端或将Mock当真实结果。
 
+## LIVEUI01
+
+沿用 [StreamingCommand](../packages/contracts/streaming.d.ts) 和公开赛程。无新增路由。默认赛程沿用原字段白名单，仅直播看台使用扩展视图。
+
+- GET /v1/orgs/:orgId/matches/:matchId/streaming 的 match 增加赛事名、主客队名、开赛时间与场地名。目标状态 platformState 为 UNKNOWN 或 MANUALLY_VERIFIED，分别返回可选公开账号 publicAccountName 和可空核验时间 verifiedAt。已连接本身不会发表账号。
+- POST 同路径下的 /commands 增加 VERIFY_TARGET、HIDE_TARGET，使用原有 clientRequestId、sessionId、expectedVersion 和单个 channelId。仅有管理权限者或该会话当前采集用户及登录会话可操作，核验还要求有效主源、推送及账号。操作更新版本，只有绑定当前设备和租约的 HEARTBEAT 可带较早版本续租，不改变意图。
+- GET /v1/public/events/:publicEventId/schedule?view=live 使用独立分页游标。每一页均需带 view=live，行可增加 groupKey 和 liveChannels。仅冻结的小组循环轮次且双方同组时带组号，淘汰赛不继承。仅公开、LIVE、无裁决的当前有效场次可返回已人工核验的账号数组，每项仅 platform（WECHAT_CHANNELS 或 DOUYIN）、publicAccountName 和 verifiedAt。无可见目标则省略。客户端不可凭组织频道标签或连接状态推断可观赛。
+
 ## EXPANSION8：分支源码合同（实际外部未验）
 
 所有写入口继续同源Origin、服务端当前身份/角色、版本和原命令幂等校验；仅受控微信支付回调和验签保险notice采用供应方签名认证。投保/付款/native callback/发送受理分别不等同于保单生效、已收款或已送达。

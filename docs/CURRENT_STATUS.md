@@ -9,6 +9,10 @@
 
 [PR #76](https://github.com/xyq-dev/small-city-basketball/pull/76) · [设计](design/WECHAT_DUOTONE_V4.md) · [验收](evidence/WXICON04/README.md) · [交接](handoffs/WXICON04.md)。采用最新获确认的 V4 视觉；ACCOUNT03 的业务入口、游客真实身份、登录和权限状态保留，V3 视觉与验收作为历史档案。合并以当前 PR 的完整 CI 和实际 Git 记录为准，不部署、不发布微信。
 
+## LIVEUI01 · 石鼓镇渔网杯直播与看台
+
+[PR #78](https://github.com/xyq-dev/small-city-basketball/pull/78) · [任务](tasks/LIVEUI01.md) · [设计与交互](design/LIVEUI01.md) · [验收](evidence/LIVEUI01/README.md) · [交接](handoffs/LIVEUI01.md)。工作台支持单路采集、独立管理视频号和抖音。观众按公开分组查比赛，外站核验后才展示账号。分支验收与 GitHub CI 分开记录，未发布微信或部署生产。
+
 ## ACCOUNT03 · 小程序「我的」V3
 
 [任务](tasks/ACCOUNT03.md) · [可编辑设计](design/account-v3/README.md) · [验收](evidence/ACCOUNT03/ACCEPTANCE.md) · [部署边界](handoffs/ACCOUNT03.md)。保留所有原有业务能力及四项底栏，优化个人事务、素材、篮球活动、服务设置及游客登录体验。合并与检查以本任务 PR 和 Git 记录为准，生产和微信发布独立。

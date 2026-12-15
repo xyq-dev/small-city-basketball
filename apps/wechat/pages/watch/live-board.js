@@ -1,0 +1,111 @@
+// Only the public schedule is a source of spectator access. Never use an
+// organizer's relay credentials, an external URL or an arbitrary deep link.
+const platforms = {
+  WECHAT_CHANNELS: { name: '微信视频号', icon: '/assets/live/wechat-channels.png' },
+  DOUYIN: { name: '抖音', icon: '/assets/live/douyin.png' },
+};
+
+function live(match) {
+  return (
+    match && !match.adjudication && (match.status === 'LIVE' || match.status === 'IN_PROGRESS')
+  );
+}
+
+function channels(match) {
+  if (!live(match) || match.status !== 'LIVE' || !Array.isArray(match.liveChannels)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const item of match.liveChannels) {
+    if (!item || !['WECHAT_CHANNELS', 'DOUYIN'].includes(item.platform)) continue;
+    const { platform, publicAccountName, verifiedAt } = item;
+    if (
+      typeof publicAccountName !== 'string' ||
+      publicAccountName !== publicAccountName.trim() ||
+      !/^[\p{Script=Han}A-Za-z0-9 _·-]{1,40}$/u.test(publicAccountName) ||
+      !/[\p{Script=Han}A-Za-z0-9]/u.test(publicAccountName) ||
+      typeof verifiedAt !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T/.test(verifiedAt) ||
+      !Number.isFinite(Date.parse(verifiedAt))
+    )
+      continue;
+    const account = publicAccountName;
+    const key = platform + ':' + account;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ key, ...platforms[platform], account, verifiedAt });
+  }
+  return result;
+}
+
+function scoreOf(score) {
+  return score && [score.home, score.away].every((n) => Number.isSafeInteger(n) && n >= 0)
+    ? score.home + ' : ' + score.away
+    : '';
+}
+
+function board(event, matches, group, publicTime) {
+  matches = matches.filter(
+    (row) =>
+      row && typeof row.publicMatchId === 'string' && /^[A-Za-z0-9_-]{43}$/.test(row.publicMatchId),
+  );
+  const groups = [
+    ...new Set(
+      matches
+        .map((m) => m.groupKey)
+        .filter((key) => typeof key === 'string' && /^[A-Z]$/.test(key)),
+    ),
+  ].sort();
+  const activeGroup = groups.includes(group) ? group : '';
+  const current = [],
+    preview = [],
+    finished = [];
+  const now = Date.now();
+  const teams = new Set();
+  for (const match of matches) {
+    for (const side of [match.home, match.away]) {
+      if (side && side.teamKey) teams.add(side.teamKey);
+    }
+    if ((activeGroup && match.groupKey !== activeGroup) || match.adjudication) continue;
+    const starts = Date.parse(match.startsAt);
+    let destination;
+    if (live(match)) destination = current;
+    else if (['SCHEDULED', 'READY'].includes(match.status) && starts > now) destination = preview;
+    else if (['FINAL', 'FINISHED'].includes(match.status)) destination = finished;
+    else continue;
+    const home = { teamName: match.home?.teamName || '主队' };
+    const away = { teamName: match.away?.teamName || '客队' };
+    const groupLabel = groups.includes(match.groupKey) ? ' · ' + match.groupKey + '组' : '';
+    destination.push({
+      eventId: event.publicEventId,
+      eventName: (event.name || '公开赛程') + groupLabel,
+      publicMatchId: match.publicMatchId,
+      label: home.teamName + ' VS ' + away.teamName,
+      startLabel: publicTime(match.startsAt),
+      starts,
+      home,
+      away,
+      status: match.status,
+      scoreLabel: scoreOf(match.score),
+      platformLabel: [...new Set(channels(match).map((channel) => channel.name))].join(' · '),
+    });
+  }
+  current.sort((a, b) => Number(!!b.platformLabel) - Number(!!a.platformLabel));
+  preview.sort((a, b) => a.starts - b.starts);
+  finished.sort((a, b) => b.starts - a.starts);
+  return {
+    view: {
+      loaded: true,
+      eventId: event.publicEventId,
+      eventName: event.name || '',
+      groups,
+      activeGroup,
+      teamCount: teams.size,
+      current: current.slice(0, 16),
+      preview: preview.slice(0, 4),
+      replays: [],
+    },
+    finished: finished.slice(0, 3),
+  };
+}
+
+module.exports = { board, channels, live };

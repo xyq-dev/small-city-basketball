@@ -5,6 +5,10 @@ const recent = require('../../utils/recent');
 const directory = require('../../utils/directory');
 const highlights = require('../../utils/public-highlights');
 const cities = require('../../utils/city-preference');
+const live = require('./live-board');
+
+const closedChannels = { channelMatch: '', channelRows: [], checkingMatch: '', channelNote: '' };
+const emptyLiveBoard = { loaded: false, current: [], preview: [], replays: [], groups: [] };
 
 const privateDefaults = {
   signedIn: false,
@@ -35,7 +39,9 @@ Page({
     dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
     remindNote: '',
-    liveBoard: { loaded: false, current: [], preview: [], replays: [] },
+    liveBoard: emptyLiveBoard,
+    liveError: '',
+    ...closedChannels,
     dirGroups: [
       { value: 'ALL', label: '全部赛事' },
       { value: 'LIVE', label: '进行中' },
@@ -60,11 +66,17 @@ Page({
       'dir.cityError': '',
     });
     if (!this.data.liveOnly) this.load();
+    else if (!this._liveTimer)
+      this._liveTimer = setInterval(() => {
+        if (this.data.liveBoard.loaded && this._liveEvent && !this._liveBusy)
+          this.refreshLiveBoard(this.data.channelMatch);
+      }, 20000);
     // Re-entering always starts the directory from its first page.
     this.loadDirectory();
   },
   onHide() {
     this._dirHidden = true;
+    this.resetLiveBoard();
     this._dirGen = (this._dirGen || 0) + 1;
   },
   toggleMore() {
@@ -119,6 +131,11 @@ Page({
   // older generation are dropped, so a slow earlier filter can never overwrite a newer one.
   async loadDirectory() {
     if (this._alive === false || this._dirHidden) return;
+    if (this.data.liveOnly) {
+      this._liveGen = (this._liveGen || 0) + 1;
+      this._liveEvent = null;
+      this._liveBusy = false;
+    }
     const gen = (this._dirGen = (this._dirGen || 0) + 1);
     this._dirCursor = null;
     const { group } = this.data.dir;
@@ -130,7 +147,7 @@ Page({
     // so leaving loadingMore set would block every later page of the new generation.
     this.setData({
       ...(this.data.liveOnly
-        ? { liveBoard: { loaded: false, current: [], preview: [], replays: [] } }
+        ? { liveBoard: emptyLiveBoard, liveError: '', ...closedChannels }
         : {}),
       directoryEmpty: false,
       'dir.items': [],
@@ -270,61 +287,157 @@ Page({
     });
     this.loadDirectory();
   },
+  resetLiveBoard() {
+    clearInterval(this._liveTimer);
+    this._liveTimer = null;
+    this._liveEvent = null;
+    this._liveBusy = false;
+    this._liveGen = (this._liveGen || 0) + 1;
+    if (this._alive && this.data.liveOnly)
+      this.setData({ ...closedChannels, liveBoard: emptyLiveBoard });
+  },
   async loadLiveBoard(items, gen) {
-    const current = [];
-    const preview = [];
-    const finished = [];
+    const version = (this._liveGen = (this._liveGen || 0) + 1);
+    const current = () =>
+      version === this._liveGen &&
+      gen === this._dirGen &&
+      !this._dirHidden &&
+      this._alive !== false;
+    let choice;
+    // Prefer a verified broadcast, then a match in progress. Never combine
+    // groups belonging to different competitions just because both have an A.
     for (const event of (items || []).slice(0, 3)) {
-      let matches = [];
+      let matches;
       try {
-        matches = await api.allSchedule(api.getClient(), event.publicEventId);
+        matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
       } catch {
+        if (!current()) return;
         continue;
       }
-      if (gen !== this._dirGen || this._alive === false) return;
-      for (const match of matches) {
-        const row = {
-          eventId: event.publicEventId,
-          eventName: event.name,
-          publicMatchId: match.publicMatchId,
-          label:
-            (match.home && match.home.teamName ? match.home.teamName : '主队') +
-            ' VS ' +
-            (match.away && match.away.teamName ? match.away.teamName : '客队'),
-          startLabel: api.publicTime(match.startsAt),
-          home: match.home,
-          away: match.away,
-          status: match.status,
-          scoreLabel:
-            match.score &&
-            Number.isFinite(Number(match.score.home)) &&
-            Number.isFinite(Number(match.score.away))
-              ? Number(match.score.home) + ' : ' + Number(match.score.away)
-              : '',
-        };
-        if (match.status === 'LIVE' || match.status === 'IN_PROGRESS') current.push(row);
-        else if (Date.parse(match.startsAt) > Date.now()) preview.push(row);
-        else if (match.status === 'FINISHED' || match.status === 'FINAL') finished.push(row);
-      }
+      if (!current()) return;
+      const rank = matches.some((match) => live.channels(match).length)
+        ? 3
+        : matches.some(live.live)
+          ? 2
+          : matches.length
+            ? 1
+            : 0;
+      if (!choice || rank > choice.rank) choice = { event, matches, rank };
+      if (rank === 3) break;
     }
-    const published = await highlights.videos(
-      api.getClient(),
-      finished[0] && finished[0].eventId,
-      finished,
+    if (!current()) return;
+    if (!choice) {
+      this.setData({
+        liveError: '赛程暂时无法读取，请重试。',
+        liveBoard: { ...emptyLiveBoard, loaded: true },
+      });
+      return;
+    }
+    this._liveEvent = choice.event;
+    return this.publishLiveBoard(choice.matches, '', '', version);
+  },
+  async publishLiveBoard(matches, group, opened, version) {
+    const event = this._liveEvent;
+    const { view, finished } = live.board(event, matches, group, api.publicTime);
+    const selected = opened && view.current.find((row) => row.publicMatchId === opened);
+    const channelRows = selected
+      ? live
+          .channels(matches.find((match) => match && match.publicMatchId === opened))
+          .map((channel) => ({ ...channel, timeLabel: api.publicTime(channel.verifiedAt) }))
+      : [];
+    const same =
+      this.data.liveBoard.eventId === view.eventId &&
+      this.data.liveBoard.activeGroup === view.activeGroup;
+    if (same)
+      view.replays = this.data.liveBoard.replays.filter((item) =>
+        finished.some((match) => item.publicMatchId === match.publicMatchId),
+      );
+    view.eventIndex = Math.max(
+      0,
+      this.data.dir.items.findIndex((item) => item.publicEventId === view.eventId),
     );
-    if (gen !== this._dirGen || this._alive === false) return;
-    const replays = published.map((item) => ({
-      ...item,
-      title: item.title,
-    }));
     this.setData({
-      liveBoard: {
-        loaded: true,
-        current: current.slice(0, 4),
-        preview: preview.slice(0, 4),
-        replays: replays.slice(0, 4),
-      },
+      liveBoard: view,
+      liveError: '',
+      ...closedChannels,
+      channelMatch: channelRows.length ? opened : '',
+      channelRows,
+      channelNote: opened && !channelRows.length ? '本场暂无已核验的观赛平台。' : '',
     });
+    if (!finished.length) return;
+    const replays = await highlights.videos(api.getClient(), view.eventId, finished);
+    if (this._liveGen === version) this.setData({ 'liveBoard.replays': replays.slice(0, 4) });
+  },
+  switchLiveEvent(e) {
+    const event = this.data.dir.items[Number(e.detail.value)];
+    if (!this.data.liveOnly || !event || event.publicEventId === this.data.liveBoard.eventId)
+      return;
+    this._liveEvent = null;
+    this._liveBusy = false;
+    this.setData({ ...closedChannels, liveError: '', remindNote: '', liveBoard: emptyLiveBoard });
+    return this.loadLiveBoard([event], this._dirGen);
+  },
+  selectLiveGroup(e) {
+    const group = e.currentTarget.dataset.group;
+    if (
+      !this.data.liveOnly ||
+      typeof group !== 'string' ||
+      (group && !this.data.liveBoard.groups.includes(group))
+    )
+      return;
+    if (group === this.data.liveBoard.activeGroup) return;
+    return this.refreshLiveBoard('', group);
+  },
+  watchLive(e) {
+    const match = e.currentTarget.dataset.match;
+    if (
+      !this.data.liveOnly ||
+      !this.data.liveBoard.current.some((row) => row.publicMatchId === match && row.platformLabel)
+    )
+      return;
+    if (match === this.data.channelMatch) {
+      this._liveGen++;
+      this._liveBusy = false;
+      this.setData(closedChannels);
+      return;
+    }
+    return this.refreshLiveBoard(match);
+  },
+  async refreshLiveBoard(opened, group = this.data.liveBoard.activeGroup) {
+    const event = this._liveEvent;
+    if (!event || this._alive === false || this._dirHidden) return;
+    const version = ++this._liveGen;
+    this._liveBusy = true;
+    if (group !== this.data.liveBoard.activeGroup) {
+      this.setData({ ...closedChannels, liveBoard: { ...emptyLiveBoard, activeGroup: group } });
+    } else if (opened && opened !== this.data.channelMatch) {
+      this.setData({ ...closedChannels, checkingMatch: opened });
+    }
+    try {
+      const matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
+      if (version !== this._liveGen) return;
+      await this.publishLiveBoard(matches, group, opened, version);
+    } catch (error) {
+      if (version !== this._liveGen) return;
+      // No public channel is usable without a successful fresh read.
+      const revoked = error && (error.status === 403 || error.status === 404);
+      const previous = this.data.liveBoard;
+      const current = previous.current.map((row) => ({ ...row, platformLabel: '' }));
+      this.setData({
+        ...closedChannels,
+        liveBoard: revoked
+          ? { ...emptyLiveBoard, loaded: true }
+          : { ...previous, loaded: true, current },
+        liveError: revoked ? '赛事已停止公开。' : '赛程更新失败，画面中的比分可能已过期。',
+      });
+      if (revoked) this._liveEvent = null;
+    } finally {
+      if (version === this._liveGen) this._liveBusy = false;
+    }
+  },
+  reloadLiveBoard() {
+    if (!this._liveEvent) return this.loadDirectory();
+    return this.refreshLiveBoard('');
   },
   async remind() {
     const client = api.getClient();
@@ -388,6 +501,7 @@ Page({
   },
   onUnload() {
     this._alive = false;
+    this.resetLiveBoard();
     this._load = (this._load || 0) + 1;
     ui.close(this);
   },

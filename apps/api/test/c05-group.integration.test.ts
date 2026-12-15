@@ -6,6 +6,7 @@ import type {
   EventPlayerStatisticsData,
   ScheduleRevisionData,
   PublicGroupKnockoutData,
+  PublicScheduleMatchData,
   EventScoringData,
 } from '@small-city-basketball/contracts';
 import { call, data, error } from './support.js';
@@ -260,6 +261,27 @@ describe('C05 GROUP_KNOCKOUT real PostgreSQL and HTTP boundaries', { concurrent:
     const publicGroups = data<PublicGroupKnockoutData>(
       await anonymous(h, `${publicEventPath(history.publication.publicEventId)}/groups`),
     );
+    const path = `${publicEventPath(history.publication.publicEventId)}/schedule`;
+    const standard = data<PublicScheduleMatchData[]>(await anonymous(h, path));
+    expect(standard).toHaveLength(5);
+    for (const row of standard) {
+      expect(row).not.toHaveProperty('groupKey');
+      expect(row).not.toHaveProperty('liveChannels');
+    }
+    const schedule = data<PublicScheduleMatchData[]>(await anonymous(h, path + '?view=live'));
+    expect(schedule).toHaveLength(5);
+    expect(schedule.flatMap((m) => (m.groupKey ? [m.groupKey] : [])).sort()).toEqual(['A', 'B']);
+    for (const row of schedule) {
+      expect(row.liveChannels).toBeUndefined();
+      if (row.roundNo > f.schedule.rounds.length) {
+        expect(row.groupKey).toBeUndefined();
+      } else {
+        const teams = publicGroups.groups
+          .find((g) => g.groupKey === row.groupKey)!
+          .rows.map((t) => t.teamKey);
+        expect(teams).toEqual(expect.arrayContaining([row.home.teamKey, row.away.teamKey]));
+      }
+    }
     expect(publicGroups.isComplete).toBe(true);
     expect(publicGroups.bracket?.placements).toHaveLength(4);
     expect(JSON.stringify(publicGroups)).not.toContain(final.home.entryId);

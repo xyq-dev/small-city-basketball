@@ -1,4 +1,5 @@
 {
   "navigationBarTitleText": "直播工作台",
-  "navigationStyle": "custom"
+  "navigationStyle": "custom",
+  "pageOrientation": "auto"
 }

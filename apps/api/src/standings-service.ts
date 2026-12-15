@@ -5,7 +5,8 @@ import {
   exceptionResultJoins,
 } from './match-exception-domain.js';
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import type { StreamingService } from './streaming-service.js';
 import { MATCH_STATUSES, STANDINGS_ALGORITHM_VERSION } from '@small-city-basketball/contracts';
 import type {
   EventData,
@@ -23,7 +24,7 @@ import type {
   GroupKnockoutProjection,
 } from '@small-city-basketball/contracts';
 import { ApplicationService, EVENT_SELECT, isAdministrator } from './service.js';
-import type { EventRow, OrgActor } from './service.js';
+import type { ApiOptions, EventRow, OrgActor } from './service.js';
 import { ApiError, forbidden, notFound, unauthenticated } from './errors.js';
 import { calendarDate, invalid, objectInput, resourceId } from './validation.js';
 import { expectedVersion, pageInput } from './registration-validation.js';
@@ -67,6 +68,13 @@ const publicId = (v: string) => {
   return v;
 };
 export class StandingsService extends ApplicationService {
+  constructor(
+    pool: Pool,
+    options: ApiOptions,
+    private readonly broadcast?: Pick<StreamingService, 'publicLiveChannels'>,
+  ) {
+    super(pool, options);
+  }
   protected async context(c: PoolClient, cookie: string | undefined, org: string) {
     return this.lockOrganization(c, await this.lockActor(c, cookie), org);
   }
@@ -958,7 +966,9 @@ export class StandingsService extends ApplicationService {
     }
   }
   async getPublicSchedule(id: string, raw: unknown) {
-    const input = objectInput(raw, ['limit', 'cursor', 'status']);
+    const input = objectInput(raw, ['limit', 'cursor', 'status', 'view']);
+    if (input.view !== undefined && input.view !== 'live') invalid('无效赛程视图');
+    const liveView = input.view === 'live';
     const q = pageInput({
       ...(input.limit === undefined ? {} : { limit: input.limit }),
       ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
@@ -969,7 +979,7 @@ export class StandingsService extends ApplicationService {
     )
       invalid('无效公开比赛状态');
     const status = input.status as string | undefined;
-    const baseScope = `public-schedule:${publicId(id)}:${status ?? ''}`;
+    const baseScope = `${liveView ? 'public-schedule-live' : 'public-schedule'}:${publicId(id)}:${status ?? ''}`;
     const cursor = this.cursor(q.cursor, baseScope);
     return this.transaction(async (c) => {
       const b = await this.publicBundle(c, id);
@@ -1004,8 +1014,47 @@ export class StandingsService extends ApplicationService {
         );
       const page = rows.slice(0, q.limit);
       const last = page.at(-1);
+      const matches = page.map((r) => this.publicMatch(r, b.pub));
+      // Public web clients validate exact row keys. Enrich only the live stand,
+      // leaving their schedule and its existing cursor contract unchanged.
+      if (liveView) {
+        // Group assignments apply only to the frozen round robin. A rematch in a later
+        // elimination round must not reappear under either team's original group.
+        const competition = b.groupCompetition;
+        const groups = new Map<string, string>();
+        if (competition) {
+          for (const group of competition.groups)
+            for (const team of group.participants) groups.set(team.entryId, group.groupKey);
+        }
+        const liveIds = page
+          .filter((r, i) => r.status === 'LIVE' && !matches[i]?.adjudication)
+          .map((r) => r.id);
+        // Read under the same public publication guard. Only this page's live matches
+        // are eligible. Never project operator labels, channel IDs or playback secrets.
+        const channels = liveIds.length
+          ? await this.broadcast?.publicLiveChannels(c, b.event.org_id, b.event.id, liveIds)
+          : undefined;
+        for (const [i, row] of page.entries()) {
+          const match = matches[i]!;
+          const group = groups.get(row.home_entry_id);
+          if (
+            competition &&
+            row.round_no <= competition.groupRoundCount &&
+            group &&
+            groups.get(row.away_entry_id) === group
+          )
+            match.groupKey = group;
+          const verified = channels?.get(row.id);
+          if (verified?.length && match.status === 'LIVE' && !match.adjudication)
+            match.liveChannels = verified.map(({ platform, publicAccountName, verifiedAt }) => ({
+              platform,
+              publicAccountName,
+              verifiedAt,
+            }));
+        }
+      }
       return {
-        data: page.map((r) => this.publicMatch(r, b.pub)),
+        data: matches,
         nextCursor:
           rows.length > q.limit && last
             ? Buffer.from(

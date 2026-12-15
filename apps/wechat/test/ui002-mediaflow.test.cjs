@@ -44,6 +44,8 @@ function live() {
   h.page.org = id(1);
   h.page.match = id(2);
   h.page.apply(workspace);
+  assert.equal(h.page.data.record, false);
+  h.page.setRecord({ detail: { value: true } });
   h.page.setData({ selected: [id(5)] });
   return {
     ...h,

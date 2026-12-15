@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { StreamingService } from '../src/streaming-service.js';
 import type {
   EventStandingsData,
   PublicEventData,
@@ -475,6 +476,40 @@ describe(
       markers.push(...(await privateMarkers(h, fixture)));
       const rows = await schedule(h, key);
       expect(rows.map((row) => row.status).sort()).toEqual(['FINAL', 'LIVE', 'READY']);
+      // Only the active public fixture may receive an account. Inject an internal
+      // field to ensure a future service extension cannot widen this DTO.
+      const display = {
+        platform: 'WECHAT_CHANNELS' as const,
+        publicAccountName: '合成观众号',
+        verifiedAt: '2026-12-15T12:06:00.000Z',
+      };
+      const account = { ...display, channelId: 'private-only' };
+      const lookup = vi
+        .spyOn(StreamingService.prototype, 'publicLiveChannels')
+        .mockResolvedValueOnce(
+          new Map([
+            [second.matchId, [account]],
+            [first.id, [account]],
+          ]),
+        );
+      try {
+        await schedule(h, key);
+        expect(lookup).not.toHaveBeenCalled();
+        const result = await anonymous(h, publicSchedulePath(key) + '?view=live');
+        publicEnvelope(result, true);
+        const projected = data<PublicScheduleMatchData[]>(result);
+        expect(lookup).toHaveBeenCalledWith(
+          expect.anything(),
+          h.owner.orgId,
+          fixture.event.event.id,
+          [second.matchId],
+        );
+        expect(projected.flatMap((row) => row.liveChannels ?? [])).toEqual([display]);
+        expect(projected.find((row) => row.status === 'LIVE')?.liveChannels).toEqual([display]);
+      } finally {
+        lookup.mockRestore();
+      }
+
       for (const row of rows) {
         const response = await anonymous(h, publicMatchPath(key, row.publicMatchId));
         publicEnvelope(response);

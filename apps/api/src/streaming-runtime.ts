@@ -2,6 +2,7 @@ import { accessSync, constants } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { readRequiredSecret } from './env.js';
 import { FfmpegMediaExecutor } from './live-media-executor.js';
+import { validPublicAccountName } from './streaming-domain.js';
 import { TencentCssIngress } from './streaming-provider.js';
 import type { StreamingOptions, StreamingTargetTemplate } from './streaming-service.js';
 const flag = (name: string) => {
@@ -52,7 +53,8 @@ export function readStreamingOptions(
         (t) =>
           !t ||
           typeof t !== 'object' ||
-          Object.keys(t).some((k) => !keys.includes(k)) ||
+          Object.keys(t).some((k) => !keys.includes(k) && k !== 'publicAccountName') ||
+          !validPublicAccountName(t.platform, t.publicAccountName) ||
           keys.some((k) => !(k in t)),
       )
     )

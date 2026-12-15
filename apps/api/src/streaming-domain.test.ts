@@ -11,6 +11,7 @@ import {
   scoreText,
   sealStreamSecret,
   streamKey,
+  validPublicAccountName,
 } from './streaming-domain.js';
 import { cssHeaders, TencentCssIngress, resolvePublic } from './streaming-provider.js';
 const key = Buffer.alloc(32, 7);
@@ -114,6 +115,46 @@ describe('E01/E02 authorization, transport and event-time boundaries', () => {
         reason: 'x',
       }),
     ).toThrow();
+  });
+  it('only accepts bounded account names from explicit WeChat Channels and Douyin templates', () => {
+    expect(validPublicAccountName('WECHAT_CHANNELS', '石鼓·篮球 01')).toBe(true);
+    expect(validPublicAccountName('DOUYIN', 'Club_A-01')).toBe(true);
+    expect(validPublicAccountName('BILIBILI', undefined)).toBe(true);
+    expect(validPublicAccountName('BILIBILI', '主场')).toBe(false);
+    for (const v of [
+      null,
+      [],
+      1,
+      '',
+      '   ',
+      ' 站点',
+      '站点 ',
+      'https://example.com',
+      '换行\n名',
+      'a'.repeat(41),
+      '--',
+      'a@b',
+    ]) {
+      expect(validPublicAccountName('DOUYIN', v)).toBe(false);
+    }
+  });
+  it('only accepts verification and withdrawal decisions with channel identity and no client account override', () => {
+    for (const type of ['VERIFY_TARGET', 'HIDE_TARGET']) {
+      const command = {
+        clientRequestId: randomUUID(),
+        sessionId: randomUUID(),
+        expectedVersion: 2,
+        type,
+        channelId: randomUUID(),
+      };
+      expect(parseStreamingCommand(command)).toEqual(command);
+      expect(() => parseStreamingCommand({ ...command, channelId: undefined })).toThrow();
+      expect(() => parseStreamingCommand({ ...command, type: [type] })).toThrow();
+      expect(() =>
+        parseStreamingCommand({ ...command, publicAccountName: '客户端伪造' }),
+      ).toThrow();
+      expect(() => parseStreamingCommand({ ...command, leaseToken: 'no' })).toThrow();
+    }
   });
   it('requires an explicit operation basis for each approval and source stop barrier', () => {
     for (const type of ['APPROVE', 'PAUSE', 'STOP', 'REVOKE']) {

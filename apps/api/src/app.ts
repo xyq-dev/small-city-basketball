@@ -667,7 +667,7 @@ export async function createApi(
     const seasons = new SeasonService(pool, options);
     const commerce = new CommerceService(pool, options, input.commercePayments);
     const scoring = new ScoringService(pool, options);
-    const standings = new StandingsService(pool, options);
+    const standings = new StandingsService(pool, options, expansion.streaming);
     const directory = new DirectoryService(pool, options);
     const regionCatalog = new RegionCatalogService(pool, options);
     const overlay = new OverlayService(pool, options);
