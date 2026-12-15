@@ -128,7 +128,12 @@ for (const width of [320, 390, 430]) {
                   : { contentHeight: 674 },
       });
       await page.setContent(view.phone);
-      await expect(page.locator('.court-title')).toBeVisible();
+      if (key === 'account') {
+        await expect(page.locator('.figma-header__uir01-title')).toHaveText('我的');
+        await expect(page.locator('.account-summary__name')).toHaveText('游客访问');
+        await expect(page.locator('.account-summary__name')).toBeVisible();
+        await expect(page.locator('.court-title')).toHaveCount(0);
+      } else await expect(page.locator('.court-title')).toBeVisible();
       await expect(page.locator('.figma-nav__item')).toHaveCount(
         key === 'local' || key === 'teams' ? 0 : 4,
       );
