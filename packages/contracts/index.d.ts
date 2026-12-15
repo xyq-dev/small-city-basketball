@@ -886,6 +886,12 @@ export interface PublicTeamData {
 }
 export type PublicResultStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REQUIRES_RECONFIRMATION';
 export interface PublicScheduleMatchData {
+  groupKey?: string;
+  liveChannels?: {
+    platform: 'DOUYIN' | 'WECHAT_CHANNELS';
+    publicAccountName: string;
+    verifiedAt: string;
+  }[];
   adjudication?: { kind: 'FORFEIT' | 'CANCELLED'; winner: PublicTeamData | null };
   publicMatchId: string;
   roundNo: number;

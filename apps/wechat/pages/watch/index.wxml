@@ -15,13 +15,55 @@
     <figma-skeleton mode="uir01" wx:if="{{liveOnly && !liveBoard.loaded && !dir.loading && !dir.error}}" rows="2"/>
     <view wx:if="{{liveOnly && liveBoard.loaded && !dir.loading && !dir.error}}" class="watch-live-board">
       <view id="watch-live-current" class="watch-live-section">
-        <view class="watch-section-head"><view class="figma-section__title"><figma-icon mode="uir01" name="live" size="24"/>进行中的赛事</view></view>
-        <button wx:for="{{liveBoard.current}}" wx:key="publicMatchId" class="{{index === 0 ? 'watch-scoreboard' : 'watch-live-row'}}" data-id="{{item.eventId}}" bindtap="openDirectory">
-          <block wx:if="{{index === 0}}"><view class="watch-scoreboard__head"><view class="watch-scoreboard__status"><view class="watch-scoreboard__dot"/>进行中</view><view class="watch-scoreboard__event">{{item.eventName || item.startLabel}}</view></view><view class="watch-scoreboard__teams"><view class="watch-scoreboard__team"><view class="watch-scoreboard__teammark watch-scoreboard__teammark--home">主</view><view class="watch-scoreboard__teamname">{{item.home.teamName || '主队'}}</view></view><view class="watch-scoreboard__score">{{item.scoreLabel || 'VS'}}</view><view class="watch-scoreboard__team"><view class="watch-scoreboard__teammark watch-scoreboard__teammark--away">客</view><view class="watch-scoreboard__teamname">{{item.away.teamName || '客队'}}</view></view></view><view class="watch-scoreboard__action">看比分</view></block>
-          <block wx:else><view class="watch-row__copy"><view class="watch-row__title">{{item.label}}</view><view class="watch-row__meta">{{item.startLabel}}</view></view><view class="watch-row__score">{{item.scoreLabel || 'VS'}}</view></block>
-        </button>
-        <view wx:if="{{liveBoard.current.length}}" class="watch-live-note watch-live-notice"><figma-icon mode="uir01" name="live" size="20"/><text>当前入口提供现场比分；比赛详情以实际公开内容为准。</text></view>
-        <view wx:else class="watch-live-note">暂无进行中的比赛。</view>
+        <picker wx:if="{{dir.items.length > 1}}" mode="selector" range="{{dir.items}}" range-key="name" value="{{liveBoard.eventIndex || 0}}" bindchange="switchLiveEvent">
+          <view class="watch-event-choice"><text>{{liveBoard.eventName || '选择赛事'}}</text><view>切换赛事<scb-icon name="chevron-down" tone="navy" size="16"/></view></view>
+        </picker>
+        <view class="watch-section-head">
+          <view class="figma-section__title"><figma-icon mode="uir01" name="live" size="24"/>{{liveBoard.groups && liveBoard.groups.length ? '观众看台' : '进行中的赛事'}}</view>
+          <view wx:if="{{liveBoard.groups && liveBoard.groups.length}}" class="watch-live-note">{{liveBoard.teamCount ? liveBoard.teamCount + ' 支球队 · ' : ''}}{{liveBoard.groups.length}} 个小组</view>
+        </view>
+        <scroll-view wx:if="{{liveBoard.groups && liveBoard.groups.length}}" class="watch-group-scroll" scroll-x scroll-into-view="{{'watch-group-' + (liveBoard.activeGroup || 'all')}}">
+          <view class="watch-groups" role="tablist">
+            <button id="watch-group-all" class="watch-group {{!liveBoard.activeGroup ? 'is-active' : ''}}" role="tab" aria-selected="{{!liveBoard.activeGroup}}" data-group="{{''}}" bindtap="selectLiveGroup">全部</button>
+            <button wx:for="{{liveBoard.groups}}" wx:key="*this" id="watch-group-{{item}}" class="watch-group {{liveBoard.activeGroup === item ? 'is-active' : ''}}" role="tab" aria-selected="{{liveBoard.activeGroup === item}}" aria-label="{{item}}组" data-group="{{item}}" bindtap="selectLiveGroup">{{item}}</button>
+          </view>
+        </scroll-view>
+        <figma-feedback wx:if="{{liveError}}" type="error" body="{{liveError}}" title="直播资料暂不可用" action-label="重新读取" bind:action="reloadLiveBoard"/>
+        <block wx:for="{{liveBoard.current}}" wx:key="publicMatchId">
+          <view class="watch-scoreboard {{index ? 'watch-scoreboard--compact' : ''}}">
+            <image wx:if="{{index === 0}}" class="watch-scoreboard__court" mode="aspectFill" src="/assets/home/event-court-v4.jpg" aria-hidden="true"/>
+            <view wx:if="{{index === 0}}" class="watch-scoreboard__shade"/>
+            <view class="watch-scoreboard__head">
+              <view class="watch-scoreboard__status {{item.platformLabel ? 'is-video' : ''}}"><view class="watch-scoreboard__dot"/>{{item.platformLabel ? '直播中' : '进行中'}}</view>
+              <view class="watch-scoreboard__event">{{item.eventName || item.startLabel}}</view>
+            </view>
+            <view class="watch-scoreboard__teams">
+              <view class="watch-scoreboard__team"><view wx:if="{{index === 0}}" class="watch-scoreboard__teammark watch-scoreboard__teammark--home">主</view><view class="watch-scoreboard__teamname">{{item.home.teamName || '主队'}}</view></view>
+              <view class="watch-scoreboard__score {{item.scoreLabel && item.scoreLabel.length >= 8 ? 'is-wide' : ''}}">{{item.scoreLabel || 'VS'}}</view>
+              <view class="watch-scoreboard__team"><view wx:if="{{index === 0}}" class="watch-scoreboard__teammark watch-scoreboard__teammark--away">客</view><view class="watch-scoreboard__teamname">{{item.away.teamName || '客队'}}</view></view>
+            </view>
+            <view wx:if="{{item.platformLabel}}" class="watch-scoreboard__platforms">{{item.platformLabel}}</view>
+            <view class="watch-scoreboard__buttons">
+              <button wx:if="{{item.platformLabel}}" data-match="{{item.publicMatchId}}" bindtap="watchLive" class="watch-scoreboard__action" disabled="{{!!checkingMatch}}">
+                <scb-icon name="play" tone="white" size="15"/>{{checkingMatch===item.publicMatchId ? '核验中' : (channelMatch===item.publicMatchId ? '收起平台' : '观看直播')}}
+              </button>
+              <button data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openReplay" class="watch-scoreboard__action {{item.platformLabel ? 'is-secondary' : ''}}">看比分</button>
+            </view>
+          </view>
+          <view wx:if="{{channelMatch && channelMatch === item.publicMatchId}}" class="watch-platforms">
+            <view class="watch-row__title">在对应平台搜索下方账号</view>
+            <view class="watch-platform" wx:for="{{channelRows}}" wx:for-item="channel" wx:key="key">
+              <image src="{{channel.icon}}" mode="aspectFit" class="watch-platform__icon"/>
+              <view class="watch-row__copy">
+                <view class="watch-platform__meta">{{channel.name}} · {{channel.timeLabel}} 核验</view>
+                <text class="watch-platform__name" user-select="{{true}}">{{channel.account}}</text>
+              </view>
+            </view>
+          </view>
+        </block>
+        <view wx:if="{{channelNote}}" class="watch-live-note">{{channelNote}}</view>
+        <view wx:if="{{liveBoard.current.length && !liveBoard.current[0].platformLabel && !liveError && !channelNote}}" class="watch-live-note watch-live-notice"><figma-icon mode="uir01" name="live" size="20"/><text>暂无已核验的直播平台，可查看现场比分。</text></view>
+        <view wx:if="{{!liveBoard.current.length && !liveError}}" class="watch-live-note">暂无进行中的比赛。</view>
       </view>
       <view id="watch-live-preview" class="watch-live-section">
         <view class="watch-section-head"><view class="figma-section__title"><figma-icon mode="uir01" name="reminder" size="24"/>直播预告</view></view>
@@ -37,7 +79,7 @@
         <button wx:for="{{liveBoard.replays}}" wx:key="publicMediaId" class="watch-live-row" data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openReplay"><view class="watch-live-row__thumb"><figma-icon mode="uir01" name="replay" size="36"/></view><view class="watch-row__copy"><view class="watch-row__title">{{item.title}}</view><view class="watch-row__meta">{{item.label}}</view></view><scb-icon name="chevron-right" tone="gray" size="14"/></button>
         <view wx:if="{{!liveBoard.replays.length}}" class="watch-live-note">暂无已发布回放。</view>
       </view>
-      <view wx:if="{{!liveBoard.current.length && !liveBoard.preview.length && !liveBoard.replays.length}}" class="watch-live-note">暂无进行中的直播、预告或已发布回放。只有比分时请从赛事进入看比分。</view>
+      <view wx:if="{{!liveError && !liveBoard.current.length && !liveBoard.preview.length && !liveBoard.replays.length}}" class="watch-live-note">暂无进行中的直播、预告或已发布回放。只有比分时请从赛事进入看比分。</view>
     </view>
     <view id="watch-directory" class="watch-directory">
       <view class="watch-section-head"><view class="figma-section__title"><figma-icon mode="uir01" name="event" size="24"/>{{liveOnly ? '相关赛事' : '赛事列表'}}</view></view>

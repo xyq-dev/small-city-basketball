@@ -19,7 +19,9 @@ export interface LiveTargetData {
   epoch: number;
   state: RelayObserved;
   observedAt: string | null;
-  platformState: 'UNKNOWN';
+  platformState: 'UNKNOWN' | 'MANUALLY_VERIFIED';
+  publicAccountName?: string;
+  verifiedAt: string | null;
 }
 export interface LiveSessionData {
   id: string;
@@ -32,6 +34,8 @@ export interface LiveSessionData {
   sourceExpiresAt: string | null;
   leaseOwned: boolean;
   approved: boolean;
+  approvedByMe: boolean;
+  recordEnabled: boolean;
   recordingApproved: boolean;
   maximumSeconds: number;
   budgetFen: number;
@@ -39,7 +43,16 @@ export interface LiveSessionData {
   targets: LiveTargetData[];
 }
 export interface StreamingWorkspace {
-  match: { id: string; eventId: string; status: string };
+  match: {
+    id: string;
+    eventId: string;
+    status: string;
+    eventName: string;
+    homeTeamName: string;
+    awayTeamName: string;
+    startsAt: string;
+    courtName: string;
+  };
   channels: LiveChannelData[];
   sessions: LiveSessionData[];
   capabilities: {
@@ -60,6 +73,8 @@ export interface StreamingCommand {
     | 'STOP'
     | 'RECONNECT_TARGET'
     | 'STOP_TARGET'
+    | 'VERIFY_TARGET'
+    | 'HIDE_TARGET'
     | 'REVOKE';
   expectedVersion?: number;
   sessionId?: string;
