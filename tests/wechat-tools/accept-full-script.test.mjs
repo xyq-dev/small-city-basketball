@@ -376,6 +376,79 @@ test(
       assert.equal(git(dest, ['rev-parse', 'HEAD']), sha);
       assert.equal(fs.readFileSync(path.join(dest, 'tested.txt'), 'utf8'), 'ok');
       assert.deepEqual(devSnapshot(dev), before);
+
+      const spaced = path.join(root, 'accept dir');
+      const spacedMissing = spawnSync(
+        'cmd.exe',
+        [
+          '/d',
+          '/c',
+          cmdPath,
+          '-Dest',
+          spaced,
+          '-Github',
+          bare,
+          '-Branch',
+          'cursor/missing-74f3',
+          '-DevDir',
+          dev,
+          '-SkipTests',
+          '-SkipDevTools',
+        ],
+        {
+          encoding: 'utf8',
+          input: '\r\n',
+          timeout: 120000,
+          env: {
+            ...process.env,
+            GIT_CONFIG_GLOBAL: '/dev/null',
+            GIT_CONFIG_SYSTEM: '/dev/null',
+            WECHAT_DEVTOOLS_CLI: '',
+            SCB_DEVTOOLS_SEARCH: '',
+          },
+        },
+      );
+      const spacedMissingOutput = `${spacedMissing.stdout || ''}\n${spacedMissing.stderr || ''}`;
+      assert.notEqual(spacedMissing.status, 0, spacedMissingOutput);
+      assert.match(spacedMissingOutput, /没有分支 cursor\/missing-74f3/);
+      assert.match(spacedMissingOutput, /Acceptance stopped\. Exit code/);
+      assert.equal(fs.existsSync(spaced), false);
+
+      const spacedOk = spawnSync(
+        'cmd.exe',
+        [
+          '/d',
+          '/c',
+          cmdPath,
+          '-Dest',
+          spaced,
+          '-Github',
+          bare,
+          '-Branch',
+          branch,
+          '-DevDir',
+          dev,
+          '-SkipTests',
+          '-SkipDevTools',
+        ],
+        {
+          encoding: 'utf8',
+          input: '\r\n',
+          timeout: 120000,
+          env: {
+            ...process.env,
+            GIT_CONFIG_GLOBAL: '/dev/null',
+            GIT_CONFIG_SYSTEM: '/dev/null',
+            WECHAT_DEVTOOLS_CLI: '',
+            SCB_DEVTOOLS_SEARCH: '',
+          },
+        },
+      );
+      const spacedOkOutput = `${spacedOk.stdout || ''}\n${spacedOk.stderr || ''}`;
+      assert.equal(spacedOk.status, 0, spacedOkOutput);
+      assert.match(spacedOkOutput, new RegExp(`验收提交 ${sha}`));
+      assert.equal(git(spaced, ['rev-parse', 'HEAD']), sha);
+      assert.deepEqual(devSnapshot(dev), before);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
