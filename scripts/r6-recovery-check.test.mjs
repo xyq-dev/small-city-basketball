@@ -8,6 +8,10 @@ import {
   assertR6QuarantineCounts,
   captureR6,
 } from './r6-recovery-check.mjs';
+import {
+  assertMobileAuthQuarantine,
+  captureMobileAuthRecovery,
+} from './mobile-auth-recovery-check.mjs';
 
 test('043–048 inventory assigns every one of the 45 new tables and exact migration checksums', async () => {
   const inventory = await r6Inventory();
@@ -69,6 +73,112 @@ test('R6 count rules preserve every earlier expansion and completion invariant',
   assert.throws(() => assertR6QuarantineCounts(before, { ...after, poster_exports: 4 }));
   assert.throws(() => assertR6QuarantineCounts(before, { ...after, sponsor_refund_plans: 0 }));
   assert.throws(() => assertR6QuarantineCounts({ ...before, training_attendance: 0 }, after));
+});
+test('mobile recovery count exceptions are precisely the two transient tables', () => {
+  const before = Object.fromEntries(
+    Object.values(R6_DOMAINS)
+      .flat()
+      .map((t) => [t, 1]),
+  );
+  Object.assign(before, {
+    mobile_auth_challenges: 6,
+    mobile_reauth_tokens: 2,
+    mobile_auth_configuration: 1,
+    mobile_policy_consents: 2,
+    mobile_phone_identities: 2,
+  });
+  const after = { ...before, mobile_auth_challenges: 0, mobile_reauth_tokens: 0 };
+  assertR6QuarantineCounts(before, after);
+  for (const table of ['mobile_auth_challenges', 'mobile_reauth_tokens'])
+    assert.throws(() => assertR6QuarantineCounts(before, { ...after, [table]: 1 }));
+  for (const table of [
+    'mobile_auth_configuration',
+    'mobile_policy_consents',
+    'mobile_phone_identities',
+  ])
+    assert.throws(() => assertR6QuarantineCounts(before, { ...after, [table]: 0 }));
+  assert.throws(() => assertR6QuarantineCounts({ ...before, mobile_reauth_tokens: 0 }, after));
+  const missing = { ...after };
+  delete missing.mobile_auth_challenges;
+  assert.throws(() => assertR6QuarantineCounts(before, missing));
+});
+test('mobile quarantine retains policy, key and phone ownership but revokes mobile credentials', () => {
+  const before = {
+    proofs: {
+      mobile_auth_challenges: { rows: 6, sha256: 'challenges' },
+      mobile_reauth_tokens: { rows: 2, sha256: 'reauth' },
+      mobile_auth_configuration: { rows: 1, sha256: 'key' },
+      mobile_policy_consents: { rows: 2, sha256: 'consent' },
+      mobile_phone_identities: { rows: 1, sha256: 'active' },
+    },
+    principals: [{ id: 'user', email: null, password_hash: null }],
+    sessions: [{ id: 'session', user_id: 'user', revoked_at: null }],
+    identities: [
+      {
+        id: 'phone',
+        user_id: 'user',
+        phone_hash: 'hmac',
+        phone_last4: '1234',
+        status: 'ACTIVE',
+        version: 1,
+        revoked_at: null,
+        updated_at: 'before',
+        created_at: 'before',
+      },
+    ],
+  };
+  const after = structuredClone(before);
+  for (const t of ['mobile_auth_challenges', 'mobile_reauth_tokens'])
+    after.proofs[t] = { rows: 0, sha256: 'empty' };
+  after.proofs.mobile_phone_identities.sha256 = 'revoked';
+  after.sessions[0].revoked_at = 'now';
+  Object.assign(after.identities[0], {
+    status: 'REVOKED',
+    version: 2,
+    revoked_at: 'now',
+    updated_at: 'now',
+  });
+  assert.doesNotThrow(() => assertMobileAuthQuarantine(before, after));
+  for (const [table, patch] of [
+    ['mobile_phone_identities', { rows: 0 }],
+    ['mobile_policy_consents', { sha256: 'tampered-consent' }],
+    ['mobile_auth_configuration', { sha256: 'rotated-key' }],
+    ['mobile_reauth_tokens', { rows: 1 }],
+  ]) {
+    const bad = structuredClone(after);
+    Object.assign(bad.proofs[table], patch);
+    assert.throws(() => assertMobileAuthQuarantine(before, bad));
+  }
+  for (const [field, value] of [
+    ['user_id', 'other-user'],
+    ['phone_hash', 'new-hmac'],
+    ['status', 'ACTIVE'],
+    ['version', 1],
+    ['revoked_at', null],
+  ]) {
+    const bad = structuredClone(after);
+    bad.identities[0][field] = value;
+    assert.throws(() => assertMobileAuthQuarantine(before, bad));
+  }
+  const liveSession = structuredClone(after);
+  liveSession.sessions[0].revoked_at = null;
+  assert.throws(() => assertMobileAuthQuarantine(before, liveSession));
+});
+test('mobile fixture rejects production and restore targets before DB access or provider initialization', async () => {
+  const pool = {
+    query() {
+      assert.fail('unsafe capture must never query');
+    },
+  };
+  for (const name of ['production', 'scb_restore_invalid'])
+    await assert.rejects(
+      captureMobileAuthRecovery({
+        runtimePool: pool,
+        readPool: pool,
+        databaseUrl: 'postgresql://scb_runtime:synthetic@127.0.0.1/' + name,
+        appOrigin: 'http://127.0.0.1:5173',
+      }),
+    );
 });
 test('R6 capture rejects production and restored targets before any DB writes or driver imports', async () => {
   const pool = {

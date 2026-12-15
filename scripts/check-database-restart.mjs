@@ -11,6 +11,11 @@ import {
   expansionSnapshot,
 } from './expansion-recovery-check.mjs';
 import { captureR6, verifyR6, assertR6QuarantineCounts } from './r6-recovery-check.mjs';
+import {
+  captureMobileAuthRecovery,
+  verifyMobileAuthRecovery,
+  MOBILE_AUTH_EPHEMERAL_TABLES,
+} from './mobile-auth-recovery-check.mjs';
 import { captureEventTemplates, verifyEventTemplates } from './x03-template-check.mjs';
 import {
   configureX02AdjudicationRules,
@@ -377,7 +382,7 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
     [randomUUID(), orgId, userId],
   );
 }
-async function completionTableCounts() {
+async function completionTableCounts({ quarantined = false } = {}) {
   const directory = new URL('../apps/api/migrations/', import.meta.url),
     manifest = await loadManifest(),
     names = new Set();
@@ -396,10 +401,14 @@ async function completionTableCounts() {
       'Every completion table must have exact reviewed runtime privileges',
     );
     const result = await readPool.query(`SELECT count(*)::integer AS count FROM public."${table}"`);
-    assert.ok(
-      result.rows[0].count > 0,
-      `Completion table ${table} requires a real nonempty acceptance fixture`,
-    );
+    if (quarantined && MOBILE_AUTH_EPHEMERAL_TABLES.includes(table)) {
+      assert.equal(result.rows[0].count, 0, `Restored ${table} must be invalidated`);
+    } else {
+      assert.ok(
+        result.rows[0].count > 0,
+        `Completion table ${table} requires a real nonempty acceptance fixture`,
+      );
+    }
     counts[table] = result.rows[0].count;
   }
   return counts;
@@ -2319,6 +2328,13 @@ try {
       participantKeyFixtureDatabase,
       expansion,
       r6,
+      mobileAuth: await captureMobileAuthRecovery({
+        runtimePool: instance.pool,
+        readPool,
+        databaseUrl,
+        appOrigin: origin,
+        requireRuntimeRole: !!remoteUrl,
+      }),
       completionTableCounts: await (async () => {
         await captureLocationConfiguration(instance.pool, registration.data.user.id);
         await captureFanMedia(instance.pool, {
@@ -2353,7 +2369,11 @@ try {
     await verifyX05RecruitmentQuarantine({ readPool, saved: state.x05, assertPublicMissing });
     await verifyX18GovernanceQuarantine({ readPool, saved: state.x18, assertPublicMissing });
     await verifyCompletedReview(state.x18Review, true);
-    assertR6QuarantineCounts(state.completionTableCounts, await completionTableCounts());
+    assertR6QuarantineCounts(
+      state.completionTableCounts,
+      await completionTableCounts({ quarantined: true }),
+    );
+    await verifyMobileAuthRecovery({ readPool, saved: state.mobileAuth, quarantined: true });
     await verifyExpansionQuarantine({ readPool, saved: state.expansion, baseUrl });
     await verifyR6({ readPool, saved: state.r6, baseUrl, quarantined: true });
     await verifyX22AccountRecoveryQuarantine({ readPool, saved: state.x22 });
@@ -2372,6 +2392,7 @@ try {
     await verifyCosRecovery({ readPool, saved: state.media.cosRecovery });
     await verifyExpansion({ readPool, saved: state.expansion });
     await verifyR6({ readPool, saved: state.r6 });
+    await verifyMobileAuthRecovery({ readPool, saved: state.mobileAuth });
     state.fingerprint = await fingerprint();
     await writeFile(stateFile, JSON.stringify(state), { mode: 0o600 });
     console.log('Captured the quiescent full manifest-table backup baseline.');
@@ -2522,6 +2543,7 @@ try {
     assert.equal(await fingerprint(), state.fingerprint);
     await verifyExpansion({ readPool, saved: state.expansion });
     await verifyR6({ readPool, saved: state.r6 });
+    await verifyMobileAuthRecovery({ readPool, saved: state.mobileAuth });
     await verifyEventTemplates({ call, state });
     await verifyX08Archive({ call, state, readPool, saved: state.x08, assertPublicMissing });
     await verifyX05Recruitment({

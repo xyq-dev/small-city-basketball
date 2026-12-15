@@ -6,6 +6,7 @@ import {
   assertExpansionQuarantineCounts,
   expansionTransaction,
 } from './expansion-recovery-check.mjs';
+import { MOBILE_AUTH_EPHEMERAL_TABLES } from './mobile-auth-recovery-check.mjs';
 
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 export const R6_DOMAINS = Object.freeze({
@@ -233,8 +234,20 @@ export function assertR6QuarantineSnapshot(before, after) {
 }
 export function assertR6QuarantineCounts(before, after) {
   const names = new Set(Object.values(R6_DOMAINS).flat());
+  assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort());
+  const mobilePresent = Object.keys(before).some((key) => key.startsWith('mobile_'));
+  if (mobilePresent) {
+    for (const table of MOBILE_AUTH_EPHEMERAL_TABLES) {
+      assert.ok(Number.isSafeInteger(before[table]) && before[table] > 0);
+      assert.equal(after[table], 0, `Restored ${table} must be invalidated`);
+    }
+  }
   const old = (value) =>
-    Object.fromEntries(Object.entries(value).filter(([table]) => !names.has(table)));
+    Object.fromEntries(
+      Object.entries(value).filter(
+        ([table]) => !names.has(table) && !MOBILE_AUTH_EPHEMERAL_TABLES.includes(table),
+      ),
+    );
   assertExpansionQuarantineCounts(old(before), old(after));
   for (const table of names) {
     assert.ok(
