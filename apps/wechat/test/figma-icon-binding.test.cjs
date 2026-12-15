@@ -87,8 +87,11 @@ test('manuscript section links stay text, and the extra row arrows stay removed'
   const home = text('pages/home/index.wxml');
   const style = text('pages/home/index.wxss');
   assert.match(home, />全部 8 项服务<\/button>/);
-  assert.match(home, />全部赛事<\/button>/);
-  assert.match(home, />全部赛事 ›<\/button>/);
+  assert.match(
+    home,
+    /bindtap="openUpcoming"[^>]*>查看全部<scb-icon name="chevron-right" tone="gray" size="12"\/><\/button>/,
+  );
+  assert.match(home, />全部赛事<scb-icon name="chevron-right" tone="gray" size="12"\/><\/button>/);
   assert.doesNotMatch(home, /chevron-right\.svg/);
   assert.match(style, /\.home-section__more\s*\{[^}]*font-size:12px/);
   assert.match(style, /\.home-section__more\s*\{[^}]*color:#64748b/);
@@ -108,7 +111,8 @@ test('manuscript section links stay text, and the extra row arrows stay removed'
   assert.match(media, /class="media-step__number">1/);
   assert.match(media, /class="media-step__number">2/);
   assert.match(media, /class="media-step__number">3/);
-  assert.match(media, /\/assets\/figma\/media\.svg/);
+  assert.match(media, /<figma-icon name="replay" size="25"/);
+  assert.doesNotMatch(media, /\/assets\/figma\/media\.svg/);
   const training = text('pages/training-manage/index.wxml');
   assert.doesNotMatch(training, /icon-arrow-right-navy\.png/);
   assert.match(training, /class="setup-link" data-key="setup" bindtap="manageTab"/);

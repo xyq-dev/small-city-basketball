@@ -19,7 +19,7 @@
 
 .match-media-title {
   margin-top: 3px;
-  color: #18283f;
+  color: #142b44;
   font-size: 21px;
   font-weight: 700;
   line-height: 30px;
@@ -57,7 +57,7 @@
 }
 
 .match-media-tab.is-active {
-  background: #123c73;
+  background: #142b44;
   color: #fff;
   font-weight: 700;
 }
@@ -99,7 +99,7 @@
   margin: 0;
   padding: 0 8px;
   background: transparent;
-  color: #123c73;
+  color: #142b44;
   font-size: 13px;
   line-height: 20px;
 }
@@ -112,7 +112,7 @@
   width: 100%;
   height: 190px;
   border-radius: 12px;
-  background: #18283f;
+  background: #142b44;
 }
 
 .match-media-file,
@@ -142,14 +142,14 @@
   margin: 0;
   padding: 6px 8px;
   border-radius: 10px;
-  background: #f4f6fa;
+  background: #f3f6fa;
   color: #51657d;
   font-size: 13px;
   line-height: 20px;
 }
 
 .match-media-choice.is-active {
-  background: #123c73;
+  background: #142b44;
   color: #fff;
   font-weight: 700;
 }
@@ -178,7 +178,7 @@
   justify-content: center;
   border-radius: 10px;
   background: #eaf2fc;
-  color: #123c73;
+  color: #142b44;
   font-size: 11px;
   font-weight: 700;
 }

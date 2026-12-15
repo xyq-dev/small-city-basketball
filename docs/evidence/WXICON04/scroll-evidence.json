@@ -1,0 +1,59 @@
+{
+  "kind": "offline synthetic native compatibility rendering",
+  "details": [
+    {
+      "name": "home",
+      "width": 320,
+      "height": 844,
+      "scrollTop": 227,
+      "scrollHeight": 901,
+      "clientHeight": 674
+    },
+    {
+      "name": "account",
+      "width": 320,
+      "height": 844,
+      "scrollTop": 258,
+      "scrollHeight": 930,
+      "clientHeight": 672
+    },
+    {
+      "name": "home",
+      "width": 390,
+      "height": 844,
+      "scrollTop": 249,
+      "scrollHeight": 923,
+      "clientHeight": 674
+    },
+    {
+      "name": "account",
+      "width": 390,
+      "height": 844,
+      "scrollTop": 258,
+      "scrollHeight": 930,
+      "clientHeight": 672
+    },
+    {
+      "name": "home",
+      "width": 430,
+      "height": 844,
+      "scrollTop": 249,
+      "scrollHeight": 923,
+      "clientHeight": 674
+    },
+    {
+      "name": "account",
+      "width": 430,
+      "height": 844,
+      "scrollTop": 258,
+      "scrollHeight": 930,
+      "clientHeight": 672
+    },
+    {
+      "name": "account",
+      "width": 390,
+      "height": 1072,
+      "scope": "extended design viewport"
+    }
+  ]
+}

@@ -143,7 +143,7 @@ test('A01 exposes identity, four personal priorities and three resource work ent
       assert.ok(html.includes(text), text);
     assert.ok(html.indexOf('account-profile') < html.indexOf('uir01-menu'));
     assert.doesNotMatch(html, /data-page="team-request"|角色工作台|记分与赛果复核|直播与媒体/);
-    assert.ok(output.assets.some((asset) => asset.path === 'assets/uir01/nav-account.svg'));
+    assert.ok(output.assets.some((asset) => asset.path === 'assets/icon-v4/account.png'));
     assert.equal(
       output.assets.some((asset) => /player-sample|portrait|placeholder\.png/.test(asset.path)),
       false,
@@ -310,43 +310,29 @@ test('A01 and L01 templates retain real handler implementations and account secu
     for (const handler of eventHandlers(parseWxml(source)))
       assert.equal(typeof h.page[handler], 'function', name + ': ' + handler);
   }
-  const login = render('account', {
-    user: null,
-    canRegister: false,
-    loading: false,
-    enabled: false,
-    wechatState: 'closed',
-  }).body;
-  assert.match(login, /微信登录暂未开放/);
+  const { openData, consentData, status } = require('./helpers/mobile-fixture.cjs');
+  const login = render('account', { user: null, capabilityState: 'closed' }).body;
+  assert.match(login, /注册协议暂未发布/);
   assert.match(login, /account-guest-section/);
-  assert.match(login, /邮箱登录/);
-  assert.match(login, /找回账号/);
-  assert.doesNotMatch(login, /data-mini-bindtap="login"/);
-  const email = render('account', {
+  assert.match(login, /手机号登录/);
+  assert.doesNotMatch(login, /邮箱登录|找回账号|data-field="password"/);
+  const phone = render('account', {
     user: null,
-    canRegister: false,
-    loading: false,
-    emailOpen: true,
+    ...consentData,
+    phoneOpen: true,
     hasReturn: true,
-    wechatState: 'closed',
   }).body;
-  assert.match(email, /data-mini-bindtap="login"/);
-  assert.match(email, /找回账号/);
-  assert.match(email, /data-page="account-recovery"/);
-  assert.match(email, /登录并返回刚才的操作/);
-  assert.match(email, /成功后返回本次选择和原请求核对入口/);
-  assert.match(
-    fs.readFileSync(path.join(root, 'pages/account/index.wxml'), 'utf8'),
-    /cursor-spacing="160"/,
-  );
+  assert.match(phone, /data-mini-bindtap="verifySms"/);
+  assert.match(phone, /获取验证码/);
+  assert.doesNotMatch(phone, /data-page="account-recovery"/);
   const security = render('account', {
     user: { id: actor, displayName: '合成本人' },
     securityOpen: true,
-    connected: true,
-    busy: false,
-    consent: false,
+    ...openData,
+    mobileStatus: status(true, false),
   }).body;
-  assert.match(security, /data-mini-bindtap="unbind"[^>]*disabled/);
+  assert.doesNotMatch(security, /解除微信绑定/);
+  assert.match(security, /绑定手机号/);
   assert.match(security, /data-page="account-closure"/);
   assert.match(security, /data-mini-bindtap="closeSecurity"/);
 });

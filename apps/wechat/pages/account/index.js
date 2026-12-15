@@ -2,19 +2,7 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const figmaPreview = require('../../utils/figma-preview');
-const { validNewPassword } = require('../../utils/password-policy');
-function codePoints(value) {
-  return typeof value === 'string' ? Array.from(value).length : 0;
-}
-function wxCode() {
-  return new Promise((resolve, reject) =>
-    wx.login({
-      timeout: 5000,
-      success: (v) => (v.code ? resolve(v.code) : reject(new Error('微信未返回登录凭据'))),
-      fail: () => reject(new Error('微信登录未完成，请重新发起')),
-    }),
-  );
-}
+const mobile = require('../../utils/mobile-auth');
 // Display hints only: every management page re-reads its own capabilities from the API.
 function roleView(session) {
   const organizations = events.organizations(session);
@@ -39,34 +27,42 @@ Page({
     uiPreview: false,
     figmaState: '',
     contentHeight: 672,
-    email: '',
-    password: '',
-    displayName: '',
-    registerMode: false,
-    canRegister: false,
-    consent: false,
-    user: null,
-    binding: null,
-    connected: false,
-    enabled: false,
-    busy: false,
     loading: false,
+    busy: false,
+    user: null,
+    mobileStatus: null,
+    capabilityState: 'loading',
+    wechatAvailable: false,
+    phoneAvailable: false,
+    canRegister: false,
+    policy: null,
+    acceptedDigest: '',
+    termsRead: false,
+    agreement: '',
+    phoneOpen: false,
+    phoneNumber: '',
+    phoneReady: false,
+    smsCode: '',
+    codeReady: false,
+    smsRemaining: 0,
+    smsExpiresIn: 0,
+    smsReady: false,
+    loginPhase: '',
+    loginNotice: '',
     message: '',
     messageTone: 'info',
     hasReturn: false,
     securityOpen: false,
+    securityAction: '',
+    securityPhase: '',
+    securityMethod: '',
+    securityConsent: false,
+    bindSmsSent: false,
     workspaceTab: 'personal',
     ordersOpen: false,
     navigationMoreOpen: false,
-    emailOpen: false,
     settingsOpen: false,
-    agreement: '',
-    wechatState: 'loading',
     workspaceOpen: false,
-    consentOpen: false,
-    termsRead: false,
-    loginPhase: '',
-    loginNotice: '',
     roles: [],
     managedOrgs: [],
     roleSummary: '',
@@ -75,70 +71,38 @@ Page({
   onLoad(query = {}) {
     this.returnTo = ui.safeReturn(query.returnTo || '');
     this.uiPreview = figmaPreview.enabled(query, wx);
-    this.uiPreviewState = ['closed', 'unknown', 'open', 'loading', 'unbound', 'failed'].includes(
-      query.state,
-    )
-      ? query.state
-      : 'closed';
     this.setData({ hasReturn: !!this.returnTo, uiPreview: this.uiPreview });
     this.syncChrome();
   },
   onShow() {
     this.closed = false;
     this.syncChrome();
+    this.clearCredentials();
     if (this.uiPreview) {
-      const state = this.uiPreviewState;
-      const wechatState = ['unbound', 'failed'].includes(state) ? 'open' : state;
-      this.commandBusy = false;
-      this.setData({
-        busy: false,
-        loading: state === 'loading',
-        user: null,
-        binding: null,
-        connected: false,
-        enabled: wechatState === 'open',
-        wechatState,
-        loginPhase: '',
-        loginNotice: ['unbound', 'failed'].includes(state) ? state : '',
-        message: '',
-        messageTone: 'info',
-        emailOpen: false,
-        registerMode: false,
-        consentOpen: false,
-        agreement: '',
-        termsRead: false,
-        password: '',
-        consent: false,
-        roles: [],
-        managedOrgs: [],
-        roleSummary: '',
-        teamCount: 0,
-      });
+      this.setData({ user: null, busy: false, loading: false, capabilityState: 'closed' });
       return;
     }
-    this.setData({ busy: this.commandBusy === true, password: '', consent: false });
     if (!this.unsubscribe)
       this.unsubscribe = api.getClient().onSessionChange(() => {
-        if (!this.closed)
+        if (!this.closed) {
+          this.clearCredentials();
           this.setData({
             user: null,
-            binding: null,
-            connected: false,
+            mobileStatus: null,
             securityOpen: false,
             workspaceTab: 'personal',
             ordersOpen: false,
             navigationMoreOpen: false,
             workspaceOpen: false,
-            consentOpen: false,
-            loginPhase: '',
-            loginNotice: '',
-            password: '',
-            consent: false,
+            phoneOpen: false,
             roles: [],
             managedOrgs: [],
+            roleSummary: '',
             teamCount: 0,
           });
+        }
       });
+    this.setData({ busy: this.commandBusy === true });
     this.load();
   },
   onResize() {
@@ -165,7 +129,7 @@ Page({
       if (Number.isFinite(info.windowHeight))
         contentHeight = Math.max(
           320,
-          info.windowHeight - headerHeight - 62 - Math.max(14, safeBottom),
+          info.windowHeight - headerHeight - 64 - Math.max(12, safeBottom),
         );
     } catch {}
     if (contentHeight !== this.data.contentHeight) this.setData({ contentHeight });
@@ -177,105 +141,171 @@ Page({
     this.syncChrome();
   },
   onUnload() {
-    this.closed = true;
-    this.seq = (this.seq || 0) + 1;
+    this.onHide();
     if (this.unsubscribe) this.unsubscribe();
   },
   onHide() {
     this.closed = true;
     this.seq = (this.seq || 0) + 1;
-    this.setData({ password: '', consent: false });
+    this.authEpoch = (this.authEpoch || 0) + 1;
+    this.clearCredentials();
+  },
+  clearSms() {
+    if (this.smsTimer) clearTimeout(this.smsTimer);
+    this.smsTimer = null;
+    this.smsAttempt = null;
+    this.setData({
+      smsCode: '',
+      codeReady: false,
+      smsReady: false,
+      smsExpiresIn: 0,
+      smsRemaining: 0,
+    });
+  },
+  clearCredentials() {
+    this.clearSms();
+    this.reauthToken = null;
+    this.setData({
+      termsRead: false,
+      acceptedDigest: '',
+      agreement: '',
+      phoneNumber: '',
+      phoneReady: false,
+      securityAction: '',
+      securityMethod: '',
+      securityPhase: '',
+      securityConsent: false,
+      bindSmsSent: false,
+    });
   },
   input(e) {
-    if (this.data.busy || this.commandBusy) return;
+    if (this.uiPreview || this.data.busy || this.commandBusy) return;
     const field = e.currentTarget.dataset.field;
-    if (['email', 'password', 'displayName'].includes(field))
-      this.setData({ [field]: e.detail.value });
+    if (field === 'phoneNumber') {
+      if (this.data.bindSmsSent) {
+        this.cancelSecurityAction(true);
+        this.setData({ message: '手机号已变更，请重新核验原账号后再绑定。', messageTone: 'info' });
+        return;
+      }
+      // Changing the number invalidates the original attempt, including its code.
+      this.clearSms();
+      const phoneNumber = e.detail.value;
+      this.setData({ phoneNumber, phoneReady: mobile.validPhone(phoneNumber) });
+    } else if (field === 'smsCode') {
+      const smsCode = e.detail.value;
+      this.setData({ smsCode, codeReady: mobile.validSms(smsCode) });
+    }
   },
-  consent(e) {
+  markTerms(e) {
+    if (this.uiPreview || this.data.busy || this.commandBusy) return;
+    const checked = e.detail.value.includes('yes') && !!this.data.policy;
+    this.clearSms();
+    this.setData({
+      termsRead: checked,
+      acceptedDigest: checked ? this.data.policy.digest : '',
+    });
+  },
+  markSecurityConsent(e) {
+    if (this.uiPreview || this.data.busy || this.commandBusy) return;
+    if (this.data.bindSmsSent) {
+      this.cancelSecurityAction(true);
+      this.setData({ message: '身份核验已取消，请重新发起绑定。', messageTone: 'info' });
+      return;
+    }
+    this.clearSms();
+    this.setData({ securityConsent: e.detail.value.includes('yes') });
+  },
+  openAgreement(e) {
     if (this.data.busy || this.commandBusy) return;
-    this.setData({ consent: e.detail.value.includes('yes') });
+    const doc = e.currentTarget.dataset.doc;
+    if (this.data.policy && (doc === 'terms' || doc === 'privacy'))
+      this.setData({ agreement: doc });
   },
-  toggleRegister() {
-    if (!this.data.busy)
-      this.setData({ registerMode: !this.data.registerMode, password: '', message: '' });
+  closeAgreement() {
+    this.setData({ agreement: '' });
   },
   async load() {
     if (this.uiPreview) return;
     const seq = (this.seq || 0) + 1;
     this.seq = seq;
+    this.authEpoch = (this.authEpoch || 0) + 1;
+    this.clearCredentials();
     this.setData({
       loading: true,
+      capabilityState: 'loading',
       loginPhase: '',
       loginNotice: '',
       user: null,
-      binding: null,
-      connected: false,
+      mobileStatus: null,
+      policy: null,
+      wechatAvailable: false,
+      phoneAvailable: false,
+      canRegister: false,
       roles: [],
       managedOrgs: [],
       teamCount: 0,
     });
     try {
       const client = api.getClient();
-      const results = await Promise.allSettled([
-        client.request('/v1/auth/wechat/capabilities'),
-        client.request('/v1/auth/capabilities'),
-      ]);
+      let capability = null;
+      let state = 'unknown';
+      try {
+        capability = (await client.request(mobile.root + '/capabilities')).data;
+        if (
+          capability &&
+          typeof capability.wechatLogin === 'boolean' &&
+          typeof capability.phoneLogin === 'boolean'
+        )
+          state = capability.wechatLogin || capability.phoneLogin ? 'open' : 'closed';
+      } catch {}
       if (this.closed || seq !== this.seq) return;
-      const wechat = results[0];
-      const wechatState =
-        wechat.status !== 'fulfilled'
-          ? 'unknown'
-          : wechat.value.data.enabled === true
-            ? 'open'
-            : 'closed';
+      const policy = state !== 'unknown' ? mobile.verifiedPolicy(capability) : null;
       this.setData({
-        enabled: wechatState === 'open',
-        wechatState,
-        canRegister:
-          results[1].status === 'fulfilled' &&
-          results[1].value.data.canRegisterParticipant === true,
+        capabilityState: state,
+        policy,
+        wechatAvailable: !!(policy && capability.wechatLogin),
+        phoneAvailable: !!(policy && capability.phoneLogin),
+        canRegister: !!(policy && capability.canRegister),
       });
-      if (!client.hasSession()) {
-        if (wechatState === 'unknown') this.setData({ message: '', messageTone: 'info' });
-        return;
-      }
+      if (!client.hasSession()) return;
       const current = (await client.request('/v1/auth/session')).data;
       if (
         !current ||
         !current.user ||
         typeof current.user.displayName !== 'string' ||
-        typeof current.user.email !== 'string'
+        !(
+          typeof current.user.email === 'string' ||
+          current.user.email === null ||
+          current.user.email === undefined
+        )
       )
         throw new Error('登录资料无效，请重新登录');
       api.uuid(current.user.id);
       if (this.closed || seq !== this.seq || client.viewerId() !== current.user.id) return;
-      let binding = null;
+      let mobileStatus = null;
       try {
-        binding = (await client.request('/v1/auth/wechat/binding')).data;
+        mobileStatus = mobile.status((await client.request(mobile.root + '/status')).data);
       } catch (error) {
         if (error.status === 401 || error.code === 'SESSION_CHANGED') throw error;
       }
       if (!this.closed && seq === this.seq && client.viewerId() === current.user.id)
         this.setData({
           user: current.user,
-          binding,
-          connected: !!(binding && binding.connected),
+          mobileStatus,
           platformOperator: current.platformOperator === true,
           ...roleView(current),
           workspaceTab:
             roleView(current).roles.length && this.data.workspaceTab === 'work'
               ? 'work'
               : 'personal',
-          registerMode: false,
+          phoneOpen: false,
           message: '',
         });
     } catch (error) {
       if (!this.closed && seq === this.seq)
         this.setData({
           user: null,
-          binding: null,
-          connected: false,
+          mobileStatus: null,
           message: ui.message(error),
           messageTone: 'error',
         });
@@ -283,300 +313,355 @@ Page({
       if (!this.closed && seq === this.seq) this.setData({ loading: false });
     }
   },
+  retryMobile() {
+    if (this.data.busy || this.data.loading || this.commandBusy || this.uiPreview) return;
+    this.load();
+  },
   async task(action) {
-    if (this.uiPreview) {
-      this.setData({
-        message: 'Figma UI 预览不执行真实登录或业务提交',
-        messageTone: 'info',
-      });
-      return;
-    }
-    if (this.commandBusy) return;
+    if (this.uiPreview || this.commandBusy || this.data.busy || this.closed) return;
     this.commandBusy = true;
-    this.setData({ busy: true, message: '', messageTone: 'info' });
+    const epoch = this.authEpoch;
+    this.setData({ busy: true, message: '', messageTone: 'info', loginNotice: '' });
     try {
       await action();
     } catch (error) {
-      if (!this.closed) {
-        const code = error && error.code;
-        const loginNotice = this.wechatAttempt
-          ? code === 'WECHAT_BINDING_REQUIRED'
-            ? 'unbound'
-            : 'failed'
-          : '';
+      if (!this.closed && epoch === this.authEpoch) {
+        if (this.data.securityPhase === 'bind' && !this.reauthToken && !this.smsAttempt)
+          this.cancelSecurityAction(true);
         this.setData({
-          message: loginNotice ? '' : ui.message(error),
-          messageTone: loginNotice ? 'info' : 'error',
-          loginNotice,
+          message: ui.message(error),
+          messageTone: 'error',
+          loginNotice: this.data.user ? '' : 'failed',
         });
       }
     } finally {
       this.commandBusy = false;
-      this.wechatAttempt = false;
-      if (!this.closed) this.setData({ busy: false, password: '', consent: false, loginPhase: '' });
+      if (!this.closed) this.setData({ busy: false, loginPhase: '' });
     }
   },
-  login() {
-    const email = this.data.email,
-      password = this.data.password;
-    if (
-      typeof email !== 'string' ||
-      email.length === 0 ||
-      typeof password !== 'string' ||
-      codePoints(password) < 1
-    ) {
-      this.setData({
-        message:
-          email.length === 0 && codePoints(password) < 1
-            ? '请填写账号和密码'
-            : email.length === 0
-              ? '请填写账号或邮箱'
-              : '密码需为1–128个字符',
-        messageTone: 'error',
-      });
-      return;
-    }
-    if (codePoints(password) > 128) {
-      this.setData({ message: '密码需为1–128个字符', messageTone: 'error' });
-      return;
-    }
-    this.setData({ password: '' });
-    this.task(async () => {
-      await api.getClient().request('/v1/auth/login', 'POST', { email, password });
-      await this.load();
-      if (!this.closed && this.data.user && this.returnTo) wx.redirectTo({ url: this.returnTo });
-    });
+  loginAgreement() {
+    if (this.data.user || this.data.loading || this.data.capabilityState !== 'open') return null;
+    return mobile.accepted(this.data.policy, this.data.termsRead, this.data.acceptedDigest);
   },
-  register() {
-    if (!this.data.canRegister) return;
-    const email = this.data.email,
-      password = this.data.password,
-      displayName = this.data.displayName;
-    if (
-      typeof email !== 'string' ||
-      email.length === 0 ||
-      typeof password !== 'string' ||
-      codePoints(password) < 1 ||
-      typeof displayName !== 'string' ||
-      displayName.length === 0
-    ) {
-      this.setData({ message: '请填写注册邮箱、显示名称和密码', messageTone: 'error' });
+  openPhone() {
+    if (this.data.busy || this.commandBusy || !this.data.phoneAvailable || !this.loginAgreement())
       return;
-    }
-    if (!validNewPassword(password)) {
-      this.setData({
-        message: '密码需为6–128个字符，且包含英文大写和小写字母',
-        messageTone: 'error',
-      });
-      return;
-    }
-    this.setData({ password: '' });
-    this.task(async () => {
-      await api
-        .getClient()
-        .request('/v1/auth/register-participant', 'POST', { email, password, displayName });
-      await this.load();
-      if (!this.closed && this.data.user && this.returnTo) wx.redirectTo({ url: this.returnTo });
-    });
+    this.setData({ phoneOpen: true, loginNotice: '', message: '' });
   },
-  openEmail() {
-    if (this.data.busy) return;
-    this.setData({ emailOpen: true, registerMode: false, message: '', consentOpen: false });
-  },
-  useEmailAfterWechat() {
+  closePhone() {
     if (this.data.busy || this.commandBusy) return;
+    this.clearSms();
     this.setData({
-      loginPhase: '',
+      phoneOpen: false,
+      phoneNumber: '',
+      phoneReady: false,
+      message: '',
       loginNotice: '',
-      emailOpen: true,
-      registerMode: false,
-      message: '',
-      consentOpen: false,
-      consent: false,
     });
   },
-  closeEmail() {
-    if (this.data.busy) return;
-    this.setData({ emailOpen: false, registerMode: false, password: '', message: '' });
-  },
-  toggleSettings() {
-    if (this.data.busy) return;
-    this.setData({ settingsOpen: !this.data.settingsOpen });
-  },
-  openAgreement(e) {
-    const doc = e.currentTarget.dataset.doc;
-    if (doc === 'terms' || doc === 'privacy') this.setData({ agreement: doc });
-  },
-  closeAgreement() {
-    this.setData({ agreement: '' });
-  },
-  retryWechat() {
-    if (this.data.busy || this.data.loading) return;
-    if (this.uiPreview) {
-      wx.showToast({ title: 'Figma UI 预览不发起认证请求', icon: 'none' });
-      return;
-    }
-    if (this.data.loginNotice === 'failed' && this.data.wechatState === 'open') {
-      this.setData({ loginNotice: '', message: '', consent: false, consentOpen: true });
-      return;
-    }
-    this.load();
-  },
-  startWechat() {
+  securityInput() {
     if (
-      this.data.busy ||
-      this.data.loading ||
-      this.data.wechatState !== 'open' ||
-      this.data.loginNotice === 'unbound' ||
-      this.data.loginNotice === 'failed'
+      !this.data.user ||
+      !this.data.mobileStatus ||
+      !this.data.securityConsent ||
+      this.data.securityPhase === '' ||
+      this.data.loading
     )
-      return;
-    this.setData({
-      consentOpen: true,
-      consent: false,
-      message: '',
-    });
+      return null;
+    const purpose = this.data.securityPhase === 'reauth' ? 'REAUTH' : 'BIND';
+    if (purpose === 'BIND' && !this.reauthToken) return null;
+    return {
+      method: this.data.securityMethod,
+      purpose,
+      ...(purpose === 'REAUTH'
+        ? { action: this.data.securityAction.startsWith('UNBIND') ? 'UNBIND' : 'BIND' }
+        : { reauthToken: this.reauthToken }),
+    };
   },
-  closeConsent() {
-    if (this.data.busy || this.commandBusy) return;
-    this.setData({ consentOpen: false, consent: false });
-  },
-  markTerms(e) {
-    if (this.data.busy || this.commandBusy) return;
-    this.setData({ termsRead: e.detail.value.includes('yes') });
+  authInput(method) {
+    if (this.data.user) {
+      const input = this.securityInput();
+      return input && input.method === method ? input : null;
+    }
+    const agreement = this.loginAgreement();
+    if (
+      !agreement ||
+      (method === 'WECHAT' ? !this.data.wechatAvailable : !this.data.phoneAvailable)
+    )
+      return null;
+    return { method, purpose: 'LOGIN', agreement };
   },
   wechatLogin() {
+    const input = this.authInput('WECHAT');
+    if (!input || this.data.busy || this.commandBusy) return;
+    return this.task(async () => {
+      const client = api.getClient();
+      const before = mobile.snapshot(client);
+      const epoch = this.authEpoch;
+      if (input.purpose === 'LOGIN' && client.hasSession()) return;
+      this.setData({ loginPhase: input.purpose === 'LOGIN' ? 'wechat' : '' });
+      if (input.purpose === 'BIND') this.reauthToken = null;
+      const attempt = await mobile.challenge(client, input);
+      if (this.closed || epoch !== this.authEpoch || !mobile.same(client, before)) return;
+      const code = await mobile.wxCode();
+      if (this.closed || epoch !== this.authEpoch || !mobile.same(client, before)) return;
+      const result = await mobile.verify(client, attempt, code, undefined, input.purpose);
+      await this.verified(result, input, before, epoch);
+    });
+  },
+  smsTick() {
+    if (!this.smsAttempt || this.closed) return;
+    const now = Date.now();
+    const remaining = Math.max(0, Math.ceil((this.smsAttempt.resendAt - now) / 1000));
+    const expires = Math.max(
+      0,
+      Math.ceil((Date.parse(this.smsAttempt.attempt.expiresAt) - now) / 1000),
+    );
+    if (!expires) {
+      this.clearSms();
+      if (this.data.bindSmsSent) {
+        this.cancelSecurityAction(true);
+        this.setData({ message: '验证码已过期，请重新核验原账号后再绑定。', messageTone: 'info' });
+      }
+      return;
+    }
+    this.setData({ smsRemaining: remaining, smsExpiresIn: expires, smsReady: true });
+    this.smsTimer = setTimeout(() => this.smsTick(), 1000);
+    if (typeof this.smsTimer?.unref === 'function') this.smsTimer.unref();
+  },
+  sendSms() {
+    const input = this.authInput('PHONE');
     if (
-      this.data.loading ||
-      this.data.wechatState === 'loading' ||
-      this.data.wechatState !== 'open'
+      !input ||
+      this.data.busy ||
+      this.commandBusy ||
+      !this.data.phoneReady ||
+      !mobile.validPhone(this.data.phoneNumber) ||
+      this.data.smsRemaining > 0
     )
       return;
-    if (!this.data.consent) {
-      this.setData({
-        consentOpen: true,
-        message: '请先明确同意本次微信身份认证',
-        messageTone: 'error',
-      });
-      return;
-    }
-    this.task(async () => {
-      this.wechatAttempt = true;
-      if (!this.closed) this.setData({ loginPhase: 'wechat', loginNotice: '', consentOpen: false });
-      const client = api.getClient();
-      const revision = client.sessionRevision();
-      const attempt = (
-        await client.request('/v1/auth/wechat/challenges', 'POST', {
-          purpose: 'LOGIN',
-          consent: true,
-        })
-      ).data;
-      const code = await wxCode();
-      if (this.closed || client.sessionRevision() !== revision) return;
-      await client.request('/v1/auth/wechat/login', 'POST', {
-        challengeId: attempt.challengeId,
-        state: attempt.state,
-        code,
-        consent: true,
-      });
-      await this.load();
-      if (!this.closed && this.data.user && this.returnTo) wx.redirectTo({ url: this.returnTo });
-    });
-  },
-  bind() {
-    if (!this.data.user || !this.data.enabled || !this.data.consent) return;
-    const password = this.data.password;
-    if (codePoints(password) < 1 || codePoints(password) > 128) {
-      this.setData({ message: '密码需为1–128个字符', messageTone: 'error' });
-      return;
-    }
-    const viewer = this.data.user.id,
-      revision = api.getClient().sessionRevision();
-    this.setData({ password: '' });
-    this.task(async () => {
-      const client = api.getClient();
-      const attempt = (
-        await client.request('/v1/auth/wechat/challenges', 'POST', {
-          purpose: 'BIND',
-          password,
-          consent: true,
-        })
-      ).data;
-      const code = await wxCode();
-      if (this.closed || client.sessionRevision() !== revision || client.viewerId() !== viewer)
-        return;
-      await client.request('/v1/auth/wechat/bind', 'POST', {
-        challengeId: attempt.challengeId,
-        state: attempt.state,
-        code,
-        consent: true,
-      });
-      await this.load();
-      if (!this.closed)
-        this.setData({ message: '微信身份已绑定当前应用账号。', messageTone: 'success' });
-    });
-  },
-  async unbind() {
-    if (!this.data.connected || !this.data.consent || this.commandBusy) return;
-    const password = this.data.password;
-    if (codePoints(password) < 1 || codePoints(password) > 128) {
-      this.setData({ message: '密码需为1–128个字符', messageTone: 'error' });
-      return;
-    }
-    const expectedVersion = this.data.binding.version,
-      revision = api.getClient().sessionRevision();
-    this.setData({ password: '' });
+    const phoneNumber = this.data.phoneNumber;
     return this.task(async () => {
+      const client = api.getClient();
+      const before = mobile.snapshot(client);
+      const epoch = this.authEpoch;
+      if (input.purpose === 'LOGIN' && client.hasSession()) return;
+      this.clearSms();
+      if (input.purpose === 'BIND') this.reauthToken = null;
+      try {
+        const attempt = await mobile.challenge(client, { ...input, phoneNumber });
+        if (this.closed || epoch !== this.authEpoch || !mobile.same(client, before)) return;
+        this.smsAttempt = {
+          attempt,
+          input,
+          phoneNumber,
+          before,
+          epoch,
+          resendAt: Date.now() + 60000,
+        };
+        if (input.purpose === 'BIND') this.setData({ bindSmsSent: true });
+        this.smsTick();
+        this.setData({ message: '验证码已发送，请在有效期内填写。', messageTone: 'info' });
+      } catch (error) {
+        if (input.purpose === 'BIND' && !this.closed) this.cancelSecurityAction(true);
+        throw error;
+      }
+    });
+  },
+  verifySms() {
+    const pending = this.smsAttempt;
+    if (
+      !pending ||
+      this.data.busy ||
+      this.commandBusy ||
+      !this.data.smsReady ||
+      !mobile.validSms(this.data.smsCode) ||
+      pending.phoneNumber !== this.data.phoneNumber
+    )
+      return;
+    const code = this.data.smsCode;
+    const input = pending.input;
+    // A BIND challenge consumed the proof when sent; validate the explicit current consent and phase.
+    if (input.purpose === 'BIND') {
       if (
-        !(await ui.confirm('解除微信绑定', '本操作会退出该账号所有设备，需重新登录。')) ||
-        this.closed ||
-        api.getClient().sessionRevision() !== revision
+        !this.data.securityConsent ||
+        this.data.securityPhase !== 'bind' ||
+        this.data.securityMethod !== 'PHONE'
       )
         return;
-      await api
-        .getClient()
-        .request('/v1/auth/wechat/unbind', 'POST', { password, expectedVersion, consent: true });
-      api.getClient().clearSession();
-      if (!this.closed)
-        this.setData({
-          user: null,
-          binding: null,
-          connected: false,
-          message: '已解绑并退出全部设备。',
-          messageTone: 'success',
-        });
+    } else if (!this.authInput('PHONE')) return;
+    return this.task(async () => {
+      const client = api.getClient();
+      if (!mobile.same(client, pending.before) || this.closed || pending.epoch !== this.authEpoch)
+        return;
+      try {
+        const result = await mobile.verify(
+          client,
+          pending.attempt,
+          code,
+          pending.phoneNumber,
+          input.purpose,
+        );
+        if (this.closed || pending.epoch !== this.authEpoch) return;
+        this.clearSms();
+        this.setData({ phoneNumber: '', phoneReady: false });
+        await this.verified(result, input, pending.before, pending.epoch);
+      } catch (error) {
+        if (this.closed || pending.epoch !== this.authEpoch) return;
+        if (
+          this.smsAttempt === pending &&
+          mobile.same(client, pending.before) &&
+          mobile.retryableSmsCode(error, pending.attempt)
+        ) {
+          this.setData({ smsCode: '', codeReady: false });
+          throw error;
+        }
+        // Expired/consumed challenges, identity changes and uncertain outcomes require a new
+        // challenge. In particular do not reuse a binding proof after a non-OTP error.
+        this.clearSms();
+        // Do not assume a network error means the operation never occurred. Re-read before retrying binding.
+        if (input.purpose === 'BIND' && !this.closed) {
+          this.cancelSecurityAction(true);
+          await this.load();
+          if (!this.closed) this.setData({ message: ui.message(error), messageTone: 'error' });
+        }
+        throw error;
+      }
     });
   },
+  async verified(result, input, before, epoch) {
+    const client = api.getClient();
+    if (this.closed || epoch !== this.authEpoch) return;
+    if (input.purpose === 'LOGIN') {
+      if (
+        !result ||
+        !result.session ||
+        !result.session.user ||
+        !client.hasSession() ||
+        client.viewerId() !== result.session.user.id
+      )
+        throw new Error('登录结果未建立真实账号会话，请重新发起');
+      await this.load();
+      if (!this.closed && this.data.user && this.returnTo) wx.redirectTo({ url: this.returnTo });
+      return;
+    }
+    if (!mobile.same(client, before)) return;
+    if (input.purpose === 'REAUTH') {
+      if (!result || typeof result.reauthToken !== 'string' || !result.reauthToken)
+        throw new Error('身份核验未完成，请重新发起');
+      const action = this.data.securityAction;
+      if (action.startsWith('UNBIND')) {
+        const confirmed = await ui.confirm(
+          '确认解除绑定',
+          '解除绑定后将退出全部设备，请使用保留的登录方式重新登录。',
+        );
+        if (!confirmed || this.closed || epoch !== this.authEpoch || !mobile.same(client, before)) {
+          if (!this.closed) this.cancelSecurityAction(true);
+          return;
+        }
+        await client.request(mobile.root + '/unbind', 'POST', {
+          method: action === 'UNBIND_WECHAT' ? 'WECHAT' : 'PHONE',
+          reauthToken: result.reauthToken,
+          consent: true,
+        });
+        client.clearSession();
+        if (!this.closed) {
+          this.clearCredentials();
+          this.setData({
+            user: null,
+            mobileStatus: null,
+            securityOpen: false,
+            message: '已解除绑定并退出登录。',
+            messageTone: 'success',
+          });
+        }
+      } else {
+        this.reauthToken = result.reauthToken;
+        this.clearSms();
+        this.setData({
+          securityPhase: 'bind',
+          securityMethod: action === 'BIND_WECHAT' ? 'WECHAT' : 'PHONE',
+          securityConsent: false,
+          phoneNumber: '',
+          phoneReady: false,
+          message: '身份已核验，请继续绑定另一种登录方式。',
+          messageTone: 'info',
+        });
+      }
+    } else if (input.purpose === 'BIND') {
+      mobile.status(result && result.status);
+      await this.load();
+      if (!this.closed && this.data.mobileStatus) {
+        const bound =
+          input.method === 'WECHAT'
+            ? this.data.mobileStatus.wechatBound
+            : this.data.mobileStatus.phoneBound;
+        if (bound) this.setData({ message: '新登录方式已绑定当前账号。', messageTone: 'success' });
+      }
+    }
+  },
+  startSecurityAction(e) {
+    if (!this.data.user || this.data.busy || this.commandBusy || this.uiPreview) return;
+    const action = e.currentTarget.dataset.action;
+    const status = this.data.mobileStatus;
+    if (!status) return;
+    const available = this.data.wechatAvailable && this.data.phoneAvailable;
+    if (!available) {
+      this.setData({
+        message: '两种登录方式开放后才可变更绑定；请先保留当前身份。',
+        messageTone: 'info',
+      });
+      return;
+    }
+    let method = '';
+    if (action === 'BIND_WECHAT' && status.phoneBound && !status.wechatBound) method = 'PHONE';
+    if (action === 'BIND_PHONE' && status.wechatBound && !status.phoneBound) method = 'WECHAT';
+    if (action === 'UNBIND_WECHAT' && status.canUnbindWechat) method = 'PHONE';
+    if (action === 'UNBIND_PHONE' && status.canUnbindPhone) method = 'WECHAT';
+    if (!method) return;
+    this.cancelSecurityAction(true);
+    this.setData({
+      securityAction: action,
+      securityPhase: 'reauth',
+      securityMethod: method,
+      message: '',
+    });
+  },
+  cancelSecurityAction(force) {
+    if (force !== true && (this.data.busy || this.commandBusy)) return;
+    this.clearSms();
+    this.reauthToken = null;
+    this.setData({
+      securityAction: '',
+      securityPhase: '',
+      securityMethod: '',
+      securityConsent: false,
+      bindSmsSent: false,
+      phoneNumber: '',
+      phoneReady: false,
+    });
+  },
+  toggleSettings() {
+    if (!this.data.busy) this.setData({ settingsOpen: !this.data.settingsOpen });
+  },
   logout() {
-    this.task(async () => {
+    return this.task(async () => {
       await api.getClient().request('/v1/auth/logout', 'POST');
       api.getClient().clearSession();
-      if (!this.closed)
+      if (!this.closed) {
+        this.clearCredentials();
         this.setData({
           user: null,
-          binding: null,
-          connected: false,
+          mobileStatus: null,
+          securityOpen: false,
           message: '已退出登录。',
           messageTone: 'success',
         });
+      }
     });
   },
   switchAccount() {
-    this.task(async () => {
-      await api.getClient().request('/v1/auth/logout', 'POST');
-      api.getClient().clearSession();
-      if (!this.closed)
-        this.setData({
-          user: null,
-          binding: null,
-          connected: false,
-          roles: [],
-          teamCount: 0,
-          registerMode: false,
-          message: '已退出上一账号，请登录要切换的账号。',
-          messageTone: 'success',
-        });
-    });
+    return this.logout();
   },
   continue() {
     if (this.uiPreview) return;
@@ -588,6 +673,7 @@ Page({
   },
   closeSecurity() {
     if (this.data.busy || this.commandBusy) return;
+    this.cancelSecurityAction(true);
     this.setData({ securityOpen: false });
   },
   workspace(e) {

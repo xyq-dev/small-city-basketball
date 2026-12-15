@@ -4,6 +4,9 @@ import { ApplicationService } from './service.js';
 import type { Actor, ApiOptions, DbUser } from './service.js';
 import { ApiError, unauthenticated } from './errors.js';
 import { hashPassword, hashToken, readSessionToken, verifyPassword } from './security.js';
+import { consumeMobileReauth } from './mobile-reauth.js';
+import type { MobileReauthAction } from './mobile-reauth.js';
+import type { ClosureCredential } from './account-closure-domain.js';
 import {
   ACCOUNT_CLOSURE_DOMAINS,
   closureBlockers,
@@ -33,8 +36,19 @@ export interface AccountClosureOptions {
   hooks?: AccountClosureHooks;
   autoDispatch?: boolean;
 }
-type Reauthenticated = { actor: Actor; tokenHash: string; passwordHash: string };
-type Claim = { id: string; userId: string; leaseId: string; fence: string };
+type Reauthenticated = {
+  actor: Actor;
+  tokenHash: string;
+  passwordHash: string | null;
+  reauthToken?: string;
+};
+type Claim = {
+  id: string;
+  userId: string;
+  leaseId: string;
+  fence: string;
+  passwordBacked: boolean;
+};
 const iso = (v: string | Date | null) => (v === null ? null : new Date(v).toISOString());
 const active = (r: Row) => ['PENDING', 'BLOCKED'].includes(r.status);
 const retryableLock = (error: unknown) =>
@@ -98,7 +112,7 @@ export class AccountClosureService extends ApplicationService {
   /** Hash outside row locks; session -> user UPDATE is acquired directly, without SHARE upgrade. */
   private async reauthenticate(
     cookie: string | undefined,
-    password: string,
+    credential: ClosureCredential,
   ): Promise<Reauthenticated> {
     const token = readSessionToken(cookie);
     if (!token) throw unauthenticated();
@@ -114,8 +128,18 @@ export class AccountClosureService extends ApplicationService {
     ).rows[0];
     if (!r) throw unauthenticated();
     this.requirePasswordChanged(r);
+    if (credential.reauthToken !== undefined) {
+      await this.rateLimit(`account-closure-mobile:${hashToken(r.id)}`, 30, 900);
+      // The step-up is checked and consumed only in the protected transaction.
+      return {
+        actor: { sessionId: r.session_id, user: r },
+        tokenHash,
+        passwordHash: r.password_hash,
+        reauthToken: credential.reauthToken,
+      };
+    }
     await this.rateLimit(`account-closure-password:${hashToken(r.id)}`, 10, 900);
-    if (!(await verifyPassword(password, r.password_hash)))
+    if (!(await verifyPassword(credential.password, r.password_hash ?? undefined)))
       throw new ApiError(401, 'ACCOUNT_REAUTH_REQUIRED', '请重新核验当前密码');
     return {
       actor: { sessionId: r.session_id, user: r },
@@ -123,7 +147,14 @@ export class AccountClosureService extends ApplicationService {
       passwordHash: r.password_hash,
     };
   }
-  private async lockReauthenticated(c: PoolClient, candidate: Reauthenticated): Promise<Actor> {
+  private async lockReauthenticated(
+    c: PoolClient,
+    candidate: Reauthenticated,
+    action: Extract<MobileReauthAction, 'CLOSE_REQUEST' | 'CLOSE_CANCEL'>,
+  ): Promise<Actor> {
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      `scb-account-maintenance:${candidate.actor.user.id}`,
+    ]);
     const session = (
       await c.query(
         `SELECT id,user_id,created_at::text AS issued_at FROM sessions
@@ -142,7 +173,10 @@ export class AccountClosureService extends ApplicationService {
     if (!user || user.status !== 'ACTIVE' || user.password_hash !== candidate.passwordHash)
       throw unauthenticated();
     this.requirePasswordChanged(user);
-    return { sessionId: session.id, user };
+    const actor = { sessionId: session.id, user };
+    if (candidate.reauthToken !== undefined)
+      await consumeMobileReauth(c, actor, candidate.reauthToken, action);
+    return actor;
   }
   private async fingerprint(c: PoolClient, userId: string) {
     const user = (
@@ -157,9 +191,16 @@ export class AccountClosureService extends ApplicationService {
         [userId],
       )
     ).rows;
+    const phones = (
+      await c.query(
+        'SELECT id,status,version FROM mobile_phone_identities WHERE user_id=$1 ORDER BY id',
+        [userId],
+      )
+    ).rows;
     return closureSecurityFingerprint(
       user,
       identities as Parameters<typeof closureSecurityFingerprint>[1],
+      phones as NonNullable<Parameters<typeof closureSecurityFingerprint>[2]>,
     );
   }
   private async operation(c: PoolClient, actor: Actor, id: string, fingerprint: string) {
@@ -186,10 +227,10 @@ export class AccountClosureService extends ApplicationService {
   async request(cookie: string | undefined, raw: unknown): Promise<AccountClosureData> {
     this.requireEnabled();
     const p = closureRequestInput(raw);
-    const candidate = await this.reauthenticate(cookie, p.password);
+    const candidate = await this.reauthenticate(cookie, p);
     const fingerprint = closureHash({ operation: 'REQUEST', coolingOffDays: p.coolingOffDays });
     return this.transaction(async (c) => {
-      const actor = await this.lockReauthenticated(c, candidate);
+      const actor = await this.lockReauthenticated(c, candidate, 'CLOSE_REQUEST');
       const replay = await this.operation(c, actor, p.clientRequestId, fingerprint);
       if (replay) {
         const r = await this.owned(c, actor, replay);
@@ -227,14 +268,14 @@ export class AccountClosureService extends ApplicationService {
   /** Safety cancellation remains available even if a runtime domain hook is temporarily disabled. */
   async cancel(cookie: string | undefined, raw: unknown): Promise<AccountClosureData> {
     const p = closureCancelInput(raw);
-    const candidate = await this.reauthenticate(cookie, p.password);
+    const candidate = await this.reauthenticate(cookie, p);
     const fingerprint = closureHash({
       operation: 'CANCEL',
       requestId: p.requestId,
       expectedVersion: p.expectedVersion,
     });
     return this.transaction(async (c) => {
-      const actor = await this.lockReauthenticated(c, candidate);
+      const actor = await this.lockReauthenticated(c, candidate, 'CLOSE_CANCEL');
       const replay = await this.operation(c, actor, p.clientRequestId, fingerprint);
       if (replay) {
         const r = await this.owned(c, actor, replay);
@@ -291,7 +332,10 @@ export class AccountClosureService extends ApplicationService {
       await c.query("SET LOCAL lock_timeout='250ms'");
       await this.maintenance(c, hint.user_id);
       const user = (
-        await c.query('SELECT status FROM users WHERE id=$1 FOR UPDATE', [hint.user_id])
+        await c.query(
+          'SELECT status,password_hash IS NOT NULL AS password_backed FROM users WHERE id=$1 FOR UPDATE',
+          [hint.user_id],
+        )
       ).rows[0];
       if (!user || user.status !== 'ACTIVE') return null;
       const r = (
@@ -334,7 +378,13 @@ export class AccountClosureService extends ApplicationService {
           [id, leaseId],
         )
       ).rows[0];
-      return { id, userId: hint.user_id, leaseId, fence: claim.fence };
+      return {
+        id,
+        userId: hint.user_id,
+        leaseId,
+        fence: claim.fence,
+        passwordBacked: user.password_backed === true,
+      };
     });
   }
   private async liveLease(c: PoolClient, claim: Claim) {
@@ -440,6 +490,18 @@ export class AccountClosureService extends ApplicationService {
       [userId],
     );
     await c.query(
+      "UPDATE mobile_phone_identities SET status='REVOKED',version=version+1,revoked_at=clock_timestamp(),updated_at=clock_timestamp() WHERE user_id=$1 AND status='ACTIVE'",
+      [userId],
+    );
+    await c.query(
+      'UPDATE mobile_reauth_tokens SET consumed_at=clock_timestamp() WHERE user_id=$1 AND consumed_at IS NULL',
+      [userId],
+    );
+    await c.query(
+      "UPDATE mobile_auth_challenges SET status='FAILED' WHERE user_id=$1 AND status IN ('PENDING','CLAIMED')",
+      [userId],
+    );
+    await c.query(
       "UPDATE account_mail_jobs j SET status=CASE WHEN j.status='SENDING' THEN 'UNKNOWN' WHEN j.status IN('PENDING','FAILED') THEN 'EXPIRED' ELSE j.status END,envelope=NULL,lease_id=NULL,lease_until=NULL,updated_at=clock_timestamp() FROM account_action_tokens t WHERE t.id=j.token_id AND t.user_id=$1 AND (j.status IN('PENDING','SENDING','UNKNOWN','FAILED') OR j.envelope IS NOT NULL)",
       [userId],
     );
@@ -459,7 +521,9 @@ export class AccountClosureService extends ApplicationService {
       if (result && 'expired' in result) return 'EXPIRED_AUTH';
       claim = result;
       if (!claim) return 'SKIPPED';
-      const discardedPassword = await hashPassword(randomBytes(48).toString('base64url'));
+      const discardedPassword = claim.passwordBacked
+        ? await hashPassword(randomBytes(48).toString('base64url'))
+        : null;
       return await this.transaction(async (c) => {
         await c.query("SET LOCAL lock_timeout='250ms'");
         await this.maintenance(c, claim!.userId);
@@ -517,7 +581,7 @@ export class AccountClosureService extends ApplicationService {
         await c.query(
           `UPDATE users SET status='DISABLED',email=$2,login_name=NULL,display_name='已注销用户',password_hash=$3,
            email_verified_at=NULL,credential_reset_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1`,
-          [user.id, `${user.id}@closed.invalid`, discardedPassword],
+          [user.id, claim!.passwordBacked ? `${user.id}@closed.invalid` : null, discardedPassword],
         );
         await c.query(
           `INSERT INTO account_closure_tombstones(user_id,request_id,closed_at,history_policy,restore_policy)

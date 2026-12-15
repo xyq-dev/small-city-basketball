@@ -107,10 +107,10 @@ test('the four main pages keep a score action without a fake live control', () =
   const home = fs.readFileSync(path.join(__dirname, '../pages/home/index.wxml'), 'utf8');
   const watch = fs.readFileSync(path.join(__dirname, '../pages/watch/index.wxml'), 'utf8');
   assert.match(home, /看比分/);
-  assert.match(home, /event-court\.jpg/);
+  assert.match(home, /event-court-v4\.jpg/);
   assert.doesNotMatch(home, /court-edition\.svg/);
   assert.match(home, /看赛事/);
-  assert.match(home, /event-court\.jpg/);
+  assert.match(home, /event-court-v4\.jpg/);
   assert.equal((home.match(/class="home-focus"/g) || []).length, 1);
   assert.match(
     home,

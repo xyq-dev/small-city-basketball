@@ -1,5 +1,20 @@
 # API 契约
 
+## WXAUTH06：移动端双凭证（默认关闭，正式协议待确认）
+
+前缀 `/v1/auth/mobile`，均使用现有 HTTP envelope 与 Cookie 会话，手机号限定中国大陆 +86。已有管理端邮箱请求合同仍兼容，移动专用会话的 user.email 可为 null。
+
+| 方法 | 返回与权限 |
+|---|---|
+| GET /capabilities | 真实可用的 wechatLogin、phoneLogin、canRegister 与完整批准协议（version、digest、effectiveDate、operatorName、contact、terms、privacy），未批准不开放 |
+| GET /status | 已认证会话的双凭证绑定状态、脱敏手机号与可解绑能力 |
+| POST /challenges | method=WECHAT/PHONE；purpose=LOGIN/BIND/REAUTH；明确 consent；LOGIN 携协议版本、摘要、同意；BIND 需单次重认证令牌；REAUTH 指明 BIND/UNBIND/CLOSE_REQUEST/CLOSE_CANCEL。手机号仅 PHONE 必需，服务器生成且限时挑战 |
+| POST /verify | 单次 challengeId/state/code 完成验证，返回真实 session + Cookie 或绑定状态或单次重认证令牌；失败不创建会话 |
+| POST /unbind | 当前会话、方法和限定用途二次认证；不得移除最后可用凭证，撤销旧会话 |
+
+正式启用双登录前需真实 AppID、审核版政策、短信服务审核和旧账户迁移；新注册必须同步关闭旧公开个人注册和旧微信认证，不受理任何按历史联系人自动归属。无真实供应商调用的合成测试不视为生产验收。
+
+
 ## MEMBER02：机构软件会员（已合入main；生产未更新）
 
 实际源码合同：[membership.d.ts](../packages/contracts/membership.d.ts)。复用原CommerceService、付款/退款账本、幂等与权限，不从会员身份派生平台、机构管理、记分或确认角色。
@@ -29,6 +44,14 @@
 2026-11-01：[六项设计](design/REMAINING_SIX_FEATURES.md)列出各功能现有路由复用和拟议增量；其中地图需扩展POST搜索视野及DTO，保险复用`/v1/insurance`编排接真实驱动，撮合/派单增加需求与原子转单，培训/广告增加独立交易来源及相应消费者。
 
 本轮没有修改API源码、共享类型或运行路由。专项中标为候选的路径/字段须在实施卡冻结后统一实现，所有现有鉴权、组织归属、版本、命令回执、UNKNOWN恢复及资金事实约束继续生效，禁止只实现前端或将Mock当真实结果。
+
+## LIVEUI01
+
+沿用 [StreamingCommand](../packages/contracts/streaming.d.ts) 和公开赛程。无新增路由。默认赛程沿用原字段白名单，仅直播看台使用扩展视图。
+
+- GET /v1/orgs/:orgId/matches/:matchId/streaming 的 match 增加赛事名、主客队名、开赛时间与场地名。目标状态 platformState 为 UNKNOWN 或 MANUALLY_VERIFIED，分别返回可选公开账号 publicAccountName 和可空核验时间 verifiedAt。已连接本身不会发表账号。
+- POST 同路径下的 /commands 增加 VERIFY_TARGET、HIDE_TARGET，使用原有 clientRequestId、sessionId、expectedVersion 和单个 channelId。仅有管理权限者或该会话当前采集用户及登录会话可操作，核验还要求有效主源、推送及账号。操作更新版本，只有绑定当前设备和租约的 HEARTBEAT 可带较早版本续租，不改变意图。
+- GET /v1/public/events/:publicEventId/schedule?view=live 使用独立分页游标。每一页均需带 view=live，行可增加 groupKey 和 liveChannels。仅冻结的小组循环轮次且双方同组时带组号，淘汰赛不继承。仅公开、LIVE、无裁决的当前有效场次可返回已人工核验的账号数组，每项仅 platform（WECHAT_CHANNELS 或 DOUYIN）、publicAccountName 和 verifiedAt。无可见目标则省略。客户端不可凭组织频道标签或连接状态推断可观赛。
 
 ## EXPANSION8：分支源码合同（实际外部未验）
 

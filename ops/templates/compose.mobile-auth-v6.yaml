@@ -1,0 +1,43 @@
+# Optional, reviewed cutover only; do not use until the actual operator approves
+# both policy texts and completes the legacy account migration & provider checks.
+# Use private secret files. Applying this template is not authorized by code delivery.
+services:
+  api:
+    environment:
+      WECHAT_MINI_LOGIN_ENABLED: 'false'
+      MOBILE_AUTH_WECHAT_ENABLED: ${MOBILE_AUTH_WECHAT_ENABLED:-false}
+      MOBILE_AUTH_PHONE_ENABLED: ${MOBILE_AUTH_PHONE_ENABLED:-false}
+      MOBILE_AUTH_REGISTRATION_ENABLED: ${MOBILE_AUTH_REGISTRATION_ENABLED:-false}
+      MOBILE_AUTH_REGISTRATION_ONLY: ${MOBILE_AUTH_REGISTRATION_ONLY:-false}
+      MOBILE_AUTH_POLICY_FILE: /run/secrets/mobile_auth_policy
+      WECHAT_MINI_APP_ID: ${WECHAT_MINI_APP_ID:?Supply the existing mini-program AppID}
+      WECHAT_MINI_APP_SECRET_FILE: /run/secrets/wechat_mini_app_secret
+      MOBILE_AUTH_HMAC_KEY_FILE: /run/secrets/mobile_auth_hmac_key
+      MOBILE_AUTH_SMS_SECRET_ID_FILE: /run/secrets/mobile_auth_sms_secret_id
+      MOBILE_AUTH_SMS_SECRET_KEY_FILE: /run/secrets/mobile_auth_sms_secret_key
+      MOBILE_AUTH_SMS_REGION: ${MOBILE_AUTH_SMS_REGION:-ap-guangzhou}
+      MOBILE_AUTH_SMS_APP_ID: ${MOBILE_AUTH_SMS_APP_ID:?Supply the approved SMS app ID}
+      MOBILE_AUTH_SMS_SIGN_NAME: ${MOBILE_AUTH_SMS_SIGN_NAME:?Supply the approved SMS signature}
+      MOBILE_AUTH_SMS_TEMPLATE_ID: ${MOBILE_AUTH_SMS_TEMPLATE_ID:?Supply the approved OTP template ID}
+      MOBILE_AUTH_SMS_HOURLY_LIMIT: ${MOBILE_AUTH_SMS_HOURLY_LIMIT:-60}
+    secrets:
+      - mobile_auth_policy
+      - wechat_mini_app_secret
+      - mobile_auth_hmac_key
+      - mobile_auth_sms_secret_id
+      - mobile_auth_sms_secret_key
+    networks: [frontend, backend, provider_egress]
+secrets:
+  mobile_auth_policy:
+    file: ${SCB_MOBILE_POLICY_FILE:?Supply the reviewed policy JSON outside the repository}
+  wechat_mini_app_secret:
+    file: ${SCB_PROVIDER_SECRET_DIR:?Set the existing private provider secret directory}/wechat_mini_app_secret
+  mobile_auth_hmac_key:
+    file: ${SCB_PROVIDER_SECRET_DIR:?Set the existing private provider secret directory}/mobile_auth_hmac_key
+  mobile_auth_sms_secret_id:
+    file: ${SCB_PROVIDER_SECRET_DIR:?Set the existing private provider secret directory}/mobile_auth_sms_secret_id
+  mobile_auth_sms_secret_key:
+    file: ${SCB_PROVIDER_SECRET_DIR:?Set the existing private provider secret directory}/mobile_auth_sms_secret_key
+networks:
+  provider_egress:
+    internal: false

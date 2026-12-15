@@ -1,0 +1,82 @@
+{
+  "name": "wxicon04-home",
+  "route": "pages/home/index",
+  "state": "populated",
+  "designSource": "WXICON04 approved design 194:4262; synthetic API-shaped offline fixture; not native-runtime acceptance",
+  "figmaNode": "194:4262",
+  "static": true,
+  "data": {
+    "citySelection": {
+      "label": "高州",
+      "city": "高州",
+      "mode": "REGION",
+      "source": "上次选择",
+      "guide": false,
+      "warning": ""
+    },
+    "contentHeight": 674,
+    "publicEvents": [
+      {
+        "publicEventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "name": "合成邀请赛",
+        "dateLabel": "12/15 19:30",
+        "displayCity": "高州",
+        "venueName": "合成球场",
+        "statusLabel": "进行中",
+        "group": "live"
+      }
+    ],
+    "publicLoaded": true,
+    "featuredMatch": {
+      "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "eventName": "合成邀请赛",
+      "publicMatchId": "ccccccccccccccccccccccccccccccccccccccccccc",
+      "status": "LIVE",
+      "statusLabel": "进行中",
+      "home": {
+        "teamName": "合成主队"
+      },
+      "away": {
+        "teamName": "合成客队"
+      },
+      "score": {
+        "home": 86,
+        "away": 79
+      },
+      "startLabel": "12/15 18:00",
+      "watchLabel": "看比分"
+    },
+    "upcomingMatches": [
+      {
+        "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "eventName": "合成邀请赛",
+        "publicMatchId": "ddddddddddddddddddddddddddddddddddddddddddd",
+        "startLabel": "12/15 19:30",
+        "home": "合成甲",
+        "away": "合成乙"
+      }
+    ],
+    "highlightsLoaded": true,
+    "highlights": [
+      {
+        "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "publicMatchId": "fffffffffffffffffffffffffffffffffffffffffff",
+        "publicMediaId": "ggggggggggggggggggggggggggggggggggggggggggg",
+        "kind": "VIDEO",
+        "title": "合成扣篮回放",
+        "label": "合成主队 VS 合成客队"
+      }
+    ]
+  },
+  "expectText": [
+    "合成邀请赛",
+    "86",
+    "79",
+    "正在比赛",
+    "看比分",
+    "近期赛程",
+    "精彩瞬间",
+    "上传素材"
+  ],
+  "expectAbsentText": ["看直播"]
+}

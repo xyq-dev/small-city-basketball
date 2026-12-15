@@ -95,15 +95,15 @@ test('private local workspaces keep scoped state styling without shared-style le
   assert.match(read('local-matchups', 'wxml'), /figma-summary__icon/);
   assert.match(
     read('local-manage', 'wxss'),
-    /\.manage-tab\.is-active\s*\{[^}]*background:\s*#123c73[^}]*color:\s*#fff/s,
+    /\.manage-tab\.is-active\s*\{[^}]*background:\s*#142b44[^}]*color:\s*#fff/s,
   );
   assert.match(
     read('local-bookings', 'wxss'),
-    /\.order-tab\.is-active,\s*\.detail-tab\.is-active\s*\{[^}]*background:\s*#132c49[^}]*color:\s*#fff/s,
+    /\.order-tab\.is-active,\s*\.detail-tab\.is-active\s*\{[^}]*background:\s*#142b44[^}]*color:\s*#fff/s,
   );
   assert.match(
     read('local-matchups', 'wxss'),
-    /\.matchup-tab\.is-active\s*\{[^}]*background:\s*#123c73[^}]*color:\s*#fff/s,
+    /\.matchup-tab\.is-active\s*\{[^}]*background:\s*#142b44[^}]*color:\s*#fff/s,
   );
 });
 

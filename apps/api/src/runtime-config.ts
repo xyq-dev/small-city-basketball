@@ -12,6 +12,7 @@ export interface ResolvedApiOptions {
   secureCookies: boolean;
   organizationRegistrationEnabled: boolean;
   participantRegistrationEnabled: boolean;
+  mobileAuthRegistrationOnly: boolean;
   firstRunSetupEnabled: boolean;
   participantDataKey?: string;
   notificationStartingLeadMinutes?: number;
@@ -58,6 +59,7 @@ export function readRuntimeConfig(): RuntimeConfig {
       registrationEnabled: booleanEnv('REGISTRATION_ENABLED'),
       organizationRegistrationEnabled: booleanEnv('ORGANIZATION_REGISTRATION_ENABLED'),
       participantRegistrationEnabled: booleanEnv('PARTICIPANT_REGISTRATION_ENABLED'),
+      mobileAuthRegistrationOnly: booleanEnv('MOBILE_AUTH_REGISTRATION_ONLY'),
       firstRunSetupEnabled: booleanEnv('FIRST_RUN_SETUP_ENABLED'),
       participantDataKey:
         process.env.SCB_PARTICIPANT_DATA_KEY !== undefined ||
@@ -129,6 +131,7 @@ export function resolveApiOptions(options: ApiOptions): ResolvedApiOptions {
     options.registrationEnabled,
     options.organizationRegistrationEnabled,
     options.participantRegistrationEnabled,
+    options.mobileAuthRegistrationOnly,
     options.firstRunSetupEnabled,
     options.secureCookies,
     options.backgroundWorkersEnabled,
@@ -168,6 +171,7 @@ export function resolveApiOptions(options: ApiOptions): ResolvedApiOptions {
       options.organizationRegistrationEnabled ?? options.registrationEnabled ?? !production,
     participantRegistrationEnabled:
       options.participantRegistrationEnabled ?? options.registrationEnabled ?? !production,
+    mobileAuthRegistrationOnly: options.mobileAuthRegistrationOnly ?? false,
     firstRunSetupEnabled: options.firstRunSetupEnabled ?? false,
     trustProxyHops: hops,
     production,

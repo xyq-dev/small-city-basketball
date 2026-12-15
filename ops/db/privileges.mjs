@@ -41,7 +41,12 @@ export async function loadManifest() {
       new Set(rule.updateColumns).size !== rule.updateColumns.length ||
       rule.privileges.some((p) => !['SELECT', 'INSERT', 'DELETE'].includes(p)) ||
       (rule.privileges.includes('DELETE') &&
-        !['auth_rate_limits', 'wechat_auth_attempts'].includes(table))
+        ![
+          'auth_rate_limits',
+          'wechat_auth_attempts',
+          'mobile_auth_challenges',
+          'mobile_reauth_tokens',
+        ].includes(table))
     )
       throw new Error('Invalid privilege manifest');
     rule.updateColumns.forEach(quoteIdentifier);

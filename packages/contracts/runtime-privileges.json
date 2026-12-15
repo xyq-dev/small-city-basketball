@@ -766,6 +766,26 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["status", "version", "closed_at", "closed_by", "file_id"]
     },
+    "mobile_auth_configuration": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "mobile_auth_challenges": {
+      "privileges": ["SELECT", "INSERT", "DELETE"],
+      "updateColumns": ["attempts", "provider_code_hash", "status"]
+    },
+    "mobile_phone_identities": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["revoked_at", "status", "updated_at", "version"]
+    },
+    "mobile_policy_consents": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "mobile_reauth_tokens": {
+      "privileges": ["SELECT", "INSERT", "DELETE"],
+      "updateColumns": ["consumed_at"]
+    },
     "notification_commands": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []
@@ -1666,6 +1686,10 @@
     "r6_training_entitlement_guard()": [],
     "r6_training_quote_guard()": [],
     "r6_training_refund_guard()": [],
+    "wxauth06_challenge_guard()": [],
+    "wxauth06_phone_identity_guard()": [],
+    "wxauth06_reauth_token_guard()": [],
+    "wxauth06_user_credential_guard()": [],
     "x02_assert_administrative_source(uuid,uuid,jsonb,boolean)": ["EXECUTE"],
     "x02_assert_unstarted(uuid,uuid,uuid,integer)": ["EXECUTE"],
     "x02_can_adjudicate(uuid,uuid,uuid,uuid)": ["EXECUTE"],

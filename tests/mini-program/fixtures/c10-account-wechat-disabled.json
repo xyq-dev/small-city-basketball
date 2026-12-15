@@ -4,7 +4,7 @@
   "state": "permission",
   "figmaNode": "36:116",
   "referenceKind": "latest-ui006",
-  "expectText": ["当前能力状态", "微信登录暂未开放"],
+  "expectText": ["注册协议暂未发布", "微信一键登录", "手机号登录"],
   "primary": false,
   "data": {
     "loading": false,
@@ -24,6 +24,7 @@
     "hasReturn": false,
     "emailOpen": false,
     "wechatState": "closed",
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "closed"
   }
 }

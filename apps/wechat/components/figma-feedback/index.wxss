@@ -1,26 +1,26 @@
-.figma-feedback { box-sizing:border-box; display:grid; width:100%; grid-template-columns:20px minmax(0,1fr); gap:8px 12px; padding:16px; border-radius:16px; background:#ffffff; color:#18283f; }
+.figma-feedback { box-sizing:border-box; display:grid; width:100%; grid-template-columns:20px minmax(0,1fr); gap:8px 12px; padding:16px; border-radius:16px; background:#ffffff; color:#142b44; }
 .figma-feedback__mark { width:18px; height:18px; margin-top:2px; border:2px solid #7c8ea5; border-radius:50%; }
 .figma-feedback__title { font-size:16px; font-weight:500; line-height:24px; }
 .figma-feedback__body { margin-top:4px; color:#51657d; font-size:12px; line-height:18px; }
-.figma-feedback__action { grid-column:2; justify-self:start; min-height:44px; margin:0; padding:0 8px; background:transparent; color:#123c73; font-size:14px; font-weight:500; line-height:22px; }
+.figma-feedback__action { grid-column:2; justify-self:start; min-height:44px; margin:0; padding:0 8px; background:transparent; color:#102a45; font-size:14px; font-weight:500; line-height:22px; }
 .figma-feedback__action::after { border:0; }
 .figma-feedback--error { background:#fdecef; }
 .figma-feedback--error .figma-feedback__mark { border-color:#c83f42; }
 .figma-feedback--pending { background:#fff1e2; }
-.figma-feedback--pending .figma-feedback__mark { border-color:#f28c28; }
+.figma-feedback--pending .figma-feedback__mark { border-color:#e65b22; }
 .figma-feedback--success { background:#e5f7ee; }
 .figma-feedback--success .figma-feedback__mark { border-color:#07c160; }
-.figma-feedback--plain { display:flex; width:100%; height:112px; min-height:112px; flex-direction:column; align-items:stretch; gap:8px; padding:16px; border-radius:16px; background:#f4f6fa; box-sizing:border-box; }
+.figma-feedback--plain { display:flex; width:100%; height:112px; min-height:112px; flex-direction:column; align-items:stretch; gap:8px; padding:16px; border-radius:16px; background:#f3f6fa; box-sizing:border-box; }
 .figma-feedback--plain .figma-feedback__copy { display:flex; min-width:0; flex-direction:column; gap:8px; }
-.figma-feedback--plain .figma-feedback__title { color:#18283f; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; font-size:16px; font-weight:500; line-height:24px; }
-.figma-feedback--plain .figma-feedback__body { margin-top:0; color:#18283f; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; font-weight:400; line-height:22px; }
+.figma-feedback--plain .figma-feedback__title { color:#142b44; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; font-size:16px; font-weight:500; line-height:24px; }
+.figma-feedback--plain .figma-feedback__body { margin-top:0; color:#142b44; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; font-weight:400; line-height:22px; }
 
 /* UIR01 S00 state panel, scoped so older business screens keep their own layout. */
-.figma-feedback--uir01 { display:flex; flex-direction:column; align-items:stretch; gap:12px; padding:24px; min-height:150px; height:auto; border-radius:12px; background:#ffffff; color:#152c43; }
+.figma-feedback--uir01 { display:flex; flex-direction:column; align-items:stretch; gap:12px; padding:24px; min-height:150px; height:auto; border-radius:12px; background:#ffffff; color:#142b44; }
 .figma-feedback--uir01 .figma-feedback__mark { display:none; }
-.figma-feedback--uir01 .figma-feedback__title { color:#132c49; font-size:20px; font-weight:700; line-height:30px; }
+.figma-feedback--uir01 .figma-feedback__title { color:#102a45; font-size:20px; font-weight:700; line-height:30px; }
 .figma-feedback--uir01 .figma-feedback__body { margin-top:12px; color:#64748b; font-size:14px; line-height:21px; }
-.figma-feedback--uir01 .figma-feedback__action { align-self:flex-start; min-width:44px; min-height:44px; padding:0; color:#132c49; font-weight:700; }
+.figma-feedback--uir01 .figma-feedback__action { align-self:flex-start; min-width:44px; min-height:44px; padding:0; color:#102a45; font-weight:700; }
 .figma-feedback--uir01.figma-feedback--plain .figma-feedback__copy { gap:0; }
 @media (max-width:430px) { .figma-feedback--uir01 { padding:16px; } }
 .figma-feedback.figma-feedback--uir01 {border-radius:22px;}

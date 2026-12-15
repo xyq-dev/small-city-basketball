@@ -60,7 +60,8 @@ export interface SessionData {
   passwordChangeRequired?: boolean;
   /** Display hint only; every platform API rechecks the independent operator grant. */
   platformOperator?: boolean;
-  user: { id: string; email: string; displayName: string };
+  /** Mobile-only participants have no email/password credential. */
+  user: { id: string; email: string | null; displayName: string };
   organizations: OrganizationSummary[];
   teamContexts: TeamContext[];
 }
@@ -886,6 +887,12 @@ export interface PublicTeamData {
 }
 export type PublicResultStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REQUIRES_RECONFIRMATION';
 export interface PublicScheduleMatchData {
+  groupKey?: string;
+  liveChannels?: {
+    platform: 'DOUYIN' | 'WECHAT_CHANNELS';
+    publicAccountName: string;
+    verifiedAt: string;
+  }[];
   adjudication?: { kind: 'FORFEIT' | 'CANCELLED'; winner: PublicTeamData | null };
   publicMatchId: string;
   roundNo: number;

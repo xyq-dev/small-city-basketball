@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,47 +37,7 @@ export function isolatedBase() {
 
 /** Owned database + migrated schema + real API on 127.0.0.1. */
 export async function startServer({ participantDataKey } = {}) {
-  const base = isolatedBase();
-  const owned = `${decodeURIComponent(base.pathname.slice(1)).slice(0, 30)}_w_${randomBytes(6).toString('hex')}`;
-  assert.match(owned, /^scb_test_[A-Za-z0-9_]+$/);
-  const admin = new pg.Pool({ connectionString: base.href, max: 1 });
-  await admin.query(`CREATE DATABASE "${owned}"`);
-  const target = new URL(base);
-  target.pathname = '/' + owned;
-  const { migrate } = await import('../../apps/api/dist/database/migrate.js');
-  const { createApi } = await import('../../apps/api/dist/app.js');
-  const { bootstrapOwner } = await import('../../apps/api/dist/bootstrap-owner.js');
-  const schemaPool = new pg.Pool({ connectionString: target.href, max: 1 });
-  await migrate(schemaPool);
-  await schemaPool.end();
-  const instance = await createApi({
-    databaseUrl: target.href,
-    appOrigin: APP_ORIGIN,
-    participantRegistrationEnabled: true,
-    ...(participantDataKey === undefined ? {} : { participantDataKey }),
-  });
-  await instance.app.listen(0, '127.0.0.1');
-  const url = (await instance.app.getUrl()).replace('[::1]', '127.0.0.1');
-  return {
-    url,
-    pool: instance.pool,
-    bootstrapOwner: (body) => bootstrapOwner(instance.pool, body),
-    async grantOperator(email) {
-      const { maintainPlatformOperator } =
-        await import('../../apps/api/dist/commerce/platform-operator.js');
-      await maintainPlatformOperator(instance.pool, {
-        email,
-        status: 'ACTIVE',
-        reason: '隔离真实API联调的合成平台运营账号',
-      });
-    },
-    async close() {
-      await instance.app.close();
-      await instance.pool.end().catch(() => {});
-      await admin.query(`DROP DATABASE IF EXISTS "${owned}" WITH (FORCE)`);
-      await admin.end();
-    },
-  };
+  return startServerWith(participantDataKey === undefined ? {} : { participantDataKey });
 }
 
 /** Direct HTTP for steps that remain Web-only (event setup, scheduling, staff assignment). */
@@ -121,6 +81,7 @@ export function device(server) {
   let pendingNavigation = null;
   const drops = [];
   let inflight = 0;
+  let wechatIdentity = null;
   const wx = createWx({
     modalAnswers,
     async request(options) {
@@ -159,6 +120,12 @@ export function device(server) {
       }
     },
   });
+  // Only the external wx.login/exchange boundary is doubled; every challenge, verification,
+  // cookie and actor change traverses the real production Page and API implementation.
+  wx.login = (options) => {
+    if (!wechatIdentity) return options.fail({ errMsg: 'No synthetic WeChat identity selected' });
+    options.success({ code: server.issueWechatCode(wechatIdentity) });
+  };
   const original = { navigateTo: wx.navigateTo, redirectTo: wx.redirectTo };
   wx.navigateTo = (options) => {
     pendingNavigation = options;
@@ -175,6 +142,10 @@ export function device(server) {
   const modules = { [apiFile]: apiModule };
   return {
     wx,
+    server,
+    selectWechatIdentity(identity) {
+      wechatIdentity = identity;
+    },
     modalAnswers,
     navigations,
     client: apiModule.getClient(),
@@ -235,23 +206,70 @@ export function device(server) {
   };
 }
 
-/** Sign in through the real account page, as a person would. */
-export async function signIn(d, email, password = PASSWORD) {
+/** Prepare a historical account identity only after real legacy HTTP authentication.
+ * The existing regression scenarios intentionally depend on email-based admin fixtures.
+ * This is an isolated test fixture, not a production account-migration mechanism.
+ */
+async function provisionHistoricalWechat(server, authenticated) {
+  assert.ok(authenticated.cookie);
+  const call = http(server);
+  const { data } = await call('/v1/auth/session', { cookie: authenticated.cookie });
+  assert.equal(data.user.id, authenticated.data.user.id);
+  const id = data.user.id;
+  const identity = 'fixture_' + id.replaceAll('-', '');
+  const { hashToken } = await import('../../apps/api/dist/security.js');
+  const hash = hashToken(server.wechatAppId + '\n' + identity);
+  await server.pool.query(
+    'INSERT INTO wechat_identities(id,user_id,app_id,openid_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+    [randomUUID(), id, server.wechatAppId, hash],
+  );
+  const bound = await server.pool.query(
+    'SELECT user_id,openid_hash,status FROM wechat_identities WHERE app_id=$1 AND openid_hash=$2',
+    [server.wechatAppId, hash],
+  );
+  assert.deepEqual(bound.rows, [{ user_id: id, openid_hash: hash, status: 'ACTIVE' }]);
+  await call('/v1/auth/logout', { method: 'POST', cookie: authenticated.cookie });
+  return identity;
+}
+
+/** Select the synthetic external identity, then drive the actual V6 native account page. */
+export async function mobileSignIn(d, identity) {
   const account = d.open('pages/account/index');
   await d.settle(account);
-  account.page.setData({ email, password });
-  account.page.login();
+  if (d.client.hasSession()) {
+    assert.ok(account.page.data.user, account.page.data.message);
+    await account.page.logout();
+    await d.settle(account);
+    assert.equal(d.client.hasSession(), false);
+  }
+  d.selectWechatIdentity(identity);
+  assert.equal(account.page.data.wechatAvailable, true, 'isolated WeChat V6 must be enabled');
+  assert.equal(account.page.data.termsRead, false);
+  account.page.markTerms(tap({}, { value: ['yes'] }));
+  await account.page.wechatLogin();
   await d.settle(account);
+  assert.ok(account.page.data.user, account.page.data.message);
+  assert.equal(d.client.viewerId(), account.page.data.user.id);
+  return account;
+}
+
+export async function signIn(d, email, password = PASSWORD) {
+  const setup = await http(d.server)('/v1/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  });
+  const identity = await provisionHistoricalWechat(d.server, setup);
+  const account = await mobileSignIn(d, identity);
   assert.equal(account.page.data.user?.email, email, account.page.data.message);
   return account;
 }
 export async function register(d, email, displayName) {
-  const account = d.open('pages/account/index');
-  await d.settle(account);
-  assert.equal(account.page.data.canRegister, true, 'participant registration must be enabled');
-  account.page.setData({ email, password: PASSWORD, displayName, registerMode: true });
-  account.page.register();
-  await d.settle(account);
+  const setup = await http(d.server)('/v1/auth/register-participant', {
+    method: 'POST',
+    body: { email, password: PASSWORD, displayName },
+  });
+  const identity = await provisionHistoricalWechat(d.server, setup);
+  const account = await mobileSignIn(d, identity);
   assert.equal(account.page.data.user?.email, email, account.page.data.message);
   return account;
 }
@@ -298,6 +316,37 @@ export async function startServerWith(options = {}) {
   const { migrate } = await import('../../apps/api/dist/database/migrate.js');
   const { createApi } = await import('../../apps/api/dist/app.js');
   const { bootstrapOwner } = await import('../../apps/api/dist/bootstrap-owner.js');
+  const { validateMobilePolicy } = await import('../../apps/api/dist/mobile-policy.js');
+  const wechatAppId = 'wx0000000000000001';
+  const providerCodes = new Map();
+  const mobileAuth = {
+    wechatEnabled: true,
+    phoneEnabled: false,
+    registrationEnabled: true,
+    policy: validateMobilePolicy({
+      approved: true,
+      version: 'native-real-api-wxauth06',
+      effectiveDate: '2020-01-01',
+      operatorName: '隔离真实API测试主体',
+      contact: 'fixture-privacy@scb.invalid',
+      terms: '仅用于隔离测试的合成服务协议，不代表正式运营。'.repeat(10),
+      privacy: '仅用于隔离测试的合成隐私政策，不代表正式运营。'.repeat(10),
+    }),
+    wechatConfiguration: {
+      enabled: true,
+      appId: wechatAppId,
+      appSecret: 'SYNTHETIC_WECHAT_SECRET',
+    },
+    exchange: {
+      async exchange(code) {
+        const openid = providerCodes.get(code);
+        providerCodes.delete(code);
+        if (!openid) throw new Error('Unknown or reused synthetic external code');
+        return { appId: wechatAppId, openid };
+      },
+    },
+  };
+
   const schemaPool = new pg.Pool({ connectionString: target.href, max: 1 });
   await migrate(schemaPool);
   await schemaPool.end();
@@ -305,6 +354,7 @@ export async function startServerWith(options = {}) {
     databaseUrl: target.href,
     appOrigin: APP_ORIGIN,
     participantRegistrationEnabled: true,
+    mobileAuth,
     ...options,
   });
   await instance.app.listen(0, '127.0.0.1');
@@ -312,6 +362,13 @@ export async function startServerWith(options = {}) {
   return {
     url,
     pool: instance.pool,
+    wechatAppId,
+    issueWechatCode(identity) {
+      assert.match(identity, /^[A-Za-z0-9_-]{1,128}$/);
+      const code = randomBytes(32).toString('base64url');
+      providerCodes.set(code, identity);
+      return code;
+    },
     bootstrapOwner: (body) => bootstrapOwner(instance.pool, body),
     async grantOperator(email) {
       const { maintainPlatformOperator } =

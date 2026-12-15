@@ -453,12 +453,17 @@ async function attachScreen(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path: target, contentType: 'image/png' });
 }
 
-// Check UIR01 main screens against their current design tokens. Historical C11
-// fixtures exercise current data paths, not retired UI006 geometry. Other UI006
-// routes retain their original geometry checks below.
+// Check WXICON04 main screens and existing subpages against their approved design tokens.
+// Older fixtures exercise current templates, not superseded icon/geometry tokens.
+// Other UI006 route layout assertions remain intact.
 async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: number) {
   const groups: Record<string, string> = {
     'initial-home': 'home',
+    'wxicon04-home': 'home',
+    'wxicon04-events': 'watch',
+    'wxicon04-live': 'live',
+    'wxicon04-live-empty': 'live',
+    'wxicon04-account': 'account',
     'initial-watch': 'watch',
     'initial-local': 'local',
     'initial-teams': 'teams',
@@ -484,13 +489,15 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   const group = groups[scenario.name];
   if (!group) return null;
   const uir01Nodes: Record<string, string> = {
-    home: '92:358',
-    watch: '92:459',
+    home: '194:4262',
+    watch: '194:4263',
+    live: '194:4264',
     local: '92:489',
     teams: '92:576',
-    account: '92:616',
+    account: '194:4265',
   };
   const uir01 = Boolean(uir01Nodes[group]);
+  const v4Root = ['home', 'watch', 'live', 'account'].includes(group);
   const metrics = await frame.evaluate(() => {
     const measure = (selector: string) => {
       const element = document.querySelector(selector);
@@ -526,7 +533,13 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       courtIllustration: document.querySelectorAll('img[src*="court-edition"]').length,
       poster: measure('.home-poster'),
       posterTitle: measure('.home-poster__title'),
-      scoreboard: measure('.home-focus'),
+      scoreboard: measure('.home-focus,.watch-scoreboard'),
+      scoreAction: measure('.home-focus__action,.watch-scoreboard__action'),
+      quickIcon: measure(
+        '.uir01-quick-item .figma-icon--duotone,.watch-shortcut .figma-icon--duotone,.account-shortcuts .figma-icon--duotone',
+      ),
+      watchShortcut: measure('.watch-shortcut'),
+      accountGroup: measure('.account-group'),
       homeSearch: measure('.uir01-search'),
       homeQuick: measure('.uir01-quick'),
       quickItems: document.querySelectorAll('.uir01-quick > button').length,
@@ -540,9 +553,10 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       localSearch: measure('.local-search-bar'),
       accountProfile: measure('.account-profile'),
       accountName: measure('.account-profile__name'),
-      navItems: document.querySelectorAll('.figma-nav--uir01 > button').length,
-      navIcon: measure('.figma-nav__uir01-icon'),
-      navLabel: measure('.figma-nav--uir01 .figma-nav__label'),
+      navItems: document.querySelectorAll('.figma-nav > button').length,
+      navIcon: measure('.figma-nav__item.is-active .figma-icon--duotone'),
+      navLabel: measure('.figma-nav__label'),
+      navActiveLabel: measure('.figma-nav__item.is-active .figma-nav__label'),
       homeNav: measure('.figma-nav'),
       homeSelectedNav: measure('.figma-nav__item.is-active'),
       content: measure('.figma-page__content'),
@@ -576,28 +590,28 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   }
   if (uir01) {
     // Compatibility fixtures have the Figma 44px status inset and no native
-    // bottom safe area: 44 + 44 + 6 header; 62 + 14 bottom navigation.
+    // bottom safe area: 44 + 44 + 6 header; 64 + 12 bottom navigation.
     // Device-specific insets remain separately covered by native component tests.
     expect(metrics.header?.height).toBe(94);
-    expect(metrics.header?.background).toBe('rgba(246, 248, 252, 0.96)');
-    expect(metrics.uir01Title?.fontSize).toBe(17);
+    expect(metrics.header?.background).toBe('rgb(243, 246, 250)');
+    expect(metrics.uir01Title?.fontSize).toBe(group === 'home' ? (width <= 360 ? 17 : 21) : 23);
     expect(metrics.uir01Title?.lineHeight).toBe(32);
-    expect(metrics.uir01Title?.color).toBe('rgb(19, 44, 73)');
-    expect(metrics.uir01Root?.background).toBe('rgb(241, 244, 249)');
+    expect(metrics.uir01Title?.color).toBe('rgb(20, 43, 68)');
+    expect(metrics.uir01Root?.background).toBe('rgb(243, 246, 250)');
     expect(metrics.uir01Content?.padding).toBe(16);
-    if (group === 'home' || group === 'watch' || group === 'account') {
-      expect(metrics.homeNav?.x).toBe(16);
+    if (v4Root) {
+      expect(metrics.homeNav?.x).toBe(0);
       expect(metrics.homeNav?.y).toBe(844 - 76);
-      expect(metrics.homeNav?.width).toBe(width - 32);
+      expect(metrics.homeNav?.width).toBe(width);
       expect(metrics.homeNav?.height).toBe(76);
       expect(metrics.navItems).toBe(4);
-      expect(metrics.homeSelectedNav?.height).toBe(54);
-      expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 230, 214)');
-      expect(metrics.homeSelectedNav?.color).toBe('rgb(100, 116, 139)');
-      expect(metrics.navIcon?.width).toBe(24);
-      expect(metrics.navIcon?.height).toBe(24);
-      expect(metrics.navLabel?.fontSize).toBe(12);
-      expect(metrics.navLabel?.lineHeight).toBe(18);
+      expect(metrics.homeSelectedNav?.height).toBe(64);
+      expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 255, 255)');
+      expect(metrics.navActiveLabel?.color).toBe('rgb(201, 75, 27)');
+      expect(metrics.navIcon?.width).toBe(30);
+      expect(metrics.navIcon?.height).toBe(30);
+      expect(metrics.navLabel?.fontSize).toBe(11);
+      expect(metrics.navLabel?.lineHeight).toBe(17);
     } else {
       expect(metrics.navItems).toBe(0);
       expect(metrics.homeNav).toBeNull();
@@ -606,7 +620,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.homeSearch?.x).toBe(16);
       expect(metrics.homeSearch?.width).toBe(width - 32);
       expect(metrics.homeSearch?.height).toBe(44);
-      expect(metrics.homeSearch?.radius).toBe(24);
+      expect(metrics.homeSearch?.radius).toBe(12);
       expect(metrics.homeSearch?.background).toBe('rgb(255, 255, 255)');
     }
     if (group === 'home') {
@@ -614,31 +628,37 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.courtIllustration).toBe(0);
       expect(metrics.poster?.x).toBe(16);
       expect(metrics.poster?.width).toBe(width - 32);
-      expect(metrics.poster?.height).toBe(188);
+      expect(metrics.poster?.height).toBe(140);
       expect(metrics.poster?.radius).toBe(16);
-      expect(metrics.poster?.background).toBe('rgb(19, 44, 73)');
-      expect(metrics.posterTitle?.fontSize).toBe(22);
-      expect(metrics.posterTitle?.lineHeight).toBe(32);
+      expect(metrics.poster?.background).toBe('rgb(16, 42, 69)');
+      expect(metrics.posterTitle?.fontSize).toBe(width <= 360 ? 20 : 24);
+      expect(metrics.posterTitle?.lineHeight).toBe(width <= 360 ? 24 : 28);
       expect(metrics.posterTitle?.color).toBe('rgb(255, 255, 255)');
       if (metrics.scoreboard) {
         expect(metrics.scoreboard.x).toBe(16);
         expect(metrics.scoreboard.width).toBe(width - 32);
         expect(metrics.scoreboard.radius).toBe(16);
-        expect(metrics.scoreboard.background).toBe('rgb(17, 24, 39)');
+        expect(metrics.scoreboard.background).toBe('rgb(16, 42, 69)');
+        expect(metrics.scoreboard.height).toBeGreaterThanOrEqual(130);
+        expect(metrics.scoreAction?.height).toBeGreaterThanOrEqual(44);
       }
     }
     if (group === 'home' || group === 'local') {
       expect(metrics.homeQuick?.x).toBe(16);
       expect(metrics.homeQuick?.width).toBe(width - 32);
-      expect(metrics.homeQuick?.height).toBe(67);
+      expect(metrics.homeQuick?.height).toBe(group === 'home' ? 78 : 67);
+      if (group === 'home') {
+        expect(metrics.quickIcon?.width).toBe(38);
+        expect(metrics.quickIcon?.height).toBe(38);
+      }
       expect(metrics.quickItems).toBe(4);
     }
-    if (group === 'watch' || group === 'local' || group === 'teams') {
+    if (group === 'watch' || group === 'live' || group === 'local' || group === 'teams') {
       expect(metrics.uir01Tabs?.x).toBe(16);
       expect(metrics.uir01Tabs?.width).toBe(width - 32);
-      expect(metrics.uir01Tabs?.height).toBe(44);
+      expect(metrics.uir01Tabs?.height).toBe(v4Root ? 52 : 44);
       expect(metrics.uir01Tab?.height).toBe(44);
-      expect(metrics.uir01Tab?.radius).toBe(24);
+      expect(metrics.uir01Tab?.radius).toBe(v4Root ? 22 : 24);
       expect(metrics.uir01Tab?.fontSize).toBe(13);
       expect(metrics.uir01Tab?.lineHeight).toBe(20);
     }
@@ -648,21 +668,39 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.localSearch?.height).toBe(46); // 44px field + two 1px borders
       expect(metrics.localSearch?.radius).toBe(24);
     }
+    if (group === 'live' && scenario.name === 'wxicon04-live') {
+      expect(metrics.scoreboard?.x).toBe(16);
+      expect(metrics.scoreboard?.width).toBe(width - 32);
+      expect(metrics.scoreboard?.radius).toBe(16);
+      expect(metrics.scoreboard?.background).toBe('rgb(16, 42, 69)');
+      expect(metrics.scoreboard?.height).toBeGreaterThanOrEqual(174);
+      expect(metrics.scoreAction?.height).toBeGreaterThanOrEqual(44);
+      expect(metrics.homeSearch).toBeNull();
+    }
+    if (group === 'watch' && metrics.watchShortcut) {
+      expect(metrics.watchShortcut.height).toBeGreaterThanOrEqual(74);
+      expect(metrics.quickIcon?.width).toBe(38);
+      expect(metrics.quickIcon?.height).toBe(38);
+    }
     if (metrics.uir01Card) {
       expect(metrics.uir01Card.x).toBe(16);
       expect(metrics.uir01Card.width).toBe(width - 32);
-      expect(metrics.uir01Card.radius).toBe(22);
-      expect(metrics.uir01Card.padding).toBe(16);
+      expect(metrics.uir01Card.radius).toBe(v4Root ? 16 : 22);
+      expect(metrics.uir01Card.padding).toBe(v4Root ? 12 : 16);
     }
     if (metrics.uir01MenuRow) {
-      expect(metrics.uir01MenuRow.height).toBeGreaterThanOrEqual(52);
+      expect(metrics.uir01MenuRow.height).toBeGreaterThanOrEqual(group === 'account' ? 47 : 52);
       expect(metrics.uir01MenuRow.fontSize).toBe(14);
-      expect(metrics.uir01MenuRow.lineHeight).toBe(22);
+      expect(metrics.uir01MenuRow.lineHeight).toBe(group === 'account' ? 20 : 22);
     }
     if (group === 'account' && scenario.data.user) {
-      expect(metrics.accountProfile?.radius).toBe(22);
-      expect(metrics.accountName?.fontSize).toBe(24);
-      expect(metrics.accountName?.lineHeight).toBe(36);
+      expect(metrics.accountProfile?.radius).toBe(17);
+      expect(metrics.accountProfile?.height).toBeGreaterThanOrEqual(100);
+      expect(metrics.accountName?.fontSize).toBe(width <= 360 ? 19 : 20);
+      expect(metrics.accountName?.lineHeight).toBe(28);
+      expect(metrics.accountGroup?.radius).toBe(16);
+      expect(metrics.quickIcon?.width).toBe(38);
+      expect(metrics.quickIcon?.height).toBe(38);
     }
   } else {
     const pagePadding = width <= 360 ? 12 : 16;
@@ -694,10 +732,10 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(button?.lineHeight).toBe(24);
     }
     expect(metrics.action?.background).toBe(
-      metrics.action?.disabled ? 'rgb(230, 235, 242)' : 'rgb(242, 140, 40)',
+      metrics.action?.disabled ? 'rgb(230, 235, 242)' : 'rgb(230, 91, 34)',
     );
     expect(metrics.action?.color).toBe(
-      metrics.action?.disabled ? 'rgb(124, 142, 165)' : 'rgb(24, 40, 63)',
+      metrics.action?.disabled ? 'rgb(124, 142, 165)' : 'rgb(8, 23, 37)',
     );
     if (group === 'compare' && Array.isArray(scenario.data.columns))
       expect(metrics.comparePeople).toBe(scenario.data.columns.length);
@@ -708,7 +746,9 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   ) as Array<{ route: string; figmaNode: string }>;
   return {
     source: uir01
-      ? `latest:MOBILE27:${uir01Nodes[group]}`
+      ? v4Root
+        ? `latest:WXICON04:${uir01Nodes[group]}`
+        : `latest:MOBILE27:${uir01Nodes[group]}`
       : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
     group,
     ...metrics,

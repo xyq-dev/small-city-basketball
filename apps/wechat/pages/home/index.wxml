@@ -1,43 +1,44 @@
 <view class="scb-ui-page home-rebuild uir01-page">
-  <scb-header mode="uir01" show-city="{{true}}" title="小城市篮球" back="{{false}}" city-label="{{citySelection.label}}" bind:city="chooseCity" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
+  <scb-header mode="uir01" home="{{true}}" show-city="{{true}}" title="小城市篮球" back="{{false}}" city-label="{{citySelection.label}}" bind:city="chooseCity" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
   <scroll-view class="home-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
   <view class="uir01-content home-content">
-    <view class="court-lead"><view class="court-index">COURTSIDE　/　01</view><view class="court-title">球场首页</view></view>
+    <button class="uir01-search home-search" bindtap="openSearch" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="search" size="18"/><text class="home-search__placeholder">搜索赛事、球队、球场</text><text class="home-search__action">搜索</text></button>
+    <button class="home-poster" data-id="{{publicEvents[0].publicEventId}}" bindtap="openPublicEvent" disabled="{{uiPreview || !publicEvents.length}}">
+      <image class="home-poster__photo" mode="aspectFill" src="/assets/home/event-court-v4.jpg"/>
+      <view class="home-poster__shade"/>
+      <view class="home-poster__copy"><view wx:if="{{publicEvents.length}}" class="home-poster__badge">{{citySelection.mode==='NATIONWIDE' ? '公开赛事' : '本地赛事'}}</view><view class="home-poster__title">{{publicEvents[0].name || '城市球场'}}</view><view wx:if="{{publicEvents.length}}" class="home-poster__subtitle">查看赛程、比分与赛事动态</view><view wx:if="{{publicEvents.length}}" class="home-poster__link">赛事详情<scb-icon name="chevron-right" tone="white" size="12"/></view></view>
+    </button>
     <view class="uir01-quick" aria-label="快捷入口">
-      <button class="uir01-quick-item" bindtap="openEvents" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="24"/><view>看赛事</view></button>
-      <button class="uir01-quick-item" bindtap="openCourt" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="court" size="24"/><view>找球场</view></button>
-      <button class="uir01-quick-item" bindtap="openPlayers" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="player" size="24"/><view>找球员</view></button>
-      <button class="uir01-quick-item" data-page="media" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="camera" size="24"/><view>图片视频</view></button>
+      <button class="uir01-quick-item" bindtap="openScores" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="ranking" size="38"/><view>看比分</view></button>
+      <button class="uir01-quick-item" bindtap="openEvents" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="38"/><view>看赛事</view></button>
+      <button class="uir01-quick-item" bindtap="openUpcoming" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="calendar" size="38"/><view>近期赛程</view></button>
+      <button class="uir01-quick-item" data-page="fan-upload" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="upload" size="38"/><view>上传素材</view></button>
     </view>
-    <button class="uir01-search" bindtap="openSearch" disabled="{{uiPreview}}">搜索赛事、球队、球场</button>
-    <view class="home-poster"><image class="home-poster__photo" mode="aspectFill" src="/assets/home/event-court.jpg"/><view class="home-poster__title">{{publicEvents[0].name || '城市球场'}}</view></view>
+    <view wx:if="{{featuredMatch}}" class="uir01-section-head"><view class="uir01-section-title"><figma-icon mode="uir01" name="live" size="24"/>{{featuredMatch.status==='LIVE' || featuredMatch.status==='IN_PROGRESS' ? '正在比赛' : '焦点比赛'}}</view><button class="uir01-text-action" bindtap="openEvents" disabled="{{uiPreview}}">全部比赛<scb-icon name="chevron-right" tone="gray" size="12"/></button></view>
     <button wx:if="{{featuredMatch}}" class="home-focus" bindtap="openFeaturedMatch" disabled="{{uiPreview}}">
-      <view class="home-focus__status">{{featuredMatch.statusLabel}}</view>
-      <view class="home-focus__teams">{{featuredMatch.home.teamName}} 对 {{featuredMatch.away.teamName}}</view>
-      <view class="home-focus__score">{{featuredMatch.score ? featuredMatch.score.home + ' : ' + featuredMatch.score.away : 'VS'}}</view>
-      <view class="home-focus__place">{{featuredMatch.startLabel}}</view>
-      <view class="home-focus__action">{{featuredMatch.watchLabel || '看比分'}}</view>
+      <view class="home-focus__head"><view class="home-focus__status"><view class="home-focus__dot"/>{{featuredMatch.statusLabel}}</view><view class="home-focus__place">{{publicEvents[0].name || featuredMatch.startLabel}}<view wx:if="{{publicEvents.length && featuredMatch.startLabel}}" class="home-focus__time">{{featuredMatch.startLabel}}</view></view></view>
+      <view class="home-focus__teams"><view class="home-focus__team"><view class="home-focus__teammark home-focus__teammark--home">主</view><view class="home-focus__teamname">{{featuredMatch.home.teamName || '主队'}}</view></view><view class="home-focus__middle"><view class="home-focus__score">{{featuredMatch.score ? featuredMatch.score.home + ' : ' + featuredMatch.score.away : 'VS'}}</view><view class="home-focus__action">{{featuredMatch.watchLabel || '看比分'}}</view></view><view class="home-focus__team"><view class="home-focus__teammark home-focus__teammark--away">客</view><view class="home-focus__teamname">{{featuredMatch.away.teamName || '客队'}}</view></view></view>
     </button>
     <figma-feedback mode="uir01" wx:if="{{citySelection.warning}}" type="pending" title="地区目录暂不可用" body="{{citySelection.warning}}" action-label="重新选择" bind:action="chooseCity"/>
-    <view class="uir01-section-head"><view class="uir01-section-title">本地赛事</view><button class="uir01-text-action" data-page="all-services" bindtap="go" disabled="{{uiPreview}}">全部 8 项服务</button></view>
-    <figma-skeleton mode="uir01" wx:if="{{publicLoading}}" rows="3"/>
-    <figma-feedback mode="uir01" wx:elif="{{publicError}}" type="error" title="公开赛事暂时无法读取" body="{{publicError}}" action-label="重新读取" bind:action="loadPublicEvents"/>
-    <figma-feedback mode="uir01" wx:elif="{{publicLoaded && !publicEvents.length}}" type="empty" title="{{citySelection.label}}暂无进行中赛事" body="可查看其他阶段，或选择其他城市。" action-label="查看全部赛事" bind:action="openEvents"/>
-    <button wx:for="{{publicEvents}}" wx:key="publicEventId" class="uir01-card home-event-card" data-id="{{item.publicEventId}}" bindtap="openPublicEvent" disabled="{{uiPreview}}"><view class="uir01-card__status">{{item.statusLabel}}</view><view class="uir01-card__title">{{item.name}}</view><view class="uir01-card__meta">{{item.displayCity}} · {{item.venueName}}</view><view class="uir01-card__action">查看赛程、积分与比赛数据</view></button>
-    <view wx:if="{{scheduleLoading || scheduleError || upcomingMatches.length || (publicLoaded && !publicError && !featuredMatch)}}" class="uir01-section-head"><view class="uir01-section-title">近期赛程</view><button class="uir01-text-action" bindtap="openEvents" disabled="{{uiPreview}}">全部赛事</button></view>
+    <view wx:if="{{scheduleLoading || scheduleError || upcomingMatches.length || (publicLoaded && !publicError && !featuredMatch)}}" class="uir01-section-head"><view class="uir01-section-title"><figma-icon mode="uir01" name="calendar" size="24"/>近期赛程</view><button class="uir01-text-action" bindtap="openUpcoming" disabled="{{uiPreview}}">查看全部<scb-icon name="chevron-right" tone="gray" size="12"/></button></view>
     <figma-skeleton mode="uir01" wx:if="{{scheduleLoading}}" rows="2"/>
     <figma-feedback mode="uir01" wx:elif="{{scheduleError}}" type="error" title="赛程暂时无法读取" body="{{scheduleError}}" action-label="重新读取" bind:action="reloadSchedule"/>
     <figma-feedback mode="uir01" wx:elif="{{publicLoaded && !publicError && !featuredMatch}}" type="empty" title="暂无已发布赛程" body="主办方发布后可查看比赛安排。"/>
-    <view wx:if="{{upcomingMatches.length}}" wx:for="{{upcomingMatches}}" wx:key="publicMatchId" class="home-upcoming"><text>{{item.startLabel}}</text><text>{{item.home}} VS {{item.away}}</text></view>
-    <view class="uir01-section-head"><view class="uir01-section-title">精彩瞬间</view><button class="home-upload" data-page="fan-upload" bindtap="go" disabled="{{uiPreview}}">上传素材</button></view>
-    <button wx:for="{{highlights}}" wx:key="publicMediaId" class="home-highlight" data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openHighlight" disabled="{{uiPreview}}"><text>{{item.title}}</text><text>{{item.label}}</text></button>
+    <button wx:if="{{upcomingMatches.length}}" wx:for="{{upcomingMatches}}" wx:key="publicMatchId" class="home-upcoming" data-match="{{item.publicMatchId}}" bindtap="openUpcomingMatch" disabled="{{uiPreview}}"><view class="home-upcoming__date">{{item.startLabel}}</view><view class="home-upcoming__copy"><view class="home-row__title">{{item.home || '主队'}} VS {{item.away || '客队'}}</view><view class="home-row__meta">{{publicEvents[0].name || '公开赛程'}}</view></view><view class="home-upcoming__action">详情</view></button>
+    <view class="uir01-section-head"><view class="uir01-section-title"><figma-icon mode="uir01" name="replay" size="24"/>精彩瞬间</view><button class="uir01-text-action home-upload" data-page="media" bindtap="go" disabled="{{uiPreview}}">更多视频<scb-icon name="chevron-right" tone="gray" size="12"/></button></view>
+    <button wx:for="{{highlights}}" wx:key="publicMediaId" class="home-highlight" data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openHighlight" disabled="{{uiPreview}}"><view class="home-highlight__thumb"><figma-icon mode="uir01" name="{{item.kind==='VIDEO' ? 'replay' : 'camera'}}" size="36"/></view><view class="home-upcoming__copy"><view class="home-row__title">{{item.title}}</view><view class="home-row__meta">{{item.label}}</view></view><scb-icon name="chevron-right" tone="gray" size="14"/></button>
     <view wx:if="{{highlightsLoaded && !highlights.length}}" class="home-highlight-empty">暂无已发布精彩瞬间。上传的照片和视频与运动员相册头像分开。</view>
+    <view class="uir01-section-head"><view class="uir01-section-title"><figma-icon mode="uir01" name="event" size="24"/>本地赛事</view><button class="uir01-text-action" data-page="all-services" bindtap="go" disabled="{{uiPreview}}">全部 8 项服务</button></view>
+    <figma-skeleton mode="uir01" wx:if="{{publicLoading}}" rows="3"/>
+    <figma-feedback mode="uir01" wx:elif="{{publicError}}" type="error" title="公开赛事暂时无法读取" body="{{publicError}}" action-label="重新读取" bind:action="loadPublicEvents"/>
+    <figma-feedback mode="uir01" wx:elif="{{publicLoaded && !publicEvents.length}}" type="empty" title="{{citySelection.label}}暂无进行中赛事" body="可查看其他阶段，或选择其他城市。" action-label="查看全部赛事" bind:action="openEvents"/>
+    <button wx:for="{{publicEvents}}" wx:key="publicEventId" class="uir01-card home-event-card" data-id="{{item.publicEventId}}" bindtap="openPublicEvent" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="38"/><view class="home-event-card__copy"><view class="uir01-card__status">{{item.statusLabel}}</view><view class="uir01-card__title">{{item.name}}</view><view class="uir01-card__meta">{{item.displayCity}} · {{item.venueName}}</view><view class="uir01-card__action">查看赛程、积分与比赛数据</view></view><scb-icon name="chevron-right" tone="gray" size="14"/></button>
     <button wx:if="{{!uiPreview}}" class="uir01-text-action home-more" bindtap="toggleMore">{{moreOpen ? '收起我的赛事与更多服务' : '我的赛事与更多服务'}}</button>
     <block wx:if="{{!uiPreview && moreOpen}}">
       <sponsorship-slot region-id="{{citySelection.regionId || ''}}" catalog-version="{{citySelection.catalogVersion || ''}}" visible="{{sponsorVisible}}"/>
 
       <view class="home-extra">
-      <view class="home-section__head"><view class="home-section__title">我的赛事</view><button class="home-section__more" bindtap="openEvents" disabled="{{uiPreview}}">全部赛事 ›</button></view>
+      <view class="home-section__head"><view class="home-section__title">我的赛事</view><button class="home-section__more" bindtap="openEvents" disabled="{{uiPreview}}">全部赛事<scb-icon name="chevron-right" tone="gray" size="12"/></button></view>
       <figma-skeleton mode="uir01" wx:if="{{eventsLoading && !featured.length}}" rows="2"/>
       <button wx:for="{{featured}}" wx:key="key" class="home-private-event" data-org="{{item.orgId}}" data-id="{{item.id}}" bindtap="openEvent" disabled="{{uiPreview}}"><view class="home-private-event__status">{{item.statusLabel}}</view><view class="home-private-event__name">{{item.name}}</view><view class="home-private-event__meta">{{item.dateLabel}} · {{item.orgName}}</view></button>
       <figma-feedback mode="uir01" wx:if="{{!eventsLoading && !signedIn}}" type="empty" title="登录后查看你参与的赛事" body="浏览全国公开赛事无需登录。" action-label="登录并继续" bind:action="login" disabled="{{uiPreview}}"/>
@@ -48,7 +49,7 @@
       <view class="home-extra">
       <view class="home-section__title">按位置找球员</view><view class="scb-ui-caption home-extra__caption">合作预约不会自动加入赛事报名名单。</view>
       <view class="home-position-grid"><button wx:for="{{positions}}" wx:key="code" data-position="{{item.code}}" bindtap="position" disabled="{{uiPreview}}">{{item.name}}</button></view>
-      <view class="home-extra__links"><button data-page="bookings" bindtap="go" disabled="{{uiPreview}}">查看我的预约</button><button data-page="player-center" bindtap="go" disabled="{{uiPreview}}">进入本人球员中心</button></view>
+      <view class="home-extra__links home-extra__services"><button bindtap="openCourt" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="court" size="24"/>找球场</button><button bindtap="openPlayers" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="player" size="24"/>找球员</button><button data-page="media" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="camera" size="24"/>图片视频</button></view><view class="home-extra__links"><button data-page="bookings" bindtap="go" disabled="{{uiPreview}}">查看我的预约</button><button data-page="player-center" bindtap="go" disabled="{{uiPreview}}">进入本人球员中心</button></view>
       </view>
     </block>
 

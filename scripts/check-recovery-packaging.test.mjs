@@ -26,6 +26,7 @@ test('the isolated tools image includes every transitive recovery helper', async
     for (const match of code.matchAll(/(?:from\s+|import\s*\()['"]\.\/([^'"]+\.mjs)['"]/g))
       pending.push('scripts/' + match[1]);
   }
+  assert.ok(seen.has('scripts/mobile-auth-recovery-check.mjs'));
   assert.ok(seen.has('scripts/r6-recovery-check.mjs'));
   assert.ok(seen.has('scripts/r6-recovery-training.mjs'));
 });

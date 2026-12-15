@@ -81,7 +81,7 @@ test('integrated native controls keep readable inputs, usable actions and one sa
   assert.match(sharedCss, /\.figma-fixed-actions\s*\{[^}]*env\(safe-area-inset-bottom\)/);
   assert.match(buttonCss, /\.figma-button\s*\{[^}]*min-height:\s*48px/);
   assert.match(buttonCss, /\.figma-button\s*\{[^}]*white-space:\s*normal/);
-  assert.match(navigation, /height:\{\{50\+safeBottom\}\}px/);
+  assert.match(navigation, /height:\{\{64\+\(safeBottom>12 \? safeBottom : 12\)\}\}px/);
 });
 
 test('integrated primary action palette keeps dark text on orange and WeChat green', () => {
@@ -90,19 +90,19 @@ test('integrated primary action palette keeps dark text on orange and WeChat gre
   const buttonCss = fs.readFileSync(path.join(root, 'components/figma-button/index.wxss'), 'utf8');
   assert.match(
     accountCss,
-    /\.account-pill\.is-wechat\s*\{[^}]*background:\s*#07c160;\s*color:\s*#152c43/,
+    /\.account-pill\.is-wechat\s*\{[^}]*background:\s*#07c160;\s*color:\s*#142b44/,
   );
   assert.match(
     accountCss,
-    /\.account-pill\.is-orange\s*\{[^}]*background:\s*#ff6b2d;\s*color:\s*#152c43/,
+    /\.account-pill\.is-orange\s*\{[^}]*background:\s*#f47a42;\s*color:\s*#142b44/,
   );
   assert.match(
     sharedCss,
-    /\.figma-action--orange\s*\{[^}]*background:\s*#f28c28;\s*color:\s*#18283f/,
+    /\.figma-action--orange\s*\{[^}]*background:\s*#e65b22;\s*color:\s*#081725/,
   );
   assert.match(
     buttonCss,
-    /\.figma-button--wechat\s*\{[^}]*background:\s*#07c160;\s*color:\s*#18283f/,
+    /\.figma-button--wechat\s*\{[^}]*background:\s*#07c160;\s*color:\s*#142b44/,
   );
   for (const page of [
     'booking-create',
@@ -245,10 +245,14 @@ test('integrated touch targets, long actions and event read failures retain thei
       /\.account-check,\s*\.account-confirm-row\s*\{[^}]*min-height:\s*55px/,
     ],
     ['pages/account/index.wxss', /\.account-rebuild \.account-pill\s*\{[^}]*min-height:\s*48px/],
-    ['pages/account/index.wxss', /\.account-grid\s*\{[^}]*repeat\(2,/],
+    ['pages/account/index.wxss', /\.account-shortcuts\s*\{[^}]*repeat\(4,/],
     [
       'pages/account/index.wxss',
-      /\.account-guest-section \.account-grid__item:last-child\s*\{[^}]*grid-column:\s*1/,
+      /\.account-rebuild \.account-group \.uir01-menu-row\s*\{[^}]*min-height:\s*47px/,
+    ],
+    [
+      'pages/account/index.wxss',
+      /\.account-rebuild \.account-login-section \.account-login-option\s*\{[^}]*min-height:\s*52px/,
     ],
     ['pages/org-match/index.wxss', /\.org-match-tab\s*\{[^}]*height:\s*44px/],
     ['pages/reschedule/index.wxss', /\.reschedule-tab\s*\{[^}]*min-height:\s*44px/],

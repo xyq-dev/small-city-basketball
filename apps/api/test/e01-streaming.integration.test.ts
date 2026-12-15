@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, test } from 'vitest';
 import { StreamingService } from '../src/streaming-service.js';
+import type { StreamingTargetTemplate } from '../src/streaming-service.js';
 import type { LiveExecutor, MediaExecutor, RelayRun } from '../src/live-media-executor.js';
 import type { RelayObserved } from '../../../packages/contracts/streaming.js';
-import { closeHarness, createScoringHarness, published } from './p05-support.js';
+import { closeHarness, createScoringHarness, liveMatch, published } from './p05-support.js';
 import type { Harness } from './p05-support.js';
 import { ORIGIN, eventually } from './support.js';
 import { readStreamingClosureBlockers } from '../src/streaming-privacy.js';
@@ -61,7 +62,7 @@ describe(
       for (const s of services) await s.onModuleDestroy();
       if (h) await closeHarness(h);
     }, 30000);
-    async function setup(record = false) {
+    async function setup(record = false, dual = false) {
       const fixture = await published(h, h.teams.slice(0, 2)),
         match = fixture.matches[0]!.id;
       await h.api.pool.query(
@@ -69,6 +70,29 @@ describe(
         [h.owner.orgId, fixture.event.event.id, h.otherOwner.id],
       );
       const executor = new ControlledExecutor();
+      const templates: StreamingTargetTemplate[] = [
+        {
+          key: 'test',
+          orgId: h.owner.orgId,
+          platform: dual ? 'WECHAT_CHANNELS' : 'BILIBILI',
+          publicAccountName: dual ? '合成篮球视频号' : undefined,
+          host: 'relay.example.com',
+          appPath: 'live',
+          accountSlot: randomUUID(),
+          verifiedUntil: new Date(Date.now() + 3600000).toISOString(),
+          fenPerMinute: 1,
+        },
+      ];
+      if (dual) {
+        await liveMatch(h, fixture);
+        templates.push({
+          ...templates[0]!,
+          key: 'douyin',
+          platform: 'DOUYIN',
+          publicAccountName: '合成篮球抖音号',
+          accountSlot: randomUUID(),
+        });
+      }
       let sourceStopped = true;
       const service = new StreamingService(
         h.api.pool,
@@ -78,18 +102,7 @@ describe(
           capabilitiesVerified: true,
           authorizeRecording: async () => true,
           baseFenPerMinute: 1,
-          templates: [
-            {
-              key: 'test',
-              orgId: h.owner.orgId,
-              platform: 'BILIBILI',
-              host: 'relay.example.com',
-              appPath: 'live',
-              accountSlot: randomUUID(),
-              verifiedUntil: new Date(Date.now() + 3600000).toISOString(),
-              fenPerMinute: 1,
-            },
-          ],
+          templates,
           ingress: {
             enabled: true,
             lease: (name, at) => ({
@@ -112,10 +125,23 @@ describe(
           publishKey: 'synthetic-key',
         })
       ).id;
+      const channelIds = [channel];
+      if (dual)
+        channelIds.push(
+          (
+            await service.channelCommand(h.owner.cookie, h.owner.orgId, {
+              clientRequestId: randomUUID(),
+              type: 'CREATE',
+              templateKey: 'douyin',
+              label: '私有抖音备注',
+              publishKey: 'synthetic-private-key',
+            })
+          ).id,
+        );
       const create = {
         clientRequestId: randomUUID(),
         type: 'CREATE',
-        channelIds: [channel],
+        channelIds,
         maximumSeconds: 60,
         budgetFen: 20,
         record,
@@ -143,6 +169,9 @@ describe(
         match,
         start,
         session: first.session.id,
+        eventId: fixture.event.event.id,
+        channelIds,
+        templates,
         setSourceKnown: (v: boolean) => {
           sourceStopped = v;
         },
@@ -188,6 +217,213 @@ describe(
           f.start.clientRequestId,
         ]),
       ).rejects.toThrow('append only');
+    });
+    test('one source fans out independently and only active, manually verified public accounts are exposed', async () => {
+      const f = await setup(false, true);
+      const { eventId, service, executor, match, templates } = f;
+      const [wx, dy] = f.channelIds as [string, string];
+      const org = h.owner.orgId;
+      const visible = async (event = eventId, organization = org) => {
+        const c = await h.api.pool.connect();
+        try {
+          await c.query('BEGIN');
+          return (
+            (await service.publicLiveChannels(c, organization, event, [match])).get(match) ?? []
+          );
+        } finally {
+          await c.query('ROLLBACK');
+          c.release();
+        }
+      };
+      const call = (command: object, cookie = h.otherOwner.cookie) =>
+        service.command(cookie, org, match, command);
+      const first = await call(f.start);
+      let version = first.session.version;
+      const operation = (type: string, channelId: string) => ({
+        type,
+        channelId,
+        sessionId: f.session,
+        expectedVersion: version,
+        clientRequestId: randomUUID(),
+      });
+      const update = async (type: string, channelId: string, cookie = h.otherOwner.cookie) => {
+        const cmd = operation(type, channelId);
+        const result = await call(cmd, cookie);
+        version = result.session.version;
+        return cmd;
+      };
+      expect(first.session).toMatchObject({
+        recordEnabled: false,
+        approvedByMe: false,
+        recordingApproved: false,
+      });
+      await expect(call(operation('VERIFY_TARGET', wx))).rejects.toMatchObject({
+        code: 'STREAM_TARGET_UNAVAILABLE',
+      });
+      await service.drain();
+      expect(executor.runs).toHaveLength(2);
+      expect(new Set(executor.runs.map((x) => x.inputUrl)).size).toBe(1);
+      expect(new Set(executor.runs.map((x) => x.targetUrl)).size).toBe(2);
+      const workspace = await service.workspace(h.owner.cookie, org, match);
+      expect(workspace.match).toMatchObject({
+        eventName: expect.any(String),
+        homeTeamName: expect.any(String),
+        awayTeamName: expect.any(String),
+        startsAt: expect.any(String),
+        courtName: expect.any(String),
+      });
+      expect(workspace.sessions[0]).toMatchObject({ approvedByMe: true, recordEnabled: false });
+      expect(await visible()).toEqual([]);
+      await expect(call(operation('VERIFY_TARGET', wx), h.leader.cookie)).rejects.toMatchObject({
+        status: 404,
+      });
+      const checked = await update('VERIFY_TARGET', wx);
+      const replay = await call(checked);
+      expect(replay.session.version).toBe(version);
+      expect(replay.session.targets.find((x) => x.channelId === wx)).toMatchObject({
+        platformState: 'MANUALLY_VERIFIED',
+        verifiedAt: expect.any(String),
+      });
+      await expect(call({ ...checked, clientRequestId: randomUUID() })).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+      });
+      const heartbeat = {
+        type: 'HEARTBEAT',
+        clientRequestId: randomUUID(),
+        sessionId: f.session,
+        expectedVersion: version,
+        deviceId: f.start.deviceId,
+        leaseToken: first.source!.leaseToken,
+      };
+      await update('VERIFY_TARGET', dy, h.owner.cookie);
+      expect((await call(heartbeat)).session.version).toBe(version);
+      await expect(
+        call({ ...heartbeat, clientRequestId: randomUUID(), deviceId: randomUUID() }),
+      ).rejects.toMatchObject({ code: 'STREAM_SOURCE_FENCED' });
+      await expect(
+        call({ ...heartbeat, clientRequestId: randomUUID(), leaseToken: '0'.repeat(64) }),
+      ).rejects.toMatchObject({ code: 'STREAM_SOURCE_FENCED' });
+      await expect(
+        call({ ...heartbeat, clientRequestId: randomUUID(), expectedVersion: version + 1 }),
+      ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+      const wxAccount = {
+        platform: 'WECHAT_CHANNELS',
+        publicAccountName: '合成篮球视频号',
+        verifiedAt: expect.any(String),
+      };
+      const dyAccount = {
+        platform: 'DOUYIN',
+        publicAccountName: '合成篮球抖音号',
+        verifiedAt: expect.any(String),
+      };
+      // Exact anonymous projections exclude operator labels, credentials, relay IDs and URLs.
+      expect(await visible()).toEqual([wxAccount, dyAccount]);
+      expect(await visible(randomUUID())).toEqual([]);
+      expect(await visible(eventId, randomUUID())).toEqual([]);
+      await update('HIDE_TARGET', wx);
+      await call(checked);
+      expect(await visible()).toEqual([dyAccount]);
+      await update('VERIFY_TARGET', wx);
+      const old = await update('VERIFY_TARGET', dy);
+      const dyRun = executor.runs.find((run) => run.targetUrl.endsWith('synthetic-private-key'))!;
+      executor.states.set(dyRun.operationKey, 'STOPPED');
+      await service.drain();
+      expect(await visible()).toEqual([wxAccount]);
+      await update('RECONNECT_TARGET', dy);
+      await service.drain();
+      await call(old);
+      expect(executor.starts).toBe(3);
+      expect(await visible()).toEqual([wxAccount]);
+      await update('VERIFY_TARGET', dy);
+      expect(await visible()).toEqual([wxAccount, dyAccount]);
+      templates[1]!.publicAccountName = '另一授权号';
+      expect(await visible()).toEqual([wxAccount]);
+      await update('VERIFY_TARGET', dy);
+      await service.channelCommand(h.owner.cookie, org, {
+        type: 'REVOKE',
+        clientRequestId: randomUUID(),
+        id: dy,
+        expectedVersion: 1,
+      });
+      expect(await visible()).toEqual([wxAccount]);
+      await expect(call(operation('VERIFY_TARGET', dy))).rejects.toMatchObject({
+        code: 'STREAM_TARGET_UNAVAILABLE',
+      });
+      const audit = (
+        await h.api.pool.query(
+          "SELECT metadata FROM audit_logs WHERE resource_id=$1 AND action='STREAM_VERIFY_TARGET'",
+          [f.session],
+        )
+      ).rows;
+      expect(audit.length).toBeGreaterThan(1);
+      expect(JSON.stringify(audit)).not.toMatch(/synthetic|private|抖音号|pushUrl|leaseToken/);
+      await h.api.pool.query(
+        "UPDATE live_relays SET worker_until=clock_timestamp()-interval '1 second' WHERE session_id=$1 AND channel_id=$2",
+        [f.session, wx],
+      );
+      expect(await visible()).toEqual([]);
+      await service.drain();
+      await call({
+        type: 'STOP',
+        clientRequestId: randomUUID(),
+        expectedVersion: version,
+        sessionId: f.session,
+        reason: '结束双路测试',
+      });
+      await expect(call({ ...heartbeat, clientRequestId: randomUUID() })).rejects.toMatchObject({
+        code: 'STREAM_SOURCE_FENCED',
+      });
+      await service.drain();
+    });
+    test('uncertain relay loss retains its slot and never implicitly republishes a verified channel', async () => {
+      const f = await setup(false, true);
+      const org = h.owner.orgId;
+      const since = await f.service.command(h.otherOwner.cookie, org, f.match, f.start);
+      await f.service.drain();
+      const target = f.channelIds[1]!;
+      const cmd = {
+        type: 'VERIFY_TARGET',
+        clientRequestId: randomUUID(),
+        expectedVersion: since.session.version,
+        sessionId: f.session,
+        channelId: target,
+      };
+      const checked = await f.service.command(h.otherOwner.cookie, org, f.match, cmd);
+      const running = f.executor.runs.find((x) => x.targetUrl.endsWith('synthetic-private-key'))!;
+      f.executor.states.set(running.operationKey, 'UNKNOWN');
+      f.executor.stopKnown = false;
+      await f.service.drain();
+      await f.service.drain();
+      const pending = (await f.service.workspace(h.owner.cookie, org, f.match)).sessions[0]!;
+      expect(pending.targets.find((x) => x.channelId === target)).toMatchObject({
+        platformState: 'UNKNOWN',
+        state: 'STOPPING',
+      });
+      expect(pending.targets.find((x) => x.channelId !== target)?.state).toBe('CONNECTED');
+      await expect(
+        f.service.command(h.otherOwner.cookie, org, f.match, {
+          ...cmd,
+          type: 'RECONNECT_TARGET',
+          clientRequestId: randomUUID(),
+          expectedVersion: checked.session.version,
+        }),
+      ).rejects.toMatchObject({ code: 'STREAM_STOP_UNCONFIRMED' });
+      f.executor.stopKnown = true;
+      f.executor.states.set(running.operationKey, 'STOPPED');
+      await f.service.drain();
+      await h.api.pool.query(
+        "UPDATE broadcast_sessions SET approval_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+        [f.session],
+      );
+      await expect(
+        f.service.command(h.otherOwner.cookie, org, f.match, {
+          ...cmd,
+          channelId: f.channelIds[0],
+          clientRequestId: randomUUID(),
+          expectedVersion: checked.session.version,
+        }),
+      ).rejects.toMatchObject({ code: 'STREAM_SOURCE_EXPIRED' });
+      await f.service.drain();
     });
     test('STOP is committed while START is in flight; a late successful child is cleaned and cannot revive the terminal intent', async () => {
       const f = await setup();

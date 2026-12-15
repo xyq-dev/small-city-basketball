@@ -3,6 +3,6 @@
 .roster-field { margin: 16rpx 0; }
 .roster-control { min-height: 44px; border: 1px solid #111; padding: 9px 12px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
 .roster-primary, .roster-ghost, .roster-row { min-height: 44px; margin-top: 8px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
-.roster-primary { background: #ff5a18; color: #fff; }
+.roster-primary { background: #b94a16; color: #fff; }
 .roster-card { border: 1px solid #111; padding: 20rpx; margin-top: 16rpx; display: flex; flex-direction: column; gap: 8rpx; }
 .roster-row { text-align: left; background: #fff; }

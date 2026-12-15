@@ -35,6 +35,9 @@ live.liveBoard = {
       eventId: events.dir.items[0].publicEventId,
       publicMatchId: 'live-match',
       label: '高州队 VS 客队',
+      home: { teamName: '高州队' },
+      away: { teamName: '客队' },
+      eventName: events.dir.items[0].name,
       startLabel: '19:30',
       scoreLabel: '68 : 61',
       status: 'LIVE',
@@ -238,7 +241,7 @@ const chrome = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome'].find(
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
-  executablePath: chrome,
+  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || chrome,
   args: ['--no-sandbox'],
 });
 try {
@@ -266,8 +269,28 @@ try {
             text: node.textContent || '',
           };
         });
-        if (board.background !== 'rgb(17, 24, 39)' || board.score !== 'rgb(255, 255, 255)') {
+        if (board.background !== 'rgb(16, 42, 69)' || board.score !== 'rgb(255, 255, 255)') {
           throw new Error('首页比分板对比度不符合深色底：' + JSON.stringify(board));
+        }
+      }
+      if (pageDef.name === 'live') {
+        const board = await page
+          .locator('.watch-scoreboard')
+          .first()
+          .evaluate((node) => {
+            const score = node.querySelector('.watch-scoreboard__score');
+            return {
+              background: getComputedStyle(node).backgroundColor,
+              score: score && getComputedStyle(score).color,
+              text: score?.textContent?.trim(),
+            };
+          });
+        if (
+          board.background !== 'rgb(16, 42, 69)' ||
+          board.score !== 'rgb(255, 255, 255)' ||
+          board.text !== '68 : 61'
+        ) {
+          throw new Error('直播比分板对比度或分数错误 ' + JSON.stringify(board));
         }
       }
       const file = path.join(outDir, `${pageDef.name}-${width}.png`);
@@ -288,7 +311,7 @@ try {
   const disabledBoard = await check.locator('button.home-focus').evaluate((node) => {
     const style = getComputedStyle(node);
     const score = node.querySelector('.home-focus__score');
-    const teams = node.querySelector('.home-focus__teams');
+    const teams = node.querySelector('.home-focus__teamname');
     return {
       disabled: node.disabled,
       background: style.backgroundColor,
@@ -299,9 +322,9 @@ try {
   await check.close();
   if (
     !disabledBoard.disabled ||
-    disabledBoard.background !== 'rgb(17, 24, 39)' ||
+    disabledBoard.background !== 'rgb(16, 42, 69)' ||
     disabledBoard.score !== 'rgb(255, 255, 255)' ||
-    disabledBoard.teams !== 'rgb(229, 231, 235)'
+    disabledBoard.teams !== 'rgb(255, 255, 255)'
   ) {
     throw new Error('预览状态比分板不可读：' + JSON.stringify(disabledBoard));
   }

@@ -1,5 +1,5 @@
 {
-  "designSource": "Figma UI005 node 36:134; synthetic isolated state, not a real authentication attempt",
+  "designSource": "Figma V6 login; synthetic isolated state, not a real authentication attempt",
   "static": true,
   "name": "ui005-account-wechat-progress",
   "route": "pages/account/index",
@@ -12,30 +12,33 @@
     "binding": null,
     "connected": false,
     "enabled": true,
-    "canRegister": false,
+    "canRegister": true,
     "registerMode": false,
-    "consent": true,
+    "consent": false,
     "securityOpen": false,
     "message": "",
     "messageTone": "info",
     "email": "",
     "password": "",
     "hasReturn": false,
-    "emailOpen": false,
+    "emailOpen": true,
     "wechatState": "open",
-    "loginNotice": "",
-    "loginPhase": "wechat",
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    },
+    "loginPhase": "wechat"
   },
-  "expectText": ["正在登录"],
-  "expectAbsentText": [
-    "我的球队与本届报名",
-    "微信登录暂未开放",
-    "暂时无法核对微信登录状态",
-    "当前微信尚未绑定应用账号",
-    "微信登录失败",
-    "使用邮箱登录",
-    "登录过程"
-  ],
+  "expectText": ["正在核对登录结果", "请勿重复提交", "正在登录"],
+  "expectAbsentText": ["我的球队与本届报名", "邮箱登录", "密码登录", "微信登录失败"],
   "expectDisabled": ["正在登录"]
 }

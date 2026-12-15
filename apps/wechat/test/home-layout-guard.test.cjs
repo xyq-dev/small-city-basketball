@@ -11,9 +11,15 @@ const repo = path.resolve(root, '../..');
 test('scoreboards keep a dark background when the preview disables the button', () => {
   const home = fs.readFileSync(path.join(root, 'pages/home/index.wxss'), 'utf8');
   const watch = fs.readFileSync(path.join(root, 'pages/watch/index.wxss'), 'utf8');
-  assert.match(home, /button\.home-focus\[disabled\]\s*\{[^}]*background:#111827/);
+  assert.match(home, /button\.home-focus\[disabled\]\s*\{[^}]*background-color:#102a45/);
   assert.match(home, /button\.home-focus\[disabled\]\s*\{[^}]*color:#fff/);
-  assert.match(watch, /button\.watch-scoreboard\[disabled\]\s*\{[^}]*background:#111827/);
+  // LIVEUI01 keeps the scores in a view so that only the live action
+  // is disabled while account verification is in progress.
+  assert.match(watch, /\.watch-scoreboard\s*\{[^}]*background:#102a45[^}]*color:#fff/);
+  assert.match(
+    watch,
+    /\.watch-scoreboard__action\[disabled\]\s*\{[^}]*background:#526983[^}]*color:#fff[^}]*opacity:1/,
+  );
   const enabled = buildPreview({
     root,
     route: 'pages/home/index',
@@ -46,9 +52,10 @@ test('scoreboards keep a dark background when the preview disables the button', 
   assert.doesNotMatch(enabled, /class="home-focus"[^>]*disabled/);
   assert.match(preview, /class="home-focus"[^>]*disabled/);
   for (const html of [enabled, preview]) {
-    assert.match(html, /button\.home-focus\[disabled\]\s*\{[^}]*background:#111827/);
+    assert.match(html, /button\.home-focus\[disabled\]\s*\{[^}]*background-color:#102a45/);
     assert.match(html, /68 : 61/);
-    assert.match(html, /高州队 对 客队/);
+    assert.match(html, /home-focus__teamname[^>]*>高州队</);
+    assert.match(html, /home-focus__teamname[^>]*>客队</);
     assert.match(html, /今晚 19:30/);
   }
 });
@@ -64,13 +71,16 @@ test('UIR01 homepage uses four quick entries and keeps all eight services reacha
   const source = fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8');
   const quick = source.slice(
     source.indexOf('class="uir01-quick"'),
-    source.indexOf('</view>\n    <figma-feedback'),
+    source.indexOf('</view>\n    <view wx:if=', source.indexOf('class="uir01-quick"')),
   );
   assert.equal((quick.match(/class="uir01-quick-item"/g) || []).length, 4);
   assert.match(source, /data-page="all-services" bindtap="go"/);
-  for (const action of ['openEvents', 'openCourt', 'openPlayers'])
+  for (const action of ['openScores', 'openEvents', 'openUpcoming'])
     assert.match(quick, new RegExp('bindtap="' + action + '"'));
-  assert.match(quick, /data-page="media" bindtap="go"/);
+  assert.match(quick, /data-page="fan-upload" bindtap="go"/);
+  for (const action of ['openCourt', 'openPlayers'])
+    assert.match(source, new RegExp('bindtap="' + action + '"'));
+  assert.match(source, /data-page="media" bindtap="go"/);
 });
 
 test('homepage empty state keeps an enabled all-events recovery action', () => {
@@ -126,7 +136,8 @@ test('layout checks register fixture routes from the main package and subpackage
   assert.match(spec, /expect\(metrics\.hero\)\.toBeNull\(\)/);
   assert.match(spec, /expect\(metrics\.courtIllustration\)\.toBe\(0\)/);
   assert.match(spec, /expect\(metrics\.poster\?\.x\)\.toBe\(16\)/);
-  assert.match(spec, /expect\(metrics\.poster\?\.height\)\.toBe\(188\)/);
+  assert.match(spec, /expect\(metrics\.poster\?\.height\)\.toBe\(140\)/);
+  assert.match(spec, /latest:WXICON04:/);
   assert.match(spec, /latest:MOBILE27:/);
   // UI006 uses a 44px status inset plus a 44px navigation row on rebuilt secondary pages.
   assert.match(spec, /expect\(metrics\.header\?\.height\)\.toBe\(88\)/);

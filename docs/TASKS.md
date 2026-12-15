@@ -1,5 +1,22 @@
 # 任务看板
 
+## WXAUTH06 · 手机端双登录和协议注册
+
+[任务](tasks/WXAUTH06.md) · [设计](design/wechat-auth-v6/README.md) · [验收](evidence/WXAUTH06/README.md) · [交接](handoffs/WXAUTH06.md)。正式信息确认前保持新注册关闭，不部署；Git 集成仅在验证通过后进行。
+
+
+## WXICON04 · 小程序 V4 原创双色图标与视觉统一
+
+[任务](tasks/WXICON04.md) · [设计稿与规范](design/WECHAT_DUOTONE_V4.md) · [截图验收](evidence/WXICON04/README.md) · [交接](handoffs/WXICON04.md)。四主页面和子页统一配色与图标；保留所有业务授权。GitHub CI 与合并状态以实际 PR 为准；不部署、不发布微信。
+
+## LIVEUI01 · 石鼓镇渔网杯直播与看台
+
+[PR #78](https://github.com/xyq-dev/small-city-basketball/pull/78) · [任务](tasks/LIVEUI01.md) · [设计与交互](design/LIVEUI01.md) · [验收](evidence/LIVEUI01/README.md) · [交接](handoffs/LIVEUI01.md)。工作台支持单路采集、独立管理视频号和抖音。观众按公开分组查比赛，外站核验后才展示账号。分支验收与 GitHub CI 分开记录，未发布微信或部署生产。
+
+## ACCOUNT03 · 小程序「我的」V3
+
+[任务](tasks/ACCOUNT03.md) · [可编辑设计](design/account-v3/README.md) · [验收](evidence/ACCOUNT03/ACCEPTANCE.md) · [部署边界](handoffs/ACCOUNT03.md)。保留所有原有业务能力及四项底栏，优化个人事务、素材、篮球活动、服务设置及游客登录体验。[PR #75](https://github.com/xyq-dev/small-city-basketball/pull/75) 已合并；视觉后续以 WXICON04 已确认 V4 为准，继续保留 V3 业务与安全状态。生产和微信发布独立。
+
 ## ROSTER02 · 本届名单与运动员相册
 
 [PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 已合并，包含本届群邀请、领队审核、球员资料、外援上限和锁定后的高清名册。见 [任务](tasks/ROSTER02.md)。生产与微信发布分开，按 [部署交接](handoffs/ROSTER02_DEPLOY.md) 交给人执行。

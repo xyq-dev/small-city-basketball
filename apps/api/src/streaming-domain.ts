@@ -91,6 +91,16 @@ export function channelEndpoint(host: string, appPath: string, publishKey: strin
     liveFail('STREAM_ENDPOINT_INVALID', '推流参数不得改变已核验的应用路径', 422);
   return target;
 }
+export function validPublicAccountName(platform: unknown, name: unknown) {
+  return (
+    name === undefined ||
+    ((platform === 'WECHAT_CHANNELS' || platform === 'DOUYIN') &&
+      typeof name === 'string' &&
+      name === name.trim() &&
+      /^[\p{Script=Han}A-Za-z0-9 _·-]{1,40}$/u.test(name) &&
+      /[\p{Script=Han}A-Za-z0-9]/u.test(name))
+  );
+}
 export function parseStreamingCommand(raw: unknown) {
   const b = objectInput(raw, [
     'clientRequestId',
@@ -108,6 +118,7 @@ export function parseStreamingCommand(raw: unknown) {
   ]);
   resourceId(String(b.clientRequestId));
   if (
+    typeof b.type !== 'string' ||
     ![
       'CREATE',
       'APPROVE',
@@ -117,6 +128,8 @@ export function parseStreamingCommand(raw: unknown) {
       'STOP',
       'RECONNECT_TARGET',
       'STOP_TARGET',
+      'VERIFY_TARGET',
+      'HIDE_TARGET',
       'REVOKE',
     ].includes(String(b.type))
   )
@@ -152,7 +165,14 @@ export function parseStreamingCommand(raw: unknown) {
     (typeof b.leaseToken !== 'string' || !/^[a-f0-9]{64}$/.test(b.leaseToken))
   )
     liveFail('INVALID_STREAM_COMMAND', '采集租约失效', 422);
-  if (['RECONNECT_TARGET', 'STOP_TARGET'].includes(String(b.type))) resourceId(String(b.channelId));
+  if (['RECONNECT_TARGET', 'STOP_TARGET', 'VERIFY_TARGET', 'HIDE_TARGET'].includes(b.type)) {
+    if (typeof b.channelId !== 'string') liveFail('INVALID_STREAM_COMMAND', '请选择有效频道', 422);
+    resourceId(b.channelId);
+  }
+  if (b.type === 'VERIFY_TARGET' || b.type === 'HIDE_TARGET') {
+    // A broadcaster cannot supply the public account name, link or any platform credential.
+    objectInput(b, ['clientRequestId', 'type', 'expectedVersion', 'sessionId', 'channelId']);
+  }
   if (
     ['APPROVE', 'STOP', 'PAUSE', 'REVOKE'].includes(String(b.type)) &&
     (typeof b.reason !== 'string' || b.reason.trim().length < 4 || b.reason.trim().length > 500)

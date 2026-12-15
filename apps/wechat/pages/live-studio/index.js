@@ -1,7 +1,22 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const stream = require('../../utils/streaming');
+const studio = require('./studio');
 const blank = {
+  selected: [],
+  record: false,
+  expanded: '',
+  heroTitle: '',
+  eventSourceText: '',
+  reason: '',
+  muted: false,
+  flipping: false,
+  deviceDenied: false,
+  compact: false,
+  moreOpen: false,
+  elapsed: '',
+  networkText: '',
+  notice: '',
   sessions: [],
   channels: [],
   session: null,
@@ -10,6 +25,7 @@ const blank = {
   recordConsent: false,
   pushUrl: '',
   capturing: false,
+  previewing: false,
   pending: false,
 };
 Page({
@@ -18,18 +34,11 @@ Page({
     loading: false,
     busy: false,
     error: '',
-    notice: '',
-    selected: [],
     minutes: '60',
-    budgetFen: '10000',
-    record: true,
-    channelsOpen: false,
-    reason: '主办方显式操作',
+    budgetYuan: '100.00',
     cameraReady: false,
     phoneState: '尚未采集',
     activeSection: 'setup',
-    heroTitle: '',
-    eventSourceText: '',
     figmaEnableMediaAction: false,
     workflowSteps: [
       { key: 'setup', label: '本机采集' },
@@ -51,7 +60,6 @@ Page({
   },
   onReady() {
     if (typeof wx.createLivePusherContext === 'function') {
-      this._pusher = wx.createLivePusherContext('basketball-source', this);
       this.setData({ cameraReady: true });
     }
   },
@@ -77,7 +85,8 @@ Page({
     this.stopPhone();
     this._lease = null;
     this._pending = null;
-    this._workspace = null;
+    this._pauseAfter = false;
+    this._pauseCommand = null;
     this.setData({
       ...blank,
       busy: false,
@@ -91,43 +100,129 @@ Page({
   scope() {
     return stream.scope(api.getClient(), this.org, this.match);
   },
+  stopPreview() {
+    if (!this.data.previewing) return;
+    const preview = this._preview;
+    this._preview = null;
+    try {
+      preview?.stopPreview?.({});
+    } catch {
+      // The native preview can already have been detached on page hide.
+    }
+    this.setData({ previewing: false });
+  },
+  async togglePreview() {
+    if (this.data.previewing) return this.stopPreview();
+    if (this._closed) return;
+    const session = this.data.session;
+    const token = ui.guard(this);
+    const valid = () =>
+      session &&
+      ui.held(this, token) &&
+      this._visible &&
+      !this.data.busy &&
+      !this.data.pending &&
+      !this._lease &&
+      this.data.cameraReady &&
+      this.data.session?.id === session.id &&
+      this.data.session.version === session.version &&
+      this.data.session.approved &&
+      !this.data.session.approvedByMe &&
+      ['DRAFT', 'PAUSED'].includes(this.data.session.desired) &&
+      this.data.capabilities.canExecute &&
+      this.data.capabilities.providerReady;
+    if (!valid() || !(await this.authorizeDevice(valid, true)) || this.data.previewing) return;
+    this.setData({ previewing: true, error: '' }, () => {
+      if (!valid() || !this.data.previewing) return this.stopPreview();
+      if (typeof wx.pageScrollTo === 'function')
+        wx.pageScrollTo({ selector: '#live-preview', duration: 180 });
+      const fail = () => {
+        if (!this.data.previewing || !valid() || this._preview !== preview) return;
+        this.stopPreview();
+        this.setData({ error: '本机试镜不可用，请确认设备与摄像头权限。' });
+      };
+      let preview = null;
+      try {
+        preview = wx.createLivePusherContext('basketball-source', this);
+        this._preview = preview;
+        preview.startPreview({ fail });
+      } catch {
+        fail();
+      }
+    });
+  },
   stopPhone() {
+    this.stopPreview();
     clearInterval(this._heartbeat);
     this._heartbeat = null;
     this._lease = null;
-    if (this._pusher) this._pusher.stop({});
+    clearInterval(this._clock);
+    this._clock = null;
+    const pusher = this._pusher;
+    this._pusher = null;
+    try {
+      pusher?.stop({});
+    } catch {
+      // Continue clearing signed input data and asking the service to pause.
+    }
+    this.setData({ muted: false, flipping: false, elapsed: '', networkText: '' });
     this.setData({ pushUrl: '', capturing: false, phoneState: '本机采集已停止' });
   },
   apply(v) {
     this.clearRecordConsent();
-    this._workspace = v;
-    const sessions = v.sessions.map(stream.session),
-      selected = sessions.find((s) => s.desired !== 'STOPPED') || sessions[0] || null;
+    const sessions = v.sessions.map(studio.sessionRow);
+    const session = sessions.find((s) => s.observed !== 'ENDED') || sessions[0] || null;
+    if (
+      session &&
+      this.data.session?.id === session.id &&
+      session.version < this.data.session.version
+    )
+      return;
+    const channels = v.channels.map(studio.channelRow);
+    const match = v.match || {};
+    // Never silently convert a two-platform application to a one-platform one.
+    const invalid = this.data.selected.some(
+      (id) => !channels.some((c) => c.id === id && !c.disabled),
+    );
+    const selected = invalid ? [] : this.data.selected;
     this.setData({
       sessions,
-      channels: v.channels.map((channel) => ({
+      selected,
+      channels: channels.map((channel) => ({
         ...channel,
-        selected: this.data.selected.includes(channel.id),
+        selected: selected.includes(channel.id),
       })),
       capabilities: v.capabilities,
+      eventSourceText: match.eventName || '',
+      heroTitle: [match.homeTeamName, match.awayTeamName].filter(Boolean).join(' vs '),
       matchSummary: {
-        id: (v.match && v.match.id) || this.match,
-        eventId: v.match && v.match.eventId,
-        status: v.match
-          ? typeof api.matchStatus === 'function'
-            ? api.matchStatus(v.match.status)
-            : v.match.status
-          : '状态未提供',
+        id: match.id || this.match,
+        eventId: match.eventId || '',
+        home: match.homeTeamName || '',
+        away: match.awayTeamName || '',
+        location: [match.startsAt && ui.localTime(match.startsAt), match.courtName]
+          .filter(Boolean)
+          .join(' · '),
+        status:
+          match.status && typeof api.matchStatus === 'function'
+            ? api.matchStatus(match.status)
+            : match.status || '',
       },
-      session: selected,
+      ...(invalid ? { notice: '平台授权已变化，请重新选择推送平台。' } : {}),
+      ...(session?.id !== this.data.session?.id
+        ? { expanded: '', moreOpen: false, compact: false }
+        : {}),
+      session,
     });
     if (
-      !selected ||
-      selected.desired !== 'RUNNING' ||
-      !selected.leaseOwned ||
-      (this._lease && this._lease.sourceEpoch !== selected.sourceEpoch)
-    )
+      !session ||
+      session.desired !== 'RUNNING' ||
+      !session.leaseOwned ||
+      (this._lease &&
+        (this._lease.sessionId !== session.id || this._lease.sourceEpoch !== session.sourceEpoch))
+    ) {
       this.stopPhone();
+    }
   },
   async load() {
     if (!this._alive || !this.org || this.data.loading || this.data.busy) return;
@@ -154,10 +249,15 @@ Page({
   },
   input(e) {
     const f = e.currentTarget.dataset.field;
-    if (['minutes', 'budgetFen'].includes(f)) this.clearRecordConsent();
-    if (['minutes', 'budgetFen', 'reason'].includes(f)) this.setData({ [f]: e.detail.value });
+    if (['minutes', 'budgetYuan'].includes(f)) this.clearRecordConsent();
+    if (['minutes', 'budgetYuan', 'reason'].includes(f)) this.setData({ [f]: e.detail.value });
+  },
+  formatAmount() {
+    const amount = studio.parseBudget(this.data.budgetYuan);
+    if (amount !== null) this.setData({ budgetYuan: (amount / 100).toFixed(2) });
   },
   selectChannels(e) {
+    if (this.data.busy || this.data.pending) return;
     this.clearRecordConsent();
     this.setData({
       selected: e.detail.value,
@@ -167,9 +267,81 @@ Page({
       })),
     });
   },
-  toggleChannelPicker() {
-    if (this.data.busy || this.data.pending) return;
-    this.setData({ channelsOpen: !this.data.channelsOpen });
+  toggleTarget(e) {
+    const id = e.currentTarget.dataset.id;
+    this.setData({ expanded: this.data.expanded === id ? '' : id });
+  },
+  toggleLayout() {
+    this.setData({ compact: !this.data.compact });
+  },
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen }, () => {
+      if (this.data.moreOpen) this.changeSection({ detail: { key: 'capture' } });
+    });
+  },
+  toggleMute() {
+    if (!this._visible || !this._lease || !this.data.capturing || this.data.busy) return;
+    this.setData({ muted: !this.data.muted });
+  },
+  switchCamera() {
+    const lease = this._lease;
+    if (!this._visible || !lease || !this.data.capturing || this.data.flipping || this.data.busy)
+      return;
+    const fail = () => {
+      if (this._lease === lease)
+        this.setData({ flipping: false, error: '镜头切换失败，当前推送未停止。' });
+    };
+    this.setData({ flipping: true });
+    try {
+      this._pusher.switchCamera({
+        success: () => {
+          if (this._lease === lease) this.setData({ flipping: false, error: '' });
+        },
+        fail,
+      });
+    } catch {
+      fail();
+    }
+  },
+  netStatus(e) {
+    if (!this._visible || !this._lease) return;
+    const info = e.detail?.info || {};
+    const rate = Number(info.videoBitrate),
+      fps = Number(info.videoFPS);
+    const values = [];
+    if (Number.isFinite(rate) && rate > 0) values.push((rate / 1000).toFixed(2) + ' Mbps');
+    if (Number.isFinite(fps) && fps > 0) values.push(Math.round(fps) + ' fps');
+    this.setData({ networkText: values.join(' · ') });
+  },
+  openPermissions() {
+    if (typeof wx.openSetting === 'function')
+      wx.openSetting({
+        success: (r) => {
+          if (this._alive && r.authSetting?.['scope.camera'] && r.authSetting?.['scope.record'])
+            this.setData({ deviceDenied: false, error: '' });
+        },
+      });
+  },
+  async authorizeDevice(valid, preview = false) {
+    // Old base libraries can only prompt when the native component starts.
+    if (typeof wx.authorize !== 'function') return valid();
+    for (const scope of preview ? ['scope.camera'] : ['scope.camera', 'scope.record']) {
+      const ok = await new Promise((resolve) =>
+        wx.authorize({ scope, success: () => resolve(true), fail: () => resolve(false) }),
+      );
+      if (!valid()) return false;
+      if (!ok) {
+        this.setData({
+          deviceDenied: true,
+          error: preview
+            ? '试镜需要摄像头权限，未开始本机采集。'
+            : '需允许摄像头与麦克风后才能开播，未开始本机采集。',
+        });
+        return false;
+      }
+    }
+    this.setData({ deviceDenied: false });
+    return true;
   },
   clearRecordConsent() {
     this._recordConsent = null;
@@ -226,115 +398,294 @@ Page({
       this.setData({ error: '请明确确认本次申请包含录制；该申请仍须由独立有权管理者批准。' });
       return;
     }
+    if (this.data.busy || this.data.pending || !this._visible || !this.data.capabilities.canExecute)
+      return;
+    const { minutes, selected, channels, budgetYuan } = this.data;
+    const budgetFen = studio.parseBudget(budgetYuan);
+    if (
+      !/^[0-9]{1,3}$/.test(minutes) ||
+      Number(minutes) < 1 ||
+      Number(minutes) > 240 ||
+      !budgetFen
+    ) {
+      this.setData({
+        error: '请输入 1 至 240 分钟和 0.01 至 10000.00 元的上限，金额最多两位小数。',
+      });
+      return;
+    }
+    if (
+      !selected.length ||
+      selected.length > 3 ||
+      new Set(selected).size !== selected.length ||
+      selected.some((id) => !channels.some((c) => c.id === id && !studio.channelRow(c).disabled))
+    ) {
+      this.setData({ error: '请选择一至三个授权有效的平台。若账号已过期，请刷新后重新选择。' });
+      return;
+    }
     await this.send({
       type: 'CREATE',
-      channelIds: this.data.selected,
-      maximumSeconds: Number(this.data.minutes) * 60,
-      budgetFen: Number(this.data.budgetFen),
+      channelIds: selected,
+      maximumSeconds: Number(minutes) * 60,
+      budgetFen,
       record: this.data.record,
     });
   },
   async action(e) {
     const type = e.currentTarget.dataset.type,
       s = this.data.session,
-      guard = ui.guard(this);
-    if (!s) return;
-    if (type === 'START' && !this.data.capabilities?.providerReady) {
+      caps = this.data.capabilities;
+    if (!s || !caps || !this._visible || this.data.busy || this.data.pending) return;
+    if (type === 'START' && !caps.providerReady) {
       this.setData({ error: '正式直播能力尚未就绪，当前不能开始采集。请核对频道与授权条件。' });
       return;
     }
-    if (['START', 'PAUSE', 'STOP', 'REVOKE'].includes(type)) {
-      if (
-        !(await ui.confirm(
-          type === 'START' ? '开始本机采集' : '确认直播操作',
-          type === 'START'
-            ? '将使用摄像头和麦克风，并按主办方批准的频道转推。'
-            : '将提交停流请求；须等云入口和各频道停止证据，未知时仍保留占用。',
-        ))
-      )
-        return;
+    if (
+      type === 'START' &&
+      (!s.approved ||
+        s.approvedByMe ||
+        !caps.canExecute ||
+        !this.data.cameraReady ||
+        !['DRAFT', 'PAUSED'].includes(s.desired) ||
+        ['STOPPING', 'UNKNOWN'].includes(s.observed))
+    ) {
+      this.setData({ error: '请核对独立批准、采集设备和原停流状态，再由另一名有权人员开播。' });
+      return;
     }
-    if (!ui.held(this, guard) || this.data.session?.id !== s.id) return;
+    if (['REVOKE', 'APPROVE'].includes(type) && !caps.canManage) return;
+    if (['PAUSE', 'STOP'].includes(type) && !caps.canManage && !s.leaseOwned) return;
+    const reason = this.data.reason.trim();
+    if (type === 'APPROVE' && reason.length < 4) {
+      this.setData({ error: '请填写至少 4 个字的批准依据。' });
+      return;
+    }
+    const labels = {
+      START: [
+        '开始本机采集',
+        '将使用摄像头和麦克风，向' +
+          s.targets.map((t) => t.label).join('、') +
+          '推送。费用上限' +
+          s.budgetText +
+          '。' +
+          (s.recordingApproved ? '本场将录制。' : ''),
+      ],
+      APPROVE: [
+        '确认批准本场直播',
+        '请确认赛事直播权利、所选平台同播许可和费用上限。' +
+          (s.recordEnabled ? '批准后也将允许本场录像。' : ''),
+      ],
+      PAUSE: ['暂停所有平台采集', '暂停后须手动恢复。请等待云入口与各平台确认停流。'],
+      STOP: ['结束整场直播', '将停止全部推送，结束后不能恢复。须另行核对外部直播间是否关闭。'],
+      REVOKE: ['撤销本场授权', '停止全部推送并撤销直播与录像授权。'],
+    };
+    if (!Object.hasOwn(labels, type)) return;
+    const op = await ui.confirmOp(this, ...labels[type]);
+    const valid = () =>
+      op &&
+      op.valid() &&
+      this._visible &&
+      !this.data.pending &&
+      !this.data.busy &&
+      this.data.session?.id === s.id &&
+      this.data.session.version === s.version;
+    if (!valid()) return;
     const body = { type, sessionId: s.id, expectedVersion: s.version };
     if (type === 'START') {
-      if (!this.data.cameraReady) {
-        this.setData({ error: '当前微信或账号未具备实时音视频采集能力' });
+      if (!(await this.authorizeDevice(valid))) return;
+      try {
+        body.deviceId = await ui.uuid();
+      } catch (error) {
+        if (valid()) this.setData({ error: ui.message(error) });
         return;
       }
-      body.deviceId = await ui.uuid();
-      if (!ui.held(this, guard)) return;
-    }
-    if (type === 'APPROVE') body.reason = this.data.reason;
-    if (['PAUSE', 'STOP', 'REVOKE'].includes(type)) {
-      this.stopPhone();
-      body.reason = this.data.reason;
+      if (!valid()) return;
+    } else {
+      body.reason = reason || labels[type][0];
+      if (type !== 'APPROVE') this.stopPhone();
     }
     await this.send(body);
   },
   async target(e) {
-    const s = this.data.session;
-    if (!s) return;
-    await this.send({
-      type: e.currentTarget.dataset.type,
-      sessionId: s.id,
-      expectedVersion: s.version,
-      channelId: e.currentTarget.dataset.id,
-      reason: this.data.reason,
-    });
+    const { session: s, capabilities: caps } = this.data;
+    const { type, id } = e.currentTarget.dataset;
+    if (
+      !s ||
+      !caps ||
+      s.desired !== 'RUNNING' ||
+      (!s.leaseOwned && !caps.canManage) ||
+      this.data.busy ||
+      this.data.pending ||
+      !this._visible
+    )
+      return;
+    const t = s.targets.find((x) => x.channelId === id);
+    if (!t) return;
+    const actions = {
+      VERIFY_TARGET: [
+        caps.providerReady && t.state === 'CONNECTED' && t.publicAccountName && !t.verified,
+        '确认开放观赛入口',
+        '请先核实平台直播间有画面和声音，并确认拥有公开账号名及发布许可。',
+      ],
+      HIDE_TARGET: [t.verified, '撤回观赛入口', '仅隐藏此入口，不影响推送。'],
+      STOP_TARGET: [
+        !['STOPPED', 'STOPPING'].includes(t.state),
+        '单独停推',
+        '仅停止这个平台，其他推送继续。',
+      ],
+      RECONNECT_TARGET: [
+        t.state === 'STOPPED' && caps.providerReady,
+        '重新连接此平台',
+        '服务端将重新检查授权和剩余预算。重连后请再次核验观众入口。',
+      ],
+    };
+    if (!Object.hasOwn(actions, type)) return;
+    const [allowed, title, note] = actions[type];
+    if (!allowed) return;
+    const name = t.publicAccountName || t.label;
+    const op = await ui.confirmOp(
+      this,
+      title,
+      (t.platformText || t.platform) + ' · ' + name + '。' + note,
+    );
+    const current = this.data.session?.targets.find((r) => r.channelId === id);
+    if (
+      !op ||
+      !op.valid() ||
+      !this._visible ||
+      this.data.pending ||
+      this.data.busy ||
+      this.data.session?.id !== s.id ||
+      this.data.session.version !== s.version ||
+      !current ||
+      (!this.data.session.leaseOwned && !this.data.capabilities.canManage) ||
+      current.epoch !== t.epoch ||
+      current.state !== t.state ||
+      current.publicAccountName !== t.publicAccountName
+    )
+      return;
+    await this.send({ type, sessionId: s.id, expectedVersion: s.version, channelId: id });
   },
   async retry() {
-    if (this._pending) await this.send(this._pending, true);
+    const pending = this._pending;
+    if (!pending || this.data.busy) return;
+    if (pending.type === 'START' && this._visible) {
+      const op = await ui.confirmOp(
+        this,
+        '核对原开播请求',
+        '如果开播仍然有效，将启用摄像头和麦克风并开始本机采集。',
+      );
+      const valid = () =>
+        op && op.valid() && this._visible && this._pending === pending && !this.data.busy;
+      if (!valid() || !(await this.authorizeDevice(valid))) return;
+    }
+    await this.send(pending, true);
+  },
+  startPhone(lease) {
+    if (this._lease !== lease || !this._visible || !this._alive) return;
+    const fail = () => {
+      if (this._lease !== lease) return;
+      this.backgroundPause();
+      this.setData({ error: '本机采集失败，正在申请暂停' });
+    };
+    try {
+      // This runs after setData has mounted the live-pusher and applied its signed URL.
+      const pusher = wx.createLivePusherContext('basketball-source', this);
+      this._pusher = pusher;
+      pusher.start({
+        success: () => {
+          if (this._lease !== lease || !this._visible || !this._alive) return;
+          this.setData({ capturing: true, phoneState: '本机正在采集' });
+          this.beat();
+          this._heartbeat = setInterval(() => this.beat(), 10000);
+          const tick = () => {
+            if (this._lease === lease)
+              this.setData({ elapsed: studio.elapsed(this.data.session?.startedAt) });
+          };
+          tick();
+          this._clock = setInterval(tick, 1000);
+        },
+        fail,
+      });
+    } catch {
+      fail();
+    }
   },
   async send(input, retry = false) {
     if (this.data.busy || !this._alive) return;
     const c = api.getClient(),
       token = ui.hold(this);
-    this.setData({ busy: true, error: '', notice: '' });
-    let body, key;
+    this.stopPreview();
+    this.setData({ busy: true, loading: false, error: '', notice: '' });
+    let body,
+      key,
+      confirmed = false;
     try {
       key = this.scope();
       body = retry ? input : { clientRequestId: await ui.uuid(), ...input };
       if (!ui.held(this, token)) return;
+      if (body.type === 'START' && !retry && !this._visible) return;
       stream.save(key, body);
       this._pending = body;
       this.setData({ pending: true });
       const v = (await c.request(this.path() + '/commands', 'POST', body)).data;
       if (!ui.held(this, token)) return;
+      const s = studio.sessionRow(v.session);
+      if (body.sessionId && s.id !== body.sessionId) throw Error('返回场次不符，请核对原操作。');
       stream.clear(key, body.clientRequestId);
       this._pending = null;
-      const s = stream.session(v.session);
-      this.setData({ session: s, pending: false, notice: '操作已由服务器确认' });
+      confirmed = true;
+      this.setData({
+        session: s,
+        pending: false,
+        expanded: '',
+        reason: '',
+        notice: body.type === 'CREATE' ? '已提交申请，需独立批准。' : '',
+      });
       if (v.source && body.type === 'START') {
         if (
           !/^rtmps?:\/\/[A-Za-z0-9.-]+(?::443)?\/[^\s@#]+$/.test(v.source.pushUrl) ||
-          !Number.isInteger(v.source.sourceEpoch)
-        )
-          throw Error('采集入口无效');
+          !v.source.leaseToken ||
+          !Number.isInteger(v.source.sourceEpoch) ||
+          v.source.sourceEpoch !== s.sourceEpoch ||
+          s.desired !== 'RUNNING' ||
+          !s.leaseOwned ||
+          s.id !== body.sessionId
+        ) {
+          confirmed = false;
+          throw Error('采集入口无效，未开始采集，请核对云端状态。');
+        }
         this._lease = { ...v.source, deviceId: body.deviceId, sessionId: s.id };
-        if (!this._visible || !this._pusher) {
+        if (!this._visible || !this.data.cameraReady) {
           this._pauseAfter = true;
           return;
         }
-        this.setData({ pushUrl: v.source.pushUrl, phoneState: '等待本机开始采集' });
-        this._pusher.start({
-          success: () => {
-            if (this._visible && this._lease) {
-              this.setData({ capturing: true, phoneState: '本机正在采集' });
-              this.beat();
-              this._heartbeat = setInterval(() => this.beat(), 10000);
-            } else this._pusher.stop({});
-          },
-          fail: () => {
-            this.backgroundPause();
-            this.setData({ error: '本机采集失败，正在申请暂停' });
-          },
-        });
+        const lease = this._lease;
+        this.setData({ pushUrl: v.source.pushUrl, phoneState: '等待本机开始采集' }, () =>
+          this.startPhone(lease),
+        );
       } else if (s.desired !== 'RUNNING') this.stopPhone();
     } catch (e) {
       if (ui.held(this, token)) {
+        // Only a definite, server-side rejection of a new command is safe to
+        // discard. For lost responses (including a failed retry) keep its ID.
+        if (
+          !retry &&
+          body &&
+          this._pending === body &&
+          [400, 403, 404, 409, 422].includes(e.status) &&
+          e.code &&
+          e.code !== 'HTTP_ERROR'
+        ) {
+          try {
+            stream.clear(key, body.clientRequestId);
+            this._pending = null;
+            this.setData({ pending: false });
+          } catch {
+            /* leave pending if local storage cannot confirm removal */
+          }
+        }
         this.setData({
           error: ui.message(e),
-          notice: body ? '保留了原操作编号，请核对原操作结果后再继续。' : '未发送操作',
+          notice: this._pending ? '保留了原操作编号，请核对原操作结果后再继续。' : '',
         });
       }
     } finally {
@@ -345,18 +696,27 @@ Page({
           this.backgroundPause();
         } else if (this._pauseCommand) {
           const pause = this._pauseCommand;
+          const current = this.data.session;
           this._pauseCommand = null;
-          void this.send(pause);
-        } else if (!this._pending && this._visible) this.load();
+          if (
+            !this._pending &&
+            current?.desired === 'RUNNING' &&
+            current.id === pause.sessionId &&
+            current.sourceEpoch === pause.sourceEpoch &&
+            current.leaseOwned
+          )
+            void this.send({ ...pause.body, expectedVersion: current.version });
+        } else if (confirmed && !this._pending && this._visible) this.load();
       }
     }
   },
   async beat() {
-    if (this._beating || !this._visible || !this._lease || !this.data.session) return;
+    if (this._beating === this._lease || !this._visible || !this._lease || !this.data.session)
+      return;
     const c = api.getClient(),
       token = ui.guard(this),
       lease = this._lease;
-    this._beating = true;
+    this._beating = lease;
     try {
       const requestId = await ui.uuid();
       if (!ui.held(this, token) || this._lease !== lease || !this._visible) return;
@@ -371,22 +731,34 @@ Page({
         })
       ).data;
       if (!ui.held(this, token) || this._lease !== lease) return;
-      if (!v.source || v.session.sourceEpoch !== lease.sourceEpoch) throw Error('采集租约已失效');
-      this.setData({ session: stream.session(v.session) });
+      if (
+        !v.source ||
+        v.session.sourceEpoch !== lease.sourceEpoch ||
+        !v.session.leaseOwned ||
+        v.session.desired !== 'RUNNING' ||
+        v.session.id !== lease.sessionId
+      )
+        throw Error('采集租约已失效');
+      if (!this.data.busy && v.session.version >= this.data.session.version)
+        this.setData({ session: studio.sessionRow(v.session) });
     } catch (e) {
-      if (ui.held(this, token)) {
+      if (ui.held(this, token) && this._lease === lease) {
+        if (e.code === 'VERSION_CONFLICT') {
+          this.load();
+          return;
+        }
         this.backgroundPause();
         this.setData({ error: '采集续租失败，已停止本机；请核对云端停流后显式恢复' });
       }
     } finally {
-      this._beating = false;
+      if (this._beating === lease) this._beating = null;
     }
   },
   backgroundPause() {
     const s = this.data.session,
       owned = !!this._lease;
     this.stopPhone();
-    if (!owned || !s || s.desired !== 'RUNNING' || this._pending) return;
+    if (!owned || !s || s.desired !== 'RUNNING') return;
     const body = {
       type: 'PAUSE',
       sessionId: s.id,
@@ -394,22 +766,29 @@ Page({
       reason: '采集页进入后台或本机停止',
     };
     if (this.data.busy) {
-      this._pauseCommand = body;
+      this._pauseCommand = { sessionId: s.id, sourceEpoch: s.sourceEpoch, body };
       return;
     }
-    void this.send(body);
+    if (!this._pending) void this.send(body);
   },
   pusherState(e) {
-    if (this._visible)
+    if (Number(e.detail.code) < 0) return this.pusherError();
+    if (this._visible && this._lease)
       this.setData({ phoneState: '本机采集状态码 ' + e.detail.code + '；外站直播状态须单独核对' });
   },
   pusherError() {
+    if (this.data.previewing) {
+      this.stopPreview();
+      this.setData({ error: '试镜失败，请检查摄像头权限。' });
+      return;
+    }
+    if (!this._lease) return;
     this.backgroundPause();
-    this.setData({ error: '摄像头或麦克风采集失败，已停止本机并申请云端暂停' });
+    this.setData({ error: '本机采集或推流失败，已停止本机，请核对云端暂停状态' });
   },
   media() {
     const s = this.data.session;
-    if (s)
+    if (s && !this._lease && !this.data.busy)
       wx.navigateTo({ url: '/pages/media-jobs/index?orgId=' + this.org + '&sessionId=' + s.id });
   },
 });

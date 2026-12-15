@@ -1,5 +1,22 @@
 # 当前状态
 
+## WXAUTH06 · 微信 / 手机号登录与注册协议 V6
+
+[任务](tasks/WXAUTH06.md) · [Figma 与设计](design/wechat-auth-v6/README.md) · [验收](evidence/WXAUTH06/README.md) · [交接](handoffs/WXAUTH06.md)。新增移动双凭证与版本协议，原后台邮箱认证兼容；正式注册关闭，真实主体、协议及供应商审批、历史账号迁移与独立恢复流程仍待完成。合并以本次 PR 和实际 Git 记录为准；未部署、未生产执行 057。
+
+
+## WXICON04 · 小程序 V4 原创双色图标与全页视觉统一
+
+[PR #76](https://github.com/xyq-dev/small-city-basketball/pull/76) · [设计](design/WECHAT_DUOTONE_V4.md) · [验收](evidence/WXICON04/README.md) · [交接](handoffs/WXICON04.md)。采用最新获确认的 V4 视觉；ACCOUNT03 的业务入口、游客真实身份、登录和权限状态保留，V3 视觉与验收作为历史档案。合并以当前 PR 的完整 CI 和实际 Git 记录为准，不部署、不发布微信。
+
+## LIVEUI01 · 石鼓镇渔网杯直播与看台
+
+[PR #78](https://github.com/xyq-dev/small-city-basketball/pull/78) · [任务](tasks/LIVEUI01.md) · [设计与交互](design/LIVEUI01.md) · [验收](evidence/LIVEUI01/README.md) · [交接](handoffs/LIVEUI01.md)。工作台支持单路采集、独立管理视频号和抖音。观众按公开分组查比赛，外站核验后才展示账号。分支验收与 GitHub CI 分开记录，未发布微信或部署生产。
+
+## ACCOUNT03 · 小程序「我的」V3
+
+[任务](tasks/ACCOUNT03.md) · [可编辑设计](design/account-v3/README.md) · [验收](evidence/ACCOUNT03/ACCEPTANCE.md) · [部署边界](handoffs/ACCOUNT03.md)。保留所有原有业务能力及四项底栏，优化个人事务、素材、篮球活动、服务设置及游客登录体验。合并与检查以本任务 PR 和 Git 记录为准，生产和微信发布独立。
+
 ## ROSTER02 · 本届名单与运动员相册
 
 四项导航已随 PR #72 进入 main（`d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`）。本届名单、外援审核和高清名册已通过 [PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 合并至 `main`（`b92cce05`）。Migration `056_roster_season.sql` 已编写，只在隔离库执行过。生产未部署，微信小程序未上传、未提审、未发布。见 [任务](tasks/ROSTER02.md) 和 [部署交接](handoffs/ROSTER02_DEPLOY.md)。

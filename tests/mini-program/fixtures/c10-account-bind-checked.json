@@ -4,7 +4,7 @@
   "state": "review",
   "figmaNode": "9:624",
   "referenceKind": "derived",
-  "expectText": ["我明确同意本次微信身份认证或解绑", "确认绑定当前微信"],
+  "expectText": ["我明确同意本次身份认证及当前绑定操作", "确认并使用微信验证"],
   "primary": false,
   "data": {
     "loading": false,
@@ -17,7 +17,7 @@
     "binding": null,
     "connected": false,
     "enabled": true,
-    "canRegister": false,
+    "canRegister": true,
     "registerMode": false,
     "consent": true,
     "securityOpen": true,
@@ -26,6 +26,29 @@
     "email": "",
     "password": "synthetic-test-only",
     "hasReturn": false,
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    },
+    "mobileStatus": {
+      "wechatBound": false,
+      "phoneBound": true,
+      "phoneMasked": "138****0000",
+      "canUnbindWechat": false,
+      "canUnbindPhone": false
+    },
+    "securityAction": "BIND_WECHAT",
+    "securityPhase": "bind",
+    "securityMethod": "WECHAT",
+    "securityConsent": true
   }
 }

@@ -2,7 +2,7 @@
   <scb-header title="录像与媒体作业" disabled="{{busy}}"/>
   <view class="figma-page__content figma-page__content--actions">
     <view class="figma-summary media-overview">
-      <view class="figma-summary__icon"><image class="media-summary-icon" src="/assets/figma/media.svg" mode="aspectFit"/></view>
+      <view class="figma-summary__icon"><figma-icon name="replay" size="25"/></view>
       <view class="figma-summary__copy"><view class="figma-eyebrow">比赛媒体人员</view><view class="figma-title">{{session && session.eventName ? session.eventName + ' · ' : ''}}录像工作单</view><view class="figma-subtitle">按已探测的产物与真实处理状态交付。</view></view>
     </view>
 

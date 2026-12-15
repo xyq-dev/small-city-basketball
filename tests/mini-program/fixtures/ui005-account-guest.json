@@ -25,8 +25,9 @@
     "wechatState": "closed",
     "loginNotice": "",
     "loginPhase": "",
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "closed"
   },
-  "expectText": ["微信登录暂未开放", "邮箱登录", "找回账号", "游客可浏览"],
+  "expectText": ["注册协议暂未发布", "微信一键登录", "手机号登录", "游客可浏览"],
   "expectAbsentText": ["退出登录"]
 }

@@ -131,7 +131,7 @@ function sessionData(value: unknown): AuthSession {
     !object(value) ||
     !object(value.user) ||
     typeof value.user.id !== 'string' ||
-    typeof value.user.email !== 'string' ||
+    (value.user.email !== null && typeof value.user.email !== 'string') ||
     typeof value.user.displayName !== 'string' ||
     !Array.isArray(value.organizations)
   )
@@ -145,6 +145,7 @@ function sessionData(value: unknown): AuthSession {
     throw new ApiError(200, 'INVALID_SESSION', '服务返回的密码安全状态不完整');
   if (value.passwordChangeRequired === true) {
     if (
+      value.user.email === null ||
       value.organizations.length !== 0 ||
       !Array.isArray(value.teamContexts) ||
       value.teamContexts.length !== 0 ||

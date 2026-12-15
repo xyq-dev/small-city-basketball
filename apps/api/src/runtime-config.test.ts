@@ -35,6 +35,31 @@ describe('central runtime configuration', () => {
     expect(() => readRuntimeConfig()).toThrow('Boolean runtime configuration');
   });
 
+  it('V6 cutover closes legacy email-only participant registration without closing the shared mobile gate', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    const pool = new Pool({ connectionString: url });
+    const query = vi.spyOn(pool, 'query');
+    try {
+      const service = new RegistrationService(pool, {
+        ...options,
+        participantRegistrationEnabled: true,
+        mobileAuthRegistrationOnly: true,
+      });
+      expect(service.participantRegistrationEnabled).toBe(true);
+      expect(service.authCapabilities().canRegisterParticipant).toBe(false);
+      await expect(service.registerParticipant({}, 'peer')).rejects.toMatchObject({
+        status: 403,
+        code: 'REGISTRATION_DISABLED',
+      });
+      expect(query).not.toHaveBeenCalled();
+      expect(resolveApiOptions(options).mobileAuthRegistrationOnly).toBe(false);
+      expect(() =>
+        resolveApiOptions({ ...options, mobileAuthRegistrationOnly: 'true' as never }),
+      ).toThrow('boolean');
+    } finally {
+      await pool.end();
+    }
+  });
   it('can quiesce background workers without changing business permissions', () => {
     expect(resolveApiOptions(options).backgroundWorkersEnabled).toBeUndefined();
     expect(resolveApiOptions({ ...options, backgroundWorkersEnabled: false })).toMatchObject({

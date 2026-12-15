@@ -31,7 +31,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #123c73;
+  color: #142b44;
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
@@ -107,7 +107,7 @@
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: #123c73;
+  background: #142b44;
 }
 
 .material-state-control {

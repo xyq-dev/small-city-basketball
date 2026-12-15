@@ -5,7 +5,7 @@
 .scb-step::after { border:1px solid #e1e7ef; border-radius:12px; }
 .step-index { flex:none; width:22px; height:22px; border-radius:11px; background:#edf1f6; color:#63758b; line-height:22px; font-size:12px; text-align:center; }
 .step-label { min-width:0; }
-.scb-step.current { background:#edf3fa; color:#123c73; font-weight:600; }
-.scb-step.current::after { border-color:#123c73; }
-.current .step-index { background:#123c73; color:#fff; }
+.scb-step.current { background:#edf3fa; color:#102a45; font-weight:600; }
+.scb-step.current::after { border-color:#102a45; }
+.current .step-index { background:#102a45; color:#fff; }
 .scb-step[disabled] { opacity:.6; }

@@ -91,8 +91,8 @@ test('develop preview uses synthetic presentation without requests, storage writ
   await account.page.task(async () => {
     invoked = true;
   });
-  account.page.retryWechat();
-  assert.equal(account.page.data.wechatState, 'unknown');
+  account.page.retryMobile();
+  assert.equal(account.page.data.capabilityState, 'closed');
   assert.equal(invoked, false);
 
   for (const harness of [home, account]) {
@@ -180,7 +180,7 @@ test('develop without preview and non-develop with preview retain normal data lo
   await new Promise((resolve) => setImmediate(resolve));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(account.page.data.uiPreview, false);
-  assert.deepEqual(calls, ['/v1/auth/wechat/capabilities', '/v1/auth/capabilities']);
+  assert.deepEqual(calls, ['/v1/auth/mobile/capabilities']);
 });
 
 test('runtime pages cannot bypass the centralized preview gate', () => {

@@ -2,13 +2,16 @@
   "name": "e01-live-studio-ready",
   "route": "pages/live-studio/index",
   "state": "synthetic-populated-static",
-  "designSource": "synthetic:expansion-eight/static-native-layout-only",
+  "designSource": "LIVEUI01 synthetic monitoring with expanded controls, unknown stop and retained slot",
   "static": true,
   "expectText": [
-    "直播工作台",
+    "现场监播",
     "停止结果未知，仍占用频道",
     "外站平台状态须单独核验",
-    "查看媒体作业"
+    "查看媒体作业",
+    "平台推送",
+    "暂停采集",
+    "结束直播"
   ],
   "data": {
     "sessions": [
@@ -111,7 +114,9 @@
           "state": "CONNECTED",
           "stateText": "转推连接已建立",
           "observedAt": "2028-06-01T12:00:01+08:00",
-          "platformState": "UNKNOWN"
+          "platformState": "UNKNOWN",
+          "platformText": "哔哩哔哩",
+          "verifiedText": "平台待核验"
         },
         {
           "channelId": "55555555-5555-4555-8555-555555555555",
@@ -121,7 +126,9 @@
           "state": "UNKNOWN",
           "stateText": "停止结果未知，仍占用频道",
           "observedAt": "2028-06-01T12:00:02+08:00",
-          "platformState": "UNKNOWN"
+          "platformState": "UNKNOWN",
+          "platformText": "微信视频号",
+          "verifiedText": "平台待核验"
         },
         {
           "channelId": "66666666-6666-4666-8666-666666666666",
@@ -131,9 +138,12 @@
           "state": "STOPPED",
           "stateText": "已确认停止",
           "observedAt": "2028-06-01T12:00:03+08:00",
-          "platformState": "UNKNOWN"
+          "platformState": "UNKNOWN",
+          "platformText": "抖音",
+          "verifiedText": "平台待核验"
         }
-      ]
+      ],
+      "connected": 1
     },
     "capabilities": {
       "canManage": true,
@@ -154,6 +164,8 @@
     "record": true,
     "reason": "合成主办方显式操作",
     "cameraReady": true,
-    "phoneState": "合成状态：本机采集中；静态占位，未实际采集或推流"
-  }
+    "phoneState": "合成状态：本机采集中；静态占位，未实际采集或推流",
+    "moreOpen": true
+  },
+  "figmaNode": "218:4943"
 }

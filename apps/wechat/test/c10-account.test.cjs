@@ -5,45 +5,36 @@ const path = require('node:path');
 const api = require('../utils/api');
 const { loadPage, createWx } = require('./helpers/native-page.cjs');
 const { buildPreview } = require('./helpers/native-preview.cjs');
+const {
+  policy,
+  capability,
+  openData,
+  consentData,
+  status,
+  attempt,
+} = require('./helpers/mobile-fixture.cjs');
 const root = path.resolve(__dirname, '..');
-const user = {
-  id: '11111111-1111-4111-8111-111111111111',
-  displayName: '合成参与者',
-  email: 'synthetic@example.test',
-};
+const user = { id: '11111111-1111-4111-8111-111111111111', displayName: '合成参与者', email: null };
+const rootApi = '/v1/auth/mobile';
+const render = (data) => buildPreview({ root, route: 'pages/account/index', data });
 
-test('signed-out account shows the five-tab navigation and keeps email login in a secondary panel', () => {
-  const result = buildPreview({
-    root,
-    route: 'pages/account/index',
-    data: { user: null, loading: false, enabled: false, wechatState: 'closed' },
-  });
+test('signed-out V6 offers only two login methods, two independent policy links and four-tab guest navigation', () => {
+  const result = render({ user: null, ...openData });
   assert.equal(result.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
-  assert.doesNotMatch(result.phone, /class="action-bar"/);
-  assert.match(result.phone, />邮箱登录<\/button>/);
-  assert.match(result.phone, /微信登录暂未开放/);
-  assert.doesNotMatch(result.phone, /data-mini-bindtap="login"/);
-  const email = buildPreview({
-    root,
-    route: 'pages/account/index',
-    data: { user: null, loading: false, emailOpen: true, wechatState: 'closed' },
-  });
-  assert.match(email.phone, />登录已有账号<\/button>/);
-  assert.doesNotMatch(result.phone, /主办方数据提名/);
-  assert.doesNotMatch(result.phone, /data-mini-bindtap="bind"/);
-  const signedIn = buildPreview({
-    root,
-    route: 'pages/account/index',
-    data: { user, loading: false, navigationMoreOpen: true },
-  });
+  assert.doesNotMatch(result.phone, /class="action-bar"|邮箱登录|找回账号|data-field="password"/);
+  assert.match(result.phone, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
+  assert.match(result.phone, /data-mini-bindtap="openPhone"[^>]*disabled/);
+  assert.match(result.phone, /《用户服务协议》[\s\S]*《隐私政策》/);
+  const phone = render({ ...consentData, phoneOpen: true });
+  assert.match(phone.phone, /获取验证码/);
+  assert.match(phone.phone, /验证并登录/);
+  const signedIn = render({ user, navigationMoreOpen: true });
   assert.equal(signedIn.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
-  assert.doesNotMatch(signedIn.phone, /class="action-bar"/);
   assert.ok(signedIn.phone.indexOf('我的球队') < signedIn.phone.indexOf('隐私与账号'));
 });
-
-test('security view switching preserves the reviewed draft and cannot bypass an in-flight account action', () => {
+test('security view switching cannot bypass an in-flight account action', () => {
   const h = loadPage({ root, route: 'pages/account/index' });
-  h.page.setData({ user, password: 'synthetic-draft', consent: true, message: '合成待核对信息' });
+  h.page.setData({ user, message: '合成待核对信息' });
   h.page.showSecurity();
   assert.equal(h.page.data.securityOpen, true);
   h.page.closeSecurity();
@@ -58,39 +49,44 @@ test('security view switching preserves the reviewed draft and cannot bypass an 
     assert.equal(h.page.data.securityOpen, true);
     h.page.data.securityOpen = false;
   }
-  assert.equal(h.page.data.password, 'synthetic-draft');
-  assert.equal(h.page.data.consent, true);
   assert.equal(h.page.data.message, '合成待核对信息');
   assert.equal(
     h.wx.calls.some((c) => c.type === 'request'),
     false,
   );
 });
-
-test('revoked registration capability still leaves a path back to existing-account login', () => {
+test('unpublished policy or revoked registration capability fail closed without a third login option', async () => {
   const h = loadPage({ root, route: 'pages/account/index' });
-  h.page.setData({ registerMode: true, canRegister: false });
-  const preview = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
-  assert.match(preview.phone, /data-mini-bindtap="toggleRegister"[^>]*>返回已有账号登录/);
-  assert.match(preview.phone, /data-mini-bindtap="register"[^>]*disabled/);
-  h.page.toggleRegister();
-  assert.equal(h.page.data.registerMode, false);
+  h.page.setData({
+    capabilityState: 'closed',
+    policy: null,
+    wechatAvailable: false,
+    phoneAvailable: false,
+  });
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  assert.equal(h.page.data.termsRead, false);
+  h.page.wechatLogin();
+  h.page.openPhone();
+  h.page.sendSms();
+  await h.flush();
   assert.equal(
     h.wx.calls.some((c) => c.type === 'request'),
     false,
   );
+  assert.match(render(h.page.data).phone, /注册协议暂未发布/);
+  assert.doesNotMatch(render(h.page.data).phone, /邮箱登录|找回账号/);
+  assert.match(
+    render({ ...consentData, canRegister: false }).phone,
+    /新用户注册仅在正式协议通过并开放后可用/,
+  );
 });
-
-test('blank credentials stay on the page and a failed wechat capability read stays unknown', async () => {
-  let loginBody = null;
+test('blank phone stays local and independent policy reads do not grant consent; unknown capability stays unknown', async () => {
   const urls = [];
   const client = {
     hasSession: () => false,
-    request: async (url, method, payload) => {
+    request: async (url) => {
       urls.push(url);
-      if (url === '/v1/auth/login') loginBody = payload;
-      if (String(url).includes('/v1/auth/wechat/capabilities')) throw new Error('network');
-      return { data: { canRegisterParticipant: false, enabled: false } };
+      throw new Error('network');
     },
   };
   const h = loadPage({
@@ -98,146 +94,108 @@ test('blank credentials stay on the page and a failed wechat capability read sta
     route: 'pages/account/index',
     modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
   });
-  h.page.setData({ email: '', password: '  secret  ', emailOpen: true });
-  h.page.login();
+  h.page.setData({ ...openData, phoneOpen: true });
+  for (const doc of ['terms', 'privacy']) {
+    h.page.openAgreement({ currentTarget: { dataset: { doc } } });
+    assert.equal(h.page.data.termsRead, false);
+    assert.equal(h.page.data.agreement, doc);
+    assert.match(render(h.page.data).phone, /合成测试主体/);
+    h.page.closeAgreement();
+  }
+  h.page.sendSms();
   await h.flush();
-  assert.equal(loginBody, null);
-  assert.equal(h.page.data.password, '  secret  ');
-  assert.match(h.page.data.message, /请填写账号或邮箱/);
-  h.page.openAgreement({ currentTarget: { dataset: { doc: 'privacy' } } });
-  assert.equal(h.page.data.consent, false);
-  assert.equal(h.page.data.agreement, 'privacy');
-  h.page.setData({ email: 'a@example.test', password: '  secret  ', message: '' });
-  h.page.login();
-  await h.flush();
-  assert.equal(loginBody.password, '  secret  ');
-  h.page.setData({ password: 'x'.repeat(129), message: '' });
-  loginBody = null;
-  h.page.login();
-  await h.flush();
-  assert.equal(loginBody, null);
-  assert.match(h.page.data.message, /密码需为1–128个字符/);
-  h.page.setData({
-    canRegister: true,
-    email: 'a@example.test',
-    displayName: '合成用户',
-    password: 'short-pass1',
-    message: '',
-  });
-  h.page.register();
-  await h.flush();
-  assert.equal(urls.includes('/v1/auth/register-participant'), false);
-  assert.match(h.page.data.message, /密码需为6–128个字符，且包含英文大写和小写字母/);
-  h.page.setData({
-    user: { id: '10000000-0000-4000-8000-000000000001' },
-    enabled: true,
-    consent: true,
-    password: 'x'.repeat(129),
-    message: '',
-  });
-  h.page.bind();
-  await h.flush();
-  assert.equal(urls.includes('/v1/auth/wechat/challenges'), false);
-  assert.match(h.page.data.message, /密码需为1–128个字符/);
+  assert.deepEqual(urls, []);
   await h.page.load();
-  assert.equal(h.page.data.wechatState, 'unknown');
-  assert.equal(h.page.data.enabled, false);
-  assert.equal(h.page.data.message, '');
-  const unknown = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
-  assert.match(unknown.phone, /data-mini-bindtap="retryWechat"/);
-  assert.match(unknown.phone, /暂时无法核对微信登录状态/);
-  assert.match(unknown.phone, /请恢复连接后重试/);
-  assert.doesNotMatch(unknown.phone, /微信登录暂未开放/);
-  const closed = {
-    hasSession: () => false,
-    request: async (url) =>
-      String(url).includes('/v1/auth/wechat/capabilities')
-        ? { data: { enabled: false } }
-        : { data: { canRegisterParticipant: false } },
-  };
-  const closedPage = loadPage({
-    root,
-    route: 'pages/account/index',
-    modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => closed } },
-  });
-  await closedPage.page.load();
-  assert.equal(closedPage.page.data.wechatState, 'closed');
-  assert.match(
-    buildPreview({ root, route: 'pages/account/index', data: closedPage.page.data }).phone,
-    /微信登录暂未开放/,
-  );
+  assert.equal(h.page.data.capabilityState, 'unknown');
+  assert.match(render(h.page.data).phone, /暂时无法核对登录能力/);
 });
-
-test('wechat login keeps an unbound identity and a failed attempt signed out', async () => {
-  async function attempt(code) {
+test('failed or gated WeChat authentication never fabricates a session and keeps both choices', async () => {
+  for (const code of ['REGISTRATION_DISABLED', 'WECHAT_UNAVAILABLE']) {
     const calls = [];
+    const wx = createWx();
+    wx.login = (o) => o.success({ code: 'synthetic-code' });
     const client = {
       hasSession: () => false,
       sessionRevision: () => 1,
       viewerId: () => null,
-      request: async (url) => {
-        calls.push(url);
-        if (url === '/v1/auth/wechat/challenges')
-          return { data: { challengeId: 'synthetic-challenge', state: 'synthetic-state' } };
-        if (url === '/v1/auth/wechat/login') {
-          const error = new Error(
-            code === 'WECHAT_BINDING_REQUIRED'
-              ? '请先使用已有账号登录并明确绑定微信'
-              : '微信认证暂时不可用，请重新发起',
-          );
-          error.code = code;
-          throw error;
-        }
-        return { data: { enabled: true } };
+      request: async (url, method, data) => {
+        calls.push({ url, method, data });
+        if (url === rootApi + '/challenges') return { data: attempt() };
+        if (url === rootApi + '/verify') throw Object.assign(new Error('合成认证失败'), { code });
+        return { data: capability };
       },
     };
-    const wx = createWx();
-    wx.login = (options) => options.success({ code: 'synthetic-code' });
     const h = loadPage({
       root,
       route: 'pages/account/index',
       wx,
       modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
     });
-    h.page.setData({ enabled: true, wechatState: 'open', consent: true, user: null });
-    h.page.wechatLogin();
-    await h.flush();
-    return { h, calls };
+    h.page.setData(consentData);
+    await h.page.wechatLogin();
+    assert.equal(h.page.data.user, null);
+    assert.equal(h.page.data.loginNotice, 'failed');
+    assert.equal(calls[0].data.agreement.digest, policy.digest);
+    assert.equal(calls[1].data.code, 'synthetic-code');
+    assert.match(render(h.page.data).phone, /本次登录尚未完成/);
+    assert.doesNotMatch(render(h.page.data).phone, /邮箱登录/);
   }
-  const unbound = await attempt('WECHAT_BINDING_REQUIRED');
-  assert.equal(unbound.h.page.data.user, null);
-  assert.equal(unbound.h.page.data.loginNotice, 'unbound');
-  assert.equal(unbound.h.page.data.loginPhase, '');
-  assert.equal(unbound.calls.includes('/v1/auth/wechat/login'), true);
-  assert.equal(unbound.calls.includes('/v1/auth/register-participant'), false);
-  const unboundView = buildPreview({
+});
+test('phone OTP clears changed number attempts, enforces checked policy, and accepts a true session only', async () => {
+  let viewer = null;
+  let revision = 0;
+  const calls = [];
+  const client = {
+    hasSession: () => !!viewer,
+    viewerId: () => viewer,
+    sessionRevision: () => revision,
+    request: async (url, method, data) => {
+      calls.push({ url, method, data });
+      if (url === rootApi + '/challenges') return { data: attempt() };
+      if (url === rootApi + '/verify') {
+        viewer = user.id;
+        revision++;
+        return { data: { session: { user } } };
+      }
+      if (url === rootApi + '/status') return { data: status(false, true) };
+      if (url === '/v1/auth/session')
+        return { data: { user, organizations: [], teamContexts: [] } };
+      return { data: capability };
+    },
+  };
+  const h = loadPage({
     root,
     route: 'pages/account/index',
-    data: unbound.h.page.data,
+    modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
   });
-  assert.match(unboundView.phone, /当前微信尚未绑定应用账号/);
-  assert.match(unboundView.phone, /请先登录已有账号，再从隐私与账号中明确绑定/);
-  assert.doesNotMatch(unboundView.phone, /微信登录暂未开放|已退出登录/);
-  const failed = await attempt('WECHAT_UNAVAILABLE');
-  assert.equal(failed.h.page.data.user, null);
-  assert.equal(failed.h.page.data.loginNotice, 'failed');
-  const failedView = buildPreview({ root, route: 'pages/account/index', data: failed.h.page.data });
-  assert.match(failedView.phone, /本次登录尚未完成/);
-  assert.match(failedView.phone, /重新发起/);
-  assert.doesNotMatch(failedView.phone, /当前微信尚未绑定应用账号/);
-  const quiet = loadPage({ root, route: 'pages/account/index' });
-  quiet.page.setData({ enabled: true, wechatState: 'open', consent: false });
-  quiet.page.startWechat();
-  await quiet.flush();
-  assert.equal(quiet.page.data.consentOpen, true);
-  assert.equal(quiet.page.data.consent, false);
+  h.page.setData({ ...openData, phoneOpen: true, phoneNumber: '13800138000', phoneReady: true });
+  await h.page.sendSms();
+  assert.equal(calls.length, 0);
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  await h.page.sendSms();
+  assert.equal(calls[0].data.phone, '+8613800138000');
+  assert.equal(h.page.data.smsReady, true);
+  h.page.input({
+    currentTarget: { dataset: { field: 'phoneNumber' } },
+    detail: { value: '13800138001' },
+  });
+  assert.equal(h.page.data.smsReady, false);
+  h.page.input({ currentTarget: { dataset: { field: 'smsCode' } }, detail: { value: '123456' } });
+  await h.page.verifySms();
+  assert.equal(calls.length, 1);
+  await h.page.sendSms();
+  h.page.input({ currentTarget: { dataset: { field: 'smsCode' } }, detail: { value: '123456' } });
+  await h.page.verifySms();
+  assert.equal(h.page.data.user.id, user.id);
+  assert.equal(h.page.data.user.email, null);
+  assert.equal(h.page.data.smsCode, '');
+  assert.equal(h.page.data.phoneNumber, '');
   assert.equal(
-    quiet.wx.calls.some((call) => call.type === 'request'),
+    h.wx.calls.some((c) => c.type === 'setStorageSync'),
     false,
   );
 });
-
-test('failed account reads render the explicit error tone after clearing private identity', async () => {
+test('failed account reads render the error tone after clearing private identity', async () => {
   const client = {
     hasSession: () => true,
     request: async () => {
@@ -247,20 +205,16 @@ test('failed account reads render the explicit error tone after clearing private
   const h = loadPage({
     root,
     route: 'pages/account/index',
-    wx: createWx(),
     modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
   });
-  h.page.setData({ user, connected: true, binding: { connected: true, version: 2 } });
+  h.page.setData({ user, mobileStatus: status() });
   await h.page.load();
   assert.equal(h.page.data.user, null);
-  assert.equal(h.page.data.connected, false);
+  assert.equal(h.page.data.mobileStatus, null);
   assert.equal(h.page.data.messageTone, 'error');
-  assert.match(h.page.data.message, /合成读取失败/);
-  const preview = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
-  assert.match(preview.phone, /figma-feedback--error/);
-  assert.doesNotMatch(preview.phone, /合成参与者/);
+  assert.match(render(h.page.data).phone, /合成读取失败/);
+  assert.doesNotMatch(render(h.page.data).phone, /合成参与者/);
 });
-
 test('planned mode and refund-progress switching are presentation-only and reject unknown keys', () => {
   const h = loadPage({ root, route: 'pages/planned/index' });
   h.page.onLoad({ kind: 'https://untrusted.example' });
@@ -312,8 +266,10 @@ test('all account and planned visual fixtures expand real WXML and retain disabl
             !/^assets[\\/]approved-ui[\\/]icon-[a-z-]+\.png$/.test(asset.path) &&
             !/^assets[\\/]ui002[\\/][^\\/]+\.svg$/.test(asset.path) &&
             !accountBrand.test(asset.path) &&
+            !/^assets[\\/]brand[\\/]logo-city\.png$/.test(asset.path) &&
             !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path) &&
-            !/^assets[\\/]uir01[\\/](?:icons[\\/])?[a-z-]+\.svg$/.test(asset.path),
+            !/^assets[\\/]uir01[\\/](?:icons[\\/])?[a-z-]+\.svg$/.test(asset.path) &&
+            !/^assets[\\/]icon-v4[\\/][a-z-]+\.png$/.test(asset.path),
         ),
         [],
         name,

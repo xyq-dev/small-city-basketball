@@ -208,15 +208,16 @@ describe('complete expansion migration and least-privilege surface', () => {
   }
   it('matches every checked-in table, function signature and granted update column across the full contiguous sequence', async () => {
     const v = await checkedIn();
-    expect(v.names).toHaveLength(56);
-    expect(v.names.at(-1)).toBe('056_roster_season.sql');
+    expect(v.names).toHaveLength(57);
+    expect(v.names.at(-1)).toBe('057_mobile_auth_v6.sql');
     expect(assertMigrationManifestSurface(v.manifest, v.sources)).toEqual({
       tables: Object.keys(v.manifest.tables).length,
       functions: Object.keys(v.manifest.functions).length,
     });
     for (const source of v.sources.filter((s) => Number(s.name.slice(0, 3)) >= 36))
       for (const m of source.sql.matchAll(/^CREATE TABLE ([a-z_0-9]+)/gm))
-        expect(v.manifest.tables[m[1]!]!.privileges).not.toContain('DELETE');
+        if (!['mobile_auth_challenges', 'mobile_reauth_tokens'].includes(m[1]!))
+          expect(v.manifest.tables[m[1]!]!.privileges).not.toContain('DELETE');
   });
   it('keeps expansion history append-only and trigger functions uncallable by the runtime, backup and PUBLIC roles', async () => {
     const { manifest } = await checkedIn();
@@ -242,6 +243,8 @@ describe('complete expansion migration and least-privilege surface', () => {
       'youth_guardian_commands',
       'youth_preconsent_history',
       'youth_adult_data_consents',
+      'mobile_policy_consents',
+      'mobile_auth_configuration',
     ]) {
       expect(manifest.tables[table], table).toEqual({
         privileges: ['SELECT', 'INSERT'],
@@ -253,13 +256,28 @@ describe('complete expansion migration and least-privilege surface', () => {
       updateColumns: ['cursor_match_id', 'cursor_starts_at', 'updated_at'],
     });
     for (const [signature, privileges] of Object.entries(manifest.functions))
-      if (/^e0[1-8]_/.test(signature)) expect(privileges, signature).toEqual([]);
+      if (/^(?:e0[1-8]_|wxauth06_)/.test(signature)) expect(privileges, signature).toEqual([]);
+    expect(manifest.tables.mobile_phone_identities).toEqual({
+      privileges: ['SELECT', 'INSERT'],
+      updateColumns: ['revoked_at', 'status', 'updated_at', 'version'],
+    });
+    expect(manifest.tables.mobile_auth_challenges?.updateColumns).toEqual([
+      'attempts',
+      'provider_code_hash',
+      'status',
+    ]);
+    expect(manifest.tables.mobile_reauth_tokens?.updateColumns).toEqual(['consumed_at']);
     expect(
       Object.entries(manifest.tables)
         .filter(([, r]) => r.privileges.includes('DELETE'))
         .map(([name]) => name)
         .sort(),
-    ).toEqual(['auth_rate_limits', 'wechat_auth_attempts']);
+    ).toEqual([
+      'auth_rate_limits',
+      'mobile_auth_challenges',
+      'mobile_reauth_tokens',
+      'wechat_auth_attempts',
+    ]);
   });
   it('rejects a missing or extra expansion object, unknown UPDATE column and unreviewed function argument type before connecting', async () => {
     const v = await checkedIn();
@@ -290,7 +308,7 @@ describe('complete expansion migration and least-privilege surface', () => {
 
 it('loads the exact runtime manifest including versioned digit-bearing table names before connecting', async () => {
   const v = await readRuntimeExpectations();
-  expect(v.expected.size).toBe(56);
+  expect(v.expected.size).toBe(57);
   expect(v.manifest.tables.software_membership_periods).toEqual({
     privileges: ['SELECT', 'INSERT'],
     updateColumns: ['revoked_at', 'revoke_reason'],

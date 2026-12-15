@@ -4,7 +4,7 @@
   "state": "permission",
   "figmaNode": "36:116",
   "referenceKind": "latest-ui006",
-  "expectText": ["邮箱登录", "账号或邮箱", "登录已有账号"],
+  "expectText": ["微信一键登录", "手机号登录", "用户服务协议"],
   "primary": false,
   "data": {
     "loading": false,
@@ -13,7 +13,7 @@
     "binding": null,
     "connected": false,
     "enabled": true,
-    "canRegister": false,
+    "canRegister": true,
     "registerMode": false,
     "consent": false,
     "securityOpen": false,
@@ -24,6 +24,18 @@
     "hasReturn": false,
     "emailOpen": true,
     "wechatState": "open",
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    }
   }
 }

@@ -20,7 +20,8 @@ import {
 } from './support.mjs';
 
 // Actual native Page + unchanged createClient/pathAllowed -> loopback HTTP -> owned scb_test_*.
-// Only organizer setup uses direct HTTP. No path, API response, authorization, or provider is stubbed.
+// Only historical fixture setup uses direct HTTP. The sole auth double is the external
+// WeChat exchange, while the real API owns all authorization, identity, consent and sessions.
 const require = createRequire(import.meta.url);
 const { pathAllowed } = require('../../apps/wechat/utils/api.js');
 const requests = (d) => d.wx.calls.filter((c) => c.type === 'request');
@@ -270,7 +271,9 @@ test('complete closure composition accepts and cancels the current account reque
     false,
     'unchecked statement does not create a request',
   );
-  page.page.input(tap({ field: 'password' }, { value: PASSWORD }));
+  assert.equal(page.page.data.wechatAvailable, true);
+  page.page.chooseProof(tap({ method: 'WECHAT' }));
+  page.page.consentProof(tap({}, { value: ['yes'] }));
   page.page.chooseDays(tap({}, { value: '1' }));
   page.page.confirmTerms(tap({}, { value: ['close'] }));
   person.approve();
@@ -293,12 +296,27 @@ test('complete closure composition accepts and cancels the current account reque
   await page.page.load();
   await person.settle(page);
   assert.equal(page.page.data.request.id, requestId);
-  page.page.input(tap({ field: 'password' }, { value: PASSWORD }));
+  assert.equal(page.page.data.wechatAvailable, true);
+  page.page.chooseProof(tap({ method: 'WECHAT' }));
+  page.page.consentProof(tap({}, { value: ['yes'] }));
   person.approve();
   await page.page.cancelClosure();
   await person.settle(page);
   assert.equal(page.page.data.request.status, 'CANCELLED', page.page.data.error);
   reached(person, '/v1/account-closure/cancel', 'POST');
+  const closureVerifies = requests(person).filter((r) => pathname(r) === '/v1/auth/mobile/verify');
+  assert.ok(
+    closureVerifies.length >= 3,
+    'V6 login and two independent step-ups use real verification',
+  );
+  const closureWrites = requests(person).filter((r) =>
+    ['/v1/account-closure/requests', '/v1/account-closure/cancel'].includes(pathname(r)),
+  );
+  const proofs = closureWrites.map((r) => r.data.reauthToken);
+  assert.ok(proofs.every((p) => /^[A-Za-z0-9_-]{43}$/.test(p)));
+  assert.equal(new Set(proofs).size, 2, 'apply and cancel use different proofs');
+  assert.ok(proofs.every((p) => !JSON.stringify([...person.wx.storage.values()]).includes(p)));
+
   assert.equal((await rows('SELECT status FROM users WHERE id=$1', [me]))[0].status, 'ACTIVE');
   assert.equal(
     (
@@ -311,7 +329,7 @@ test('complete closure composition accepts and cancels the current account reque
   assert.equal(
     JSON.stringify([...person.wx.storage.values()]).includes(PASSWORD),
     false,
-    'passwords are not persistent recovery data',
+    'legacy passwords are not persistent recovery data',
   );
   await forbiddenClientPath(person, '/v1/account-closure/me?userId=' + me);
   await forbiddenClientPath(person, '/v1/account-closure/cancel', 'GET');
@@ -473,4 +491,56 @@ test('qualification precheck requests originate only from the current subject an
   await forbiddenClientPath(subject, base + '/requests', 'GET');
   await forbiddenClientPath(subject, base + '?userId=' + userId);
   snapshot(page, 'expansion-precheck-current-subject');
+});
+
+test('V6 first-time WeChat page creates one mobile-only personal account after explicit versioned consent', async () => {
+  const d = device(server);
+  const identity = 'fixture_new_' + randomUUID().replaceAll('-', '');
+  d.selectWechatIdentity(identity);
+  const page = d.open('pages/account/index');
+  await d.settle(page);
+  const policy = page.page.data.policy;
+  assert.ok(policy?.digest);
+  assert.equal(page.page.data.canRegister, true);
+  assert.equal(page.page.data.termsRead, false);
+  await page.page.wechatLogin();
+  assert.equal(
+    requests(d).some((r) => pathname(r) === '/v1/auth/mobile/challenges'),
+    false,
+  );
+  assert.equal(d.client.hasSession(), false);
+  page.page.openAgreement(tap({ doc: 'terms' }));
+  assert.equal(page.page.data.agreement, 'terms');
+  page.page.closeAgreement();
+  page.page.openAgreement(tap({ doc: 'privacy' }));
+  assert.equal(page.page.data.agreement, 'privacy');
+  page.page.closeAgreement();
+  assert.equal(page.page.data.termsRead, false);
+  page.page.markTerms(tap({}, { value: ['yes'] }));
+  await page.page.wechatLogin();
+  await d.settle(page);
+  assert.equal(page.page.data.user.email, null, page.page.data.message);
+  const id = page.page.data.user.id;
+  assert.equal(d.client.viewerId(), id);
+  assert.equal(d.client.hasSession(), true);
+  assert.deepEqual(await rows('SELECT email,password_hash FROM users WHERE id=$1', [id]), [
+    { email: null, password_hash: null },
+  ]);
+  assert.deepEqual(
+    await rows('SELECT version,digest,method FROM mobile_policy_consents WHERE user_id=$1', [id]),
+    [{ version: policy.version, digest: policy.digest, method: 'WECHAT' }],
+  );
+  // Another login to the same identity returns the same account, never duplicates it.
+  await page.page.logout();
+  await d.settle(page);
+  page.page.markTerms(tap({}, { value: ['yes'] }));
+  await page.page.wechatLogin();
+  await d.settle(page);
+  assert.equal(page.page.data.user.id, id);
+  assert.equal(
+    (await rows('SELECT count(*)::int AS n FROM mobile_policy_consents WHERE user_id=$1', [id]))[0]
+      .n,
+    1,
+  );
+  page.page.onUnload();
 });

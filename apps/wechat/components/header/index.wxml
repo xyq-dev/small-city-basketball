@@ -1,6 +1,7 @@
 <view wx:if="{{mode==='uir01'}}" class="figma-header figma-header--uir01" style="padding-top:{{statusBarHeight}}px">
-  <view class="figma-header__uir01-row" style="padding-right:{{capsulePresent ? capsuleReserve : 16}}px">
+  <view class="figma-header__uir01-row {{home ? 'figma-header__uir01-home' : ''}}" style="padding-right:{{capsulePresent ? capsuleReserve : 16}}px">
     <button wx:if="{{back}}" class="figma-header__back" bindtap="goBack" disabled="{{disabled}}" aria-label="返回"><image src="/assets/figma/chevron-left.svg" mode="aspectFit" aria-hidden="true"/></button>
+    <image wx:if="{{home}}" class="figma-header__uir01-brand" src="/assets/icon-v4/home.png" mode="aspectFit" aria-hidden="true"/>
     <view class="figma-header__uir01-title">{{title}}</view>
     <button wx:if="{{showCity}}" class="figma-header__uir01-city" bindtap="city" disabled="{{disabled}}" aria-label="选择城市：{{cityLabel}}">{{cityLabel}}</button>
   </view>

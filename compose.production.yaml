@@ -88,6 +88,10 @@ services:
       SCB_LIVE_MEDIA_ROOT: /var/lib/scb/live-media
       WECHAT_PAY_ENABLED: 'false'
       WECHAT_MINI_LOGIN_ENABLED: 'false'
+      MOBILE_AUTH_WECHAT_ENABLED: 'false'
+      MOBILE_AUTH_PHONE_ENABLED: 'false'
+      MOBILE_AUTH_REGISTRATION_ENABLED: 'false'
+      MOBILE_AUTH_REGISTRATION_ONLY: 'false'
       DATABASE_URL_FILE: /run/secrets/database_runtime_url
     secrets:
       - database_runtime_url
