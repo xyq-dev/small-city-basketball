@@ -3214,5 +3214,17 @@
     "figmaNode": "182:4229",
     "fixture": "roster-review.json",
     "expectText": ["保存外援上限", "审核并锁定名单"]
+  },
+  {
+    "route": "pages/market/index",
+    "figmaNode": "228:4970",
+    "name": "pm01-market",
+    "fixture": "pm01-market.json"
+  },
+  {
+    "route": "pages/market-board/index",
+    "figmaNode": "228:5185",
+    "name": "market-board-jobs",
+    "fixture": "market-board-jobs.json"
   }
 ]

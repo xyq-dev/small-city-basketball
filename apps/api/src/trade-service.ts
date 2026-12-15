@@ -33,10 +33,15 @@ import type {
   WechatPayNotification,
   WechatPayBillRow,
 } from './commerce/wechatpay.js';
-import { quote as playerQuote } from './player-booking/domain.js';
+import {
+  assertMarketCollection,
+  marketTermsId,
+  quote as playerQuote,
+} from './player-booking/domain.js';
 import { reconcileWechatPayBill } from './commerce/wechatpay.js';
 type Row = Record<string, any>;
 type Source = TradeSourceSnapshot;
+const playerChargeTerms = '按已确认服务报价与预约条款执行；接单后付款，支付与履约分别核验';
 const iso = (v: Date | string | null) => (v === null ? null : new Date(v).toISOString());
 const no = (prefix: string) => prefix + randomBytes(15).toString('hex');
 export class TradeService extends ApplicationService {
@@ -273,7 +278,7 @@ export class TradeService extends ApplicationService {
       await c.query('SELECT id FROM booking_orders WHERE id=$1 FOR SHARE', [pre.order_id]);
       row = (
         await c.query<Row>(
-          'SELECT a.*,o.buyer_user_id,o.status AS order_status,o.settings_version,p.version AS profile_version,u.display_name AS beneficiary_name FROM booking_appearances a JOIN booking_orders o ON o.id=a.order_id JOIN booking_profiles p ON p.id=a.profile_id JOIN users u ON u.id=a.player_user_id WHERE a.id=$1 FOR SHARE OF a',
+          'SELECT a.*,o.buyer_user_id,o.status AS order_status,o.settings_version,o.market_deal_id,p.version AS profile_version,u.display_name AS beneficiary_name FROM booking_appearances a JOIN booking_orders o ON o.id=a.order_id JOIN booking_profiles p ON p.id=a.profile_id JOIN users u ON u.id=a.player_user_id WHERE a.id=$1 FOR SHARE OF a',
           [id],
         )
       ).rows[0]!;
@@ -386,10 +391,15 @@ export class TradeService extends ApplicationService {
                 platformFeeFen: row!.platform_fee_fen,
                 totalFen,
               },
+              row!.market_deal_id
+                ? { dealId: row!.market_deal_id, binding: this.marketChargeBinding(ref.org_id) }
+                : undefined,
             ),
           }
         : {}),
-      terms: term?.terms ?? '按已确认服务报价与预约条款执行；支付与履约分别核验',
+      terms: row?.market_deal_id
+        ? playerChargeTerms
+        : (term?.terms ?? '按已确认服务报价与预约条款执行；支付与履约分别核验'),
       merchantKey: term?.merchant_key ?? m?.key ?? null,
       payable: payable && org?.status === 'ACTIVE',
       valid: valid && org?.status === 'ACTIVE',
@@ -425,12 +435,33 @@ export class TradeService extends ApplicationService {
       expiresAt: s.expiresAt,
     };
   }
+  /** Only the booking composer can ask for this binding. Never expose
+   * merchant identifiers to a client or substitute a different payee silently. */
+  marketChargeBinding(org: string) {
+    const m = this.merchant(org);
+    if (!m?.payments.enabled || !m.playerFeesEnabled) return null;
+    return {
+      merchantName: m.displayName,
+      terms: playerChargeTerms,
+      identity: tradeHash([m.key, m.appId, m.merchantId]),
+    };
+  }
   private playerTermsId(
     profileId: string,
     profileVersion: number,
     settingsVersion: number,
-    price: Row,
+    price: ReturnType<typeof playerQuote>,
+    market?: { dealId: string; binding: ReturnType<TradeService['marketChargeBinding']> },
   ) {
+    if (market)
+      return marketTermsId(
+        market.dealId,
+        market.binding,
+        profileId,
+        profileVersion,
+        settingsVersion,
+        price,
+      );
     return tradeHash({
       v: 1,
       profileId,
@@ -501,7 +532,7 @@ export class TradeService extends ApplicationService {
         return {
           enabled: true,
           merchantName: m.displayName,
-          terms: '按已确认服务报价与预约条款执行；接单后付款，支付与履约分别核验',
+          terms: playerChargeTerms,
           quotes,
         };
       }
@@ -2372,7 +2403,9 @@ export class TradeService extends ApplicationService {
         : input.kind === 'PLAYER_APPEARANCE'
           ? (
               await c.query<Row>(
-                'SELECT o.org_id FROM booking_appearances a JOIN booking_orders o ON o.id=a.order_id WHERE a.id=$1',
+                `SELECT o.org_id,o.fee_bps,d.bids AS market_bids
+                 FROM booking_appearances a JOIN booking_orders o ON o.id=a.order_id
+                 LEFT JOIN player_market_deals d ON d.id=o.market_deal_id WHERE a.id=$1`,
                 [sourceId],
               )
             ).rows[0]
@@ -2382,8 +2415,14 @@ export class TradeService extends ApplicationService {
               ])
             ).rows[0];
     if (!ref || !this.merchant(ref.org_id)?.payments.enabled) return null;
-    if (input.kind === 'PLAYER_APPEARANCE' && !this.merchant(ref.org_id)?.playerFeesEnabled)
-      return null;
+    if (input.kind === 'PLAYER_APPEARANCE') {
+      if (!this.merchant(ref.org_id)?.playerFeesEnabled) return null;
+      if ('market_bids' in ref && ref.market_bids)
+        assertMarketCollection(
+          ref.market_bids.filter((b: Row) => b.status === 'ACCEPTED').map((b: Row) => b.serviceFen),
+          ref.fee_bps,
+        );
+    }
     if (
       input.kind !== 'PLAYER_APPEARANCE' &&
       !isAdditionalTradeSource(input.kind) &&

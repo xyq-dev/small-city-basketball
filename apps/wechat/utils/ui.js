@@ -54,6 +54,8 @@ for (const key of [
   'account',
   'account-recovery',
   'staff-configuration',
+  'market',
+  'market-board',
   'players',
   'player',
   'compare',

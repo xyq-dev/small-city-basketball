@@ -1,0 +1,94 @@
+{
+  "name": "market-board-jobs",
+  "route": "pages/market-board/index",
+  "data": {
+    "loading": false,
+    "busy": false,
+    "ready": true,
+    "loginRequired": false,
+    "error": "",
+    "notice": "",
+    "rows": [
+      {
+        "id": "11000000-0000-4000-8000-000000000012",
+        "teamName": "石鼓青锋",
+        "title": "合成青锋杯 · 小组赛",
+        "venue": "石鼓文化体育中心 1 号场",
+        "when": "2026-12-22 19:30 – 21:00",
+        "positionsText": "控球后卫、中锋",
+        "state": "招募中",
+        "budget": "¥600.00",
+        "owner": false,
+        "bidCount": 3,
+        "count": 2,
+        "agreed": 0
+      },
+      {
+        "id": "11000000-0000-4000-8000-000000000013",
+        "teamName": "沙田青年",
+        "title": "周末友谊赛 · 蓝白对抗",
+        "venue": "高州体育中心",
+        "when": "2026-12-26 19:30 – 21:00",
+        "positionsText": "小前锋",
+        "state": "招募中",
+        "budget": "¥280.00",
+        "owner": false,
+        "bidCount": 2,
+        "count": 1,
+        "agreed": 0
+      }
+    ],
+    "teamIndex": 0,
+    "teams": ["石鼓青锋"],
+    "own": {
+      "role": "5号 中锋",
+      "price": "¥350.00",
+      "extras": "¥20.00"
+    },
+    "eligibility": false,
+    "charge": false,
+    "review": null,
+    "amount": "",
+    "poster": false,
+    "filter": "",
+    "feeRate": "10%",
+    "direct": false,
+    "listed": false,
+    "heading": "找比赛",
+    "tab": "jobs",
+    "today": "2026-12-15",
+    "positions": [
+      {
+        "code": "PG",
+        "number": 1,
+        "name": "控球后卫",
+        "count": 0
+      },
+      {
+        "code": "SG",
+        "number": 2,
+        "name": "得分后卫",
+        "count": 0
+      },
+      {
+        "code": "SF",
+        "number": 3,
+        "name": "小前锋",
+        "count": 0
+      },
+      {
+        "code": "PF",
+        "number": 4,
+        "name": "大前锋",
+        "count": 0
+      },
+      {
+        "code": "C",
+        "number": 5,
+        "name": "中锋",
+        "count": 0
+      }
+    ]
+  },
+  "expectText": ["公开招募", "找比赛", "石鼓青锋"]
+}

@@ -1,0 +1,113 @@
+{
+  "name": "market-board-offer",
+  "route": "pages/market-board/index",
+  "data": {
+    "loading": false,
+    "busy": false,
+    "ready": true,
+    "loginRequired": false,
+    "error": "",
+    "notice": "",
+    "rows": [],
+    "teamIndex": 0,
+    "teams": ["石鼓青锋"],
+    "own": {
+      "role": "5号 中锋",
+      "price": "¥350.00",
+      "extras": "¥20.00"
+    },
+    "eligibility": false,
+    "charge": false,
+    "review": null,
+    "amount": "",
+    "poster": false,
+    "filter": "",
+    "wanted": [],
+    "seats": [
+      {
+        "code": "PG",
+        "number": 1,
+        "name": "控球后卫",
+        "count": 0
+      },
+      {
+        "code": "SG",
+        "number": 2,
+        "name": "得分后卫",
+        "count": 0
+      },
+      {
+        "code": "SF",
+        "number": 3,
+        "name": "小前锋",
+        "count": 0
+      },
+      {
+        "code": "PF",
+        "number": 4,
+        "name": "大前锋",
+        "count": 0
+      },
+      {
+        "code": "C",
+        "number": 5,
+        "name": "中锋",
+        "count": 0
+      }
+    ],
+    "form": {
+      "title": "合成青锋杯 · 小组赛",
+      "venue": "石鼓文化体育中心 1 号场",
+      "day": "2026-12-22",
+      "report": "19:00",
+      "start": "19:30",
+      "end": "21:00",
+      "budget": "600.00",
+      "requireAll": true
+    },
+    "people": [
+      {
+        "id": "11000000-0000-4000-8000-000000000001",
+        "version": 3,
+        "position": "PG",
+        "role": "1号 控球后卫",
+        "name": "林越",
+        "original": "¥200.00",
+        "travelFen": 0,
+        "accommodationFen": 0,
+        "extras": "¥0.00",
+        "value": "180.00"
+      },
+      {
+        "id": "11000000-0000-4000-8000-000000000002",
+        "version": 3,
+        "position": "C",
+        "role": "5号 中锋",
+        "name": "陈浩然",
+        "original": "¥350.00",
+        "travelFen": 2000,
+        "accommodationFen": 0,
+        "extras": "¥20.00",
+        "value": "320.00"
+      }
+    ],
+    "estimate": {
+      "serviceFen": 50000,
+      "travelFen": 2000,
+      "accommodationFen": 0,
+      "platformFeeFen": 5000,
+      "totalFen": 57000,
+      "service": "¥500.00",
+      "extras": "¥20.00",
+      "fee": "¥50.00",
+      "total": "¥570.00"
+    },
+    "feeRate": "10%",
+    "direct": true,
+    "listed": false,
+    "heading": "组合出价",
+    "tab": "offer",
+    "today": "2026-12-15"
+  },
+  "expectText": ["组合出价", "按人分配服务费", "发送出价"]
+}

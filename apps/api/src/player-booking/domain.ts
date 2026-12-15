@@ -304,3 +304,79 @@ export function futureSchedule(reportAt: string, endAt: string, now: Date) {
   if (Date.parse(reportAt) <= now.getTime() || Date.parse(endAt) > now.getTime() + 730 * 86400_000)
     invalid('预约须为未来两年内的有效场次');
 }
+
+export const MARKET_FEE_CAP_FEN = 8_000;
+
+/** PM01: only the agreed service price is commissionable. */
+export function marketPlatformFee(serviceFen: number, feeBps: number, usedFeeFen = 0) {
+  integer(usedFeeFen, 'usedFeeFen', 0, Number.MAX_SAFE_INTEGER);
+  const nominal = quote(serviceFen, 0, 0, feeBps).platformFeeFen;
+  return Math.min(nominal, Math.max(0, MARKET_FEE_CAP_FEN - usedFeeFen));
+}
+
+/** A provider link may still settle after a teammate cancels. Disable
+ * discounted multi-person charges until a group checkout is approved. */
+export function assertMarketCollection(serviceFens: number[], feeBps: number) {
+  if (
+    serviceFens.length > 1 &&
+    serviceFens.reduce(
+      (sum, serviceFen) => sum + quote(serviceFen, 0, 0, feeBps).platformFeeFen,
+      0,
+    ) > MARKET_FEE_CAP_FEN
+  )
+    bookingFail(
+      'MARKET_BUNDLE_CHARGE_UNAVAILABLE',
+      '多人封顶优惠暂未开放收款，请拆单或重新邀约',
+      422,
+    );
+}
+
+/** Allocate one order's cap proportionally, rounding cumulative fen so no penny
+ * is lost to independent rounding. The ordering is stable across retries. */
+export function marketQuotes(
+  items: { profileId: string; serviceFen: number; travelFen: number; accommodationFen: number }[],
+  feeBps: number,
+) {
+  const rows = [...items]
+    .sort((a, b) => (a.profileId < b.profileId ? -1 : a.profileId > b.profileId ? 1 : 0))
+    .map((p) => ({
+      profileId: p.profileId,
+      ...quote(p.serviceFen, p.travelFen, p.accommodationFen, feeBps),
+    }));
+  const nominal = rows.reduce((sum, p) => sum + p.platformFeeFen, 0);
+  const payable = Math.min(nominal, MARKET_FEE_CAP_FEN);
+  let cumulative = 0;
+  let allocated = 0;
+  return rows.map((p) => {
+    cumulative += p.platformFeeFen;
+    const target = nominal ? Math.round((cumulative * payable) / nominal) : 0;
+    const platformFeeFen = target - allocated;
+    allocated = target;
+    return { ...p, platformFeeFen, totalFen: p.totalFen - p.platformFeeFen + platformFeeFen };
+  });
+}
+
+/** Bind pre-create consent to the deal, each player's exact price, and the
+ * current collection state/payee. Never pass this token as a public order override. */
+export function marketTermsId(
+  dealId: string,
+  binding: { merchantName: string; terms: string; identity: string } | null,
+  profileId: string,
+  profileVersion: number,
+  settingsVersion: number,
+  price: ReturnType<typeof quote>,
+) {
+  return bookingHash({
+    v: 'PM01',
+    dealId,
+    binding,
+    profileId,
+    profileVersion,
+    settingsVersion,
+    serviceFen: price.serviceFen,
+    travelFen: price.travelFen,
+    accommodationFen: price.accommodationFen,
+    platformFeeFen: price.platformFeeFen,
+    totalFen: price.totalFen,
+  });
+}

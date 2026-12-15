@@ -1,0 +1,29 @@
+{
+  "name": "pm01-pack-edit",
+  "route": "pages/market/index",
+  "data": {
+    "loading": false,
+    "packsMode": true,
+    "packDraft": [
+      {
+        "profileId": "12345678-1234-4234-8234-000000000001",
+        "profileVersion": 1,
+        "name": "陈一鸣",
+        "amount": "180.00",
+        "price": "¥200.00"
+      },
+      {
+        "profileId": "12345678-1234-4234-8234-000000000002",
+        "profileVersion": 1,
+        "name": "林浩然（合成）",
+        "amount": "320.00",
+        "price": "¥350.00"
+      }
+    ]
+  },
+  "expectText": [
+    "邀请搭档确认",
+    "陈一鸣",
+    "林浩然"
+  ]
+}

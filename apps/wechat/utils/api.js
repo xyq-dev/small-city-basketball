@@ -120,6 +120,10 @@ function pathAllowed(path, method = 'GET') {
       (!('cursor' in query) || /^[A-Za-z0-9_-]{1,512}$/.test(query.cursor))
     );
   const root = '/v1/player-bookings';
+  if ([root + '/market', root + '/market/values'].includes(base))
+    return noQuery && method === 'GET';
+  if (base === root + '/market/packs') return noQuery && ['GET', 'POST'].includes(method);
+  if (base === root + '/market/commands') return noQuery && method === 'POST';
   if (base === root + '/workspace') return noQuery && method === 'GET';
   if ([root + '/profile', root + '/settings'].includes(base)) return noQuery && method === 'PUT';
   if (base === root + '/orders') return noQuery && method === 'POST';

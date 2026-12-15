@@ -163,6 +163,10 @@ import { AccountRecoveryService } from './account-recovery-service.js';
 import type { AccountRecoveryOptions } from './account-recovery-service.js';
 import { AccountRecoveryController, SCB_ACCOUNT_RECOVERY } from './account-recovery-controller.js';
 import { accountRecoveryRuntime } from './account-recovery-runtime.js';
+import { PlayerExchangeController } from './player-booking/exchange-controller.js';
+import { PlayerMarketService } from './player-booking/market.js';
+import { PlayerValueService } from './player-booking/value.js';
+import { PlayerPackService } from './player-booking/packs.js';
 import { PlayerBookingService } from './player-booking/service.js';
 import { PlayerPerformanceService } from './player-booking/performance-service.js';
 import {
@@ -719,6 +723,7 @@ export async function createApi(
         StaffConfigurationController,
         AccountRecoveryController,
         AuthController,
+        PlayerExchangeController,
         PlayerBookingController,
         PlayerPerformanceController,
         WechatController,
@@ -790,6 +795,12 @@ export async function createApi(
         { provide: SCB_ACCOUNT_RECOVERY, useValue: accountRecovery },
         { provide: SERVICE, useValue: service },
         { provide: SCB_PARTICIPANT_MATERIALS_SERVICE, useValue: participantMaterials },
+        {
+          provide: PlayerMarketService,
+          useValue: new PlayerMarketService(pool, options, playerBooking),
+        },
+        { provide: PlayerValueService, useValue: new PlayerValueService(pool, options) },
+        { provide: PlayerPackService, useValue: new PlayerPackService(pool, options) },
         { provide: SCB_PLAYER_BOOKING_SERVICE, useValue: playerBooking },
         { provide: SCB_PLAYER_PERFORMANCE_SERVICE, useValue: playerPerformance },
         { provide: SCB_WECHAT_SERVICE, useValue: wechat },

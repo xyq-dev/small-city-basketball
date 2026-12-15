@@ -208,8 +208,13 @@ describe('complete expansion migration and least-privilege surface', () => {
   }
   it('matches every checked-in table, function signature and granted update column across the full contiguous sequence', async () => {
     const v = await checkedIn();
-    expect(v.names).toHaveLength(57);
-    expect(v.names.at(-1)).toBe('057_mobile_auth_v6.sql');
+    expect(v.names).toHaveLength(60);
+    expect(v.names.slice(-4)).toEqual([
+      '057_mobile_auth_v6.sql',
+      '058_player_market.sql',
+      '059_market_quotes.sql',
+      '060_market_packs.sql',
+    ]);
     expect(assertMigrationManifestSurface(v.manifest, v.sources)).toEqual({
       tables: Object.keys(v.manifest.tables).length,
       functions: Object.keys(v.manifest.functions).length,
@@ -257,6 +262,18 @@ describe('complete expansion migration and least-privilege surface', () => {
     });
     for (const [signature, privileges] of Object.entries(manifest.functions))
       if (/^(?:e0[1-8]_|wxauth06_)/.test(signature)) expect(privileges, signature).toEqual([]);
+    expect(manifest.functions['pm01_deal_guard()']).toEqual([]);
+    expect(manifest.functions['pm01_pack_guard()']).toEqual([]);
+    expect(manifest.tables.player_market_packs).toEqual({
+      privileges: ['SELECT', 'INSERT'],
+      updateColumns: ['members', 'status', 'updated_at', 'version'],
+    });
+    expect(manifest.tables.player_market_deals).toEqual({
+      privileges: ['SELECT', 'INSERT'],
+      updateColumns: ['bids', 'order_id', 'status', 'updated_at', 'version'],
+    });
+    expect(manifest.tables.booking_orders!.updateColumns).not.toContain('market_deal_id');
+    expect(manifest.tables.booking_orders!.updateColumns).not.toContain('market_start_at');
     expect(manifest.tables.mobile_phone_identities).toEqual({
       privileges: ['SELECT', 'INSERT'],
       updateColumns: ['revoked_at', 'status', 'updated_at', 'version'],
@@ -308,7 +325,7 @@ describe('complete expansion migration and least-privilege surface', () => {
 
 it('loads the exact runtime manifest including versioned digit-bearing table names before connecting', async () => {
   const v = await readRuntimeExpectations();
-  expect(v.expected.size).toBe(57);
+  expect(v.expected.size).toBe(60);
   expect(v.manifest.tables.software_membership_periods).toEqual({
     privileges: ['SELECT', 'INSERT'],
     updateColumns: ['revoked_at', 'revoke_reason'],

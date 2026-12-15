@@ -1,0 +1,146 @@
+<scb-header mode="uir01" title="{{poster ? '招募海报' : review ? '核对预约' : heading}}" disabled="{{busy}}"/>
+<view class="scb-ui-page mb">
+  <view wx:if="{{loginRequired}}" class="mb-card mb-empty"><figma-icon name="account" size="44"/><view class="mb-title">登录后查看比赛和邀约</view><button class="mb-primary" bindtap="login">登录后返回</button></view>
+  <view wx:elif="{{loading || (!ready && !error)}}" class="mb-card mb-empty">正在读取球员市场…</view>
+  <block wx:else>
+    <view wx:if="{{error}}" class="mb-alert"><view>{{error}}</view><button class="mb-link" bindtap="load" disabled="{{busy}}">刷新核对</button></view>
+    <view wx:if="{{notice}}" class="mb-caption mb-card">{{notice}}</view>
+    <block wx:if="{{ready}}">
+      <view wx:if="{{receipt}}" class="mb-card mb-empty">
+        <view class="mb-title">预约已创建，等待球员接单</view>
+        <button class="mb-primary" bindtap="goOrder">查看预约与接单进度</button>
+        <button class="mb-link" bindtap="load">返回我的协商</button>
+      </view>
+      <view wx:elif="{{poster && selected && selected.public}}" class="mb-share">
+        <view class="mb-poster">
+          <view class="mb-flex"><figma-icon name="teams" size="40"/><view class="mb-title">{{selected.teamName}}</view></view>
+          <view class="mb-poster-title">{{selected.title}}</view>
+          <view class="mb-poster-role">{{selected.positionsText}}</view>
+          <view class="mb-poster-cost">{{selected.budget}}<text> / 总预算</text></view>
+          <view class="mb-rule"/>
+          <view>{{selected.when}}</view><view>{{selected.venue}}</view>
+          <view class="mb-poster-end">小城市篮球 · 报到前可申请</view>
+        </view>
+        <button class="mb-primary" open-type="share">分享给队友</button>
+        <button bindtap="back">返回招募</button>
+      </view>
+      <block wx:elif="{{selected}}">
+        <view class="mb-flex mb-split mb-top"><button class="mb-link" bindtap="back" disabled="{{busy}}"><figma-icon name="chevron-left" size="18"/>{{review ? '返回协商' : '返回列表'}}</button><button class="mb-link" wx:if="{{selected.public && selected.open && !review}}" bindtap="shareCard" disabled="{{busy}}"><figma-icon name="share" size="18"/>招募海报</button></view>
+        <view class="mb-card">
+          <view class="mb-flex mb-split"><view class="mb-flex mb-grow"><figma-icon name="teams" size="30"/><view class="mb-name">{{selected.teamName}}</view></view><text class="mb-tag">{{selected.state}}</text></view>
+          <view class="mb-main">{{selected.title}}</view>
+          <view class="mb-flex mb-meta"><figma-icon name="calendar" size="18"/>{{selected.when}}</view>
+          <view class="mb-flex mb-meta"><figma-icon name="court-location" size="18"/>{{selected.venue}}</view>
+          <view class="mb-caption">报到 {{selected.report}} · 北京时间</view>
+          <view class="mb-rule"/>
+          <view class="mb-flex mb-split mb-wrap"><view><view class="mb-name">{{selected.positionsText}}</view><view class="mb-caption">已确认 {{selected.acceptedPositions.length}} / {{selected.positions.length}} 人 · {{selected.requireAll ? '全员谈妥再预约' : '可部分预约'}}</view></view><view><view class="mb-caption">含费总预算</view><view class="{{selected.budgetFen===null?'mb-name':'mb-price'}}">{{selected.budget}}</view></view></view>
+        </view>
+        <block wx:if="{{review}}">
+          <view class="mb-card">
+            <view class="mb-title">确认出场名单 · {{review.rows.length}}人</view>
+            <view wx:for="{{review.rows}}" wx:key="profileId" class="mb-line"><view class="mb-flex mb-split mb-wrap"><view class="mb-name">{{item.name}} · {{item.role}}</view><text class="mb-number">{{item.total}}</text></view><view class="mb-caption">服务 {{item.service}} · 差旅 {{item.extras}} · 平台 {{item.fee}}</view></view>
+            <view class="mb-summary"><view class="mb-caption">球员服务 {{review.service}} · 交通食宿 {{review.extras}}</view><view class="mb-caption">平台服务费 {{review.fee}}</view><view class="mb-flex mb-split mb-wrap"><view class="mb-name">本场合计</view><view class="mb-price">{{review.total}}</view></view></view>
+            <view wx:if="{{review.enabled}}" class="mb-line"><view>收款方 · {{review.merchantName}}</view><view class="mb-caption">{{review.terms}}</view>
+              <checkbox-group data-field="charge" bindchange="check"><label class="mb-check"><checkbox value="yes" checked="{{charge}}" color="#E65B22" disabled="{{busy}}"/>我已阅读并同意本次收费条款</label></checkbox-group>
+            </view>
+            <view wx:else class="mb-caption mb-gap">本场未启用在线收费。</view>
+            <view class="mb-caption">转预约后等待球员逐人接单，未确认的意向同时结束。</view>
+            <checkbox-group data-field="eligibility" bindchange="check"><label class="mb-check"><checkbox value="yes" checked="{{eligibility}}" color="#E65B22" disabled="{{busy}}"/>已核对资格、保险、场次与报价</label></checkbox-group>
+            <button class="mb-primary" data-action="BOOK" bindtap="act" disabled="{{busy || !eligibility || (review.enabled && !charge)}}">{{busy ? '提交中…' : '确认转预约'}}</button>
+          </view>
+        </block>
+        <block wx:else>
+          <view wx:if="{{selected.bids.length}}" class="mb-card">
+            <view class="mb-title">{{selected.owner ? '球员报价' : '我的协商'}}</view>
+            <view wx:for="{{selected.bids}}" wx:key="profileId" class="mb-line">
+              <view class="mb-flex mb-split mb-wrap"><view class="mb-name">{{item.name}} · {{item.role}}</view><text class="mb-caption">{{item.state}}</text></view>
+              <view class="mb-flex mb-split mb-wrap"><view class="mb-number">{{item.price}}</view><text class="mb-caption">另计交通食宿 {{item.extras}}</text></view>
+              <view class="mb-row" wx:if="{{item.canDecline || item.canAgree}}"><button wx:if="{{item.canDecline}}" data-id="{{item.profileId}}" data-action="DECLINE" bindtap="act" disabled="{{busy}}">{{item.declineText}}</button><button wx:if="{{item.canAgree}}" class="mb-primary" data-id="{{item.profileId}}" data-action="ACCEPT" bindtap="act" disabled="{{busy}}">同意出价</button></view>
+            </view>
+          </view>
+          <view wx:if="{{selected.owner && selected.open}}" class="mb-card">
+            <view class="mb-flex mb-split mb-wrap"><view class="mb-title">已谈妥合计</view><text class="mb-price">{{selected.total}}</text></view>
+            <view class="mb-caption">服务 {{selected.service}} · 差旅 {{selected.extras}} · 平台 {{selected.fee}}</view>
+            <button class="mb-primary mb-gap" wx:if="{{selected.canPreview}}" data-action="PREVIEW" bindtap="act" disabled="{{busy}}">核对费用并转预约</button>
+            <view wx:else class="mb-caption mb-gap">{{selected.bids.length?'待满足成团条件后，可核对费用、转预约。':'等待球员报价，报到时自动截止。'}}</view>
+            <button class="mb-link" data-action="CANCEL" bindtap="act" disabled="{{busy}}">{{selected.public?'撤销招募':'撤销邀约'}}</button>
+          </view>
+          <view wx:elif="{{selected.canBid}}" class="mb-card">
+            <view class="mb-title">{{selected.mine ? '换个价格' : '我的报价'}} · {{own.role}}</view>
+            <view class="mb-caption">挂牌 {{own.price}} / 场 · 交通食宿另计 {{own.extras}}</view>
+            <view class="mb-field">本场参赛服务费（元）</view>
+            <input class="mb-input" type="digit" value="{{amount}}" placeholder="请输入服务费" data-field="amount" bindinput="change" maxlength="9" disabled="{{busy}}"/>
+            <view class="mb-caption mb-gap">意向不占档、不扣款。正式预约需另行接单。</view>
+            <button class="mb-primary mb-gap" data-action="BID" bindtap="act" disabled="{{busy}}">{{selected.mine ? '提交还价' : '报名并报价'}}</button>
+          </view>
+          <view wx:elif="{{selected.needed}}" class="mb-card"><view class="mb-caption">{{selected.needed}}</view><button wx:if="{{!own}}" class="mb-primary mb-gap" bindtap="goPlayer">进入球员中心</button></view>
+          <button wx:if="{{selected.orderId}}" class="mb-primary" bindtap="goOrder" disabled="{{busy}}">查看预约与接单进度</button>
+        </block>
+      </block>
+      <block wx:else>
+        <view class="mb-tabs" wx:if="{{!direct}}">
+          <button class="{{tab==='jobs'?'mb-on':''}}" data-tab="jobs" bindtap="changeTab" disabled="{{busy}}">找比赛</button>
+          <button class="{{tab==='inbox'?'mb-on':''}}" data-tab="inbox" bindtap="changeTab" disabled="{{busy}}">我的协商</button>
+          <button class="{{tab==='publish'?'mb-on':''}}" data-tab="publish" bindtap="changeTab" disabled="{{busy}}">发招募</button>
+        </view>
+        <block wx:if="{{tab==='jobs' || tab==='inbox'}}">
+          <view class="mb-flex mb-filter" wx:if="{{tab==='jobs'}}">
+            <button class="{{!filter?'mb-active':''}}" data-code="" bindtap="filterBy">全部</button>
+            <button wx:for="{{positions}}" wx:key="code" class="{{filter===item.code?'mb-active':''}}" data-code="{{item.code}}" bindtap="filterBy" aria-label="{{item.name}}">{{item.number}}号</button>
+          </view>
+          <view class="mb-flex mb-split mb-top"><view class="mb-title">{{tab==='jobs' ? '公开招募' : '我的出价与邀约'}} · {{rows.length}}</view><button class="mb-link" bindtap="load" disabled="{{busy}}">刷新</button></view>
+          <view wx:if="{{!rows.length}}" class="mb-card mb-empty"><figma-icon name="calendar" size="44"/><view class="mb-title">{{tab==='jobs'?'暂无匹配的招募':'还没有参与的协商'}}</view><button class="mb-primary" data-tab="{{tab==='jobs'?'publish':'jobs'}}" bindtap="changeTab">{{tab==='jobs'?'发布招募':'去找比赛'}}</button></view>
+          <view wx:for="{{rows}}" wx:key="id" class="mb-card">
+            <view class="mb-flex mb-split"><view class="mb-flex mb-grow"><figma-icon name="teams" size="30"/><view class="mb-name">{{item.teamName}}</view></view><text class="mb-tag">{{item.owner?'我发布的 · ':''}}{{item.state}}</text></view>
+            <view class="mb-main">{{item.title}}</view>
+            <view class="mb-flex mb-meta"><figma-icon name="calendar" size="18"/>{{item.when}}</view>
+            <view class="mb-flex mb-meta"><figma-icon name="court-location" size="18"/>{{item.venue}}</view>
+            <view class="mb-rule"/>
+            <view class="mb-flex mb-split mb-wrap"><view class="mb-name">{{item.positionsText}}</view><text class="mb-caption">{{item.bidCount}} 人参与 · 已确认 {{item.agreed}}/{{item.count}}</text></view>
+            <view class="mb-flex mb-split mb-gap mb-wrap"><view><view class="mb-caption">含费总预算</view><view class="{{item.hideBudget?'mb-name':'mb-price'}}">{{item.budget}}</view></view><button class="mb-primary mb-short" data-id="{{item.id}}" bindtap="detail">{{item.owner?'处理报价':tab==='jobs'?'查看招募':'查看协商'}}</button></view>
+          </view>
+        </block>
+        <view wx:elif="{{!teams.length}}" class="mb-card mb-empty"><figma-icon name="teams" size="44"/><view class="mb-title">需要球队管理权限</view><view class="mb-caption">请由有权管理球队的领队发布需求或发出邀约。</view><button class="mb-primary" data-tab="jobs" bindtap="changeTab">去找比赛</button></view>
+        <block wx:elif="{{!direct || people.length}}">
+          <view class="mb-card">
+            <view class="mb-flex"><figma-icon name="calendar" size="28"/><view class="mb-title">比赛安排</view></view>
+            <view class="mb-field">代表球队</view><picker mode="selector" range="{{teams}}" value="{{teamIndex}}" bindchange="change" data-field="team" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{teams[teamIndex]}}<figma-icon name="chevron-down" size="18"/></view></picker>
+            <view class="mb-field">比赛名称</view><input class="mb-input" value="{{form.title}}" placeholder="填写赛事与场次" maxlength="80" data-field="title" bindinput="change" disabled="{{busy}}"/>
+            <view class="mb-field">比赛地点</view><input class="mb-input" value="{{form.venue}}" placeholder="填写城市、球馆和场地号" maxlength="120" data-field="venue" bindinput="change" disabled="{{busy}}"/>
+            <view class="mb-field">比赛日期 · 北京时间</view><picker mode="date" value="{{form.day}}" start="{{today}}" data-field="day" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{form.day}}<figma-icon name="calendar" size="18"/></view></picker>
+            <view class="mb-row">
+              <view class="mb-grow"><view class="mb-field">报到</view><picker mode="time" value="{{form.report}}" data-field="report" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-hour">{{form.report}}</view></picker></view>
+              <view class="mb-grow"><view class="mb-field">开赛</view><picker mode="time" value="{{form.start}}" data-field="start" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-hour">{{form.start}}</view></picker></view>
+              <view class="mb-grow"><view class="mb-field">结束</view><picker mode="time" value="{{form.end}}" data-field="end" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-hour">{{form.end}}</view></picker></view>
+            </view>
+          </view>
+          <view class="mb-card">
+            <view class="mb-flex"><figma-icon name="player" size="28"/><view class="mb-title">{{listed?'按挂牌价邀约':direct?'按人分配服务费':'招募位置'}} · {{direct ? people.length : wanted.length}}人</view></view>
+            <block wx:if="{{direct}}">
+              <view class="mb-line" wx:for="{{people}}" wx:key="id">
+                <view class="mb-name">{{item.name}} · {{item.role}}</view>
+                <view class="mb-caption">挂牌 {{item.original}} · 另计差旅 {{item.extras}}</view>
+                <block wx:if="{{!listed}}"><view class="mb-field">出价（元）</view><input class="mb-input" type="digit" maxlength="9" data-field="value" data-index="{{index}}" value="{{item.value}}" bindinput="change" disabled="{{busy}}"/></block>
+              </view>
+              <view wx:if="{{estimate}}" class="mb-summary"><view class="mb-caption">球员服务 {{estimate.service}} · 交通食宿 {{estimate.extras}}</view><view class="mb-caption">平台服务费 {{estimate.fee}}</view><view class="mb-flex mb-split mb-wrap"><text class="mb-name">预计合计</text><text class="mb-price">{{estimate.total}}</text></view></view>
+            </block>
+            <block wx:else>
+              <view class="mb-caption">每次最多招募 5 人，同位置可选多人。</view>
+              <view wx:for="{{seats}}" wx:key="code" class="mb-seat mb-flex mb-split">
+                <view class="mb-name">{{item.number}}号 · {{item.name}}</view>
+                <view class="mb-flex"><button aria-label="减少{{item.name}}" data-code="{{item.code}}" data-op="remove" bindtap="seat" disabled="{{!item.count || busy}}">减少</button>
+                  <text class="mb-number">{{item.count}}</text>
+                  <button class="mb-add" aria-label="增加{{item.name}}" data-code="{{item.code}}" data-op="add" bindtap="seat" disabled="{{wanted.length>=5 || busy}}">添加</button></view>
+              </view>
+            </block>
+            <view class="mb-field">含费总预算（元）</view><input class="mb-input" type="digit" value="{{form.budget}}" placeholder="含服务费、平台费和差旅" maxlength="10" data-field="budget" bindinput="change" disabled="{{busy}}"/>
+            <view class="mb-caption mb-gap">按球员服务费的 {{feeRate}} 估算平台费，每笔订单最高 ¥80.00。交通食宿另计，不抽成。多人触发封顶优惠时暂不支持在线收款。</view>
+            <view class="mb-flex mb-split mb-gap" wx:if="{{(direct?people.length:wanted.length)>1}}"><view class="mb-grow"><view class="mb-name">全员谈妥再预约</view><view class="mb-caption">关闭后，可只约确认的球员。</view></view><switch data-field="requireAll" checked="{{form.requireAll}}" color="#E65B22" bindchange="change" disabled="{{busy}}"/></view>
+            <checkbox-group data-field="eligibility" bindchange="check"><label class="mb-check"><checkbox value="yes" checked="{{eligibility}}" color="#E65B22" disabled="{{busy}}"/>我已核对参赛资格、外援限制与保险。邀约不代替正式报名。</label></checkbox-group>
+            <button class="mb-primary" bindtap="create" disabled="{{busy || !eligibility}}">{{busy?'提交中…':direct?'发送出价':'发布公开招募'}}</button>
+          </view>
+        </block>
+      </block>
+    </block>
+  </block>
+</view>

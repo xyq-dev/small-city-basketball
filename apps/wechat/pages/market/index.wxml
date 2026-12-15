@@ -1,0 +1,132 @@
+<scb-header mode="uir01" title="{{detail ? '球员名片' : '球员市场'}}"/>
+<view class="scb-ui-page pm">
+ <figma-feedback wx:if="{{loginRequired}}" type="permission" title="登录后查看球员市场" body="查看已审核的球员档案、报价和招募。" action-label="登录并返回" bind:action="login"/>
+ <figma-skeleton wx:elif="{{loading}}" rows="4"/>
+ <block wx:elif="{{error}}"><figma-feedback type="error" title="暂时无法查看" body="{{error}}" action-label="重新读取" bind:action="load"/><button class="plain" bindtap="home">返回球员市场</button></block>
+ <block wx:elif="{{packsMode}}">
+  <view class="pm-top"><view class="heading">搭档套餐</view><button bindtap="exitPackages">回目录</button></view>
+  <view class="note" wx:if="{{packError}}">{{packError}}</view>
+  <block wx:if="{{packDraft.length}}">
+   <view class="meta">填写每人单场服务费（元），不超过各自挂牌价。全员同意后公开展示。</view>
+   <view class="pm-card" wx:for="{{packDraft}}" wx:key="profileId">
+    <view class="line"><text>{{item.name}}</text><text>挂牌 {{item.price}}</text></view>
+    <input type="digit" maxlength="10" value="{{item.amount}}" aria-label="{{item.name}} 的单场服务费" data-id="{{item.profileId}}" disabled="{{packBusy}}" bindinput="packAmount"/>
+   </view>
+   <button class="solid" data-action="CREATE" disabled="{{packBusy}}" bindtap="packCommand">邀请搭档确认</button>
+  </block>
+  <block wx:else>
+   <view class="meta">已审核球员可在目录选择 1 至 4 名搭档，展开阵容明细发起套餐。档案更新后套餐失效。价格仅含服务费，接单需逐场确认。</view>
+   <view class="pm-card" wx:for="{{packs}}" wx:key="id">
+    <view class="line amount"><text>{{item.incomplete?'成员资料不完整':item.active?'全员已同意':'待搭档确认'}}</text><text>{{item.total}}</text></view>
+    <view class="meta" wx:if="{{item.incomplete}}">部分成员已不在当前目录，仅可撤销，不能同意或预约。</view>
+    <view class="line" wx:for="{{item.members}}" wx:for-item="m" wx:key="profileId"><text>{{m.position}} · {{m.name}}</text><text>{{m.approved?'':'待确认 '}}{{m.price}}</text></view>
+    <view class="split">
+     <button wx:if="{{item.canAccept}}" class="solid" data-id="{{item.id}}" data-action="ACCEPT" disabled="{{packBusy}}" bindtap="packCommand">同意报价</button>
+     <button wx:if="{{item.member}}" class="plain" data-id="{{item.id}}" data-action="CANCEL" disabled="{{packBusy}}" bindtap="packCommand">撤销套餐</button>
+     <button wx:elif="{{item.active}}" class="solid" data-id="{{item.id}}" bindtap="invitePack">按套餐价邀约</button>
+    </view>
+   </view>
+   <view wx:if="{{!packs.length}}" class="pm-card">暂无可见套餐</view>
+   <button class="plain" disabled="{{packBusy}}" bindtap="load">刷新套餐</button>
+  </block>
+ </block>
+ <block wx:elif="{{detail}}">
+  <view class="pm-hero profile-hero">
+   <view class="kicker">{{detail.number}}　/　{{detail.position}}　{{detail.code}}</view>
+   <view class="p-name">{{detail.name}}</view>
+   <view class="profile-meta">{{detail.city}} · {{detail.height}} cm · {{detail.level}}</view>
+   <view class="p-price">{{detail.service}} / 场</view>
+  </view>
+  <view wx:if="{{statsError}}" class="note">{{statsError}}</view>
+  <view class="pm-card">
+   <view class="heading">比赛与履约</view>
+   <view class="line"><text>场均得分</text><text>{{detail.points}}</text></view>
+   <view class="line"><text>有效比赛</text><text>{{detail.matches}}</text></view>
+   <view class="line"><text>完成服务</text><text>{{detail.completed}}</text></view>
+   <view class="line"><text>履约率</text><text>{{detail.completionRate}}</text></view>
+   <view class="line"><text>球队评价</text><text>{{detail.rating}}</text></view>
+   <view wx:if="{{detail.bio}}" class="bio">{{detail.bio}}</view>
+  </view>
+  <view class="pm-card">
+   <view class="heading">单场费用</view>
+   <view class="line"><text>参赛服务费</text><text>{{detail.service}}</text></view>
+   <view class="line"><text>交通与食宿</text><text>{{detail.expenses}}</text></view>
+   <view class="line"><text>平台服务费</text><text>{{detail.fee}}</text></view>
+   <view class="line amount"><text>预计合计</text><text>{{detail.total}}</text></view>
+   <view class="meta">按本场最新预览核对。预约不代替参赛资格审核。</view>
+  </view>
+  <view class="pm-card">
+   <view class="heading">可约时段</view><view wx:for="{{detail.windows}}" wx:key="start" class="meta">{{item.start}} 至 {{item.end}}</view>
+   <view wx:if="{{!detail.windows.length}}" class="meta">暂无公开可约时段</view>
+   <button class="plain" bindtap="profile">查看比赛记录与多场预约</button>
+  </view>
+  <view class="dock"><button class="plain" open-type="share">分享名片</button><button wx:if="{{detail.own}}" class="solid" bindtap="center">管理报价</button><block wx:else><button class="tint" bindtap="offer">向他出价</button><button class="solid" data-listed="1" bindtap="offer">原价邀约</button></block></view>
+ </block>
+ <block wx:else>
+  <view class="pm-hero">
+   <view class="pm-top"><view class="heading">本场缺哪个位置？</view><button class="all" data-code="" bindtap="position">全部位置</button></view>
+   <view class="slots"><button wx:for="{{positions}}" wx:key="code" class="slot {{filters.position===item.code?'active':''}}" data-code="{{item.code}}" bindtap="position" aria-label="{{item.number}} 号位 {{item.name}}"><text>{{item.number}}</text><text>{{item.name}}</text></button></view>
+  </view>
+  <view class="shortcuts">
+   <button wx:for="{{shortcuts}}" wx:key="tab" data-tab="{{item.tab}}" data-shortcut="yes" bindtap="tab"><figma-icon mode="uir01" name="{{item.icon}}" size="34"/><view>{{item.label}}</view></button>
+  </view>
+  <button class="tint" wx:if="{{!leaderboard}}" bindtap="packages">搭档套餐 · 查看组合报价</button>
+  <view class="pm-top">
+   <view class="heading">{{leaderboard?'球员榜':'球员目录'}}</view>
+   <button wx:if="{{leaderboard}}" data-tab="" bindtap="tab">回目录</button>
+   <picker wx:else range="{{sorts}}" value="{{sort}}" bindchange="sort"><view class="sort">{{sorts[sort]}}</view></picker>
+   <button bindtap="toggleFilters">{{filtersOpen?'收起筛选':'筛选'}}</button>
+  </view>
+  <view wx:if="{{filtersOpen}}" class="pm-card">
+   <input placeholder="搜索球员姓名" maxlength="40" data-field="search" value="{{filters.search}}" bindinput="filter"/>
+   <view class="split"><input placeholder="城市或地区" maxlength="60" data-field="city" value="{{filters.city}}" bindinput="filter"/><input type="digit" placeholder="最高出场费（元）" maxlength="10" data-field="budget" value="{{filters.budget}}" bindinput="filter"/></view>
+   <picker mode="date" data-field="date" value="{{filters.date}}" bindchange="filter"><view class="plain">{{filters.date||'选择可约日期'}}</view></picker>
+   <button class="solid" bindtap="clear">清空筛选</button>
+  </view>
+  <button wx:elif="{{filters.search || filters.city || filters.date || filters.budget}}" class="tint" bindtap="clear">清除筛选　{{filters.search}} {{filters.city}} {{filters.date}} {{filters.budget ? '¥'+filters.budget+' 以内' : ''}}</button>
+  <block wx:if="{{leaderboard}}">
+   <view class="split"><button wx:for="{{ranks}}" wx:key="key" class="{{item.key===leaderboard?'solid':'plain'}}" data-tab="{{item.key}}" bindtap="tab">{{item.name}}</button></view>
+   <view class="meta" wx:if="{{leaderboard==='score'}}">按授权比赛表现、履约、公开评价与近期活跃计算参考分。至少有 3 场有效比赛和 3 次已结束接单才入榜，未采集的赛事等级不计分。</view>
+   <view class="meta" wx:elif="{{leaderboard==='growth'}}">最近 3 场有效场均得分与前 3 场比较，前期均分为零不入榜。</view>
+   <view class="meta" wx:else>按已获授权的同队比赛场次排列，仅代表共同记录。筛选条件适用于两人。</view>
+  </block>
+  <view wx:if="{{statsError || filterError}}" class="note">{{filterError||statsError}}</view>
+  <view wx:if="{{!rows.length && !duos.length && !filterError}}" class="pm-card">
+   <view class="heading">{{leaderboard?'暂无符合条件的榜单记录':'暂无匹配的球员'}}</view>
+   <button class="plain" bindtap="clear">重置筛选</button>
+   <button class="solid" data-tab="publish" bindtap="tab">发布招募</button>
+  </view>
+  <view class="pm-card roster-card" wx:for="{{rows}}" wx:key="id">
+   <button class="identity" data-id="{{item.id}}" bindtap="open">
+    <view class="pos {{item.selected?'picked':''}}">{{item.code}}</view>
+    <view class="pm-copy"><view class="name">{{item.name}}</view><view class="meta">{{item.city}} · {{item.position}} · {{item.height}} cm</view></view>
+    <view class="price">{{item.price}} / 场</view>
+   </button>
+   <view class="player-line">
+    <view class="meta" wx:if="{{leaderboard}}">第 {{item.rank}} 名 · {{leaderboard==='growth'?item.growth:item.level+' · '+item.score+' 分'}}</view>
+    <view class="meta" wx:else>场均 {{item.points}}　·　履约 {{item.completed}}</view>
+    <button wx:if="{{item.own}}" class="plain" bindtap="center">我的报价</button>
+    <button wx:else class="{{item.selected?'solid':'tint'}}" data-id="{{item.id}}" bindtap="toggle">{{item.selected?'已选':'加入阵容'}}</button>
+   </view>
+  </view>
+  <view class="pm-card" wx:for="{{duos}}" wx:key="id">
+   <view class="meta">同队记录 {{item.completed}} 场 · 合计服务费 {{item.combined}}</view>
+   <view class="split"><button class="plain" bindtap="open" data-id="{{item.a}}">{{item.first}}</button><button class="plain" bindtap="open" data-id="{{item.b}}">{{item.second}}</button></view>
+   <button wx:if="{{!item.own}}" class="solid" bindtap="offer" data-a="{{item.a}}" data-b="{{item.b}}">邀请两人</button>
+  </view>
+  <button wx:if="{{hasMore}}" class="plain" bindtap="more">加载更多</button>
+  <view class="meta" wx:if="{{catalogLimited}}">当前目录仅显示最近 200 份审核通过的档案。</view>
+  <view class="split"><button class="plain" bindtap="directory">对比与多场预约</button><button class="plain" bindtap="center">我的球员中心</button></view>
+  <view wx:if="{{picks.length}}" class="roster-dock">
+   <scroll-view wx:if="{{summaryOpen}}" scroll-y class="pm-details">
+    <view wx:if="{{notice}}" class="note">{{notice}}</view>
+    <button class="line remove" wx:for="{{picks}}" wx:key="id" data-id="{{item.id}}" bindtap="toggle"><text>{{item.code}} · {{item.name}}</text><text>{{item.price}}　移除</text></button>
+    <view class="line"><text>平台费预计（本单上限 ¥80）</text><text>{{fee}}</text></view>
+    <view class="line"><text>交通与食宿</text><text>{{travel}}</text></view>
+    <view class="line amount"><text>含费预计</text><text>{{total}}</text></view>
+    <button class="plain" wx:if="{{canPack && picks.length!==5}}" bindtap="createPack">加上我，发起搭档套餐</button>
+   </scroll-view>
+   <view class="player-line"><button class="selected" bindtap="summary"><view>已选 {{picks.length}} 人　{{service}}</view><view class="meta">{{summaryOpen?'收起明细':bundle+' · 查看含费明细'}}</view></button><button class="cta" bindtap="offer">{{picks.length>1?'组合出价':'向他出价'}}</button></view>
+  </view>
+ </block>
+</view>
