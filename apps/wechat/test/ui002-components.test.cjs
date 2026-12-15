@@ -54,11 +54,14 @@ test('state recovery actions are explicit and cannot fire while an operation is 
 test('bottom navigation uses the actual safe area without changing finite route authorization', () => {
   const template = fs.readFileSync(path.join(root, 'components/navigation/index.wxml'), 'utf8');
   const styles = fs.readFileSync(path.join(root, 'components/navigation/index.wxss'), 'utf8');
-  assert.match(template, /height:\{\{50\+safeBottom\}\}px/);
+  assert.match(template, /height:\{\{64\+\(safeBottom>12 \? safeBottom : 12\)\}\}px/);
   assert.doesNotMatch(template, /height:\{\{84\+safeBottom\}\}px/);
-  assert.match(template, /padding-bottom:\{\{safeBottom\}\}px/);
-  assert.match(styles, /\.figma-nav__item\s*\{[^}]*height:\s*50px/);
-  assert.match(styles, /\.figma-nav__item\s*\{[^}]*min-height:\s*50px/);
+  assert.match(template, /padding-bottom:\{\{safeBottom>12 \? safeBottom : 12\}\}px/);
+  assert.match(styles, /\.figma-nav__item\s*\{[^}]*height:\s*64px/);
+  assert.match(styles, /\.figma-nav__item\s*\{[^}]*min-height:\s*64px/);
+  assert.match(styles, /\.figma-nav__icon\s*\{[^}]*opacity:\.76/);
+  assert.match(styles, /\.figma-nav__item\.is-active \.figma-nav__icon\s*\{[^}]*opacity:1/);
+  assert.match(styles, /\.figma-nav__item\.is-active \.figma-nav__label\s*\{[^}]*color:#c94b1b/);
   const h = loadComponent({
     root,
     route: 'components/navigation/index',

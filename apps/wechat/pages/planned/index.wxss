@@ -2,7 +2,7 @@
 
 .planned-value {
   flex: none;
-  color: #123c73;
+  color: #142b44;
   font-size: 15px;
   font-weight: 700;
   line-height: 22px;
@@ -34,7 +34,7 @@
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: #123c73;
+  background: #142b44;
 }
 
 .planned-stat-grid,
@@ -48,7 +48,7 @@
 .planned-stat-grid > view {
   padding: 12px;
   border-radius: 10px;
-  background: #f4f6fa;
+  background: #f3f6fa;
 }
 
 .planned-rebuild .planned-option {
@@ -60,12 +60,12 @@
   border: 1px solid #e6ebf2;
   border-radius: 12px;
   background: #ffffff;
-  color: #123c73;
+  color: #142b44;
   font-size: 13px;
   line-height: 18px;
 }
 
 .planned-rebuild .planned-option.is-active {
-  border-color: #123c73;
+  border-color: #142b44;
   background: #eaf2fc;
 }

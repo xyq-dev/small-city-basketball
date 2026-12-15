@@ -11,11 +11,14 @@ test('UIR01 home uses the light shared chrome, four service shortcuts and no sec
   assert.match(preview.phone, /<header class="mini-custom-status"/);
   assert.doesNotMatch(preview.phone, /<header class="mini-native-bar"/);
   assert.match(preview.phone, /搜索赛事、球队、球场/);
-  for (const name of ['event', 'court', 'player', 'camera'])
-    assert.ok(preview.assets.some((asset) => asset.path === `assets/uir01/icons/${name}.svg`));
-  for (const text of ['看赛事', '找球场', '找球员', '图片视频', '全部 8 项服务'])
+  for (const name of ['ranking', 'event', 'calendar', 'upload'])
+    assert.ok(preview.assets.some((asset) => asset.path === `assets/icon-v4/${name}.png`));
+  for (const text of ['看比分', '看赛事', '近期赛程', '上传素材', '我的赛事与更多服务'])
     assert.ok(preview.phone.includes(text), text);
-  assert.ok(preview.assets.some((asset) => asset.path === 'assets/home/event-court.jpg'));
+  const expanded = buildPreview({ root, route: 'pages/home/index', data: { moreOpen: true } });
+  for (const text of ['找球场', '找球员', '图片视频'])
+    assert.ok(expanded.phone.includes(text), text);
+  assert.ok(preview.assets.some((asset) => asset.path === 'assets/home/event-court-v4.jpg'));
   assert.equal(preview.phone.includes('court-edition.svg'), false);
   assert.ok(preview.assets.every((asset) => !/approved-six-screen|design\/C11/.test(asset.path)));
   const events = buildPreview({ root, route: 'pages/watch/index' });
@@ -75,7 +78,7 @@ test('home header reports one chrome height and refreshes it after a narrow resi
     safeArea: { bottom: 810 },
   });
   page.page.headerLayout({ detail: { height: 196 } });
-  assert.equal(page.page.data.contentHeight, 552);
+  assert.equal(page.page.data.contentHeight, 550);
 });
 
 test('home position shortcuts pass only finite positions, while rebuilt extensions retain original entries', () => {
@@ -118,7 +121,7 @@ test('Figma tabs and fixed actions are isolated from legacy global button spacin
   const pages = fs.readFileSync(path.join(root, 'styles/figma-pages.wxss'), 'utf8');
   const system = fs.readFileSync(path.join(root, 'styles/figma-system.wxss'), 'utf8');
   const header = fs.readFileSync(path.join(root, 'components/header/index.wxss'), 'utf8');
-  assert.match(tabs, /\.figma-tab\.is-active\s*\{[^}]*background:#123c73[^}]*color:#ffffff/s);
+  assert.match(tabs, /\.figma-tab\.is-active\s*\{[^}]*background:#102a45[^}]*color:#ffffff/s);
   assert.match(system, /(?:^|\n)button\s*\{[^}]*background:\s*transparent/s);
   assert.doesNotMatch(system, /\.scb-ui-page button\s*\{[^}]*background:\s*transparent/s);
   assert.match(pages, /\.figma-page button\s*\{[^}]*margin:\s*0/s);
@@ -128,7 +131,7 @@ test('Figma tabs and fixed actions are isolated from legacy global button spacin
   assert.doesNotMatch(header, /\.figma-header__title\s*\{[^}]*position:absolute/s);
 });
 
-test('UIR01 main routes opt into the shared light header and four-item navigation without altering legacy chrome', () => {
+test('UIR01 main routes opt into the shared light header and four-item navigation across the four V4 destinations', () => {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   for (const page of ['home', 'watch', 'account']) {
     const source = read(`pages/${page}/index.wxml`);
@@ -136,8 +139,8 @@ test('UIR01 main routes opt into the shared light header and four-item navigatio
     assert.match(source, /<scb-nav[^>]*mode="uir01"/, page);
   }
   const navigation = read('components/navigation/index.wxml');
-  assert.match(navigation, /62\+\(safeBottom>14 \? safeBottom : 14\)/);
-  assert.match(navigation, /height:\{\{50\+safeBottom\}\}px/);
+  assert.match(navigation, /height:\{\{64\+\(safeBottom>12 \? safeBottom : 12\)\}\}px/);
+  assert.match(navigation, /size="\{\{[^}]*\? 30 : 26\}\}"/);
   const styles = read('components/navigation/index.wxss');
   assert.match(styles, /\.figma-nav--uir01/);
   assert.match(

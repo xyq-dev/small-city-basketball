@@ -19,13 +19,16 @@ test('UIR01 homepage uses four quick entries and keeps all eight services reacha
   const source = fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8');
   const quick = source.slice(
     source.indexOf('class="uir01-quick"'),
-    source.indexOf('</view>\n    <figma-feedback'),
+    source.indexOf('</view>\n    <view wx:if=', source.indexOf('class="uir01-quick"')),
   );
   assert.equal((quick.match(/class="uir01-quick-item"/g) || []).length, 4);
   assert.match(source, /data-page="all-services" bindtap="go"/);
-  for (const action of ['openEvents', 'openCourt', 'openPlayers'])
+  for (const action of ['openScores', 'openEvents', 'openUpcoming'])
     assert.match(quick, new RegExp('bindtap="' + action + '"'));
-  assert.match(quick, /data-page="media" bindtap="go"/);
+  assert.match(quick, /data-page="fan-upload" bindtap="go"/);
+  for (const action of ['openCourt', 'openPlayers'])
+    assert.match(source, new RegExp('bindtap="' + action + '"'));
+  assert.match(source, /data-page="media" bindtap="go"/);
 });
 
 test('homepage empty state keeps an enabled all-events recovery action', () => {
@@ -81,7 +84,8 @@ test('layout checks register fixture routes from the main package and subpackage
   assert.match(spec, /expect\(metrics\.hero\)\.toBeNull\(\)/);
   assert.match(spec, /expect\(metrics\.courtIllustration\)\.toBe\(0\)/);
   assert.match(spec, /expect\(metrics\.poster\?\.x\)\.toBe\(16\)/);
-  assert.match(spec, /expect\(metrics\.poster\?\.height\)\.toBe\(188\)/);
+  assert.match(spec, /expect\(metrics\.poster\?\.height\)\.toBe\(140\)/);
+  assert.match(spec, /latest:WXICON04:/);
   assert.match(spec, /latest:MOBILE27:/);
   // UI006 uses a 44px status inset plus a 44px navigation row on rebuilt secondary pages.
   assert.match(spec, /expect\(metrics\.header\?\.height\)\.toBe\(88\)/);

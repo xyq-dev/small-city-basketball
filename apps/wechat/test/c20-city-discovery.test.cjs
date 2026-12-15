@@ -71,10 +71,12 @@ test('first visit: anonymous events and dismissible city guide', async () => {
     false,
   );
   assert.equal(h.requireLocal('utils/api.js').getClient().hasSession(), false);
-  const html = buildPreview({ root, route: h.page.route, data: h.page.data }).phone;
+  const preview = buildPreview({ root, route: h.page.route, data: h.page.data });
+  const html = preview.phone;
   assert.match(html, /合成公开赛事a/);
   assert.match(html, /搜索赛事、球队、球场/);
-  assert.match(html, /event-court\.jpg|球场首页/);
+  assert.match(html, /小城市篮球/);
+  assert.ok(preview.assets.some((asset) => asset.path === 'assets/home/event-court-v4.jpg'));
   assert.equal(html.includes('court-edition.svg'), false);
   assert.equal(
     d.wx.calls.some((call) => /getLocation|getFuzzyLocation/.test(call.type)),

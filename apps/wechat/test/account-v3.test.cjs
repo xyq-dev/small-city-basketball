@@ -21,7 +21,7 @@ function render(data, width = 390) {
   return { ...preview, body: preview.phone.slice(preview.phone.indexOf('<body')) };
 }
 
-test('我的 V3 keeps one personal shortcut per task and the four registered global tabs', () => {
+test('我的 V4 retains ACCOUNT03 one personal shortcut per task and the four registered global tabs', () => {
   for (const width of [320, 390, 430]) {
     const { body, components } = render({}, width);
     for (const label of [
@@ -48,7 +48,8 @@ test('我的 V3 keeps one personal shortcut per task and the four registered glo
       'governance',
     ])
       assert.match(body, new RegExp('data-page="' + page + '"[^>]*data-mini-bindtap="go"'));
-    assert.match(body, /class="account-quick-item" data-mini-bindtap="toggleOrders"/);
+    assert.match(body, /class="account-quick-item"[^>]*data-mini-bindtap="toggleOrders"/);
+    assert.match(body, /aria-label="我的入队申请"[^>]*>[\s\S]*?>入队申请<\/span>/);
     assert.match(body, /data-mini-bindtap="showSecurity"/);
     assert.equal(components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
     assert.equal((body.match(/class="figma-nav__item/g) || []).length, 4);
@@ -61,16 +62,18 @@ test('我的 V3 keeps one personal shortcut per task and the four registered glo
   }
 });
 
-test('我的 V3 keeps guest login capability and consent explicit at each width', () => {
+test('我的 V4 retains ACCOUNT03 guest login capability and consent explicit at each width', () => {
   for (const width of [320, 390, 430]) {
     for (const wechatState of ['closed', 'open', 'unknown']) {
       const { body } = render({ user: null, wechatState }, width);
+      assert.match(body, /class="account-summary__name">游客访问<\/div>/);
       assert.match(body, /游客可浏览/);
       assert.match(body, /未勾选/);
       assert.doesNotMatch(body, /data-mini-bindtap="wechatLogin"|我的入队申请/);
       for (const page of ['watch', 'local', 'public-archives', 'all-services', 'account-recovery'])
         assert.match(body, new RegExp('data-page="' + page + '"'));
       assert.equal((body.match(/data-mini-bindtap="openEmail"/g) || []).length, 1);
+      assert.equal((body.match(/data-page="account-recovery"/g) || []).length, 1);
       if (wechatState === 'open') assert.match(body, /data-mini-bindtap="startWechat"/);
       else {
         assert.doesNotMatch(body, /data-mini-bindtap="startWechat"/);

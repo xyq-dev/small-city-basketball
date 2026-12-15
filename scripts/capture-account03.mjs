@@ -3,6 +3,8 @@
  * Run from the repository root: node scripts/capture-account03.mjs
  * CHROMIUM_BIN may override the chromium executable. Install CJK fonts for Chinese
  * rendering; Lambda headless shells may require their own Fontconfig directory.
+ * For a later design, set ACCOUNT03_EVIDENCE_DIR and ACCOUNT03_CONTENT_HEIGHT
+ * to preserve the originally archived V3 screenshots and use its current dock geometry.
  * Does not execute WeChat runtime, login, navigation or network API requests.
  */
 import { spawn, execFileSync } from 'node:child_process';
@@ -28,8 +30,12 @@ const states = {
 };
 const WIDTHS = [320, 390, 430],
   HEIGHT = 844,
-  CONTENT_HEIGHT = 670;
-const EVIDENCE = join(ROOT, 'docs/evidence/ACCOUNT03');
+  CONTENT_HEIGHT = Number(process.env.ACCOUNT03_CONTENT_HEIGHT || 670);
+assert(
+  Number.isInteger(CONTENT_HEIGHT) && CONTENT_HEIGHT > 0 && CONTENT_HEIGHT <= HEIGHT,
+  'ACCOUNT03_CONTENT_HEIGHT must be an integer in 1..844',
+);
+const EVIDENCE = resolve(ROOT, process.env.ACCOUNT03_EVIDENCE_DIR || 'docs/evidence/ACCOUNT03');
 const TEMP = mkdtempSync(join(tmpdir(), 'scb-account03-'));
 const binary = process.env.CHROMIUM_BIN || 'chromium';
 mkdirSync(EVIDENCE, { recursive: true });

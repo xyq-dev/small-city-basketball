@@ -231,12 +231,14 @@ test('T09/T17 real templates expand at three widths with local Figma icons and n
   for (const width of [320, 390, 430]) {
     assert.match(html(c.page, 'pages/booking-create/index', width), /¥330.01/);
     const preview = buildPreview({ root, route: 'pages/bookings/index', data: h.page.data, width });
-    assert.ok(preview.assets.some((a) => a.path.endsWith('/booking.svg') && a.bytes > 0));
+    assert.ok(preview.assets.some((a) => a.path === 'assets/icon-v4/booking.png' && a.bytes > 0));
     assert.ok(
       preview.assets.every(
         (a) =>
           a.bytes > 0 &&
-          /^(assets\/approved-ui\/|assets\/figma\/)/.test(a.path.replaceAll('\\', '/')),
+          /^(assets\/approved-ui\/|assets\/figma\/|assets\/icon-v4\/[a-z-]+\.png$)/.test(
+            a.path.replaceAll('\\', '/'),
+          ),
       ),
     );
     assert.doesNotMatch(preview.phone, /src="https?:|player-placeholder|order-portrait/);

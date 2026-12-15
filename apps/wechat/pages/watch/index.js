@@ -22,6 +22,7 @@ Page({
   data: {
     figmaState: '',
     liveOnly: false,
+    liveSection: 'current',
     moreOpen: false,
     value: '',
     error: '',
@@ -36,9 +37,9 @@ Page({
     remindNote: '',
     liveBoard: { loaded: false, current: [], preview: [], replays: [] },
     dirGroups: [
-      { value: 'ALL', label: '全部' },
-      { value: 'UPCOMING', label: '待开赛' },
+      { value: 'ALL', label: '全部赛事' },
       { value: 'LIVE', label: '进行中' },
+      { value: 'UPCOMING', label: '待开赛' },
       { value: 'HISTORY', label: '已结束' },
     ],
     citySelection: { label: '全国', source: '全国浏览', guide: true, warning: '' },
@@ -77,6 +78,13 @@ Page({
   },
   openMessages() {
     ui.open('messages');
+  },
+  scrollLiveSection(e) {
+    const section = e.currentTarget.dataset.section;
+    if (!this.data.liveOnly || !['current', 'preview', 'replays'].includes(section)) return;
+    this.setData({ liveSection: section });
+    if (typeof wx.pageScrollTo === 'function')
+      wx.pageScrollTo({ selector: '#watch-live-' + section, duration: 200, fail() {} });
   },
   scrollDirectory() {
     if (typeof wx.pageScrollTo === 'function')
@@ -121,6 +129,9 @@ Page({
     // ends the previous generation's pending "load more": that reply is dropped by generation,
     // so leaving loadingMore set would block every later page of the new generation.
     this.setData({
+      ...(this.data.liveOnly
+        ? { liveBoard: { loaded: false, current: [], preview: [], replays: [] } }
+        : {}),
       directoryEmpty: false,
       'dir.items': [],
       'dir.loading': true,
@@ -274,6 +285,7 @@ Page({
       for (const match of matches) {
         const row = {
           eventId: event.publicEventId,
+          eventName: event.name,
           publicMatchId: match.publicMatchId,
           label:
             (match.home && match.home.teamName ? match.home.teamName : '主队') +

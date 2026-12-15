@@ -9,6 +9,25 @@ const root = path.resolve(__dirname, '..');
 const assets = path.join(root, 'assets/approved-ui');
 const sources = path.resolve(root, '../../tools/wechat-icons/src');
 const tones = ['navy', 'orange', 'gray', 'white', 'green'];
+const registry = require('../utils/icon-registry');
+const originals = [
+  'home',
+  'event',
+  'live',
+  'account',
+  'calendar',
+  'ranking',
+  'player',
+  'teams',
+  'registration',
+  'booking',
+  'order',
+  'join',
+  'upload',
+  'replay',
+  'follow',
+  'reminder',
+];
 
 function png(file) {
   const bytes = fs.readFileSync(file);
@@ -41,23 +60,74 @@ test('legacy icon library retains every transparent 120px PNG tone alongside the
   );
 });
 
-test('every literal icon name/tone in templates resolves to a local asset', () => {
-  for (const file of templates(root)) {
-    const source = fs.readFileSync(file, 'utf8');
-    for (const [tag] of source.matchAll(/<scb-icon\b[^>]*>/g)) {
-      const name = /\bname="([a-z-]+)"/.exec(tag);
-      const tone = /\btone="([a-z]+)"/.exec(tag);
-      if (!name) continue; // dynamic names are checked below
-      const value = tone ? tone[1] : 'navy';
-      assert.ok(
-        fs.existsSync(path.join(assets, 'icon-' + name[1] + '-' + value + '.png')),
-        path.relative(root, file) + ': ' + name[1] + '-' + value,
-      );
-    }
+test('approved originals are independent SVGs and have native 192px RGBA renderings', () => {
+  const files = fs.readdirSync(path.join(root, 'assets/icon-v4'));
+  assert.deepEqual(
+    files.filter((file) => file.endsWith('.svg')).sort(),
+    originals.map((name) => name + '.svg').sort(),
+  );
+  assert.deepEqual(
+    files.filter((file) => file.endsWith('.png')).sort(),
+    originals.map((name) => name + '.png').sort(),
+  );
+  for (const name of originals) {
+    const svg = fs.readFileSync(path.join(root, 'assets/icon-v4', name + '.svg'), 'utf8');
+    assert.match(svg, /viewBox="0 0 64 64"/);
+    assert.doesNotMatch(svg, /<(?:image|text|script|foreignObject)\b|(?:href|src)=/i);
+    assert.deepEqual(
+      png(path.join(root, 'assets/icon-v4', name + '.png')),
+      { width: 192, height: 192, colour: 6 },
+      name,
+    );
+    assert.equal(registry.duotoneIcons['icon-' + name], '/assets/icon-v4/' + name + '.png');
+  }
+  for (const [alias, name] of Object.entries({
+    schedule: 'calendar',
+    standings: 'ranking',
+    receipt: 'order',
+    transaction: 'order',
+    bell: 'reminder',
+    media: 'replay',
+  })) {
+    assert.equal(registry.duotoneIcons['icon-' + alias], registry.duotoneIcons['icon-' + name]);
   }
 });
 
-test('Four destinations use local design vectors and exactly one active item', () => {
+test('every literal icon name/tone in native templates resolves to an approved asset', () => {
+  for (const file of templates(root)) {
+    const source = fs.readFileSync(file, 'utf8');
+    for (const [tag] of source.matchAll(/<(?:scb-icon|figma-icon)\b[^>]*>/g)) {
+      const name = /\bname="([a-z-]+)"/.exec(tag);
+      const tone = /\btone="([a-z]+)"/.exec(tag);
+      if (!name) continue; // dynamic names are checked by nav rendering
+      const key = 'icon-' + name[1];
+      const duotone = registry.duotoneIcons[key];
+      const vector = registry.vectorIcons[key];
+      const legacy = registry.pngIcons[key];
+      const value = tone ? tone[1] : 'navy';
+      assert.ok(duotone || vector || legacy, path.relative(root, file) + ': ' + name[1]);
+      if (duotone) assert.ok(fs.existsSync(path.join(root, duotone)));
+      if (vector) {
+        for (const variant of ['figma', 'uir01/icons']) {
+          assert.ok(fs.existsSync(path.join(root, 'assets', variant, vector + '.svg')), vector);
+        }
+      }
+      if (legacy) {
+        assert.ok(registry.pngTones['tone-' + value], value);
+        assert.ok(
+          fs.existsSync(path.join(assets, 'icon-' + legacy + '-' + value + '.png')),
+          legacy,
+        );
+      }
+    }
+  }
+  for (const key of ['search', 'privacy', 'help', 'grid']) {
+    assert.ok(registry.vectorIcons['icon-' + key] || registry.pngIcons['icon-' + key]);
+    assert.equal(registry.duotoneIcons['icon-' + key], undefined, key);
+  }
+});
+
+test('Four destinations use the V4 runtime images and exactly one active item', () => {
   for (const active of ['Home', 'Events', 'Live', 'Account']) {
     const nav = loadComponent({
       root,
@@ -76,9 +146,18 @@ test('Four destinations use local design vectors and exactly one active item', (
     ['pages/account/index', 'Account'],
   ]) {
     const preview = buildPreview({ root, route, data });
-    const files = preview.assets.map((asset) => path.basename(asset.path));
-    for (const name of ['nav-home.svg', 'nav-events.svg', 'live.svg', 'nav-account.svg'])
-      assert.ok(files.includes(name), route + ': ' + name);
+    const files = preview.assets.map((asset) => asset.path);
+    for (const name of ['home', 'event', 'live', 'account'])
+      assert.ok(files.includes('assets/icon-v4/' + name + '.png'), route + ': ' + name);
+    const tabs = preview.components.filter((component) => component.tag === 'figma-icon').slice(-4);
+    assert.deepEqual(
+      tabs.map((item) => item.properties.name),
+      ['home', 'event', 'live', 'account'],
+    );
+    assert.deepEqual(
+      tabs.map((item) => item.properties.size),
+      ['Home', 'Events', 'Live', 'Account'].map((key) => (key === active ? 30 : 26)),
+    );
     const current = preview.phone.matchAll(
       /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,
     );
@@ -95,7 +174,15 @@ test('Four destinations use local design vectors and exactly one active item', (
 
 test('rebuilt home entries use mapped Figma icons; positions keep labels and filters', () => {
   const html = fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8');
-  for (const name of ['name="event"', 'name="player"', 'name="court"', 'name="camera"'])
+  for (const name of [
+    'name="ranking"',
+    'name="event"',
+    'name="calendar"',
+    'name="upload"',
+    'name="player"',
+    'name="court"',
+    'name="camera"',
+  ])
     assert.match(html, new RegExp(name.replace('.', '\\.')));
   assert.match(html, /data-position="\{\{item\.code\}\}"/);
   const h = loadPage({ root, route: 'pages/home/index' });

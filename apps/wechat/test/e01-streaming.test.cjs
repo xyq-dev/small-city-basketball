@@ -309,7 +309,10 @@ test('native conditions require explicit braces and actually hide management and
   const denied = renderWxml(controls, h.page.data);
   assert.doesNotMatch(denied, /批准直播与所选录像用途|撤销直播与录像授权/);
   assert.match(denied, /合成未准入/);
-  const mediaControls = media.replace(/<scb-(?:header|steps|state)\b[^>]*\/>/g, '<view/>');
+  const mediaControls = media.replace(
+    /<(?:scb-(?:header|steps|state)|figma-icon)\b[^>]*\/>/g,
+    '<view/>',
+  );
   const data = {
     session: snapshot(),
     jobs: [],

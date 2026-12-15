@@ -10,8 +10,8 @@
 
 .scb-ui-page {
   min-height: 100vh;
-  background: #f4f6fa;
-  color: #18283f;
+  background: #f3f6fa;
+  color: #142b44;
   font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
@@ -43,7 +43,7 @@ button[disabled] {
   max-width: 600px;
   margin: 0 auto;
   padding: 16px;
-  padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  padding-bottom: calc(64px + max(12px, env(safe-area-inset-bottom)));
 }
 
 .scb-ui-content--actions {
@@ -51,14 +51,14 @@ button[disabled] {
 }
 
 .scb-ui-section-title {
-  color: #18283f;
+  color: #142b44;
   font-size: 18px;
   font-weight: 700;
   line-height: 26px;
 }
 
 .scb-ui-body {
-  color: #18283f;
+  color: #142b44;
   font-size: 14px;
   font-weight: 400;
   line-height: 22px;

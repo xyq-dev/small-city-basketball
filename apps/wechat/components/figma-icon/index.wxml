@@ -1,1 +1,3 @@
-<image class="figma-icon" src="/assets/{{mode === 'uir01' ? 'uir01/icons' : 'figma'}}/{{name}}{{active ? '-active' : ''}}.svg" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:if="{{duotoneIcons['icon-'+name]}}" class="figma-icon figma-icon--duotone" src="{{duotoneIcons['icon-'+name]}}" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:elif="{{vectorIcons['icon-'+name]}}" class="figma-icon" src="/assets/{{mode==='uir01' ? 'uir01/icons' : 'figma'}}/{{active && activeVectorIcons['icon-'+name] ? activeVectorIcons['icon-'+name] : vectorIcons['icon-'+name]}}.svg" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:else class="figma-icon" src="/assets/approved-ui/icon-{{pngIcons['icon-'+name] || 'info'}}-navy.png" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>

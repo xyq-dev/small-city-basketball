@@ -128,12 +128,17 @@ for (const width of [320, 390, 430]) {
                   : { contentHeight: 674 },
       });
       await page.setContent(view.phone);
+      // WXICON04 removes decorative duplicate leads from the four primary tabs.
+      // The participant-only views retain their actual subpage titles.
+      const subpage = key === 'local' || key === 'teams';
+      const title = page.locator(subpage ? '.court-title' : '.figma-header__uir01-title');
+      await expect(title).toBeVisible();
+      await expect(title).toHaveText(['小城市篮球', '赛事日历', '同城服务', '我的球队', '我的'][i]);
       if (key === 'account') {
-        await expect(page.locator('.figma-header__uir01-title')).toHaveText('我的');
         await expect(page.locator('.account-summary__name')).toHaveText('游客访问');
         await expect(page.locator('.account-summary__name')).toBeVisible();
         await expect(page.locator('.court-title')).toHaveCount(0);
-      } else await expect(page.locator('.court-title')).toBeVisible();
+      }
       await expect(page.locator('.figma-nav__item')).toHaveCount(
         key === 'local' || key === 'teams' ? 0 : 4,
       );

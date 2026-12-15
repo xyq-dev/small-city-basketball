@@ -1,5 +1,5 @@
-page .uir01-page,page .figma-page,page .scb-ui-page,page .home-scroll,page .account-scroll { background:#f1f4f9; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
-.court-lead{color:#132c49;padding:2px 0 4px;}
+page .uir01-page,page .figma-page,page .scb-ui-page,page .home-scroll,page .account-scroll { background:#f3f6fa; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
+.court-lead{color:#102a45;padding:2px 0 4px;}
 .court-index{font-size:10px;line-height:16px;letter-spacing:1.2px;color:#526277;font-weight:700;}
 .court-index::before{content:"";display:inline-block;width:20px;height:3px;margin:0 8px 3px 0;border-radius:3px;background:#ff793d;}
 .court-title{font-size:32px;font-weight:700;line-height:40px;}
@@ -10,7 +10,7 @@ page .home-hero .uir01-hero__title {font-size:26px;line-height:38px;max-width:68
 page .home-hero .uir01-hero__meta,page .home-hero .home-hero__city {color:#dee8f5;font-size:12px;max-width:64%;}
 page .home-hero .home-hero__city {margin-top:auto;}
 page .uir01-page .uir01-quick {gap:8px;}
-page .uir01-page .uir01-quick-item {border:1px solid #dbe2eb;border-radius:20px;color:#132c49;min-height:67px;}
+page .uir01-page .uir01-quick-item {border:1px solid #dbe2eb;border-radius:20px;color:#102a45;min-height:67px;}
 page .uir01-page .uir01-search,page .uir01-page .uir01-tab,page .figma-page .figma-action,page .page .chip,page .page button.primary {border-radius:24px;}
 page .uir01-page .uir01-card,page .uir01-page .uir01-menu,page .figma-page .figma-section,page .figma-page .figma-summary,page .page .card {border-radius:22px;}
 page .uir01-menu .uir01-menu-row:first-child {border-top-left-radius:22px;border-top-right-radius:22px;}
@@ -21,7 +21,7 @@ page button:active {opacity:.84;}
 @keyframes court-arrive{from{opacity:.65;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
 @media (prefers-reduced-motion:reduce){.court-lead{animation:none;}}
 @media (max-width:350px){page .home-hero .uir01-hero__title{font-size:22px;}}
-page .uir01-page .home-hero { background-color:#132c49; }
+page .uir01-page .home-hero { background-color:#102a45; }
 page .uir01-page .local-search-bar {border-radius:24px;}
 page .uir01-page .account-profile,page .uir01-page .account-section,page .uir01-page .teams-hero {border-radius:22px;}
 page .figma-page .figma-action-bar,page .page .action-bar {background-color:rgba(250,252,255,.96);-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);}

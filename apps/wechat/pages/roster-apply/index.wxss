@@ -1,7 +1,7 @@
-.roster-page { background: #f1f4f9; color: #132c49; min-height: 100vh; padding: 16px 16px 80px; }
+.roster-page { background: #f3f6fa; color: #142b44; min-height: 100vh; padding: 16px 16px 80px; }
 .roster-label { margin-top: 12px; font-size: 14px; font-weight: 700; line-height: 22px; }
 .roster-control { width: 100%; min-height: 44px; border: 1px solid #d5deea; border-radius: 12px; padding: 9px 12px; margin: 8px 0; background: #fff; font-size: 16px; line-height: 24px; box-sizing: border-box; }
 .roster-primary, .roster-ghost { width: 100%; min-height: 44px; margin-top: 8px; border-radius: 22px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
-.roster-primary { background: #ff5a18; color: #fff; }
-.roster-ghost { background: #fff; color: #132c49; border: 1px solid #d5deea; }
+.roster-primary { background: #b94a16; color: #fff; }
+.roster-ghost { background: #fff; color: #142b44; border: 1px solid #d5deea; }
 .roster-card { border: 1px solid #e6edf5; border-radius: 16px; padding: 16px; margin-bottom: 12px; background: #fff; }

@@ -264,7 +264,7 @@ test('approved booking fixtures render real controls and separate example portra
       for (const text of f.expectText) assert.ok(r.phone.includes(text), file + ': ' + text);
       assert.ok(
         r.assets.every((asset) =>
-          /^(assets\/approved-ui\/|assets\/figma\/|pages\/bookings\/assets\/)/.test(
+          /^(assets\/approved-ui\/|assets\/figma\/|assets\/icon-v4\/[a-z-]+\.png$|pages\/bookings\/assets\/)/.test(
             asset.path.replaceAll('\\', '/'),
           ),
         ),

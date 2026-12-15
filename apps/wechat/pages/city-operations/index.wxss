@@ -63,7 +63,7 @@
 
 .city-ops-page .city-tab.is-active {
   background: #ffffff;
-  color: #123c73;
+  color: #142b44;
   font-weight: 700;
 }
 
@@ -87,15 +87,15 @@
 
 .city-ops-page .city-primary {
   width: 100%;
-  background: #f28c28;
-  color: #18283f;
+  background: #f47a42;
+  color: #142b44;
   font-weight: 600;
 }
 
 .city-ops-page .city-secondary {
   border: 1px solid #7c8ea5;
   background: #ffffff;
-  color: #123c73;
+  color: #142b44;
 }
 
 .city-ops-page .city-danger {
@@ -146,7 +146,7 @@
   padding: 10px 14px;
   border-radius: 16px;
   background: #ffffff;
-  color: #18283f;
+  color: #142b44;
   text-align: left;
 }
 

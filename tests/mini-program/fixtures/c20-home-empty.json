@@ -15,5 +15,5 @@
   },
   "expectText": ["暂无进行中赛事", "全部赛事", "全部 8 项服务"],
   "expectAbsentText": [],
-  "expectEnabled": ["全部赛事"]
+  "expectEnabled": ["查看全部赛事"]
 }

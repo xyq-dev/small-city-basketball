@@ -2,8 +2,8 @@
 
 .figma-page {
   min-height: 100vh;
-  background: #f4f6fa;
-  color: #18283f;
+  background: #f3f6fa;
+  color: #142b44;
   font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   overflow-x: hidden;
 }
@@ -31,7 +31,7 @@
 }
 
 .figma-page__content--nav {
-  padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  padding-bottom: calc(64px + max(12px, env(safe-area-inset-bottom)));
 }
 
 .figma-summary {
@@ -47,7 +47,7 @@
 }
 
 .figma-summary--navy {
-  background: #123c73;
+  background: #102a45;
   color: #ffffff;
 }
 
@@ -59,7 +59,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: #eaf2fc;
+  background: #f3f6fa;
 }
 
 .figma-summary--navy .figma-summary__icon {
@@ -82,7 +82,7 @@
   width: 100%;
   margin-top: 3px;
   overflow: hidden;
-  color: #18283f;
+  color: #142b44;
   font-size: 18px;
   font-weight: 700;
   line-height: 26px;
@@ -117,7 +117,7 @@
 }
 
 .figma-section__title {
-  color: #18283f;
+  color: #142b44;
   font-size: 17px;
   font-weight: 700;
   line-height: 24px;
@@ -144,7 +144,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #18283f;
+  color: #142b44;
   text-align: left;
 }
 
@@ -158,7 +158,7 @@
 }
 
 .figma-row__title {
-  color: #18283f;
+  color: #142b44;
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
@@ -175,7 +175,7 @@
 }
 
 .figma-row__mark.is-active {
-  border: 5px solid #123c73;
+  border: 5px solid #102a45;
 }
 
 .figma-status {
@@ -183,7 +183,7 @@
   max-width: 112px;
   padding: 3px 7px;
   border-radius: 7px;
-  background: #f4f6fa;
+  background: #f3f6fa;
   color: #51657d;
   font-size: 11px;
   font-weight: 400;
@@ -196,7 +196,7 @@
 
 .figma-status--orange {
   background: #fff1e2;
-  color: #18283f;
+  color: #142b44;
 }
 
 .figma-status--green {
@@ -227,8 +227,8 @@
   gap: 4px;
   padding: 10px;
   border-radius: 10px;
-  background: #f4f6fa;
-  color: #18283f;
+  background: #f3f6fa;
+  color: #142b44;
   text-align: left;
 }
 
@@ -240,7 +240,7 @@
 }
 
 .figma-field-label {
-  color: #18283f;
+  color: #142b44;
   font-size: 14px;
   font-weight: 500;
   line-height: 22px;
@@ -253,7 +253,7 @@
   border: 1px solid #7c8ea5;
   border-radius: 12px;
   background: #ffffff;
-  color: #18283f;
+  color: #142b44;
   font-size: 16px;
   line-height: 24px;
 }
@@ -301,19 +301,19 @@ textarea.figma-field-control {
 }
 
 .figma-action--orange {
-  background: #f28c28;
-  color: #18283f;
+  background: #e65b22;
+  color: #081725;
 }
 
 .figma-action--navy {
-  background: #123c73;
+  background: #102a45;
   color: #ffffff;
 }
 
 .figma-action--ghost {
   border: 1px solid #7c8ea5;
   background: #ffffff;
-  color: #123c73;
+  color: #102a45;
 }
 
 .figma-page .figma-action[disabled] {
@@ -328,7 +328,7 @@ textarea.figma-field-control {
   min-height: 44px;
   align-items: flex-start;
   gap: 8px;
-  color: #18283f;
+  color: #142b44;
   font-size: 13px;
   line-height: 20px;
 }
