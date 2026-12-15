@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { ApiOptions } from './service.js';
-import type { WechatService } from './wechat-service.js';
+import type { WechatProviderContext } from './wechat-provider.js';
 import { TradeService } from './trade-service.js';
 import type { TradeRuntime } from './trade-provider.js';
 import { createTradePayerResolver } from './trade-payer.js';
@@ -50,7 +50,7 @@ export async function createExpansionServices(
   pool: Pool,
   options: ApiOptions,
   input: ExpansionOptions,
-  wechat: WechatService,
+  wechat: WechatProviderContext,
 ) {
   const dataConsentGuard = createYouthDataConsentGuard(options.participantDataKey);
   const workerOptions = options.backgroundWorkersEnabled === false ? { autoDispatch: false } : {};

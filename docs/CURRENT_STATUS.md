@@ -1,5 +1,10 @@
 # 当前状态
 
+## WXAUTH06 · 微信 / 手机号登录与注册协议 V6
+
+[任务](tasks/WXAUTH06.md) · [Figma 与设计](design/wechat-auth-v6/README.md) · [验收](evidence/WXAUTH06/README.md) · [交接](handoffs/WXAUTH06.md)。新增移动双凭证与版本协议，原后台邮箱认证兼容；正式注册关闭，真实主体、协议及供应商审批、历史账号迁移与独立恢复流程仍待完成。合并以本次 PR 和实际 Git 记录为准；未部署、未生产执行 057。
+
+
 ## WXICON04 · 小程序 V4 原创双色图标与全页视觉统一
 
 [PR #76](https://github.com/xyq-dev/small-city-basketball/pull/76) · [设计](design/WECHAT_DUOTONE_V4.md) · [验收](evidence/WXICON04/README.md) · [交接](handoffs/WXICON04.md)。采用最新获确认的 V4 视觉；ACCOUNT03 的业务入口、游客真实身份、登录和权限状态保留，V3 视觉与验收作为历史档案。合并以当前 PR 的完整 CI 和实际 Git 记录为准，不部署、不发布微信。

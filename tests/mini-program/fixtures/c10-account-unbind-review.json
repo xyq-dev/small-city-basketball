@@ -4,7 +4,7 @@
   "state": "review",
   "figmaNode": "17:320",
   "referenceKind": "derived",
-  "expectText": ["确认解绑并退出全部设备", "保留当前设置并返回"],
+  "expectText": ["解除手机号绑定", "重新核验当前账号", "取消本次操作"],
   "primary": false,
   "data": {
     "loading": false,
@@ -20,7 +20,7 @@
     },
     "connected": true,
     "enabled": true,
-    "canRegister": false,
+    "canRegister": true,
     "registerMode": false,
     "consent": true,
     "securityOpen": true,
@@ -29,6 +29,28 @@
     "email": "",
     "password": "synthetic-test-only",
     "hasReturn": false,
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    },
+    "mobileStatus": {
+      "wechatBound": true,
+      "phoneBound": true,
+      "phoneMasked": "138****0000",
+      "canUnbindWechat": true,
+      "canUnbindPhone": true
+    },
+    "securityAction": "UNBIND_PHONE",
+    "securityPhase": "reauth",
+    "securityMethod": "WECHAT"
   }
 }

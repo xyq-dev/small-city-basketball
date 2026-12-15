@@ -4,7 +4,7 @@
   "state": "review",
   "figmaNode": "9:476",
   "referenceKind": "derived",
-  "expectText": ["创建个人账号", "显示名称", "创建个人账号并登录"],
+  "expectText": ["首次验证成功即创建个人账号", "短信验证码", "验证并登录"],
   "primary": false,
   "data": {
     "loading": false,
@@ -23,6 +23,21 @@
     "password": "",
     "hasReturn": false,
     "platformOperator": false,
-    "displayName": "合成新参与者"
+    "displayName": "合成新参与者",
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    },
+    "termsRead": true,
+    "acceptedDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "phoneOpen": true
   }
 }

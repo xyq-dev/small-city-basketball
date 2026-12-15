@@ -43,7 +43,7 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$131072$8$1$${salt.toString('base64url')}$${key.toString('base64url')}`;
 }
 
-export async function verifyPassword(password: string, encoded?: string): Promise<boolean> {
+export async function verifyPassword(password: string, encoded?: string | null): Promise<boolean> {
   const match =
     encoded && /^scrypt\$131072\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/.exec(encoded);
   const salt = match ? Buffer.from(match[1]!, 'base64url') : Buffer.alloc(16);

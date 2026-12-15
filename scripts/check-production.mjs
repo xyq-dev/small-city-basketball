@@ -43,6 +43,7 @@ const checkScripts = [
   'expansion-e04-recovery',
   'expansion-e05-recovery',
   'expansion-e08-recovery',
+  'mobile-auth-recovery-check',
   'r6-recovery-check',
   'r6-recovery-matching',
   'r6-recovery-dispatch',

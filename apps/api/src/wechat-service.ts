@@ -63,12 +63,16 @@ export class WechatService extends ApplicationService {
       )
     ).rows[0];
     if (!user) throw unauthenticated();
+    // The legacy bind/unbind API is password-backed only. Mobile-only
+    // accounts must use the purpose-bound mobile step-up flow.
+    if (!user.password_hash)
+      throw new ApiError(401, 'INVALID_CREDENTIALS', '请使用当前登录凭证验证身份');
     if (password !== undefined) {
       await this.rateLimit(`wechat-password:${hashToken(user.id)}`, 10, 900);
       if (!(await verifyPassword(password, user.password_hash)))
         throw new ApiError(401, 'INVALID_CREDENTIALS', '账号或密码不正确');
     }
-    return user;
+    return { ...user, password_hash: user.password_hash };
   }
   private async accountLock(c: PoolClient, userId: string) {
     await c.query('SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))', [
@@ -80,7 +84,7 @@ export class WechatService extends ApplicationService {
     cookie: string | undefined,
     candidate: DbUser & { session_id: string },
     exclusive = false,
-  ): Promise<Actor> {
+  ): Promise<Actor & { user: DbUser & { password_hash: string } }> {
     if (exclusive)
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
         `scb-account-maintenance:${candidate.id}`,
@@ -90,11 +94,12 @@ export class WechatService extends ApplicationService {
     if (
       actor.user.id !== candidate.id ||
       actor.sessionId !== candidate.session_id ||
+      !actor.user.password_hash ||
       actor.user.password_hash !== candidate.password_hash
     )
       throw unauthenticated();
     await this.ensureFreshSession(c, actor);
-    return actor;
+    return { ...actor, user: { ...actor.user, password_hash: actor.user.password_hash } };
   }
   private async view(c: PoolClient, actor: Actor): Promise<WechatBindingData> {
     const identity = this.configuration.appId

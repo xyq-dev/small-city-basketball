@@ -209,6 +209,23 @@ describe('个人账号与球队上下文', () => {
     expect(await auth.session()).toMatchObject({ organizations: [] });
   });
 
+  it('移动账号的空邮箱会话不伪造邮箱，缺字段或空邮箱受限密码会话失败', async () => {
+    const mobile = { ...participant, user: { ...participant.user, email: null } };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response(mobile))
+      .mockResolvedValueOnce(
+        response({ ...mobile, user: { id: mobile.user.id, displayName: mobile.user.displayName } }),
+      )
+      .mockResolvedValueOnce(
+        response({ ...mobile, organizations: [], teamContexts: [], passwordChangeRequired: true }),
+      );
+    const auth = createAuthApi(createApiClient({ fetcher }));
+    expect((await auth.session()).user.email).toBeNull();
+    await expect(auth.session()).rejects.toMatchObject({ apiCode: 'INVALID_SESSION' });
+    await expect(auth.session()).rejects.toMatchObject({ apiCode: 'INVALID_SESSION' });
+  });
+
   it('保留首次改密状态，仅接受不含业务授权的受限会话', async () => {
     const restricted = {
       user: { ...participant.user, ignoredPrivateField: 'discarded' },

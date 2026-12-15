@@ -7,14 +7,58 @@
     "expectText": ["赛程与积分", "周末赛程", "11月08日 19:00", "小组积分", "城北队"],
     "data": {
       "figmaState": "event-standings",
-      "event": { "name": "城市篮球邀请赛", "venueName": "高州", "dateLabel": "2026.11.01—11.15", "status": "RUNNING", "statusLabel": "进行中", "format": "GROUP_KNOCKOUT", "formatLabel": "分组循环接淘汰" },
+      "event": {
+        "name": "城市篮球邀请赛",
+        "venueName": "高州",
+        "dateLabel": "2026.11.01—11.15",
+        "status": "RUNNING",
+        "statusLabel": "进行中",
+        "format": "GROUP_KNOCKOUT",
+        "formatLabel": "分组循环接淘汰"
+      },
       "matches": [
-        { "publicMatchId": "synthetic-standings-match-a", "roundNo": 1, "startLabel": "11月08日 19:00", "locationLabel": "主场", "home": { "teamKey": "home-a", "teamName": "城北队" }, "away": { "teamKey": "away-a", "teamName": "江南队" }, "status": "FINISHED", "statusLabel": "已确认", "standingsStatusLabel": "已确认", "resultStatus": "CONFIRMED" },
-        { "publicMatchId": "synthetic-standings-match-b", "roundNo": 1, "startLabel": "11月10日 19:00", "locationLabel": "主场", "home": { "teamKey": "home-b", "teamName": "滨江队" }, "away": { "teamKey": "away-b", "teamName": "东城队" }, "status": "SCHEDULED", "statusLabel": "待开赛", "standingsStatusLabel": "待开赛", "resultStatus": "UNCONFIRMED" }
+        {
+          "publicMatchId": "synthetic-standings-match-a",
+          "roundNo": 1,
+          "startLabel": "11月08日 19:00",
+          "locationLabel": "主场",
+          "home": { "teamKey": "home-a", "teamName": "城北队" },
+          "away": { "teamKey": "away-a", "teamName": "江南队" },
+          "status": "FINISHED",
+          "statusLabel": "已确认",
+          "standingsStatusLabel": "已确认",
+          "resultStatus": "CONFIRMED"
+        },
+        {
+          "publicMatchId": "synthetic-standings-match-b",
+          "roundNo": 1,
+          "startLabel": "11月10日 19:00",
+          "locationLabel": "主场",
+          "home": { "teamKey": "home-b", "teamName": "滨江队" },
+          "away": { "teamKey": "away-b", "teamName": "东城队" },
+          "status": "SCHEDULED",
+          "statusLabel": "待开赛",
+          "standingsStatusLabel": "待开赛",
+          "resultStatus": "UNCONFIRMED"
+        }
       ],
       "overviewPoints": [
-        { "teamKey": "home-a", "teamName": "城北队", "wins": 1, "losses": 0, "confirmedMatchCount": 1, "leaguePoints": 2 },
-        { "teamKey": "away-a", "teamName": "江南队", "wins": 0, "losses": 1, "confirmedMatchCount": 1, "leaguePoints": 1 }
+        {
+          "teamKey": "home-a",
+          "teamName": "城北队",
+          "wins": 1,
+          "losses": 0,
+          "confirmedMatchCount": 1,
+          "leaguePoints": 2
+        },
+        {
+          "teamKey": "away-a",
+          "teamName": "江南队",
+          "wins": 0,
+          "losses": 1,
+          "confirmedMatchCount": 1,
+          "leaguePoints": 1
+        }
       ],
       "groups": null,
       "standings": null,
@@ -133,23 +177,9 @@
     "name": "account-guest",
     "route": "pages/account/index",
     "figmaNode": "36:116",
-    "data": {
-      "loading": false,
-      "busy": false,
-      "user": null,
-      "binding": null,
-      "connected": false,
-      "enabled": false,
-      "canRegister": true,
-      "registerMode": false,
-      "consent": false,
-      "securityOpen": false,
-      "message": "",
-      "emailOpen": false,
-      "wechatState": "closed",
-      "loginPhase": ""
-    },
-    "expectText": ["微信登录暂未开放", "邮箱登录", "游客可浏览"]
+    "fixture": "ui005-account-guest.json",
+    "data": { "capabilityState": "closed" },
+    "expectText": ["注册协议暂未发布", "微信一键登录", "手机号登录", "游客可浏览"]
   },
   {
     "name": "refund-progress",
@@ -231,17 +261,9 @@
     "name": "account-wechat",
     "route": "pages/account/index",
     "figmaNode": "36:134",
-    "data": {
-      "figmaState": "account-wechat",
-      "loading": false,
-      "busy": true,
-      "user": null,
-      "enabled": true,
-      "consent": true,
-      "wechatState": "open",
-      "loginPhase": "wechat"
-    },
-    "expectText": ["按实际微信状态提供入口", "微信登录暂未开放", "正在登录…", "微信登录失败"]
+    "fixture": "ui005-account-wechat-progress.json",
+    "data": { "figmaState": "account-wechat" },
+    "expectText": ["正在核对登录结果", "请勿重复提交", "正在登录"]
   },
   {
     "name": "event-access",
@@ -256,7 +278,11 @@
     "route": "pages/reschedule/index",
     "figmaNode": "36:136",
     "fixture": "c15-reschedule-history.json",
-    "data": { "figmaState": "reschedule-network", "uncertain": true, "error": "网络中断，改期结果未知。" },
+    "data": {
+      "figmaState": "reschedule-network",
+      "uncertain": true,
+      "error": "网络中断，改期结果未知。"
+    },
     "expectText": ["提交结果待核对", "原操作回执", "重新读取核对"]
   },
   {
@@ -266,7 +292,13 @@
     "fixture": "c14-scorer-live.json",
     "data": {
       "figmaState": "scorer-readonly",
-      "figmaStateModel": { "home": "城北队", "away": "江南队", "homeScore": 42, "awayScore": 38, "period": "第三节 · 02:18" },
+      "figmaStateModel": {
+        "home": "城北队",
+        "away": "江南队",
+        "homeScore": 42,
+        "awayScore": 38,
+        "period": "第三节 · 02:18"
+      },
       "canControl": false,
       "held": false,
       "pending": null

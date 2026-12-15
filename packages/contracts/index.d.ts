@@ -60,7 +60,8 @@ export interface SessionData {
   passwordChangeRequired?: boolean;
   /** Display hint only; every platform API rechecks the independent operator grant. */
   platformOperator?: boolean;
-  user: { id: string; email: string; displayName: string };
+  /** Mobile-only participants have no email/password credential. */
+  user: { id: string; email: string | null; displayName: string };
   organizations: OrganizationSummary[];
   teamContexts: TeamContext[];
 }

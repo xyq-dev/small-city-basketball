@@ -4,7 +4,7 @@
   "state": "permission",
   "figmaNode": "36:134",
   "referenceKind": "latest-ui006",
-  "expectText": ["当前微信尚未绑定应用账号", "邮箱登录", "找回账号"],
+  "expectText": ["历史账号若尚未关联", "新用户注册仅在正式协议通过并开放后可用", "手机号登录"],
   "primary": false,
   "data": {
     "loading": false,
@@ -24,8 +24,20 @@
     "hasReturn": false,
     "emailOpen": false,
     "wechatState": "open",
-    "loginNotice": "unbound",
+    "loginNotice": "failed",
     "loginPhase": "",
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    }
   }
 }

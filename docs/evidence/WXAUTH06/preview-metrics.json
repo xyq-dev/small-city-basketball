@@ -1,0 +1,215 @@
+{
+  "scope": "Synthetic WXML/WXSS compatibility preview; not native WeChat runtime",
+  "results": [
+    {
+      "name": "login",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "login",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "login",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "enabled",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "enabled",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "enabled",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "success",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "success",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "success",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "connected",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "connected",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "connected",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "phone",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "phone",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "terms",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "terms",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "terms",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "privacy",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "privacy",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "privacy",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "disabled",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "disabled",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "disabled",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "security",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "security",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "security",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "failure",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "failure",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "failure",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    }
+  ]
+}

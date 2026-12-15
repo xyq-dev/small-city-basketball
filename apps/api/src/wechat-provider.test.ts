@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OfficialWechatExchange,
   readWechatConfiguration,
+  sharedWechatProvider,
   validateWechatConfiguration,
 } from './wechat-provider.js';
 const configuration = {
@@ -10,6 +11,25 @@ const configuration = {
   appSecret: 'SYNTHETIC_WECHAT_SECRET_2026',
 };
 afterEach(() => vi.unstubAllEnvs());
+describe('shared WeChat provider selection', () => {
+  it('keeps default disabled and legacy configurations, rejects a conflicting active identity namespace', () => {
+    const exchange = {
+      exchange: vi.fn(async () => ({ appId: configuration.appId, openid: 'synthetic_openid' })),
+    };
+    const disabled = { configuration: { enabled: false }, exchange };
+    const legacy = { configuration, exchange };
+    expect(sharedWechatProvider(disabled)).toBe(disabled);
+    expect(sharedWechatProvider(legacy)).toBe(legacy);
+    expect(sharedWechatProvider(legacy, disabled)).toBe(legacy);
+    expect(() =>
+      sharedWechatProvider(legacy, {
+        configuration: { ...configuration, appId: 'wx0000000000000002' },
+        exchange,
+      }),
+    ).toThrow('Conflicting WeChat provider app IDs');
+    expect(exchange.exchange).not.toHaveBeenCalled();
+  });
+});
 describe('official WeChat code2session transport', () => {
   it('is disabled by default and fails closed on partial credentials', () => {
     vi.stubEnv('WECHAT_MINI_LOGIN_ENABLED', undefined);

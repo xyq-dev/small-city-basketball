@@ -73,3 +73,61 @@ test('native cookies array is supported without assuming a browser cookie jar or
   client.clearSession();
   assert.equal(client.hasSession(), false);
 });
+
+test('mobile login transport establishes actor only for nested session with a real cookie, and reauth preserves it', async () => {
+  const actor = '11111111-1111-4111-8111-111111111111';
+  const calls = [];
+  const payload = { session: { user: { id: actor, email: null, displayName: '新用户' } } };
+  let response = {
+    statusCode: 200,
+    header: { 'Set-Cookie': 'scb.sid=' + 'm'.repeat(43) + '; Path=/; HttpOnly; Secure' },
+    data: { data: payload, meta: { requestId: 'test' } },
+  };
+  const client = api.createClient({
+    request(options) {
+      calls.push(options);
+      options.success(response);
+    },
+  });
+  for (const [path, method] of [
+    ['capabilities', 'GET'],
+    ['status', 'GET'],
+    ['challenges', 'POST'],
+    ['verify', 'POST'],
+    ['unbind', 'POST'],
+  ])
+    assert.equal(api.pathAllowed('/v1/auth/mobile/' + path, method), true);
+  assert.equal(api.pathAllowed('/v1/auth/mobile/verify', 'GET'), false);
+  assert.equal(api.pathAllowed('/v1/auth/mobile/challenges/private', 'POST'), false);
+  await client.request('/v1/auth/mobile/verify', 'POST', {}, false, 8000, true);
+  assert.equal(client.viewerId(), actor);
+  assert.equal(client.hasSession(), true);
+  const revision = client.sessionRevision();
+  response = {
+    statusCode: 200,
+    header: {},
+    data: { data: { reauthToken: 'synthetic-proof' }, meta: { requestId: 'test' } },
+  };
+  await client.request('/v1/auth/mobile/verify', 'POST', {});
+  assert.equal(calls.at(-1).header.Cookie, 'scb.sid=' + 'm'.repeat(43));
+  assert.equal(client.viewerId(), actor);
+  assert.equal(client.sessionRevision(), revision);
+  response = { statusCode: 422, header: {}, data: { error: { code: 'MOBILE_CODE_INVALID' } } };
+  await assert.rejects(client.request('/v1/auth/mobile/verify', 'POST', {}));
+  assert.equal(client.viewerId(), actor);
+  assert.equal(client.hasSession(), true);
+  for (const bad of [
+    { statusCode: 200, header: {}, data: { data: payload, meta: { requestId: 'test' } } },
+    {
+      statusCode: 200,
+      header: { 'Set-Cookie': 'scb.sid=' + 'm'.repeat(43) },
+      data: { data: null, meta: { requestId: 'test' } },
+    },
+    { statusCode: 200, header: { 'Set-Cookie': 'scb.sid=' + 'm'.repeat(43) }, data: {} },
+  ]) {
+    response = bad;
+    await assert.rejects(client.request('/v1/auth/mobile/verify', 'POST', {}, false, 8000, true));
+    assert.equal(client.hasSession(), false);
+    assert.equal(client.viewerId(), null);
+  }
+});
