@@ -29,6 +29,8 @@ Migration `056_roster_season.sql` 已编写。本次只在本机隔离库 `scb_t
 
 `FORCE_COLOR` 不再影响 Node 主版本判断。脚本只接受纯数字版本号。`accept-wxnav04.ps1` 使用同一判断。本地验收使用已安装的 Node 和 Windows PowerShell 5.1，不下载其他 Node，也不要求 PowerShell 7。
 
+2026-12-16：Windows PowerShell 5.1 不再把 `git` 或 `npm` 的 stderr 当成脚本失败。退出码仍决定中文错误。本机全量微信测试 1818 通过、0 失败、1 跳过。PowerShell 7 未安装，未验证。改动尚未提交。
+
 深色返回图标按统一换行后的 213 字节和原 SHA-256 核对。原始 SVG 未改。路径或颜色变化仍会使哈希不同。
 
 `883eeb7` 的 7 项 GitHub CI 于 2026-12-15 07:56 Asia/Shanghai 全部成功。Windows PowerShell 5.1 与 Node 23 的 `npm run test:wechat` 为 1747 通过、1 跳过、0 失败。状态仍是 REVIEW。

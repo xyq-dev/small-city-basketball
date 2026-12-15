@@ -82,15 +82,61 @@ if ((Test-SameOrInside $devFull $destFull) -or (Test-SameOrInside $destFull $dev
     Fail '验收目录与开发目录重叠，已停止，没有修改开发目录。'
 }
 
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail '未找到 git。' }
+if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { Fail '未找到 git。' }
 $nodeMajor = Get-NodeMajor
 if ($nodeMajor -lt 22) { Fail "Node.js 版本过低：$nodeMajor。需要 22 或更高版本。" }
 if (-not $SkipTests) {
     if ($env:OS -eq 'Windows_NT') {
-        if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { Fail '未找到 npm.cmd。' }
-    } elseif (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue)) { Fail '未找到 npm.cmd。' }
+    } elseif (-not (Get-Command npm -CommandType Application -ErrorAction SilentlyContinue)) {
         Fail '未找到 npm。'
     }
+}
+
+function Receive-Native {
+    param(
+        [Parameter(Mandatory = $true)][string]$Executable,
+        [string[]]$ArgumentList = @()
+    )
+    # Windows PowerShell 5.1 turns a native command's stderr into an ErrorRecord.
+    # With ErrorAction Stop, git progress and npm engine warnings abort the script
+    # before its exit-code check can report the Chinese result. Stop stays in effect
+    # for every PowerShell statement outside this call.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $Executable @ArgumentList 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    foreach ($line in @($output)) {
+        if ($null -eq $line) { continue }
+        if ($line -is [System.Management.Automation.ErrorRecord]) { Write-Output $line.ToString() }
+        else { Write-Output $line }
+    }
+    if ($null -eq $code) { $code = 0 }
+    $global:LASTEXITCODE = $code
+}
+
+function git {
+    $gitCommand = Get-Command -Name git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $gitCommand) {
+        $global:LASTEXITCODE = 127
+        Write-Output '未找到 git。'
+        return
+    }
+    Receive-Native -Executable $gitCommand.Source -ArgumentList @($args)
+}
+
+function npm.cmd {
+    $npmCommand = Get-Command -Name npm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $npmCommand) {
+        $global:LASTEXITCODE = 127
+        Write-Output '未找到 npm.cmd。'
+        return
+    }
+    Receive-Native -Executable $npmCommand.Source -ArgumentList @($args)
 }
 
 $remoteLines = @(git ls-remote --refs $Github "refs/heads/$Branch")
@@ -243,7 +289,7 @@ if (-not $cli) {
 }
 
 Write-Output "打开微信开发者工具：$project"
-& $cli open --project $project
+Receive-Native -Executable $cli -ArgumentList @('open', '--project', $project)
 if ($LASTEXITCODE -ne 0) { Fail '微信开发者工具未能打开项目。请查看工具里的提示。' }
 Write-Output '工具会自行编译。编译结果以开发者工具为准。本脚本不能代替模拟器点击或真机验收。'
 Write-Output '接口仍是 https://basketball.playhubs.cn 。只浏览，不要登录或提交数据。'
