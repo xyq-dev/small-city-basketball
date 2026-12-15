@@ -1,5 +1,10 @@
 # 当前状态
 
+## ACCOUNT03 · 小程序「我的」V3
+
+[任务](tasks/ACCOUNT03.md) · [可编辑设计](design/account-v3/README.md) · [验收](evidence/ACCOUNT03/ACCEPTANCE.md) · [部署边界](handoffs/ACCOUNT03.md)。保留所有原有业务能力及四项底栏，优化个人事务、素材、篮球活动、服务设置及游客登录体验。合并与检查以本任务 PR 和 Git 记录为准，生产和微信发布独立。
+
+
 ## ROSTER02 · 本届名单与运动员相册
 
 四项导航已随 PR #72 进入 main（`d58e1d9001a6a0ee831589aa6dcf64522c96a0ac`）。本届名单、外援审核和高清名册已通过 [PR #73](https://github.com/xyq-dev/small-city-basketball/pull/73) 合并至 `main`（`b92cce05`）。Migration `056_roster_season.sql` 已编写，只在隔离库执行过。生产未部署，微信小程序未上传、未提审、未发布。见 [任务](tasks/ROSTER02.md) 和 [部署交接](handoffs/ROSTER02_DEPLOY.md)。
