@@ -919,6 +919,68 @@ test('saving the real roster page uses the album and keeps the preview file', as
   assertNoAlbumPayload(album.updates);
 });
 
+test('an old roster page cannot delete the file written by a new page', async () => {
+  const files = new Map();
+  const delayed = [];
+  const paths = [];
+  function shareFiles(harness, late) {
+    harness.wx.env = { USER_DATA_PATH: '/synthetic' };
+    harness.wx.getFileSystemManager = () => ({
+      writeFile(options) {
+        paths.push(options.filePath);
+        const finish = () => {
+          assert.equal(options.encoding, 'base64');
+          files.set(options.filePath, Buffer.from(options.data, 'base64'));
+          options.success?.();
+        };
+        if (late) delayed.push(finish);
+        else finish();
+      },
+      unlink(options) {
+        files.delete(options.filePath);
+        options.success?.();
+      },
+    });
+  }
+  const request = async (url) => {
+    if (String(url).endsWith('/roster-album')) {
+      return { data: { token: 'export-token', pageCount: 1 }, meta: { requestId: 'album' } };
+    }
+    return {
+      data: { page: 0, pageCount: 1, pngBase64: rosterSampleBase64 },
+      meta: { requestId: 'download' },
+    };
+  };
+  const older = page('pages/roster-album/index', request);
+  const newer = page('pages/roster-album/index', request);
+  assert.notEqual(older.page, newer.page);
+  shareFiles(older, true);
+  shareFiles(newer, false);
+  const query = { orgId: id(1), teamId: id(2), eventId: id(3) };
+  older.page.onLoad(query);
+  const leaving = older.page.render();
+  await settle();
+  assert.equal(delayed.length, 1);
+  older.page.onUnload();
+  newer.page.onLoad(query);
+  await newer.page.render();
+  const kept = newer.page.data.image;
+  assert.match(kept, /^\/synthetic\/scb-roster-[0-9a-f-]{36}-[0-9a-f-]{36}-[0-9a-f-]{36}\.png$/);
+  assert.equal(paths.length, 2);
+  assert.notEqual(paths[0], paths[1]);
+  assert.equal(paths[1], kept);
+  assertRealRoster(files.get(kept));
+  delayed.shift()();
+  await leaving;
+  assert.equal(older.page.data.image, '');
+  assert.equal(newer.page.data.image, kept);
+  assert.equal(files.has(kept), true);
+  assert.equal(files.has(paths[0]), false);
+  assertRealRoster(files.get(kept));
+  assertNoAlbumPayload(older.updates);
+  assertNoAlbumPayload(newer.updates);
+});
+
 test('the workbench shows Chinese labels and keeps the server enums', () => {
   const root = path.resolve(__dirname, '..');
   const preview = buildPreview({

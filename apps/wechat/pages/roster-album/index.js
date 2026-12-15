@@ -152,7 +152,7 @@ Page({
       if (!file || file.page !== index || typeof file.pngBase64 !== 'string') {
         throw new Error('这一页的高清图无效');
       }
-      written = await this.writePage(file.pngBase64, index, generation);
+      written = await this.writePage(file.pngBase64, generation);
       if (!written || !this.current(generation) || this.data.token !== token) {
         if (written) this.unlink(written);
         return;
@@ -173,13 +173,15 @@ Page({
       if (owned && this.current(generation)) this.setData({ busy: false });
     }
   },
-  writePage(pngBase64, index, generation) {
+  async writePage(pngBase64, generation) {
     if (typeof pngBase64 !== 'string' || !pngBase64.startsWith('iVBORw0KGgo')) {
-      return Promise.reject(new Error('这一页的高清图无效'));
+      throw new Error('这一页的高清图无效');
     }
     if (!wx.env || !wx.env.USER_DATA_PATH || typeof wx.getFileSystemManager !== 'function') {
-      return Promise.reject(new Error('当前客户端无法保存高清页'));
+      throw new Error('当前客户端无法保存高清页');
     }
+    const key = await ui.uuid();
+    if (!this.current(generation)) return '';
     const filePath =
       wx.env.USER_DATA_PATH +
       '/scb-roster-' +
@@ -187,11 +189,7 @@ Page({
       '-' +
       safeId(this.data.eventId) +
       '-' +
-      generation +
-      '-' +
-      index +
-      '-' +
-      (this._serial = (this._serial || 0) + 1) +
+      key +
       '.png';
     return new Promise((resolve, reject) => {
       wx.getFileSystemManager().writeFile({
