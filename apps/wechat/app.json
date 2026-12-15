@@ -40,6 +40,8 @@
   },
   "requiredPrivateInfos": ["getLocation"],
   "subpackages": [
+    { "root": "pages/market", "pages": ["index"] },
+    { "root": "pages/market-board", "pages": ["index"] },
     {
       "root": "pages/all-services",
       "pages": ["index"]

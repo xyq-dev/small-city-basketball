@@ -1,4 +1,7 @@
 # 任务看板
+## PM01 · 球员市场与单场组合报价
+
+[任务卡](tasks/PM01.md) · [9 张可编辑设计稿与报价规则](design/PM01/README.md) · [验收](evidence/PM01/README.md) · [交接](handoffs/PM01.md)。本地验证完成，远端结论以该提交的 Application checks 与 PR 为准。新增 058–060，未部署或执行生产迁移。
 
 ## WXAUTH06 · 手机端双登录和协议注册
 

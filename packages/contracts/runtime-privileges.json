@@ -898,6 +898,14 @@
       "privileges": ["SELECT"],
       "updateColumns": []
     },
+    "player_market_deals": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["bids", "order_id", "status", "updated_at", "version"]
+    },
+    "player_market_packs": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["members", "status", "updated_at", "version"]
+    },
     "poster_exports": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["revoked_at", "revoked_by", "revoke_reason"]
@@ -1677,6 +1685,8 @@
     "p05b_reject_history_mutation()": [],
     "p06_overlay_grant_guard()": [],
     "p06_reject_overlay_session_mutation()": [],
+    "pm01_deal_guard()": [],
+    "pm01_pack_guard()": [],
     "r6_dispatch_history_guard()": [],
     "r6_insurance_reconciliation()": [],
     "r6_refund_binding_immutable()": [],

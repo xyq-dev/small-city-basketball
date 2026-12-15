@@ -47,19 +47,19 @@ function scenarioData(scenario) {
   return merge(data, scenario.data || {});
 }
 
-test('UI006 route map matches exactly 82 registered native pages', () => {
+test('UI006 route map matches exactly 84 registered native pages', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const actual = registeredRoutes(manifest);
   const expected = routeMap.map((entry) => entry.route);
-  assert.equal(actual.length, 82);
-  assert.equal(new Set(actual).size, 82);
-  assert.equal(routeMap.length, 82);
-  assert.equal(new Set(expected).size, 82);
-  assert.equal(new Set(routeMap.map((entry) => entry.figmaNode)).size, 82);
+  assert.equal(actual.length, 84);
+  assert.equal(new Set(actual).size, 84);
+  assert.equal(routeMap.length, 84);
+  assert.equal(new Set(expected).size, 84);
+  assert.equal(new Set(routeMap.map((entry) => entry.figmaNode)).size, 84);
   assert.deepEqual([...actual].sort(), [...expected].sort());
 });
 
-test('all 82 routes use native rebuilt templates and render at 320/390/430', () => {
+test('all 84 routes use native rebuilt templates and render at 320/390/430', () => {
   for (const { route, figmaNode } of routeMap) {
     const base = path.join(root, route);
     for (const extension of ['js', 'json', 'wxml', 'wxss']) {
@@ -82,12 +82,12 @@ test('all 82 routes use native rebuilt templates and render at 320/390/430', () 
   }
 });
 
-test('82 primary visual fixtures cover every route and retain their business assertions', () => {
+test('84 primary visual fixtures cover every route and retain their business assertions', () => {
   const expectedRoutes = routeMap.map((entry) => entry.route).sort();
   const scenarioRoutes = visualScenarios.map((entry) => entry.route).sort();
-  assert.equal(visualScenarios.length, 82);
-  assert.equal(new Set(visualScenarios.map((entry) => entry.name)).size, 82);
-  assert.equal(new Set(scenarioRoutes).size, 82);
+  assert.equal(visualScenarios.length, 84);
+  assert.equal(new Set(visualScenarios.map((entry) => entry.name)).size, 84);
+  assert.equal(new Set(scenarioRoutes).size, 84);
   assert.deepEqual(scenarioRoutes, expectedRoutes);
 
   for (const scenario of visualScenarios) {

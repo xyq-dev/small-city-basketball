@@ -326,5 +326,13 @@
   {
     "route": "pages/roster-review/index",
     "figmaNode": "182:4229"
+  },
+  {
+    "route": "pages/market/index",
+    "figmaNode": "228:4970"
+  },
+  {
+    "route": "pages/market-board/index",
+    "figmaNode": "228:5185"
   }
 ]

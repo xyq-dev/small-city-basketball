@@ -25,6 +25,9 @@ import {
   id,
   insideAvailability,
   integer,
+  assertMarketCollection,
+  marketQuotes,
+  marketTermsId,
   parseCommand,
   parseCreate,
   parseProfile,
@@ -32,6 +35,7 @@ import {
 } from './domain.js';
 
 type Row = Record<string, any>;
+type MarketOrigin = { dealId: string; services: Record<string, number> };
 type CreateRejection = { outcome: 'REJECTED'; status: number; code: string; message: string };
 type CreateAttempt = { order: BookingOrderData } | { rejection: CreateRejection };
 type OrderContext = {
@@ -439,6 +443,7 @@ export class PlayerBookingService extends ApplicationService {
             (ctx.buyer || player) && ['CONDITIONAL', 'REQUESTED', 'ACCEPTED'].includes(a.status),
           canActivate: ctx.buyer && !player && a.status === 'CONDITIONAL',
           canProposeChange:
+            !ctx.order.market_deal_id &&
             (ctx.buyer || player) &&
             a.status === 'ACCEPTED' &&
             !hasChange &&
@@ -579,7 +584,7 @@ export class PlayerBookingService extends ApplicationService {
         isPlatformOperator: operator,
         paymentAvailable: false,
         paymentNotice:
-          '球员撮合支付及分账尚未开通。这里只记录预约与履约，所有实收、退款到账和结算金额均为0；统计仅包含当前最新100份可见预约。',
+          '此处展示预约、履约及报价，仅统计最新 100 份可见预约。实际收款、退款和结算请逐场核对资金订单。',
         settings: { feeBps: settings.fee_bps, version: settings.version },
         players: catalog.map((p) => this.profileDto(p)),
         ownProfile: own ? this.profileDto(own, true) : null,
@@ -744,12 +749,14 @@ export class PlayerBookingService extends ApplicationService {
     c: PoolClient,
     actor: Actor,
     input: ReturnType<typeof parseCreate>,
-    origin?: { kind: 'MATCHING'; needId: string },
+    origin?: { kind: 'MATCHING'; needId: string } | { kind: 'MARKET'; dealId: string },
+    previewOnly = false,
   ) {
     await lockTradeSourceCalendar(c, input.orgId);
     const access = await this.teamAccess(c, actor, input.orgId, input.teamId);
     if (!access.allowed) throw notFound();
     await this.lockBuyerQuota(c, actor.user.id);
+    if (previewOnly) return { access, replay: null };
     const replay = await this.start(c, actor, input.commandId, {
       op: 'create',
       input,
@@ -762,6 +769,7 @@ export class PlayerBookingService extends ApplicationService {
     actor: Actor,
     input: ReturnType<typeof parseCreate>,
     access: Awaited<ReturnType<PlayerBookingService['teamAccess']>>,
+    market?: MarketOrigin & { previewOnly: boolean },
   ) {
     await this.requirePendingCapacity(
       c,
@@ -792,14 +800,17 @@ export class PlayerBookingService extends ApplicationService {
       if (!appearance.conditional)
         await this.scheduleAllowed(c, profile, appearance.reportAt!, appearance.endAt!, now);
     }
+    const marketPreview = market ? this.marketPreview(input, profiles, settings, market) : null;
     let executed = false;
     return {
+      marketPreview,
       players: [...profiles.values()].map((p) => ({
         id: p.id as string,
         userId: p.user_id as string,
         version: p.version as number,
       })),
       execute: async (): Promise<BookingOrderData> => {
+        if (market?.previewOnly) bookingFail('MARKET_PREVIEW_ONLY', '预览不能创建预约');
         if (executed) bookingFail('OPERATION_PENDING', '原预约创建已执行，不能重复创建');
         executed = true;
         const executionTime = (await c.query<{ now: Date }>('SELECT clock_timestamp() AS now'))
@@ -809,7 +820,7 @@ export class PlayerBookingService extends ApplicationService {
             futureSchedule(appearance.reportAt!, appearance.endAt!, executionTime);
         const orderId = randomUUID();
         await c.query(
-          `INSERT INTO booking_orders(id,org_id,team_id,event_id,event_name,team_name,buyer_user_id,scope,fee_bps,settings_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          `INSERT INTO booking_orders(id,org_id,team_id,event_id,event_name,team_name,buyer_user_id,scope,fee_bps,settings_version,market_deal_id,market_start_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
           [
             orderId,
             input.orgId,
@@ -821,17 +832,21 @@ export class PlayerBookingService extends ApplicationService {
             input.scope,
             settings.fee_bps,
             settings.version,
+            market?.dealId ?? null,
+            market ? input.appearances[0]!.startAt : null,
           ],
         );
         for (const appearance of input.appearances) {
           const appearanceId = randomUUID();
           const profile = profiles.get(appearance.profileId)!;
-          const price = quote(
-            profile.price_fen,
-            profile.travel_fen,
-            profile.accommodation_fen,
-            settings.fee_bps,
-          );
+          const price = marketPreview
+            ? marketPreview.quotes.find((q) => q.profileId === profile.id)!
+            : quote(
+                profile.price_fen,
+                profile.travel_fen,
+                profile.accommodation_fen,
+                settings.fee_bps,
+              );
           await c.query(
             `INSERT INTO booking_appearances(id,order_id,profile_id,player_user_id,match_id,label,condition_text,status,report_at,start_at,end_at,venue,service_fen,travel_fen,accommodation_fen,platform_fee_fen,total_fen,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,CASE WHEN $8='REQUESTED' THEN clock_timestamp()+interval '20 minutes' ELSE NULL END)`,
             [
@@ -854,12 +869,14 @@ export class PlayerBookingService extends ApplicationService {
               price.totalFen,
             ],
           );
-          await this.trade?.captureSourceCharge(c, actor, {
+          const chargeId = await this.trade?.captureSourceCharge(c, actor, {
             kind: 'PLAYER_APPEARANCE',
             sourceId: appearanceId,
             acceptedTermsId: input.acceptedTermsIds?.[profile.id],
             chargeConsent: input.chargeConsent === true,
           });
+          if (marketPreview && marketPreview.enabled !== Boolean(chargeId))
+            bookingFail('MARKET_CHARGE_CHANGED', '实际收款状态已变化，请重新核对');
         }
         const initialAppearances = (
           await c.query<Row>(
@@ -880,12 +897,108 @@ export class PlayerBookingService extends ApplicationService {
             appointments: initialAppearances.map(appearanceAudit),
             feeBps: settings.fee_bps,
             eligibilityDeclaration: true,
-            paymentAvailable: false,
+            ...(market ? { marketDealId: market.dealId } : {}),
+            paymentAvailable: marketPreview?.enabled ?? false,
           },
         );
         await this.finish(c, actor, input.commandId, orderId);
         const order = await this.orderDto(c, await this.context(c, actor, orderId));
         return order;
+      },
+    };
+  }
+  /** Each signed order stands alone. Never discount it using another order
+   * whose appearances can later expire, be declined, or be refunded. */
+  private marketPreview(
+    input: ReturnType<typeof parseCreate>,
+    profiles: Map<string, Row>,
+    settings: Row,
+    market: MarketOrigin & { previewOnly: boolean },
+  ) {
+    const items = [...profiles.values()].map((p) => ({
+      profileId: p.id as string,
+      serviceFen: market.services[p.id]!,
+      travelFen: p.travel_fen as number,
+      accommodationFen: p.accommodation_fen as number,
+    }));
+    const binding = this.trade?.marketChargeBinding?.(input.orgId) ?? null;
+    if (binding)
+      assertMarketCollection(
+        items.map((p) => p.serviceFen),
+        settings.fee_bps,
+      );
+    const quotes = marketQuotes(items, settings.fee_bps).map((price) => ({
+      ...price,
+      termsId: marketTermsId(
+        market.dealId,
+        binding,
+        price.profileId,
+        profiles.get(price.profileId)!.version,
+        settings.version,
+        price,
+      ),
+    }));
+    if (!market.previewOnly) {
+      if (
+        Object.keys(input.acceptedTermsIds ?? {}).length !== quotes.length ||
+        quotes.some((q) => input.acceptedTermsIds?.[q.profileId] !== q.termsId)
+      )
+        bookingFail('MARKET_QUOTE_CHANGED', '预约金额、收款方或本场平台费已变化，请重新预览');
+      if (Boolean(binding) !== (input.chargeConsent === true))
+        bookingFail('TRADE_EXPLICIT_CONSENT_REQUIRED', '请重新核对本次实际收费条款', 422);
+    }
+    return {
+      enabled: !!binding,
+      merchantName: binding?.merchantName ?? '',
+      terms: binding?.terms ?? '',
+      quotes,
+    };
+  }
+  /** Trusted composition only. The market service locks its approved deal and
+   * owns the actor transaction, conversion receipt and complete rollback. */
+  async prepareMarketOrder(
+    c: PoolClient,
+    actor: Actor,
+    raw: unknown,
+    origin: MarketOrigin,
+    previewOnly = false,
+  ) {
+    const input = parseCreate(raw);
+    const dealId = id(origin.dealId);
+    const distinct = new Set(input.appearances.map((a) => a.profileId));
+    if (
+      input.scope !== 'SINGLE' ||
+      input.appearances.length > 5 ||
+      distinct.size !== input.appearances.length ||
+      Object.keys(origin.services).length !== distinct.size ||
+      input.appearances.some(
+        (a) =>
+          a.startAt !== input.appearances[0]!.startAt ||
+          !Object.hasOwn(origin.services, a.profileId),
+      )
+    )
+      bookingFail('MARKET_LINEUP_CHANGED', '请重新核对单场阵容及每人报价', 422);
+    const { access, replay } = await this.startCreateOrder(
+      c,
+      actor,
+      input,
+      { kind: 'MARKET', dealId },
+      previewOnly,
+    );
+    if (replay) bookingFail('MARKET_ALREADY_BOOKED', '预约命令已使用，请重新读取');
+    const prepared = await this.prepareCreateEffects(c, actor, input, access, {
+      ...origin,
+      dealId,
+      previewOnly,
+    });
+    return {
+      preview: prepared.marketPreview!,
+      execute: async () => {
+        try {
+          return await prepared.execute();
+        } catch (error) {
+          throw reservationConflict(error);
+        }
       },
     };
   }
@@ -907,7 +1020,7 @@ export class PlayerBookingService extends ApplicationService {
       bookingFail('MATCHING_SOURCE_ALREADY_CREATED', '原预约命令已使用，请读取原撮合结果');
     const prepared = await this.prepareCreateEffects(c, actor, input, access);
     return {
-      ...prepared,
+      players: prepared.players,
       execute: async () => {
         try {
           return await prepared.execute();

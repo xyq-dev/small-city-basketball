@@ -382,6 +382,104 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
     [randomUUID(), orgId, userId],
   );
 }
+async function capturePlayerMarket({ orgId, cookie, registration, commerce }) {
+  const root = '/v1/player-bookings/market';
+  const { data: market } = await call(root, { cookie });
+  const { rows } = await readPool.query(
+    'SELECT id FROM teams WHERE org_id=$1 ORDER BY id LIMIT 1',
+    [orgId],
+  );
+  assert.ok(rows[0], 'Player market recovery requires an existing synthetic team');
+  const base = Date.now();
+  const at = (minutes) => new Date(base + minutes * 60_000).toISOString();
+  const { data } = await call(root + '/commands', {
+    method: 'POST',
+    cookie,
+    body: {
+      commandId: randomUUID(),
+      action: 'CREATE',
+      orgId,
+      teamId: rows[0].id,
+      title: '合成恢复招募',
+      venue: '合成球场',
+      reportAt: at(1440),
+      startAt: at(1470),
+      endAt: at(1560),
+      mode: 'PUBLIC',
+      positions: ['PG', 'C'],
+      budgetFen: 75000,
+      requireAll: true,
+      offers: [],
+      settingsVersion: market.settingsVersion,
+      eligibilityConfirmed: true,
+    },
+  });
+  assert.ok(data.dealId);
+  assert.equal(data.orderId, null);
+  // Exercise the public API with two independent synthetic players and a third-party reviewer.
+  const members = [];
+  for (const [actor, position] of [
+    [cookie, 'PG'],
+    [registration.leaderCookie, 'C'],
+  ]) {
+    const { data: profile } = await call('/v1/player-bookings/profile', {
+      method: 'PUT',
+      cookie: actor,
+      body: {
+        commandId: randomUUID(),
+        expectedVersion: 0,
+        displayName: '合成搭档' + position,
+        position,
+        heightCm: 185,
+        city: '合成城市',
+        bio: '隔离演练球员',
+        priceFen: 35000,
+        travelFen: 0,
+        accommodationFen: 0,
+        adultConfirmed: true,
+        availability: [{ startAt: at(1380), endAt: at(1620) }],
+      },
+    });
+    const { data: approved } = await call(
+      '/v1/player-bookings/profiles/' + profile.id + '/review',
+      {
+        method: 'POST',
+        cookie: commerce.operators[0].cookie,
+        body: {
+          commandId: randomUUID(),
+          expectedVersion: profile.version,
+          status: 'APPROVED',
+          reason: '合成搭档审核',
+        },
+      },
+    );
+    members.push({ profileId: approved.id, profileVersion: approved.version, serviceFen: 30000 });
+  }
+  const { data: pack } = await call(root + '/packs', {
+    method: 'POST',
+    cookie,
+    body: { commandId: randomUUID(), action: 'CREATE', members },
+  });
+  assert.ok(pack.packId);
+  const proof = [await marketProof('deal', data.dealId), await marketProof('pack', pack.packId)];
+  for (const row of proof) {
+    assert.equal(row.status, 'OPEN');
+    assert.equal(row.version, 1);
+  }
+  return proof;
+}
+async function marketProof(kind, id) {
+  const table = kind === 'deal' ? 'player_market_deals' : 'player_market_packs';
+  const { rows } = await readPool.query(
+    `SELECT id,status,version,(to_jsonb(d)-ARRAY['status','version','updated_at'])::text AS facts
+     FROM ${table} d WHERE id=$1`,
+    [id],
+  );
+  assert.equal(rows.length, 1, 'Player market evidence must not disappear');
+  const { facts, ...state } = rows[0];
+  return { kind, ...state, sha256: createHash('sha256').update(facts).digest('hex') };
+}
+
 async function completionTableCounts({ quarantined = false } = {}) {
   const directory = new URL('../apps/api/migrations/', import.meta.url),
     manifest = await loadManifest(),
@@ -2128,6 +2226,7 @@ try {
       scoring,
       commerce: { operators: commerceSetup.operators },
     };
+    const playerMarket = await capturePlayerMarket(fixtureState);
     const x18 = await captureX18Governance({
       call,
       state: fixtureState,
@@ -2328,6 +2427,7 @@ try {
       participantKeyFixtureDatabase,
       expansion,
       r6,
+      playerMarket,
       mobileAuth: await captureMobileAuthRecovery({
         runtimePool: instance.pool,
         readPool,
@@ -2374,6 +2474,25 @@ try {
       await completionTableCounts({ quarantined: true }),
     );
     await verifyMobileAuthRecovery({ readPool, saved: state.mobileAuth, quarantined: true });
+    assert.deepEqual(
+      state.playerMarket.map((row) => row.kind),
+      ['deal', 'pack'],
+    );
+    for (const row of state.playerMarket) {
+      assert.deepEqual(await marketProof(row.kind, row.id), {
+        ...row,
+        status: 'CANCELLED',
+        version: row.version + 1,
+      });
+    }
+    assert.equal(
+      (
+        await readPool.query(`SELECT 1 FROM player_market_deals WHERE status='OPEN'
+         UNION ALL SELECT 1 FROM player_market_packs WHERE status IN ('OPEN','ACTIVE') LIMIT 1`)
+      ).rowCount,
+      0,
+      'Restored public, private and group offers must not permit booking',
+    );
     await verifyExpansionQuarantine({ readPool, saved: state.expansion, baseUrl });
     await verifyR6({ readPool, saved: state.r6, baseUrl, quarantined: true });
     await verifyX22AccountRecoveryQuarantine({ readPool, saved: state.x22 });

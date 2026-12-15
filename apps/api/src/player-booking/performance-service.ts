@@ -1,6 +1,6 @@
 import { exceptionResultJoins } from '../match-exception-domain.js';
 import { randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type {
   PlayerPerformanceBatchData,
   PlayerPerformanceCommandInput,
@@ -95,10 +95,39 @@ SELECT p.id,statement_timestamp() AS as_of,
     LEFT JOIN scoring_commands rc ON rc.org_id=m.org_id AND rc.match_id=m.id AND rc.actor_id=le.actor_id AND rc.command_id=le.command_id
     LEFT JOIN scoring_rulesets sr ON sr.org_id=m.org_id AND sr.event_id=m.event_id AND sr.id=s.ruleset_id
     ${exceptionResultJoins}
-    WHERE l.profile_id=p.id AND EXISTS(SELECT 1 FROM entry_roster_players rp WHERE rp.org_id=m.org_id AND rp.team_id=l.team_id AND rp.member_id=l.member_id AND ((rp.entry_id=m.home_entry_id AND rp.revision_id=m.home_roster_revision_id) OR (rp.entry_id=m.away_entry_id AND rp.revision_id=m.away_roster_revision_id)))
-    ORDER BY m.starts_at DESC,m.id DESC LIMIT 1001
+    WHERE l.profile_id=p.id AND (NOT $2::boolean OR (m.status='FINAL' AND m.starts_at<=statement_timestamp()))
+      AND EXISTS(SELECT 1 FROM entry_roster_players rp WHERE rp.org_id=m.org_id AND rp.team_id=l.team_id AND rp.member_id=l.member_id AND ((rp.entry_id=m.home_entry_id AND rp.revision_id=m.home_roster_revision_id) OR (rp.entry_id=m.away_entry_id AND rp.revision_id=m.away_roster_revision_id)))
+    ORDER BY m.starts_at DESC,m.id DESC LIMIT (CASE WHEN $2::boolean THEN 20 ELSE 1001 END)
   ) q),'[]'::jsonb) AS samples
 FROM visible_profiles p ORDER BY p.id`;
+
+// Internal evidence only. Both consumers must run performanceProjection to validate
+// confirmations and frozen rosters; never serialize these rows or proofs.
+export async function readAuthorizedSamples(
+  db: Pool | PoolClient,
+  ids: string[],
+  scope: 'PUBLIC' | 'MARKET',
+) {
+  const rows = (await db.query<Row>(PUBLIC_SNAPSHOT, [ids, scope === 'MARKET'])).rows;
+  return rows.map((row) => {
+    const samples: PerformanceSample[] = row.samples.map((r: Row) => ({
+      teamId: r.team_id,
+      memberId: r.member_id,
+      eventName: r.event_name,
+      format: r.event_format,
+      date: r.match_date,
+      startsAt: iso(r.starts_at)!,
+      proof: r.proof,
+    }));
+    return {
+      profileId: row.id as string,
+      sourceCount: row.source_count as number,
+      completedServiceCount: row.completed_service_count as number,
+      samples,
+      asOf: iso(row.as_of)!,
+    };
+  });
+}
 
 export class PlayerPerformanceService extends ApplicationService {
   private async mayManage(c: PoolClient, actor: Actor, orgId: string, eventId: string) {
@@ -480,26 +509,10 @@ export class PlayerPerformanceService extends ApplicationService {
     const ids = [...new Set(profileIds.map(id))];
     // No connection is held while this inherited pool-based limiter runs.
     await this.rateLimit(`performance-read:${bookingHash(peer).slice(0, 32)}`, 600, 3600);
-    const rows = (await this.pool.query<Row>(PUBLIC_SNAPSHOT, [ids])).rows;
-    const players = rows.map((row) => {
-      const samples: PerformanceSample[] = row.samples.map((r: Row) => ({
-        teamId: r.team_id,
-        memberId: r.member_id,
-        eventName: r.event_name,
-        format: r.event_format,
-        date: r.match_date,
-        startsAt: iso(r.starts_at)!,
-        proof: r.proof,
-      }));
-      return performanceProjection({
-        profileId: row.id,
-        sourceCount: row.source_count,
-        completedServiceCount: row.completed_service_count,
-        samples,
-        asOf: iso(row.as_of)!,
-        truncated: samples.length > 1000,
-      });
-    });
+    const rows = await readAuthorizedSamples(this.pool, ids, 'PUBLIC');
+    const players = rows.map((row) =>
+      performanceProjection({ ...row, truncated: row.samples.length > 1000 }),
+    );
     return {
       players,
       unavailableProfileIds: ids.filter(

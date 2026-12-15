@@ -14,6 +14,7 @@
       <button class="uir01-quick-item" bindtap="openUpcoming" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="calendar" size="38"/><view>近期赛程</view></button>
       <button class="uir01-quick-item" data-page="fan-upload" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="upload" size="38"/><view>上传素材</view></button>
     </view>
+    <button class="home-market" data-page="market" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="player" size="38"/><view class="home-market__title">球员市场</view><text>找球员 · 找比赛</text><scb-icon name="chevron-right" size="14" tone="gray"/></button>
     <view wx:if="{{featuredMatch}}" class="uir01-section-head"><view class="uir01-section-title"><figma-icon mode="uir01" name="live" size="24"/>{{featuredMatch.status==='LIVE' || featuredMatch.status==='IN_PROGRESS' ? '正在比赛' : '焦点比赛'}}</view><button class="uir01-text-action" bindtap="openEvents" disabled="{{uiPreview}}">全部比赛<scb-icon name="chevron-right" tone="gray" size="12"/></button></view>
     <button wx:if="{{featuredMatch}}" class="home-focus" bindtap="openFeaturedMatch" disabled="{{uiPreview}}">
       <view class="home-focus__head"><view class="home-focus__status"><view class="home-focus__dot"/>{{featuredMatch.statusLabel}}</view><view class="home-focus__place">{{publicEvents[0].name || featuredMatch.startLabel}}<view wx:if="{{publicEvents.length && featuredMatch.startLabel}}" class="home-focus__time">{{featuredMatch.startLabel}}</view></view></view>

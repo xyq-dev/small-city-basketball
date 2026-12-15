@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "球员市场",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark"
+}

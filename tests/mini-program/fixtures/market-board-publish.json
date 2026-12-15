@@ -1,0 +1,78 @@
+{
+  "name": "market-board-publish",
+  "route": "pages/market-board/index",
+  "data": {
+    "loading": false,
+    "busy": false,
+    "ready": true,
+    "loginRequired": false,
+    "error": "",
+    "notice": "",
+    "rows": [],
+    "teamIndex": 0,
+    "teams": ["石鼓青锋"],
+    "own": {
+      "role": "5号 中锋",
+      "price": "¥350.00",
+      "extras": "¥20.00"
+    },
+    "eligibility": false,
+    "charge": false,
+    "review": null,
+    "amount": "",
+    "poster": false,
+    "filter": "",
+    "wanted": ["PG", "C"],
+    "seats": [
+      {
+        "code": "PG",
+        "number": 1,
+        "name": "控球后卫",
+        "count": 1
+      },
+      {
+        "code": "SG",
+        "number": 2,
+        "name": "得分后卫",
+        "count": 0
+      },
+      {
+        "code": "SF",
+        "number": 3,
+        "name": "小前锋",
+        "count": 0
+      },
+      {
+        "code": "PF",
+        "number": 4,
+        "name": "大前锋",
+        "count": 0
+      },
+      {
+        "code": "C",
+        "number": 5,
+        "name": "中锋",
+        "count": 1
+      }
+    ],
+    "form": {
+      "title": "合成青锋杯 · 小组赛",
+      "venue": "石鼓文化体育中心 1 号场",
+      "day": "2026-12-22",
+      "report": "19:00",
+      "start": "19:30",
+      "end": "21:00",
+      "budget": "600.00",
+      "requireAll": true
+    },
+    "people": [],
+    "estimate": null,
+    "feeRate": "10%",
+    "direct": false,
+    "listed": false,
+    "heading": "发布招募",
+    "tab": "publish",
+    "today": "2026-12-15"
+  },
+  "expectText": ["发布招募", "比赛安排", "招募位置"]
+}

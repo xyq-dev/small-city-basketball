@@ -4,7 +4,8 @@ import type { PoolClient } from 'pg';
 export type SourceTradeHooks = Pick<
   TradeService,
   'captureSourceCharge' | 'assertSourceFinancialGate'
->;
+> &
+  Partial<Pick<TradeService, 'marketChargeBinding'>>;
 /** All source writers take the same org -> calendar order before team/source rows. */
 export async function lockTradeSourceCalendar(c: PoolClient, orgId: string) {
   await c.query('INSERT INTO org_schedule_mutex(org_id) VALUES($1) ON CONFLICT DO NOTHING', [

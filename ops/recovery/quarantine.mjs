@@ -337,6 +337,18 @@ export async function quarantineRestoredDatabase({ pool, ownership }) {
     const localReservations = await client.query(
       `UPDATE local_resource_reservations SET active=false WHERE active`,
     );
+    // A restored clone must never resume public recruitment or honour pending bids.
+    // Preserve the agreed terms, private bids and any existing booking links.
+    const marketDeals = await client.query(
+      `UPDATE player_market_deals SET status='CANCELLED',version=version+1,updated_at=$1::timestamptz
+       WHERE status='OPEN'`,
+      [now],
+    );
+    const marketPacks = await client.query(
+      `UPDATE player_market_packs SET status='CANCELLED',version=version+1,updated_at=$1::timestamptz
+       WHERE status IN ('OPEN','ACTIVE')`,
+      [now],
+    );
     // R6: revoke new admission/dispatch authority without erasing source, quote or money facts.
     // Immutable receipts, assignments, approvals, attendance and financial references remain evidence.
     const r6Counts = {};
@@ -520,6 +532,8 @@ export async function quarantineRestoredDatabase({ pool, ownership }) {
       localBookingsQuarantined: localBookings.rowCount,
       localMatchupsCancelled: localMatchups.rowCount,
       localReservationsReleased: localReservations.rowCount,
+      playerMarketDealsCancelled: marketDeals.rowCount,
+      playerMarketPacksCancelled: marketPacks.rowCount,
       ...r6Counts,
       publicPublicationsRevoked: publicGrants.rowCount,
       overlayGrantsRevoked: overlayGrants.rowCount,

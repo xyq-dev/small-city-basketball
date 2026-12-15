@@ -64,3 +64,6 @@ page .uir01-page.home-rebuild .home-event-card { flex-direction:row; align-items
 .home-extra__services { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .home-extra__services button { flex-direction:column; gap:4px; min-height:64px; border-radius:10px; }
 @media(max-width:360px) { .uir01-page .home-content { gap:8px; } .home-poster__title { font-size:20px; line-height:24px; } .home-focus__score { font-size:28px; } .home-upcoming__date,.home-highlight__thumb { width:62px; } .home-upcoming__action { padding:0 6px; } }
+
+.home-rebuild .home-market { display:flex; align-items:center; width:100%; min-height:62px; gap:10px; border-radius:16px; padding:10px 14px; background:#fff; color:#526981; font-size:13px; font-weight:500; }
+.home-market .home-market__title { flex:1; min-width:0; font-size:17px; font-weight:700; color:#142b44; text-align:left; }

@@ -1,0 +1,39 @@
+{
+  "name": "pm01-packs",
+  "route": "pages/market/index",
+  "data": {
+    "loading": false,
+    "packsMode": true,
+    "packs": [
+      {
+        "id": "12345678-1234-4234-8234-000000000051",
+        "version": 2,
+        "total": "¥500.00",
+        "member": false,
+        "canAccept": false,
+        "active": true,
+        "members": [
+          {
+            "profileId": "12345678-1234-4234-8234-000000000001",
+            "name": "陈一鸣",
+            "position": "PG",
+            "price": "¥180.00",
+            "approved": true
+          },
+          {
+            "profileId": "12345678-1234-4234-8234-000000000002",
+            "name": "林浩然（合成）",
+            "position": "C",
+            "price": "¥320.00",
+            "approved": true
+          }
+        ]
+      }
+    ]
+  },
+  "expectText": [
+    "搭档套餐",
+    "按套餐价邀约",
+    "¥500.00"
+  ]
+}

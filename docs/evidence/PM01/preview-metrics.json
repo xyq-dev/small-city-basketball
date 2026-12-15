@@ -1,0 +1,257 @@
+{
+  "scope": "Synthetic WXML/WXSS compatibility preview; not native WeChat runtime",
+  "results": [
+    {
+      "name": "market-board-bid",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "market-board-bid",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "market-board-bid",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "market-board-inbox",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1020
+    },
+    {
+      "name": "market-board-inbox",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 981
+    },
+    {
+      "name": "market-board-inbox",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 981
+    },
+    {
+      "name": "market-board-jobs",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 864
+    },
+    {
+      "name": "market-board-jobs",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 872
+    },
+    {
+      "name": "market-board-jobs",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 872
+    },
+    {
+      "name": "market-board-offer",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1465
+    },
+    {
+      "name": "market-board-offer",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1473
+    },
+    {
+      "name": "market-board-offer",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 1453
+    },
+    {
+      "name": "market-board-poster",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 844
+    },
+    {
+      "name": "market-board-poster",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    {
+      "name": "market-board-poster",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 844
+    },
+    {
+      "name": "market-board-preview",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1014
+    },
+    {
+      "name": "market-board-preview",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 951
+    },
+    {
+      "name": "market-board-preview",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 951
+    },
+    {
+      "name": "market-board-publish",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1401
+    },
+    {
+      "name": "market-board-publish",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1409
+    },
+    {
+      "name": "market-board-publish",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 1389
+    },
+    {
+      "name": "pm01-detail",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1115
+    },
+    {
+      "name": "pm01-detail",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1096
+    },
+    {
+      "name": "pm01-detail",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 1096
+    },
+    {
+      "name": "pm01-market",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1304
+    },
+    {
+      "name": "pm01-market",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1324
+    },
+    {
+      "name": "pm01-market",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 1324
+    },
+    {
+      "name": "pm01-pack-edit",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 938
+    },
+    {
+      "name": "pm01-pack-edit",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 938
+    },
+    {
+      "name": "pm01-pack-edit",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 938
+    },
+    {
+      "name": "pm01-packs",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 938
+    },
+    {
+      "name": "pm01-packs",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 938
+    },
+    {
+      "name": "pm01-packs",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 938
+    },
+    {
+      "name": "pm01-rank",
+      "width": 320,
+      "height": 844,
+      "scrollWidth": 320,
+      "scrollHeight": 1373
+    },
+    {
+      "name": "pm01-rank",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1374
+    },
+    {
+      "name": "pm01-rank",
+      "width": 430,
+      "height": 844,
+      "scrollWidth": 430,
+      "scrollHeight": 1374
+    }
+  ]
+}
