@@ -185,9 +185,9 @@ page .uir01-page.account-rebuild .account-section { border-radius:16px; }
 .mobile-card .account-pill { margin-top: 18rpx; }
 .mobile-status-row, .mobile-phone-row { display: flex; align-items: center; gap: 14rpx; justify-content: space-between; }
 .mobile-field-label { color: #102a45; font-size: 26rpx; font-weight: 700; margin: 14rpx 0 10rpx; }
-.mobile-phone-row { min-height: 88rpx; background: #eff4f8; border-radius: 14rpx; padding: 0 18rpx; box-sizing: border-box; color: #102a45; margin-bottom: 18rpx; }
-.mobile-phone-row input { min-width: 0; flex: 1; font-size: 29rpx; min-height: 88rpx; }
-.mobile-sms-button { flex-shrink: 0; padding: 0 14rpx; min-height: 88rpx; font-size: 24rpx; color: #07864c; background: transparent; line-height: 88rpx; margin: 0; }
+.mobile-phone-row { height: 88rpx; min-height: 44px; background: #eff4f8; border-radius: 14rpx; padding: 0 18rpx; box-sizing: border-box; color: #102a45; margin-bottom: 18rpx; }
+.mobile-phone-row input { min-width: 0; flex: 1; font-size: 16px; height: 88rpx; min-height: 44px; padding: 0; border: 0; background: transparent; color: #102a45; }
+.mobile-sms-button { display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0 14rpx; min-width: 44px; height: 88rpx; min-height: 44px; font-size: 14px; color: #07864c; background: transparent; line-height: 20px; white-space: nowrap; margin: 0; }
 .mobile-sms-button[disabled] { color: #8395a5; }
 .mobile-consent { padding: 10rpx 4rpx 20rpx; }
 .mobile-consent-check { display: flex; min-height: 44px; align-items: center; gap: 12rpx; color: #102a45; font-size: 25rpx; }

@@ -54,6 +54,13 @@ function snapshot(client) {
 function same(client, before) {
   return before.revision === client.sessionRevision() && before.actor === client.viewerId();
 }
+function retryableSmsCode(error, attempt) {
+  return (
+    error?.status === 422 &&
+    error.code === 'MOBILE_CODE_INVALID' &&
+    Date.parse(attempt?.expiresAt) > Date.now()
+  );
+}
 function completeAttempt(attempt) {
   if (
     !attempt ||
@@ -104,6 +111,7 @@ module.exports = {
   status,
   snapshot,
   same,
+  retryableSmsCode,
   challenge,
   verify,
 };

@@ -9,6 +9,26 @@ export interface WechatConfiguration {
 export interface WechatExchange {
   exchange(code: string): Promise<{ appId: string; openid: string }>;
 }
+/** The provider used by downstream capabilities is not the legacy auth switch. */
+export interface WechatProviderContext {
+  configuration: WechatConfiguration;
+  exchange: WechatExchange;
+}
+
+/** V6 and legacy auth share the same identity namespace. A validated effective
+ * V6 provider can serve notifications and JSAPI without reopening legacy auth.
+ */
+export function sharedWechatProvider(
+  legacy: WechatProviderContext,
+  mobile?: WechatProviderContext,
+): WechatProviderContext {
+  if (mobile?.configuration.enabled) {
+    if (legacy.configuration.enabled && legacy.configuration.appId !== mobile.configuration.appId)
+      throw new Error('Conflicting WeChat provider app IDs');
+    return mobile;
+  }
+  return legacy;
+}
 const unavailable = () =>
   new ApiError(503, 'WECHAT_UNAVAILABLE', '微信认证暂时不可用，请重新发起登录');
 export function validateWechatConfiguration(value: WechatConfiguration): WechatConfiguration {

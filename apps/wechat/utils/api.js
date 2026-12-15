@@ -577,6 +577,7 @@ function pathAllowed(path, method = 'GET') {
 function createClient(wxApi) {
   let cookie = '',
     revision = 0,
+    requestEpoch = 0,
     actor = null;
   const listeners = new Set();
   function notify(reason) {
@@ -609,6 +610,8 @@ function createClient(wxApi) {
   ) {
     const isMobileLogin =
       !anonymous && method === 'POST' && path === '/v1/auth/mobile/verify' && mobileLogin === true;
+    const anonymousSmsLogin =
+      isMobileLogin && !cookie && actor === null && /^\+861[3-9]\d{9}$/.test(body?.phone || '');
     if (
       !pathAllowed(path, method) ||
       (anonymous &&
@@ -646,9 +649,15 @@ function createClient(wxApi) {
         path,
       ) ||
         isMobileLogin)
-    )
-      invalidate('LOGIN');
+    ) {
+      if (anonymousSmsLogin) {
+        // No identity has changed yet. Fence stale responses without resetting the pending SMS
+        // challenge in the page; only a successful login or a hard failure changes its session.
+        requestEpoch++;
+      } else invalidate('LOGIN');
+    }
     const started = revision;
+    const startedRequest = requestEpoch;
     return new Promise((resolve, reject) =>
       wxApi.request({
         url: API_ORIGIN + path,
@@ -662,7 +671,7 @@ function createClient(wxApi) {
           ...(!anonymous && cookie ? { Cookie: cookie } : {}),
         },
         success(response) {
-          if (!anonymous && started !== revision) {
+          if (!anonymous && (started !== revision || startedRequest !== requestEpoch)) {
             reject({ code: 'SESSION_CHANGED', message: '登录身份已变化，请重新读取。' });
             return;
           }
@@ -686,8 +695,15 @@ function createClient(wxApi) {
             if (response.statusCode === 401) invalidate('UNAUTHENTICATED');
           }
           if (response.statusCode < 200 || response.statusCode >= 300) {
-            if (isMobileLogin && response.statusCode !== 401) invalidate('INVALID_RESPONSE');
             const error = response.data && response.data.error;
+            const retryableSms =
+              anonymousSmsLogin &&
+              !cookie &&
+              actor === null &&
+              response.statusCode === 422 &&
+              error?.code === 'MOBILE_CODE_INVALID';
+            if (isMobileLogin && response.statusCode !== 401 && !retryableSms)
+              invalidate('INVALID_RESPONSE');
             reject({
               code: (error && error.code) || 'HTTP_ERROR',
               status: response.statusCode,
@@ -744,6 +760,8 @@ function createClient(wxApi) {
           resolve(payload);
         },
         fail() {
+          if (anonymousSmsLogin && started === revision && startedRequest === requestEpoch)
+            invalidate('INVALID_RESPONSE');
           reject({
             code: 'NETWORK_ERROR',
             message: '网络连接中断，请恢复连接后刷新；原操作结果可能尚未核对。',

@@ -508,10 +508,19 @@ Page({
         await this.verified(result, input, pending.before, pending.epoch);
       } catch (error) {
         if (this.closed || pending.epoch !== this.authEpoch) return;
-        this.setData({ smsCode: '', codeReady: false });
+        if (
+          this.smsAttempt === pending &&
+          mobile.same(client, pending.before) &&
+          mobile.retryableSmsCode(error, pending.attempt)
+        ) {
+          this.setData({ smsCode: '', codeReady: false });
+          throw error;
+        }
+        // Expired/consumed challenges, identity changes and uncertain outcomes require a new
+        // challenge. In particular do not reuse a binding proof after a non-OTP error.
+        this.clearSms();
         // Do not assume a network error means the operation never occurred. Re-read before retrying binding.
         if (input.purpose === 'BIND' && !this.closed) {
-          this.clearSms();
           this.cancelSecurityAction(true);
           await this.load();
           if (!this.closed) this.setData({ message: ui.message(error), messageTone: 'error' });

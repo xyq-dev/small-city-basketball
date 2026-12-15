@@ -16,7 +16,11 @@ import { ApplicationService } from './service.js';
 import type { Actor, ApiOptions, DbUser } from './service.js';
 import { invalid, objectInput, resourceId } from './validation.js';
 import { OfficialWechatExchange, validateWechatConfiguration } from './wechat-provider.js';
-import type { WechatConfiguration, WechatExchange } from './wechat-provider.js';
+import type {
+  WechatConfiguration,
+  WechatExchange,
+  WechatProviderContext,
+} from './wechat-provider.js';
 
 const methods = ['WECHAT', 'PHONE'] as const;
 type Method = (typeof methods)[number];
@@ -148,6 +152,7 @@ export function normalizeMobilePhone(raw: unknown): string {
 export class MobileAuthService extends ApplicationService {
   private readonly configuration: MobileAuthOptions;
   private readonly exchange?: WechatExchange;
+  private readonly wechatConfiguration?: WechatConfiguration;
   private readonly appId?: string;
   private readonly hmacKey?: Buffer;
   constructor(pool: Pool, options: ApiOptions, mobile = readMobileAuthOptions()) {
@@ -166,6 +171,7 @@ export class MobileAuthService extends ApplicationService {
     if (mobile.wechatEnabled) {
       const config = validateWechatConfiguration(mobile.wechatConfiguration ?? { enabled: false });
       if (!config.enabled) throw new Error('Missing mobile WeChat configuration');
+      this.wechatConfiguration = config;
       this.appId = config.appId;
       this.exchange = mobile.exchange ?? new OfficialWechatExchange(config);
     }
@@ -220,6 +226,13 @@ export class MobileAuthService extends ApplicationService {
         this.configuration.registrationEnabled,
       agreement,
     };
+  }
+
+  /** Only the approved, enabled mobile WeChat identity provider is shareable. */
+  wechatProvider(): WechatProviderContext | undefined {
+    if (!this.capabilities().wechatLogin || !this.wechatConfiguration || !this.exchange)
+      return undefined;
+    return { configuration: this.wechatConfiguration, exchange: this.exchange };
   }
 
   private enabled(method: Method) {

@@ -70,7 +70,10 @@ import {
   SCB_SPONSOR_COMMERCE_SERVICE,
 } from './sponsor-commerce-controller.js';
 import type { LocalSearchOptions } from './local-services-service.js';
-import { readNotificationOptions } from './notification-runtime.js';
+import {
+  readNotificationOptions,
+  readNotificationStartingLeadMinutes,
+} from './notification-runtime.js';
 import { readTradeRuntime } from './trade-runtime.js';
 import { NotificationController, SCB_NOTIFICATIONS } from './notification-controller.js';
 import {
@@ -172,6 +175,7 @@ import {
 } from './player-booking/controller.js';
 import { WechatService } from './wechat-service.js';
 import type { WechatServiceOptions } from './wechat-service.js';
+import { sharedWechatProvider } from './wechat-provider.js';
 import { WechatController, SCB_WECHAT_SERVICE } from './wechat-controller.js';
 import { MobileAuthController, SCB_MOBILE_AUTH } from './mobile-auth-controller.js';
 import { MobileAuthService, assertMobileCutover } from './mobile-auth-service.js';
@@ -516,7 +520,6 @@ export async function createApi(
         training: input.training ?? remainingSix.training,
         dispatch: input.dispatch ?? remainingSix.dispatch,
         localSearch: input.localSearch ?? remainingSix.localSearch,
-        notifications: input.notifications ?? readNotificationOptions(),
         trade: tradeRuntime,
         sponsorCommerce: input.sponsorCommerce ?? tradeRuntime.sponsorCommerce,
       };
@@ -525,7 +528,9 @@ export async function createApi(
       ...options,
       ...(restored ? { commerceMode: 'OFF', wechatPay: { enabled: false } } : {}),
       notificationStartingLeadMinutes:
-        input.notifications?.startingLeadMinutes ?? input.notificationStartingLeadMinutes,
+        input.notifications === undefined
+          ? readNotificationStartingLeadMinutes()
+          : (input.notifications.startingLeadMinutes ?? input.notificationStartingLeadMinutes),
     });
     const wechat = new WechatService(pool, options, input.wechat);
     const mobileAuth = new MobileAuthService(pool, options, input.mobileAuth);
@@ -536,8 +541,15 @@ export async function createApi(
       options.mobileAuthRegistrationOnly,
       wechat.configuration.enabled,
     );
+    const sharedWechat = sharedWechatProvider(wechat, mobileAuth.wechatProvider());
+    input = {
+      ...input,
+      notifications:
+        input.notifications ??
+        readNotificationOptions(sharedWechat, options.notificationStartingLeadMinutes),
+    };
     await mobileAuth.assertConfiguration();
-    const expansion = await createExpansionServices(pool, options, input, wechat);
+    const expansion = await createExpansionServices(pool, options, input, sharedWechat);
     const service = new RegistrationService(
       pool,
       options,

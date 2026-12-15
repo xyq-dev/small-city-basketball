@@ -149,6 +149,8 @@ Page({
         : 'REQUEST';
   },
   smsTick() {
+    if (this.smsTimer) clearTimeout(this.smsTimer);
+    this.smsTimer = null;
     if (!this.attempt || this._closed) return;
     const now = Date.now();
     if (Date.parse(this.attempt.value.expiresAt) <= now) {
@@ -385,7 +387,15 @@ Page({
       )
         clearPending(actor, command.clientRequestId);
       if (ui.held(this, t) && actor === this._actor) {
-        this.clearProof();
+        if (
+          !writeStarted &&
+          method === 'PHONE' &&
+          this.attempt === pending &&
+          mobile.same(client, pending.before) &&
+          mobile.retryableSmsCode(e, pending.value)
+        ) {
+          this.setData({ smsCode: '', codeReady: false });
+        } else this.clearProof();
         this.setData({
           pending: !!wx.getStorageSync(pendingKey(actor)),
           error: ui.message(e),
