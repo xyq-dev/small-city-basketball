@@ -1,5 +1,13 @@
 # API 契约
 
+## LIVEUI01
+
+沿用 [StreamingCommand](../packages/contracts/streaming.d.ts) 和公开赛程。无新增路由。旧客户端可忽略附加字段。
+
+- GET /v1/orgs/:orgId/matches/:matchId/streaming 的 match 增加赛事名、主客队名、开赛时间与场地名。目标状态 platformState 为 UNKNOWN 或 MANUALLY_VERIFIED，分别返回可选公开账号 publicAccountName 和可空核验时间 verifiedAt。已连接本身不会发表账号。
+- POST 同路径下的 /commands 增加 VERIFY_TARGET、HIDE_TARGET，使用原有 clientRequestId、sessionId、expectedVersion 和单个 channelId。仅有管理权限者或该会话当前采集用户及登录会话可操作，核验还要求有效主源、推送及账号。操作更新版本，只有绑定当前设备和租约的 HEARTBEAT 可带较早版本续租，不改变意图。
+- GET /v1/public/events/:publicEventId/schedule 的行可增加 groupKey 和 liveChannels。仅冻结的小组循环轮次且双方同组时带组号，淘汰赛不继承。仅公开、LIVE、无裁决的当前有效场次可返回已人工核验的账号数组，每项仅 platform（WECHAT_CHANNELS 或 DOUYIN）、publicAccountName 和 verifiedAt。无可见目标则省略。客户端不可凭组织频道标签或连接状态推断可观赛。
+
 ## MEMBER02：机构软件会员（已合入main；生产未更新）
 
 实际源码合同：[membership.d.ts](../packages/contracts/membership.d.ts)。复用原CommerceService、付款/退款账本、幂等与权限，不从会员身份派生平台、机构管理、记分或确认角色。
