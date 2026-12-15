@@ -1,12 +1,18 @@
 <view class="scb-ui-page account-rebuild uir01-page">
-  <scb-header mode="uir01" back="{{!!figmaState}}" title="{{figmaState==='account-wechat' ? '微信登录状态' : '我的'}}" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
+  <scb-header mode="uir01" back="{{!!figmaState}}" title="{{agreement ? (agreement==='terms' ? '用户服务协议' : '隐私政策') : user && securityOpen ? '账号与安全' : phoneOpen ? '手机号登录' : '我的'}}" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
 
   <scroll-view class="account-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
     <view class="account-content {{figmaState ? 'account-content--state' : ''}}">
-    <block wx:if="{{figmaState==='account-wechat'}}">
-      <view class="account-state-hero"><view class="account-state-hero__title">按实际微信状态提供入口</view><view class="account-state-hero__body">未开放、读取失败、登录中、未绑定、失败分别处理。</view></view>
-      <view class="account-section account-state-section"><view class="account-section__title">登录能力</view><view class="account-state-row"><view class="account-state-dot"/><view class="account-state-copy"><view class="account-row__title">微信登录暂未开放</view><view class="account-row__subtitle">可以使用已有应用账号登录。</view></view><view class="account-status">未开放</view></view><view class="account-state-row"><view class="account-state-dot"/><view class="account-state-copy"><view class="account-row__title">暂时无法核对微信登录状态</view><view class="account-row__subtitle">恢复连接后可重试。</view></view><view class="account-status is-error">读取失败</view></view></view>
-      <view class="account-section account-state-section"><view class="account-section__title">登录过程</view><view class="account-state-step"><view class="account-state-step__mark">1</view><view class="account-state-copy"><view class="account-row__title">正在登录…</view><view class="account-row__subtitle">保留当前操作，等待核验。</view></view><view class="account-status">按钮禁用</view></view><view class="account-state-step"><view class="account-state-step__mark">2</view><view class="account-state-copy"><view class="account-row__title">当前微信尚未绑定应用账号</view><view class="account-row__subtitle">先登录已有账号再明确绑定。</view></view><view class="account-status">未绑定</view></view><view class="account-state-step"><view class="account-state-step__mark">3</view><view class="account-state-copy"><view class="account-row__title">微信登录失败</view><view class="account-row__subtitle">重新核对登录状态后再操作。</view></view><view class="account-status">可重试</view></view></view>
+    <block wx:if="{{agreement && policy}}">
+      <view class="mobile-policy-sheet">
+        <view class="mobile-policy-title">{{agreement==='terms' ? '用户服务协议' : '隐私政策'}}</view>
+        <view class="mobile-policy-meta">版本：{{policy.version}} · 生效日期：{{policy.effectiveDate}}</view>
+        <view class="mobile-policy-meta">运营主体：{{policy.operatorName}}</view>
+        <view class="mobile-policy-meta">联系渠道：{{policy.contact}}</view>
+        <text class="mobile-policy-text" selectable>{{agreement==='terms' ? policy.terms : policy.privacy}}</text>
+      </view>
+      <button class="account-pill is-ghost mobile-back" bindtap="closeAgreement" disabled="{{uiPreview || busy}}">返回登录 / 账号安全</button>
+      <view class="account-row__subtitle">阅读文档不代表同意；返回后由本人主动勾选。</view>
     </block>
 
     <block wx:elif="{{loading && loginPhase!=='wechat'}}">
@@ -31,6 +37,7 @@
           </view>
           <view class="account-profile__arrow" aria-hidden="true"><scb-icon name="chevron-right" tone="white" size="20"/></view>
         </button>
+        <button wx:if="{{hasReturn}}" class="account-pill is-navy" bindtap="continue" disabled="{{uiPreview || busy}}">返回刚才的操作</button>
         <view class="account-group account-group--shortcuts">
           <view class="account-group__heading"><figma-icon mode="uir01" name="order" size="24"/><text>我的事务</text></view>
           <view class="account-shortcuts">
@@ -119,8 +126,7 @@
           <view class="account-section account-list-section">
             <view class="account-section__title">账号、帮助与治理</view>
             <button class="account-list-row" bindtap="copyMemberId" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="account" size="30"/><view class="account-option-copy"><view class="account-row__title">本人账号编号</view><view class="account-row__subtitle">{{user.id}}</view></view></button>
-            <button class="account-list-row" bindtap="showSecurity" disabled="{{uiPreview}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">隐私与账号</view><view class="account-row__subtitle">微信绑定、恢复与账号安全</view></view></button>
-            <button class="account-list-row" data-page="account-recovery" bindtap="go" disabled="{{uiPreview}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">邮箱验证与账号找回</view></view></button>
+            <button class="account-list-row" bindtap="showSecurity" disabled="{{uiPreview}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">隐私与账号</view><view class="account-row__subtitle">微信与手机号绑定、安全操作</view></view></button>
             <button class="account-list-row" data-page="guardian" bindtap="go" disabled="{{uiPreview}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">青少年与监护确认</view></view></button>
             <button class="account-list-row" data-page="local-matchups" bindtap="go" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="event" size="30"/><view class="account-option-copy"><view class="account-row__title">球队约赛</view></view></button>
             <button class="account-list-row" data-page="governance" bindtap="go" disabled="{{uiPreview}}"><view class="account-utility account-utility--list account-utility--purple"><figma-icon mode="uir01" name="help" size="20"/></view><view class="account-option-copy"><view class="account-row__title">客服、举报与申诉</view></view></button>
@@ -135,54 +141,76 @@
         <view wx:if="{{navigationMoreOpen}}" class="account-page-actions"><button class="account-pill is-ghost" bindtap="showSecurity" disabled="{{uiPreview || (busy)}}">设置</button><button class="account-pill is-orange" data-page="participant-materials" bindtap="go" disabled="{{uiPreview || (busy)}}">查看本人资料</button></view>
       </block>
 
-      <block wx:elif="{{user}}">
-        <figma-feedback mode="uir01" type="{{connected ? 'pending' : 'empty'}}" title="{{connected ? '解绑会退出全部设备会话' : '绑定已有应用账号'}}" body="{{connected ? '请重新验证当前密码。解绑后可使用应用账号重新登录。' : '重新验证当前密码并明确同意绑定，不按昵称或同名自动合并身份。'}}" disabled="{{uiPreview}}"/>
-        <view class="account-section account-security">
-          <view class="account-section__title">{{connected ? '微信身份已绑定' : '当前应用账号'}}</view><view class="account-security__name">{{user.displayName}}</view><view class="account-row__subtitle">{{user.email}}</view>
-          <figma-feedback mode="uir01" wx:if="{{wechatState==='unknown' && !connected}}" type="error" title="暂时无法核对微信登录状态" body="绑定入口先保持关闭。可以重试核对，或继续使用应用账号。" action-label="重新核对" bind:action="retryWechat" disabled="{{uiPreview}}"/>
-          <figma-feedback mode="uir01" wx:elif="{{wechatState==='closed' && !connected}}" type="pending" title="微信登录尚未配置" body="当前无法绑定微信，可以继续使用应用账号。" disabled="{{uiPreview}}"/>
-          <view class="account-field"><view class="account-field__label">重新验证应用密码</view><input class="account-field__control" data-field="password" value="{{password}}" password disabled="{{busy}}" bindinput="input" maxlength="256" placeholder="请输入当前账号密码"/><view class="account-row__subtitle">仅用于本次绑定或解绑验证</view></view>
-          <checkbox-group bindchange="consent"><label class="account-check"><checkbox disabled="{{busy}}" value="yes" checked="{{consent}}"/><view>我明确同意本次微信身份认证或解绑，不按昵称合并账号。</view></label></checkbox-group>
-          <view class="account-row__subtitle">微信身份只关联当前账号，不采集微信头像、昵称、手机号或 unionid。</view>
-          <button wx:if="{{!connected}}" class="account-pill is-navy" bindtap="bind" disabled="{{uiPreview || (busy || !enabled || !consent)}}">确认绑定当前微信</button>
-          <button wx:else class="account-pill is-danger" bindtap="unbind" disabled="{{uiPreview || (busy || !consent)}}">确认解绑并退出全部设备</button>
-          <button class="account-pill is-ghost" bindtap="closeSecurity" disabled="{{uiPreview || (busy)}}">保留当前设置并返回</button>
+      <block wx:elif="{{user && securityOpen}}">
+        <view class="mobile-card">
+          <view class="account-section__title">个人账号 · {{user.displayName}}</view>
+          <view class="account-row__subtitle">可以在已核验的账号上绑定另一种登录方式；不自动合并不同账户。</view>
         </view>
-        <view class="account-page-actions"><button class="account-pill is-ghost" data-page="account-closure" bindtap="go" disabled="{{uiPreview || (busy)}}">账号注销</button><button class="account-pill is-orange" bindtap="logout" disabled="{{uiPreview || (busy)}}">退出登录</button></view>
+        <figma-feedback wx:if="{{!mobileStatus}}" mode="uir01" type="error" title="暂时无法核对账号安全状态" body="请重新核对后操作，当前绑定入口关闭。" action-label="重新核对" bind:action="retryMobile" disabled="{{uiPreview || busy}}"/>
+        <block wx:else>
+          <view class="mobile-card">
+            <view class="mobile-status-row"><view class="account-section__title">微信登录</view><view class="account-status {{mobileStatus.wechatBound ? 'is-open' : ''}}">{{mobileStatus.wechatBound ? '已绑定' : '未绑定'}}</view></view>
+            <button wx:if="{{!mobileStatus.wechatBound}}" class="account-pill is-ghost" data-action="BIND_WECHAT" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !mobileStatus.phoneBound || !wechatAvailable || !phoneAvailable}}">绑定微信</button>
+            <button wx:elif="{{mobileStatus.canUnbindWechat}}" class="account-pill is-ghost" data-action="UNBIND_WECHAT" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !wechatAvailable || !phoneAvailable}}">解除微信绑定</button>
+          </view>
+          <view class="mobile-card">
+            <view class="mobile-status-row"><view class="account-section__title">手机号登录</view><view class="account-status {{mobileStatus.phoneBound ? 'is-open' : ''}}">{{mobileStatus.phoneBound ? '已绑定' : '未绑定'}}</view></view>
+            <view wx:if="{{mobileStatus.phoneBound}}" class="account-row__subtitle">{{mobileStatus.phoneMasked}}</view>
+            <button wx:if="{{!mobileStatus.phoneBound}}" class="account-pill is-wechat" data-action="BIND_PHONE" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !mobileStatus.wechatBound || !wechatAvailable || !phoneAvailable}}">绑定手机号</button>
+            <button wx:elif="{{mobileStatus.canUnbindPhone}}" class="account-pill is-ghost" data-action="UNBIND_PHONE" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !wechatAvailable || !phoneAvailable}}">解除手机号绑定</button>
+          </view>
+          <view wx:if="{{!mobileStatus.wechatBound && !mobileStatus.phoneBound}}" class="mobile-card"><view class="account-section__title">历史账号迁移</view><view class="account-row__subtitle">当前账号尚无可用的移动登录凭证。请保持当前身份，联系管理员核验原账号后绑定新凭证；勿另建账号，以免数据分离。</view></view>
+          <view wx:elif="{{!mobileStatus.canUnbindWechat && !mobileStatus.canUnbindPhone}}" class="account-row__subtitle">至少保留一种有效登录方式，只有一种时不可解除绑定。</view>
+        </block>
+        <view wx:if="{{securityPhase}}" class="mobile-card">
+          <view class="account-section__title">{{securityPhase==='reauth' ? '重新核验当前账号' : '绑定另一种登录方式'}}</view>
+          <view class="account-row__subtitle">{{securityMethod==='WECHAT' ? '使用微信身份重新核验' : '输入本人手机号码并接收验证码'}}</view>
+          <checkbox-group bindchange="markSecurityConsent"><label class="account-check"><checkbox value="yes" checked="{{securityConsent}}" disabled="{{busy || uiPreview}}"/><text>我明确同意本次身份认证及当前绑定操作</text></label></checkbox-group>
+          <button wx:if="{{securityMethod==='WECHAT'}}" class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || !securityConsent}}">确认并使用微信验证</button>
+          <block wx:else>
+            <view class="mobile-field-label">手机号</view><view class="mobile-phone-row"><text>+86</text><input type="number" value="{{phoneNumber}}" data-field="phoneNumber" maxlength="11" bindinput="input" disabled="{{uiPreview || busy}}" placeholder="请输入手机号码"/></view>
+            <view class="mobile-field-label">短信验证码</view><view class="mobile-phone-row"><input type="number" value="{{smsCode}}" data-field="smsCode" maxlength="6" bindinput="input" placeholder="请输入6位验证码" disabled="{{busy || uiPreview}}"/><button class="mobile-sms-button" bindtap="sendSms" disabled="{{uiPreview || busy || !phoneReady || !securityConsent || smsRemaining>0 || bindSmsSent}}">{{bindSmsSent ? '已发送' : smsRemaining>0 ? smsRemaining+'s后重发' : '获取验证码'}}</button></view>
+            <view wx:if="{{smsReady}}" class="account-row__subtitle">验证码剩余 {{smsExpiresIn}} 秒</view>
+            <button class="account-pill is-wechat mobile-auth-action" bindtap="verifySms" disabled="{{uiPreview || busy || !smsReady || !codeReady || !securityConsent}}">确认并验证</button>
+          </block>
+          <button class="account-pill is-ghost" bindtap="cancelSecurityAction" disabled="{{uiPreview || busy}}">取消本次操作</button>
+        </view>
+        <view wx:if="{{policy}}" class="mobile-card"><view class="account-section__title">协议与隐私</view><view class="mobile-link-row"><button class="mobile-legal-link" data-doc="terms" bindtap="openAgreement">《用户服务协议》</button><button class="mobile-legal-link" data-doc="privacy" bindtap="openAgreement">《隐私政策》</button></view></view>
+        <view class="account-page-actions"><button class="account-pill is-ghost" data-page="account-closure" bindtap="go" disabled="{{uiPreview || busy}}">账号注销</button><button class="account-pill is-danger" bindtap="logout" disabled="{{uiPreview || busy}}">退出登录</button><button class="account-pill is-ghost" bindtap="closeSecurity" disabled="{{uiPreview || busy}}">返回我的</button></view>
       </block>
 
       <block wx:else>
-        <view class="account-summary"><view class="account-summary__icon"><figma-icon mode="uir01" name="account" size="56"/></view><view class="account-summary__copy"><view class="account-summary__name">游客访问</view><view class="account-summary__subtitle">登录后管理报名、球队与预约</view></view></view>
+        <view wx:if="{{!phoneOpen}}" class="mobile-brand"><image class="mobile-brand__logo" src="/assets/brand/logo-city.png" mode="aspectFit" alt="小城市篮球"/><view class="mobile-brand__wordmark"><view class="mobile-brand__name">小城市篮球</view><view class="mobile-brand__en">SMALL CITY BASKETBALL</view></view></view>
+        <view class="mobile-welcome">{{phoneOpen ? '输入手机号码' : '欢迎来到主场'}}</view>
+        <view class="mobile-intro">{{canRegister ? '首次验证成功即创建个人账号；已有账号直接登录。' : '已有绑定账号可登录；新用户注册仅在正式协议通过并开放后可用。'}}</view>
+        <view wx:if="{{capabilityState==='unknown'}}" class="mobile-card"><view class="account-section__title">暂时无法核对登录能力</view><view class="account-row__subtitle">请恢复连接后重新核对。</view><button class="account-pill is-ghost" bindtap="retryMobile" disabled="{{uiPreview || busy}}">重新核对</button></view>
+        <view wx:elif="{{!policy}}" class="mobile-card"><view class="account-section__title">注册协议暂未发布</view><view class="account-row__subtitle">正式运营主体、隐私联系渠道与协议版本确认后才开放；当前不会创建新账户。</view><button class="account-pill is-ghost" bindtap="retryMobile" disabled="{{uiPreview || busy}}">重新核对</button></view>
+        <view wx:if="{{loginNotice==='failed'}}" class="account-row__subtitle">本次登录尚未完成；请核对当前身份后重试，历史账号勿另建。</view>
+        <block wx:if="{{phoneOpen}}">
+          <view class="mobile-card">
+            <view class="mobile-field-label">手机号码</view>
+            <view class="mobile-phone-row"><text>+86</text><input type="number" value="{{phoneNumber}}" data-field="phoneNumber" maxlength="11" bindinput="input" disabled="{{uiPreview || busy}}" placeholder="请输入手机号码"/></view>
+            <view class="mobile-field-label">短信验证码</view>
+            <view class="mobile-phone-row"><input type="number" value="{{smsCode}}" data-field="smsCode" maxlength="6" bindinput="input" placeholder="请输入6位验证码" disabled="{{uiPreview || busy}}"/><button class="mobile-sms-button" bindtap="sendSms" disabled="{{uiPreview || busy || !termsRead || !phoneReady || smsRemaining>0 || !phoneAvailable}}">{{smsRemaining>0 ? smsRemaining+'s后重发' : '获取验证码'}}</button></view>
+            <view wx:if="{{smsReady}}" class="account-row__subtitle">验证码剩余 {{smsExpiresIn}} 秒</view>
+          </view>
+        </block>
+        <view wx:else class="mobile-card"><view class="account-section__title">选择你的登录方式</view><view class="account-row__subtitle">微信一键登录，或使用手机号和短信验证码。不需要设置密码，不读取与登录无关的信息。</view></view>
 
-        <view class="account-section account-choice-section account-login-section">
-          <view class="account-section__title">登录账户</view>
-          <button wx:if="{{wechatState==='unknown'}}" class="account-choice-row account-login-status is-unavailable" bindtap="retryWechat" disabled="{{uiPreview || (busy || loading)}}"><figma-icon mode="uir01" name="account" size="30"/><view class="account-option-copy"><view class="account-row__title">暂时无法核对微信登录状态</view><view class="account-row__subtitle">请恢复连接后重试</view></view><view class="account-status">读取失败</view></button>
-          <button wx:elif="{{wechatState==='open'}}" class="account-choice-row account-login-status {{loginNotice ? 'is-unavailable' : 'is-available'}}" bindtap="startWechat" disabled="{{uiPreview || (busy || loading || loginNotice==='unbound' || loginNotice==='failed')}}"><figma-icon mode="uir01" name="account" size="30"/><view class="account-option-copy"><view class="account-row__title">微信快捷登录</view><view class="account-row__subtitle">使用已绑定的微信登录</view></view><view class="account-status {{loginNotice ? '' : 'is-open'}}">{{loginNotice ? '待核对' : '可用'}}</view></button>
-          <view wx:else class="account-choice-row account-login-status is-unavailable"><figma-icon mode="uir01" name="account" size="30"/><view class="account-option-copy"><view class="account-row__title">微信登录暂未开放</view><view class="account-row__subtitle">可使用已有应用账号</view></view><view class="account-status">未开放</view></view>
-          <button class="account-choice-row account-login-option" bindtap="openEmail" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="order" size="30"/><view class="account-option-copy"><view class="account-row__title">邮箱登录</view><view class="account-row__subtitle">使用已绑定的应用账号</view></view><view class="account-menu-arrow" aria-hidden="true"><scb-icon name="chevron-right" tone="gray" size="16"/></view></button>
-          <button class="account-choice-row account-login-option" data-page="account-recovery" bindtap="go" disabled="{{uiPreview || (busy)}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">找回账号</view><view class="account-row__subtitle">通过账号恢复流程核验身份</view></view><view class="account-menu-arrow" aria-hidden="true"><scb-icon name="chevron-right" tone="gray" size="16"/></view></button>
+        <view class="mobile-consent">
+          <checkbox-group bindchange="markTerms"><label class="mobile-consent-check"><checkbox value="yes" checked="{{termsRead}}" disabled="{{uiPreview || busy || !policy}}"/><text>我已阅读并同意</text></label></checkbox-group>
+          <view class="mobile-link-row"><button class="mobile-legal-link" data-doc="terms" bindtap="openAgreement" disabled="{{busy || !policy}}">《用户服务协议》</button><button class="mobile-legal-link" data-doc="privacy" bindtap="openAgreement" disabled="{{busy || !policy}}">《隐私政策》</button></view>
         </view>
-
-        <figma-feedback mode="uir01" wx:if="{{loginNotice==='unbound'}}" type="pending" title="当前微信尚未绑定应用账号" body="请先登录已有账号，再从隐私与账号中明确绑定。" action-label="使用邮箱登录" bind:action="openEmail" disabled="{{uiPreview}}"/>
-        <figma-feedback mode="uir01" wx:elif="{{loginNotice==='failed'}}" type="error" title="本次登录尚未完成" body="未建立应用会话，可以重新发起或选择邮箱登录。" action-label="重新发起" bind:action="retryWechat" disabled="{{uiPreview}}"/>
-
-        <view class="account-section account-confirm-section">
-          <view class="account-section__title">阅读并确认</view>
-          <checkbox-group bindchange="markTerms"><label class="account-confirm-row"><checkbox disabled="{{busy}}" value="yes" checked="{{termsRead}}"/><view><view class="account-row__title">同意用户协议与隐私说明</view><view class="account-row__subtitle">本人主动勾选</view></view><view class="account-status {{termsRead ? 'is-open' : ''}}">{{termsRead ? '已勾选' : '未勾选'}}</view></label></checkbox-group>
-          <button class="account-list-row account-legal-row" data-doc="privacy" bindtap="openAgreement" disabled="{{uiPreview || (busy)}}"><view class="account-utility account-utility--list account-utility--blue" aria-hidden="true"><figma-icon mode="uir01" name="shield" size="20"/></view><view><view class="account-row__title">用户协议与隐私说明</view><view class="account-row__subtitle">阅读条款不会自动勾选</view></view></button>
-          <view wx:if="{{agreement}}" class="account-agreement"><view class="account-row__title">{{agreement==='privacy' ? '隐私说明' : '用户协议'}}</view><view class="account-row__subtitle">阅读本说明不等于同意绑定、解绑或微信身份认证。微信身份只关联已绑定的应用账号，不按昵称或同名合并账号。</view><button bindtap="closeAgreement" disabled="{{uiPreview}}">收起说明</button></view>
-          <view wx:if="{{consentOpen && wechatState==='open'}}" class="account-consent-panel"><view class="account-row__title">确认本次微信身份认证</view><view class="account-row__subtitle">仅登录已经绑定的应用账号，不会自动创建账号。</view><checkbox-group bindchange="consent"><label class="account-check"><checkbox disabled="{{busy}}" value="yes" checked="{{consent}}"/><view>我明确同意本次微信身份认证，不按昵称合并账号。</view></label></checkbox-group><button class="account-pill is-wechat" bindtap="wechatLogin" disabled="{{uiPreview || (busy || loading || !consent)}}">{{busy ? '正在核对' : '确认并继续'}}</button><button class="account-inline-link" bindtap="closeConsent" disabled="{{uiPreview || (busy)}}">返回</button></view>
-        </view>
-
-        <view wx:if="{{emailOpen || registerMode}}" class="account-section account-email-section">
-          <view class="account-section__title">{{registerMode ? '创建个人账号' : '邮箱登录'}}</view><view class="account-row__subtitle">{{hasReturn ? '成功后返回本次选择和原请求核对入口' : '登录后进入本人有权的球队与球员服务'}}</view>
-          <view class="account-field"><view class="account-field__label">{{registerMode ? '注册邮箱' : '账号或邮箱'}}</view><input class="account-field__control" data-field="email" value="{{email}}" bindinput="input" maxlength="254" cursor-spacing="160" placeholder="请输入已有账号或邮箱"/></view>
-          <view wx:if="{{registerMode}}" class="account-field"><view class="account-field__label">显示名称</view><input class="account-field__control" data-field="displayName" value="{{displayName}}" bindinput="input" maxlength="80" cursor-spacing="160" placeholder="请输入本人显示名称"/></view>
-          <view class="account-field"><view class="account-field__label">应用密码</view><input class="account-field__control" data-field="password" value="{{password}}" password bindinput="input" maxlength="256" cursor-spacing="160" placeholder="请输入应用密码"/><view wx:if="{{registerMode}}" class="account-row__subtitle">密码需为6–128个字符，且包含英文大写和小写字母</view></view>
-          <button wx:if="{{!registerMode}}" class="account-pill is-orange" bindtap="login" disabled="{{uiPreview || (busy || loading)}}">{{busy ? '正在登录' : (hasReturn ? '登录并返回刚才的操作' : '登录已有账号')}}</button>
-          <button wx:else class="account-pill is-orange" bindtap="register" disabled="{{uiPreview || (busy || loading || !canRegister)}}">{{busy ? '正在创建' : '创建个人账号并登录'}}</button>
-          <view class="account-email-links"><button wx:if="{{canRegister || registerMode}}" bindtap="toggleRegister" disabled="{{uiPreview || (busy)}}">{{registerMode ? '返回已有账号登录' : '创建个人账号'}}</button><button bindtap="closeEmail" disabled="{{uiPreview || (busy)}}">返回</button></view>
-        </view>
+        <block wx:if="{{phoneOpen}}">
+          <button class="account-pill is-wechat mobile-auth-action" bindtap="verifySms" disabled="{{uiPreview || busy || !termsRead || !phoneAvailable || !smsReady || !codeReady}}">{{busy ? '正在核对' : '验证并登录'}}</button>
+          <button class="account-pill is-ghost mobile-auth-action" bindtap="closePhone" disabled="{{uiPreview || busy}}">返回微信登录</button>
+          <view class="account-row__subtitle">验证码仅用于身份核验，请勿分享给他人。</view>
+        </block>
+        <block wx:else>
+          <button class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || loading || !termsRead || !wechatAvailable}}">{{busy ? '正在核对' : '微信一键登录'}}</button>
+          <button class="account-pill is-ghost mobile-auth-action" bindtap="openPhone" disabled="{{uiPreview || busy || loading || !termsRead || !phoneAvailable}}">手机号登录</button>
+        </block>
+        <view class="mobile-migration-note">历史账号若尚未关联微信或手机号，请先联系管理员安全迁移原账号，勿重复注册。</view>
 
         <view class="uir01-menu account-group account-guest-section">
           <view class="account-group__heading"><figma-icon mode="uir01" name="event" size="24"/><text>游客可浏览</text></view>
@@ -195,6 +223,5 @@
     </block>
     </view>
   </scroll-view>
-  <view wx:if="{{figmaState==='account-wechat'}}" class="account-state-actions"><button class="account-pill is-ghost" disabled="{{uiPreview}}">重新核对登录状态</button><button class="account-pill is-orange" disabled="{{uiPreview}}">使用邮箱登录</button></view>
   <scb-nav mode="uir01" wx:if="{{!figmaState}}" active="Account" disabled="{{uiPreview || (busy)}}" compact="{{dockCompact}}"/>
 </view>

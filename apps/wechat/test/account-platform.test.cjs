@@ -5,6 +5,15 @@ const api = require('../utils/api');
 const { createWx, loadPage } = require('./helpers/native-page.cjs');
 const { buildPreview } = require('./helpers/native-preview.cjs');
 const root = path.resolve(__dirname, '..');
+const {
+  capability,
+  openData,
+  consentData,
+  status,
+  attempt,
+  policy,
+} = require('./helpers/mobile-fixture.cjs');
+const mobile = '/v1/auth/mobile';
 const a = '11111111-1111-4111-8111-111111111111',
   b = '22222222-2222-4222-8222-222222222222',
   p = '33333333-3333-4333-8333-333333333333';
@@ -16,11 +25,11 @@ const session = (id) => ({
 });
 function setup(route, options = {}) {
   let revision = 1,
-    viewer = a;
+    viewer = options.signedOut ? null : a;
   const calls = [],
     listeners = new Set();
   const client = {
-    hasSession: () => true,
+    hasSession: () => viewer !== null,
     sessionRevision: () => revision,
     viewerId: () => viewer,
     onSessionChange(fn) {
@@ -36,11 +45,17 @@ function setup(route, options = {}) {
       calls.push({ url, method, data });
       if (options.request) return options.request(url, method, data);
       if (url === '/v1/auth/session') return envelope(session(viewer));
-      if (url === '/v1/auth/wechat/capabilities') return envelope({ enabled: true });
-      if (url === '/v1/auth/capabilities') return envelope({ canRegisterParticipant: false });
-      if (url === '/v1/auth/wechat/binding') return envelope({ connected: false, version: 0 });
-      if (url === '/v1/auth/wechat/challenges')
-        return envelope({ challengeId: 'synthetic', state: 'synthetic' });
+      if (url === mobile + '/capabilities') return envelope(capability);
+      if (url === mobile + '/status') return envelope(status());
+      if (url === mobile + '/challenges') return envelope(attempt());
+      if (url === mobile + '/verify') {
+        if (options.signedOut) {
+          viewer = a;
+          revision++;
+          return envelope({ session: session(viewer) });
+        }
+        return envelope({ reauthToken: 'synthetic-fresh-proof', status: status() });
+      }
       return envelope(null);
     },
   };
@@ -138,12 +153,12 @@ test('C19 login return targets recognize both season pages and grant pagination 
   assert.equal(api.pathAllowed(detail + '?candidateCursor=YWJj', 'PATCH'), false);
 });
 test('late native wx.login code cannot overwrite a newer application identity', async () => {
-  const h = setup('account');
+  const h = setup('account', { signedOut: true });
   let finishCode;
   h.wx.login = (input) => {
     finishCode = input.success;
   };
-  h.page.setData({ enabled: true, wechatState: 'open', consent: true });
+  h.page.setData(consentData);
   h.page.wechatLogin();
   await h.flush();
   assert.equal(typeof finishCode, 'function');
@@ -151,7 +166,7 @@ test('late native wx.login code cannot overwrite a newer application identity', 
   finishCode({ code: 'synthetic-not-a-real-wechat-code' });
   await h.flush();
   assert.equal(
-    h.calls.some((c) => c.url === '/v1/auth/wechat/login'),
+    h.calls.some((c) => c.url === mobile + '/verify'),
     false,
   );
   assert.equal(h.client.viewerId(), b);
@@ -160,43 +175,51 @@ test('account return target rejects external routes and hiding clears credential
   const h = setup('account');
   h.page.onLoad({ returnTo: 'https://untrusted.example/collect' });
   assert.equal(h.page.returnTo, '');
-  h.page.setData({ password: 'synthetic-test-value', consent: true });
+  h.page.setData({ ...consentData, phoneNumber: '13800138000', smsCode: '123456' });
   h.page.onHide();
-  assert.equal(h.page.data.password, '');
-  assert.equal(h.page.data.consent, false);
+  assert.equal(h.page.data.phoneNumber, '');
+  assert.equal(h.page.data.smsCode, '');
+  assert.equal(h.page.data.termsRead, false);
   assert.equal(
     h.wx.calls.some((c) => c.type === 'setStorageSync'),
     false,
   );
 });
-test('registration and unselected WeChat actions do not issue hidden writes', async () => {
-  const h = setup('account');
-  h.page.setData({ canRegister: false, enabled: true, consent: false, user: session(a).user });
-  h.page.register();
+test('unchecked mobile registration or binding actions never issue hidden writes', async () => {
+  const h = setup('account', { signedOut: true });
+  h.page.setData(openData);
   h.page.wechatLogin();
-  h.page.bind();
-  await h.page.unbind();
+  h.page.sendSms();
+  h.page.verifySms();
+  h.page.startSecurityAction({ currentTarget: { dataset: { action: 'BIND_PHONE' } } });
   await h.flush();
   assert.equal(h.calls.filter((c) => c.method !== 'GET').length, 0);
 });
-test('unbind modal does not consume consent after an account switch', async () => {
+test('unbind modal does not consume proof after an account switch', async () => {
   const h = setup('account', { modalAnswers: [true] });
+  h.wx.login = (o) => o.success({ code: 'synthetic' });
   h.page.setData({
+    ...openData,
     user: session(a).user,
-    binding: { connected: true, version: 2 },
-    connected: true,
-    consent: true,
-    password: 'synthetic-test-value',
+    mobileStatus: status(),
+    securityOpen: true,
   });
-  const action = h.page.unbind();
-  h.switchActor();
-  await action;
+  h.page.startSecurityAction({ currentTarget: { dataset: { action: 'UNBIND_PHONE' } } });
+  h.page.markSecurityConsent({ detail: { value: ['yes'] } });
+  let finishModal;
+  h.wx.showModal = (o) => {
+    finishModal = o.success;
+  };
+  const action = h.page.wechatLogin();
   await h.flush();
+  assert.equal(typeof finishModal, 'function');
+  h.switchActor();
+  finishModal({ confirm: true });
+  await action;
   assert.equal(
-    h.calls.some((c) => c.url === '/v1/auth/wechat/unbind'),
+    h.calls.some((c) => c.url === mobile + '/unbind'),
     false,
   );
-  assert.equal(h.page.data.password, '');
 });
 function work(version = 1, operator = true) {
   return {
@@ -284,89 +307,89 @@ test('review submission is blocked before the default-unchecked statement is sel
   );
 });
 
-test('WeChat login locks the exact account draft and agreement during native code preflight', async () => {
-  const h = setup('account');
+test('WeChat login locks the exact registration agreement during native code preflight', async () => {
+  const h = setup('account', { signedOut: true });
   let finishCode;
   h.wx.login = (input) => {
     finishCode = input.success;
   };
-  h.page.setData({
-    enabled: true,
-    wechatState: 'open',
-    consent: true,
-    email: 'original@example.test',
-  });
+  h.page.setData(consentData);
   h.page.wechatLogin();
   await h.flush();
   assert.equal(h.page.data.busy, true);
-  h.page.input({
-    currentTarget: { dataset: { field: 'email' } },
-    detail: { value: 'later@example.test' },
-  });
-  h.page.consent({ detail: { value: [] } });
-  assert.equal(h.page.data.email, 'original@example.test');
-  assert.equal(h.page.data.consent, true);
+  h.page.markTerms({ detail: { value: [] } });
+  assert.equal(h.page.data.termsRead, true);
+  assert.equal(h.page.data.acceptedDigest, policy.digest);
   finishCode({ code: 'synthetic-code' });
   await h.flush();
-  assert.equal(h.calls.filter((c) => c.url === '/v1/auth/wechat/login').length, 1);
+  assert.equal(h.calls.filter((c) => c.url === mobile + '/verify').length, 1);
   assert.equal(h.page.data.busy, false);
-  assert.equal(h.page.data.consent, false);
+  assert.equal(h.page.data.termsRead, false);
 });
-
-test('binding preflight locks password and agreement until the original command completes', async () => {
+test('binding preflight locks consent and preserves the original identity proof', async () => {
   const h = setup('account');
+  h.page.setData({
+    ...openData,
+    user: session(a).user,
+    mobileStatus: status(true, false),
+    securityOpen: true,
+  });
+  h.page.startSecurityAction({ currentTarget: { dataset: { action: 'BIND_PHONE' } } });
+  h.page.markSecurityConsent({ detail: { value: ['yes'] } });
   let finishCode;
   h.wx.login = (input) => {
     finishCode = input.success;
   };
-  h.page.setData({
-    enabled: true,
-    user: session(a).user,
-    consent: true,
-    password: 'synthetic-original',
-  });
-  h.page.bind();
+  h.page.wechatLogin();
   await h.flush();
-  h.page.input({
-    currentTarget: { dataset: { field: 'password' } },
-    detail: { value: 'synthetic-later' },
-  });
-  h.page.consent({ detail: { value: [] } });
+  h.page.markSecurityConsent({ detail: { value: [] } });
   assert.equal(h.page.data.busy, true);
-  assert.equal(h.page.data.password, '');
-  assert.equal(h.page.data.consent, true);
+  assert.equal(h.page.data.securityConsent, true);
   finishCode({ code: 'synthetic-code' });
   await h.flush();
-  assert.equal(h.calls.filter((c) => c.url === '/v1/auth/wechat/bind').length, 1);
+  assert.equal(h.page.data.securityPhase, 'bind');
+  assert.equal(h.page.data.securityMethod, 'PHONE');
+  assert.equal(h.page.data.securityConsent, false);
   assert.equal(h.page.data.busy, false);
+  h.page.markSecurityConsent({ detail: { value: ['yes'] } });
+  h.page.input({
+    currentTarget: { dataset: { field: 'phoneNumber' } },
+    detail: { value: '13800138000' },
+  });
+  await h.page.sendSms();
+  assert.equal(
+    h.calls.filter((c) => c.url === mobile + '/challenges').at(-1).data.reauthToken,
+    'synthetic-fresh-proof',
+  );
+  h.page.onHide();
+  assert.equal(h.page.reauthToken, null);
+  assert.equal(h.page.smsAttempt, null);
 });
-
-test('unbind locks editing before its modal and cancellation releases the lock without a write', async () => {
+test('unbind locks editing before modal and cancelling does not consume an unbind operation', async () => {
   const h = setup('account');
+  h.wx.login = (o) => o.success({ code: 'synthetic' });
   let finishModal;
   h.wx.showModal = (input) => {
     finishModal = input.success;
   };
-  h.page.setData({
-    connected: true,
-    binding: { version: 2 },
-    consent: true,
-    password: 'synthetic-original',
-  });
-  const action = h.page.unbind();
+  h.page.setData({ ...openData, user: session(a).user, mobileStatus: status() });
+  h.page.startSecurityAction({ currentTarget: { dataset: { action: 'UNBIND_PHONE' } } });
+  h.page.markSecurityConsent({ detail: { value: ['yes'] } });
+  const action = h.page.wechatLogin();
+  await h.flush();
   assert.equal(h.page.data.busy, true);
-  h.page.consent({ detail: { value: [] } });
-  assert.equal(h.page.data.consent, true);
+  assert.equal(typeof finishModal, 'function');
+  h.page.markSecurityConsent({ detail: { value: [] } });
+  assert.equal(h.page.data.securityConsent, true);
   finishModal({ confirm: false });
   await action;
   assert.equal(h.page.data.busy, false);
-  assert.equal(h.page.data.consent, false);
+  assert.equal(h.page.data.securityConsent, false);
   assert.equal(
-    h.calls.some((c) => c.url === '/v1/auth/wechat/unbind'),
+    h.calls.some((c) => c.url === mobile + '/unbind'),
     false,
   );
 });
-
 test('platform review cannot change decision, reason or agreement during the fresh read', async () => {
   let count = 0,
     release;

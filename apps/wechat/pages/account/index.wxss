@@ -156,3 +156,51 @@ page .uir01-page.account-rebuild .account-section { border-radius:16px; }
 .account-rebuild .account-login-section .account-login-option { min-height:52px; padding:8px 0; }
 .account-login-option + .account-login-option { border-top:1px solid #e6ebf2; margin-top:0; }
 .account-rebuild .account-login-section .account-login-option[disabled],.account-rebuild .account-login-section button.account-login-status[disabled] { opacity:.65; }
+
+/* WXAUTH06 — native mini-program V6: registration, verified input, and legal reading. */
+.mobile-brand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 26rpx;
+  padding: 24rpx 0 30rpx;
+}
+.mobile-brand__logo { flex-shrink: 0; width: 126rpx; height: 126rpx; }
+.mobile-brand__wordmark { min-width: 0; }
+.mobile-brand__name { color: #102a45; font-size: 42rpx; font-weight: 800; line-height: 1.4; }
+.mobile-brand__en { color: #e65b22; font-weight: 700; font-size: 19rpx; letter-spacing: 1rpx; }
+.mobile-welcome { color: #102a45; font-weight: 800; font-size: 42rpx; line-height: 1.4; }
+.mobile-intro { color: #60758a; font-size: 27rpx; margin: 8rpx 0 24rpx; line-height: 1.6; }
+.mobile-card, .mobile-policy-sheet {
+  border: 1px solid #dfe7ee;
+  border-radius: 28rpx;
+  padding: 26rpx;
+  background: #fff;
+  margin-bottom: 22rpx;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
+}
+.mobile-card .account-section__title { margin-bottom: 16rpx; }
+.mobile-card .account-row__subtitle { line-height: 1.6; }
+.mobile-card .account-pill { margin-top: 18rpx; }
+.mobile-status-row, .mobile-phone-row { display: flex; align-items: center; gap: 14rpx; justify-content: space-between; }
+.mobile-field-label { color: #102a45; font-size: 26rpx; font-weight: 700; margin: 14rpx 0 10rpx; }
+.mobile-phone-row { min-height: 88rpx; background: #eff4f8; border-radius: 14rpx; padding: 0 18rpx; box-sizing: border-box; color: #102a45; margin-bottom: 18rpx; }
+.mobile-phone-row input { min-width: 0; flex: 1; font-size: 29rpx; min-height: 88rpx; }
+.mobile-sms-button { flex-shrink: 0; padding: 0 14rpx; min-height: 88rpx; font-size: 24rpx; color: #07864c; background: transparent; line-height: 88rpx; margin: 0; }
+.mobile-sms-button[disabled] { color: #8395a5; }
+.mobile-consent { padding: 10rpx 4rpx 20rpx; }
+.mobile-consent-check { display: flex; min-height: 44px; align-items: center; gap: 12rpx; color: #102a45; font-size: 25rpx; }
+.mobile-link-row { display: flex; flex-wrap: wrap; align-items: center; }
+.mobile-legal-link { color: #176699; font-size: 25rpx; line-height: 44px; padding: 0 8rpx; min-height: 44px; text-decoration: underline; margin: 0; background: transparent; }
+.mobile-legal-link[disabled] { color: #8192a3; }
+.mobile-link-row button::after, .mobile-sms-button::after { border: none; }
+.mobile-policy-title { font-size: 38rpx; color: #102a45; font-weight: 800; margin-bottom: 20rpx; }
+.mobile-policy-meta { color: #60758a; font-size: 25rpx; margin: 7rpx 0; line-height: 1.6; white-space: pre-wrap; }
+.mobile-policy-text { color: #263c50; font-size: 28rpx; line-height: 1.85; white-space: pre-wrap; display: block; margin-top: 24rpx; overflow-wrap: anywhere; }
+.mobile-migration-note { color: #65798c; margin: 22rpx 0; font-size: 24rpx; line-height: 1.65; }
+.account-rebuild .account-pill.is-wechat { color: white; background: #07864c; }
+.account-rebuild .account-pill[disabled] { color: #8194a1; background: #dbe5eb; border-color: transparent; }
+
+.account-rebuild .mobile-auth-action { border-radius: 12px; min-height: 48px; }
+.account-rebuild .mobile-auth-action[disabled] { background: #b1c5cf; color: #48697a; }

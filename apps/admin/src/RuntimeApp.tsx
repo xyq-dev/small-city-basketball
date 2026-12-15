@@ -549,7 +549,7 @@ function IdentityPanel({
         </div>
         <div className="runtime-personal-id">
           <span>
-            {session.user.displayName} · {session.user.email}
+            {session.user.displayName} · {session.user.email ?? '移动账号'}
           </span>
           <label htmlFor="runtime-user-id">我的个人 ID</label>
           <input
@@ -587,13 +587,15 @@ function IdentityPanel({
             </>
           )}
         </div>
-        <AccountSecurityForm
-          client={client}
-          email={session.user.email}
-          disabled={busy}
-          onBusyChange={setBusy}
-          onPasswordChanged={onPasswordChanged}
-        />
+        {session.user.email !== null && (
+          <AccountSecurityForm
+            client={client}
+            email={session.user.email}
+            disabled={busy}
+            onBusyChange={setBusy}
+            onPasswordChanged={onPasswordChanged}
+          />
+        )}
         <h3>接受球队管理邀请</h3>
         <p className="runtime-profile-copy">
           由机构创建邀请后，将邀请 ID 与一次性令牌交给你。请核对当前登录账号。
@@ -912,7 +914,7 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
     return (
       <FirstPasswordChangePage
         client={guardedClient}
-        email={session.user.email}
+        email={session.user.email ?? ''}
         signingOut={signingOut}
         error={error}
         onLogout={() => void logout()}

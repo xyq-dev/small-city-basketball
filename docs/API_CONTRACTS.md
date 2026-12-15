@@ -1,5 +1,20 @@
 # API 契约
 
+## WXAUTH06：移动端双凭证（默认关闭，正式协议待确认）
+
+前缀 `/v1/auth/mobile`，均使用现有 HTTP envelope 与 Cookie 会话，手机号限定中国大陆 +86。已有管理端邮箱请求合同仍兼容，移动专用会话的 user.email 可为 null。
+
+| 方法 | 返回与权限 |
+|---|---|
+| GET /capabilities | 真实可用的 wechatLogin、phoneLogin、canRegister 与完整批准协议（version、digest、effectiveDate、operatorName、contact、terms、privacy），未批准不开放 |
+| GET /status | 已认证会话的双凭证绑定状态、脱敏手机号与可解绑能力 |
+| POST /challenges | method=WECHAT/PHONE；purpose=LOGIN/BIND/REAUTH；明确 consent；LOGIN 携协议版本、摘要、同意；BIND 需单次重认证令牌；REAUTH 指明 BIND/UNBIND/CLOSE_REQUEST/CLOSE_CANCEL。手机号仅 PHONE 必需，服务器生成且限时挑战 |
+| POST /verify | 单次 challengeId/state/code 完成验证，返回真实 session + Cookie 或绑定状态或单次重认证令牌；失败不创建会话 |
+| POST /unbind | 当前会话、方法和限定用途二次认证；不得移除最后可用凭证，撤销旧会话 |
+
+正式启用双登录前需真实 AppID、审核版政策、短信服务审核和旧账户迁移；新注册必须同步关闭旧公开个人注册和旧微信认证，不受理任何按历史联系人自动归属。无真实供应商调用的合成测试不视为生产验收。
+
+
 ## MEMBER02：机构软件会员（已合入main；生产未更新）
 
 实际源码合同：[membership.d.ts](../packages/contracts/membership.d.ts)。复用原CommerceService、付款/退款账本、幂等与权限，不从会员身份派生平台、机构管理、记分或确认角色。

@@ -173,6 +173,9 @@ import {
 import { WechatService } from './wechat-service.js';
 import type { WechatServiceOptions } from './wechat-service.js';
 import { WechatController, SCB_WECHAT_SERVICE } from './wechat-controller.js';
+import { MobileAuthController, SCB_MOBILE_AUTH } from './mobile-auth-controller.js';
+import { MobileAuthService, assertMobileCutover } from './mobile-auth-service.js';
+import type { MobileAuthOptions } from './mobile-auth-service.js';
 import { RegistrationService } from './registration-service.js';
 import { ParticipantMaterialsService } from './participant-materials-service.js';
 import {
@@ -438,6 +441,7 @@ export async function createApi(
   input: ApiOptions &
     ExpansionOptions & {
       wechat?: WechatServiceOptions;
+      mobileAuth?: MobileAuthOptions;
       media?: { trustedExternalHosts?: string[]; objectStore?: CosObjectStore };
       commercePayments?: WechatPayClient;
       accountRecovery?: AccountRecoveryOptions;
@@ -482,6 +486,12 @@ export async function createApi(
       input = {
         ...input,
         wechat: { configuration: { enabled: false } },
+        mobileAuth: {
+          wechatEnabled: false,
+          phoneEnabled: false,
+          registrationEnabled: false,
+          policy: null,
+        },
         commercePayments: new WechatPayClient({ enabled: false }),
         accountRecovery: { autoDispatch: false },
         notifications: { autoDispatch: false },
@@ -518,6 +528,15 @@ export async function createApi(
         input.notifications?.startingLeadMinutes ?? input.notificationStartingLeadMinutes,
     });
     const wechat = new WechatService(pool, options, input.wechat);
+    const mobileAuth = new MobileAuthService(pool, options, input.mobileAuth);
+    const mobileCapabilities = mobileAuth.capabilities();
+    assertMobileCutover(
+      options.production,
+      mobileCapabilities.wechatLogin || mobileCapabilities.phoneLogin,
+      options.mobileAuthRegistrationOnly,
+      wechat.configuration.enabled,
+    );
+    await mobileAuth.assertConfiguration();
     const expansion = await createExpansionServices(pool, options, input, wechat);
     const service = new RegistrationService(
       pool,
@@ -691,6 +710,7 @@ export async function createApi(
         PlayerBookingController,
         PlayerPerformanceController,
         WechatController,
+        MobileAuthController,
         GroupKnockoutController,
         MediaController,
         PublicMediaController,
@@ -761,6 +781,7 @@ export async function createApi(
         { provide: SCB_PLAYER_BOOKING_SERVICE, useValue: playerBooking },
         { provide: SCB_PLAYER_PERFORMANCE_SERVICE, useValue: playerPerformance },
         { provide: SCB_WECHAT_SERVICE, useValue: wechat },
+        { provide: SCB_MOBILE_AUTH, useValue: mobileAuth },
         { provide: SCB_GROUP_KNOCKOUT_SERVICE, useValue: knockout },
         { provide: SCB_MEDIA_SERVICE, useValue: media },
         { provide: 'SCB_MEDIA_OBJECT_STORAGE', useValue: mediaStorage },

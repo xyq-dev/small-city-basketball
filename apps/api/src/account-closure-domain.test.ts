@@ -3,6 +3,7 @@ import {
   closureBlockers,
   closureCancelInput,
   closureDecision,
+  closureHash,
   closureRequestInput,
   closureSecurityFingerprint,
 } from './account-closure-domain.js';
@@ -64,6 +65,40 @@ describe('explicit self-service closure choices and authorization', () => {
     expect(() =>
       closureCancelInput({ clientRequestId: id, requestId: id, expectedVersion: 1 }),
     ).toThrow();
+  });
+  test('requires exactly one proof and supports mobile closure without an application password', () => {
+    const reauthToken = 'x'.repeat(43);
+    const request = { clientRequestId: id, reauthToken };
+    const cancel = { ...request, requestId: id, expectedVersion: 1 };
+    expect(closureRequestInput(request)).toEqual({ ...request, coolingOffDays: 0 });
+    expect(closureCancelInput(cancel)).toEqual(cancel);
+    for (const invalid of ['', 'x'.repeat(42), 'x'.repeat(44), '/'.repeat(43), null, {}]) {
+      expect(() => closureRequestInput({ ...request, reauthToken: invalid })).toThrow();
+      expect(() => closureCancelInput({ ...cancel, reauthToken: invalid })).toThrow();
+    }
+    expect(() => closureRequestInput({ ...request, password })).toThrow();
+    expect(() => closureCancelInput({ ...cancel, password })).toThrow();
+  });
+  test('retains legacy fingerprints while exact phone identity/version changes expire prior proof', () => {
+    expect(closureSecurityFingerprint(security, [identity], [])).toBe(
+      closureHash({
+        version: 1,
+        credential: security.password_hash,
+        reset: security.credential_reset_at,
+        identities: [{ id, appId: identity.app_id, status: identity.status, version: 1 }],
+      }),
+    );
+    const mobileSecurity = { ...security, password_hash: null };
+    const phone = { id, version: 1, status: 'ACTIVE' };
+    const fp = closureSecurityFingerprint(mobileSecurity, [], [phone]);
+    expect(closureSecurityFingerprint(mobileSecurity, [], [])).not.toBe(fp);
+    expect(
+      closureSecurityFingerprint(mobileSecurity, [], [{ ...phone, status: 'REVOKED', version: 2 }]),
+    ).not.toBe(fp);
+    const other = { ...phone, id: '00000000-0000-4000-8000-000000000002' };
+    expect(closureSecurityFingerprint(mobileSecurity, [], [phone, other])).toBe(
+      closureSecurityFingerprint(mobileSecurity, [], [other, phone]),
+    );
   });
   test('credential reset and WeChat binding version/status changes invalidate delayed authorization', () => {
     const fp = closureSecurityFingerprint(security, [identity]);

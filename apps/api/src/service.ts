@@ -45,6 +45,8 @@ export interface ApiOptions {
   registrationEnabled?: boolean;
   organizationRegistrationEnabled?: boolean;
   participantRegistrationEnabled?: boolean;
+  /** V6 cutover: retain legacy password login but close new email-only participant registration. */
+  mobileAuthRegistrationOnly?: boolean;
   /** Explicit opt-in for token-authorized first deployment setup. */
   firstRunSetupEnabled?: boolean;
   /** Dedicated canonical base64 AES-256 key; absent keeps new material workflows closed. */
@@ -58,9 +60,9 @@ export interface ApiOptions {
 
 export interface DbUser {
   id: string;
-  email: string;
+  email: string | null;
   display_name: string;
-  password_hash: string;
+  password_hash: string | null;
   status: string;
   password_change_required?: boolean;
 }
@@ -114,7 +116,8 @@ export class ApplicationService {
   authCapabilities(): AuthCapabilitiesData {
     return {
       canRegisterOrganization: this.organizationRegistrationEnabled,
-      canRegisterParticipant: this.participantRegistrationEnabled,
+      canRegisterParticipant:
+        this.participantRegistrationEnabled && !this.options.mobileAuthRegistrationOnly,
     };
   }
 

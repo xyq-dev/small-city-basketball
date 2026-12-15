@@ -15,14 +15,15 @@ export interface AccountClosureWorkspace {
   request: AccountClosureData | null;
   notice: 'HISTORY_RETAINED_AND_RESTORE_QUARANTINE_REQUIRED';
 }
-export interface AccountClosureRequestInput {
+/** Exactly one, current legacy password OR a fresh action-scoped mobile proof. */
+export type AccountClosureCredential =
+  { password: string; reauthToken?: never } | { reauthToken: string; password?: never };
+export type AccountClosureRequestInput = {
   clientRequestId: string;
-  password: string;
   coolingOffDays?: number;
-}
-export interface AccountClosureCancelInput {
+} & AccountClosureCredential;
+export type AccountClosureCancelInput = {
   clientRequestId: string;
   requestId: string;
   expectedVersion: number;
-  password: string;
-}
+} & AccountClosureCredential;

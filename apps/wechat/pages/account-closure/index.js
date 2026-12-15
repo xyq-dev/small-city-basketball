@@ -1,8 +1,6 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
-function codePoints(value) {
-  return typeof value === 'string' ? Array.from(value).length : 0;
-}
+const mobile = require('../../utils/mobile-auth');
 const root = '/v1/account-closure';
 const statuses = {
   PENDING: '等待注销检查',
@@ -39,7 +37,16 @@ Page({
     busy: false,
     loginRequired: false,
     enabled: false,
-    password: '',
+    reauthMethod: '',
+    wechatAvailable: false,
+    phoneAvailable: false,
+    reauthConsent: false,
+    phoneNumber: '',
+    phoneReady: false,
+    smsCode: '',
+    smsReady: false,
+    codeReady: false,
+    smsRemaining: 0,
     confirmed: false,
     coolingOffDays: 0,
     dayOptions: ['立即检查', '1天', '2天', '3天', '4天', '5天', '6天', '7天'],
@@ -57,20 +64,25 @@ Page({
   },
   onShow() {
     this._closed = false;
-    this.setData({ busy: false, password: '', confirmed: false });
+    this.clearProof();
+    this.setData({ busy: false, confirmed: false });
     this.load();
   },
   onHide() {
     ui.close(this);
-    this.setData({ password: '', confirmed: false });
+    this.clearProof();
+    this.setData({ confirmed: false });
   },
   onUnload() {
     this.onHide();
   },
   onSessionReset() {
     this._actor = null;
+    this.clearProof();
     this.setData({
-      password: '',
+      reauthMethod: '',
+      wechatAvailable: false,
+      phoneAvailable: false,
       confirmed: false,
       request: null,
       pending: false,
@@ -80,9 +92,113 @@ Page({
       message: '当前会话已失效。如曾提交注销，请先核对结果，不要重复操作。',
     });
   },
+  clearProof() {
+    if (this.smsTimer) clearTimeout(this.smsTimer);
+    this.smsTimer = null;
+    this.attempt = null;
+    this.setData({
+      reauthConsent: false,
+      phoneNumber: '',
+      phoneReady: false,
+      smsCode: '',
+      smsReady: false,
+      codeReady: false,
+      smsRemaining: 0,
+    });
+  },
   input(e) {
     if (this.data.busy) return;
-    if (e.currentTarget.dataset.field === 'password') this.setData({ password: e.detail.value });
+    const field = e.currentTarget.dataset.field;
+    if (field === 'phoneNumber') {
+      if (this.smsTimer) clearTimeout(this.smsTimer);
+      this.attempt = null;
+      this.setData({
+        phoneNumber: e.detail.value,
+        phoneReady: mobile.validPhone(e.detail.value),
+        smsCode: '',
+        smsReady: false,
+        codeReady: false,
+        smsRemaining: 0,
+      });
+    } else if (field === 'smsCode')
+      this.setData({ smsCode: e.detail.value, codeReady: mobile.validSms(e.detail.value) });
+  },
+  chooseProof(e) {
+    if (this.data.busy) return;
+    const method = e.currentTarget.dataset.method;
+    if (
+      (method === 'WECHAT' && this.data.wechatAvailable) ||
+      (method === 'PHONE' && this.data.phoneAvailable)
+    ) {
+      this.clearProof();
+      this.setData({ reauthMethod: method });
+    }
+  },
+  consentProof(e) {
+    if (this.data.busy) return;
+    const reauthConsent = e.detail.value.includes('yes');
+    this.clearProof();
+    this.setData({ reauthConsent });
+  },
+  currentOperation() {
+    const pending = this._actor && wx.getStorageSync(pendingKey(this._actor));
+    return pending
+      ? pending.operation
+      : this.data.request && this.data.request.canCancel
+        ? 'CANCEL'
+        : 'REQUEST';
+  },
+  smsTick() {
+    if (!this.attempt || this._closed) return;
+    const now = Date.now();
+    if (Date.parse(this.attempt.value.expiresAt) <= now) {
+      this.attempt = null;
+      this.setData({ smsReady: false, smsCode: '', codeReady: false, smsRemaining: 0 });
+      return;
+    }
+    this.setData({
+      smsRemaining: Math.max(0, Math.ceil((this.attempt.resendAt - now) / 1000)),
+      smsReady: true,
+    });
+    this.smsTimer = setTimeout(() => this.smsTick(), 1000);
+    if (typeof this.smsTimer?.unref === 'function') this.smsTimer.unref();
+  },
+  async sendSms() {
+    if (
+      this.data.busy ||
+      this.data.loading ||
+      !this._actor ||
+      this._closed ||
+      !this.data.reauthConsent ||
+      this.data.reauthMethod !== 'PHONE' ||
+      !this.data.phoneAvailable ||
+      !mobile.validPhone(this.data.phoneNumber) ||
+      this.data.smsRemaining > 0
+    )
+      return;
+    const client = api.getClient();
+    const actor = this._actor;
+    const before = mobile.snapshot(client);
+    const t = ui.hold(this);
+    const operation = this.currentOperation();
+    const phoneNumber = this.data.phoneNumber;
+    this.setData({ busy: true, error: '', message: '' });
+    try {
+      const value = await mobile.challenge(client, {
+        method: 'PHONE',
+        purpose: 'REAUTH',
+        action: operation === 'REQUEST' ? 'CLOSE_REQUEST' : 'CLOSE_CANCEL',
+        phoneNumber,
+      });
+      if (!ui.held(this, t) || actor !== this._actor || !mobile.same(client, before)) return;
+      this.attempt = { value, before, operation, phoneNumber, resendAt: Date.now() + 60000 };
+      this.smsTick();
+      this.setData({ message: '验证码已发送，请在有效期内填写。' });
+    } catch (e) {
+      if (ui.held(this, t) && actor === this._actor) this.setData({ error: ui.message(e) });
+    } finally {
+      if (ui.held(this, t) && actor === this._actor) this.setData({ busy: false });
+    }
   },
   chooseDays(e) {
     if (!this.data.busy && !this.data.pending) {
@@ -108,6 +224,27 @@ Page({
       const result = (await api.getClient().request(root + '/me')).data;
       if (!ui.live(this, t)) return;
       this.apply(result);
+      let wechatAvailable = false,
+        phoneAvailable = false;
+      try {
+        const client = api.getClient();
+        const [cap, bound] = await Promise.all([
+          client.request(mobile.root + '/capabilities'),
+          client.request(mobile.root + '/status'),
+        ]);
+        if (!ui.live(this, t)) return;
+        const state = mobile.status(bound.data);
+        wechatAvailable = cap.data.wechatLogin === true && state.wechatBound;
+        phoneAvailable = cap.data.phoneLogin === true && state.phoneBound;
+      } catch (e) {
+        if (!ui.live(this, t)) return;
+        if (e.status === 401 || e.code === 'SESSION_CHANGED') throw e;
+      }
+      this.setData({
+        wechatAvailable,
+        phoneAvailable,
+        reauthMethod: wechatAvailable ? 'WECHAT' : phoneAvailable ? 'PHONE' : '',
+      });
       this.setData({ pending: !!wx.getStorageSync(pendingKey(this._actor)) });
     } catch (e) {
       if (ui.live(this, t)) this.setData({ error: ui.message(e) });
@@ -150,14 +287,31 @@ Page({
       this.setData({ error: '请确认注销影响及当前检查能力。' });
       return;
     }
-    if (codePoints(this.data.password) < 1 || codePoints(this.data.password) > 128) {
-      this.setData({ error: '密码需为1–128个字符' });
+    if (!this.data.reauthConsent || !['WECHAT', 'PHONE'].includes(this.data.reauthMethod)) {
+      this.setData({ error: '请先选择已绑定的登录方式并明确同意本次身份核验。' });
+      return;
+    }
+    const method = this.data.reauthMethod;
+    if (!(method === 'WECHAT' ? this.data.wechatAvailable : this.data.phoneAvailable)) return;
+    const client = api.getClient();
+    const before = mobile.snapshot(client);
+    const pending = this.attempt;
+    if (
+      method === 'PHONE' &&
+      (!pending ||
+        pending.operation !== operation ||
+        !mobile.same(client, pending.before) ||
+        pending.phoneNumber !== this.data.phoneNumber ||
+        !mobile.validSms(this.data.smsCode))
+    ) {
+      this.setData({ error: '请为当前操作重新获取验证码并填写6位短信验证码。' });
       return;
     }
     const t = ui.hold(this);
     const actor = this._actor;
     this.setData({ busy: true, error: '', message: '' });
     let command;
+    let writeStarted = false;
     try {
       const confirmed = await ui.confirm(
         '确认账号操作',
@@ -175,16 +329,38 @@ Page({
           ? { coolingOffDays: this.data.coolingOffDays }
           : { requestId: this.data.request.id, expectedVersion: this.data.request.version }),
       };
-      // Only operation metadata is durable. Password and session cookie never enter this journal.
+      const action = operation === 'REQUEST' ? 'CLOSE_REQUEST' : 'CLOSE_CANCEL';
+      if (!mobile.same(client, before)) return;
+      let proof;
+      if (method === 'WECHAT') {
+        const attempt = await mobile.challenge(client, { method, purpose: 'REAUTH', action });
+        if (!ui.held(this, t) || actor !== this._actor || !mobile.same(client, before)) return;
+        const code = await mobile.wxCode();
+        if (!ui.held(this, t) || actor !== this._actor || !mobile.same(client, before)) return;
+        proof = await mobile.verify(client, attempt, code, undefined, 'REAUTH');
+      } else
+        proof = await mobile.verify(
+          client,
+          pending.value,
+          this.data.smsCode,
+          pending.phoneNumber,
+          'REAUTH',
+        );
+      if (!ui.held(this, t) || actor !== this._actor || !mobile.same(client, before)) return;
+      if (!proof || typeof proof.reauthToken !== 'string' || !proof.reauthToken)
+        throw new Error('身份核验未完成');
+      this.clearProof();
+      // Persist only durable operation metadata; proof tokens and SMS codes stay in memory.
       wx.setStorageSync(pendingKey(actor), command);
       this.setData({ pending: true });
       const { operation: _, ...payload } = command;
+      writeStarted = true;
       const result = (
         await api
           .getClient()
           .request(root + (operation === 'REQUEST' ? '/requests' : '/cancel'), 'POST', {
             ...payload,
-            password: this.data.password,
+            reauthToken: proof.reauthToken,
           })
       ).data;
       clearPending(actor, id);
@@ -192,7 +368,6 @@ Page({
       this.apply({ enabled: this.data.enabled, request: result });
       this.setData({
         pending: false,
-        password: '',
         confirmed: false,
         message:
           operation === 'REQUEST'
@@ -200,14 +375,22 @@ Page({
             : '原申请已取消或已结束。',
       });
     } catch (e) {
-      if (command && e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status))
+      if (
+        writeStarted &&
+        !original &&
+        command &&
+        e.status >= 400 &&
+        e.status < 500 &&
+        ![408, 429].includes(e.status)
+      )
         clearPending(actor, command.clientRequestId);
-      if (ui.held(this, t) && actor === this._actor)
+      if (ui.held(this, t) && actor === this._actor) {
+        this.clearProof();
         this.setData({
           pending: !!wx.getStorageSync(pendingKey(actor)),
-          password: '',
           error: ui.message(e),
         });
+      }
     } finally {
       if (ui.held(this, t) && actor === this._actor) this.setData({ busy: false });
     }

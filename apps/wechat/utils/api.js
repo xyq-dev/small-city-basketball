@@ -70,6 +70,11 @@ function pathAllowed(path, method = 'GET') {
     '/v1/auth/wechat/login': 'POST',
     '/v1/auth/wechat/bind': 'POST',
     '/v1/auth/wechat/unbind': 'POST',
+    '/v1/auth/mobile/capabilities': 'GET',
+    '/v1/auth/mobile/status': 'GET',
+    '/v1/auth/mobile/challenges': 'POST',
+    '/v1/auth/mobile/verify': 'POST',
+    '/v1/auth/mobile/unbind': 'POST',
   };
   if (Object.prototype.hasOwnProperty.call(auth, base)) return noQuery && auth[base] === method;
   if (['/v1/account-recovery/capabilities', '/v1/account-recovery/me'].includes(base))
@@ -594,7 +599,16 @@ function createClient(wxApi) {
     notify(reason);
   }
   // `timeout` is only raised for a single media upload (one JSON body of up to ~11 MB base64).
-  function request(path, method = 'GET', body, anonymous = false, timeout = 8000) {
+  function request(
+    path,
+    method = 'GET',
+    body,
+    anonymous = false,
+    timeout = 8000,
+    mobileLogin = false,
+  ) {
+    const isMobileLogin =
+      !anonymous && method === 'POST' && path === '/v1/auth/mobile/verify' && mobileLogin === true;
     if (
       !pathAllowed(path, method) ||
       (anonymous &&
@@ -628,7 +642,10 @@ function createClient(wxApi) {
     if (
       !anonymous &&
       method === 'POST' &&
-      ['/v1/auth/login', '/v1/auth/wechat/login', '/v1/auth/register-participant'].includes(path)
+      (['/v1/auth/login', '/v1/auth/wechat/login', '/v1/auth/register-participant'].includes(
+        path,
+      ) ||
+        isMobileLogin)
     )
       invalidate('LOGIN');
     const started = revision;
@@ -669,6 +686,7 @@ function createClient(wxApi) {
             if (response.statusCode === 401) invalidate('UNAUTHENTICATED');
           }
           if (response.statusCode < 200 || response.statusCode >= 300) {
+            if (isMobileLogin && response.statusCode !== 401) invalidate('INVALID_RESPONSE');
             const error = response.data && response.data.error;
             reject({
               code: (error && error.code) || 'HTTP_ERROR',
@@ -691,22 +709,32 @@ function createClient(wxApi) {
             !payload.meta ||
             typeof payload.meta.requestId !== 'string'
           ) {
+            if (isMobileLogin) invalidate('INVALID_RESPONSE');
             reject({ code: 'INVALID_RESPONSE', message: '服务返回格式无效' });
             return;
           }
           if (
             !anonymous &&
-            [
+            ([
               '/v1/auth/session',
               '/v1/auth/login',
               '/v1/auth/wechat/login',
               '/v1/auth/register-participant',
-            ].includes(path) &&
-            payload.data &&
-            payload.data.user &&
-            typeof payload.data.user.id === 'string'
+            ].includes(path) ||
+              isMobileLogin) &&
+            (isMobileLogin || payload.data)
           ) {
-            const next = payload.data.user.id;
+            const current = isMobileLogin ? payload.data?.session : payload.data;
+            if (isMobileLogin && (!cookie || !current || !uuidRegex.test(current.user?.id || ''))) {
+              invalidate('INVALID_RESPONSE');
+              reject({ code: 'INVALID_RESPONSE', message: '登录资料无效，请重新发起登录。' });
+              return;
+            }
+            if (!current || !current.user || typeof current.user.id !== 'string') {
+              resolve(payload);
+              return;
+            }
+            const next = current.user.id;
             if (actor !== next) {
               actor = next;
               revision++;

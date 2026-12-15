@@ -4,7 +4,7 @@
   "state": "ready",
   "figmaNode": "9:669",
   "referenceKind": "derived",
-  "expectText": ["微信身份已绑定", "合成参与者", "解绑会退出全部设备会话"],
+  "expectText": ["微信登录", "已绑定", "至少保留一种有效登录方式"],
   "primary": false,
   "data": {
     "loading": false,
@@ -20,7 +20,7 @@
     },
     "connected": true,
     "enabled": true,
-    "canRegister": false,
+    "canRegister": true,
     "registerMode": false,
     "consent": false,
     "securityOpen": true,
@@ -29,6 +29,25 @@
     "email": "",
     "password": "",
     "hasReturn": false,
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    },
+    "mobileStatus": {
+      "wechatBound": true,
+      "phoneBound": false,
+      "phoneMasked": null,
+      "canUnbindWechat": false,
+      "canUnbindPhone": false
+    }
   }
 }

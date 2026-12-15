@@ -36,7 +36,7 @@ export async function assertRegistrationAllowed(client: PoolClient): Promise<voi
 export async function assertEmptyFirstRun(client: PoolClient, state: FirstRunState): Promise<void> {
   if (state.initialized_at || state.token_used_at) throw closed();
   const populated = await client.query(`SELECT 1 WHERE EXISTS(SELECT 1 FROM organizations)
-    OR EXISTS(SELECT 1 FROM users WHERE NOT (
+    OR EXISTS(SELECT 1 FROM users WHERE (
       status='DISABLED' AND (
         (email='commerce-system-'||id::text||'@system.invalid'
          AND display_name IN ('离线平台权限维护系统主体','商业账本系统主体')
@@ -45,7 +45,7 @@ export async function assertEmptyFirstRun(client: PoolClient, state: FirstRunSta
          AND display_name='离线账号维护系统主体'
          AND password_hash ~ '^!SCB_DISABLED_MAINTENANCE_ACTOR![A-Za-z0-9_-]{86}$')
       )
-    ))`);
+    ) IS NOT TRUE)`);
   if (populated.rowCount) throw closed();
 }
 
