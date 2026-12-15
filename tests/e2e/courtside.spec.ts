@@ -134,6 +134,11 @@ for (const width of [320, 390, 430]) {
       const title = page.locator(subpage ? '.court-title' : '.figma-header__uir01-title');
       await expect(title).toBeVisible();
       await expect(title).toHaveText(['小城市篮球', '赛事日历', '同城服务', '我的球队', '我的'][i]);
+      if (key === 'account') {
+        await expect(page.locator('.account-summary__name')).toHaveText('游客访问');
+        await expect(page.locator('.account-summary__name')).toBeVisible();
+        await expect(page.locator('.court-title')).toHaveCount(0);
+      }
       await expect(page.locator('.figma-nav__item')).toHaveCount(
         key === 'local' || key === 'teams' ? 0 : 4,
       );

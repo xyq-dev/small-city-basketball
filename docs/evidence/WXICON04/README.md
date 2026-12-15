@@ -50,3 +50,9 @@ CI/本地需要可用的 Chromium 和中文字体。验收环境使用 Chromium 
 只修正两处验收入口，并加强判定：C19 按真实展开状态测普通参与者仍看不到所有机构/角色管理入口；Courtside 仍分别检查每个页面真实可见标题及具体文案、原有导航数量和宽度。不新增重复标题、不放宽业务权限、不改生产源码或已归档的主页面截图。
 
 本地重新执行 `npx playwright test tests/e2e/courtside.spec.ts tests/e2e/mini-program.spec.ts --grep '五个主入口与原生兼容预览|c19-account-participant' --workers=4`：原失败的 6 项全部通过；6 项跨项目计划跳过。最终合并依据修复后新 head 全量 CI，不拼接两轮检查。
+
+## 并行主干变更与合并前复验
+
+[CI #344](https://github.com/xyq-dev/small-city-basketball/actions/runs/49462540496) 对修正后提交 `4408ce5f3bdeabd2e7fa2ad474726282fcb22930` 完整四作业均成功。全量浏览器 1701 通过／1781 计划跳过；四宽工作流 84 通过；原生模板兼容截图 1671；PG 三组 147 + 26 + 683 通过、原生真实 HTTP 22 通过、桌面/移动真实 API 各 13 通过，隔离 HTTPS、恢复和重启检验通过。合并前远端 main 已由 PR #75 推进到 `985915c14e43e88d23ee56cfde6f67c8df2a2953`，其与本任务的个人中心及验收文档有冲突。不得直接使用旧基线 CI 合并；纳入 PR #75 后作新的截图、功能与完整 CI 验证，以 V4 视觉为准保留 ACCOUNT03 真实身份、登录、入口、权限约束；旧版截图保留为历史证据。
+
+并入后已完成全量微信测试 1744 通过、0 失败、2 环境跳过；格式、类型、构建通过。新增 [ACCOUNT03 兼容复验的 10 张截图和 81 项测量](account03-compatible/README.md)，三宽三态全部通过；V4 已登录效果及真实登录/授权保留。

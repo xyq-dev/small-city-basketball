@@ -245,10 +245,14 @@ test('integrated touch targets, long actions and event read failures retain thei
       /\.account-check,\s*\.account-confirm-row\s*\{[^}]*min-height:\s*55px/,
     ],
     ['pages/account/index.wxss', /\.account-rebuild \.account-pill\s*\{[^}]*min-height:\s*48px/],
-    ['pages/account/index.wxss', /\.account-grid\s*\{[^}]*repeat\(2,/],
+    ['pages/account/index.wxss', /\.account-shortcuts\s*\{[^}]*repeat\(4,/],
     [
       'pages/account/index.wxss',
-      /\.account-guest-section \.account-grid__item:last-child\s*\{[^}]*grid-column:\s*1/,
+      /\.account-rebuild \.account-group \.uir01-menu-row\s*\{[^}]*min-height:\s*47px/,
+    ],
+    [
+      'pages/account/index.wxss',
+      /\.account-rebuild \.account-login-section \.account-login-option\s*\{[^}]*min-height:\s*52px/,
     ],
     ['pages/org-match/index.wxss', /\.org-match-tab\s*\{[^}]*height:\s*44px/],
     ['pages/reschedule/index.wxss', /\.reschedule-tab\s*\{[^}]*min-height:\s*44px/],

@@ -9,15 +9,12 @@ page { background:#f3f6fa; }
 .account-summary { display:flex; width:100%; min-height:97px; align-items:center; gap:12px; padding:14px; border-radius:16px; background:#142b44; color:#ffffff; }
 .account-summary__icon { display:flex; width:56px; height:56px; flex:none; align-items:center; justify-content:center; border-radius:16px; background:transparent; }
 .account-summary__copy { min-width:0; flex:1; }
-.account-summary__eyebrow { font-size:11px; font-weight:400; line-height:16px; }
 .account-summary__name { width:100%; overflow:hidden; font-size:21px; font-weight:700; line-height:30px; white-space:nowrap; text-overflow:ellipsis; }
 .account-summary__subtitle { font-size:12px; font-weight:400; line-height:17px; }
 .account-section { display:flex; width:100%; flex-direction:column; gap:8px; padding:14px; border:1px solid #e6ebf2; border-radius:16px; background:#ffffff; overflow:hidden; }
 .account-section__title { color:#142b44; font-size:17px; font-weight:700; line-height:24px; }
-.account-grid { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.account-rebuild .account-grid__item { display:flex; width:100%; min-width:0; min-height:84px; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:4px; margin:0; padding:10px; border:0; border-radius:10px; background:#f3f6fa; color:#142b44; text-align:left; }
-.account-grid__title, .account-row__title { width:100%; color:#142b44; font-size:14px; font-weight:700; line-height:20px; overflow-wrap:anywhere; }
-.account-grid__subtitle, .account-row__subtitle { width:100%; color:#64748b; font-size:12px; font-weight:400; line-height:17px; overflow-wrap:anywhere; }
+.account-row__title { width:100%; color:#142b44; font-size:14px; font-weight:700; line-height:20px; overflow-wrap:anywhere; }
+.account-row__subtitle { width:100%; color:#64748b; font-size:12px; font-weight:400; line-height:17px; overflow-wrap:anywhere; }
 .account-list-section, .account-choice-section, .account-confirm-section { gap:0; }
 .account-list-section .account-section__title, .account-choice-section .account-section__title, .account-confirm-section .account-section__title { margin-bottom:8px; }
 .account-rebuild .account-list-row, .account-rebuild .account-choice-row, .account-rebuild .account-confirm-row { display:flex; width:100%; min-height:55px; align-items:center; gap:8px; margin:0; padding:0; border:0; border-radius:0; background:#ffffff; color:#142b44; text-align:left; }
@@ -61,13 +58,11 @@ page { background:#f3f6fa; }
 .account-check checkbox, .account-confirm-row checkbox { width:20px; height:20px; flex:none; }
 .account-rebuild .account-legal-row { position:relative; margin-top:17px; border:0; }
 .account-rebuild .account-legal-row::before { position:absolute; top:-9px; right:0; left:0; height:1px; background:#e6ebf2; content:""; }
-.account-rebuild .account-legal-row > .account-legal-row__mark { width:18px; min-width:18px; height:18px; flex:none; border:1px solid #7c8ea5; border-radius:3px; background:#ffffff; }
 .account-rebuild .account-legal-row > view:nth-child(2) { min-width:0; flex:1; }
 .account-agreement, .account-consent-panel { display:flex; flex-direction:column; gap:8px; margin-top:8px; padding:12px; border-radius:12px; background:#f3f6fa; }
 .account-agreement button, .account-inline-link, .account-email-links button { min-width:44px; min-height:44px; align-self:flex-start; margin:0; padding:0 8px; border:0; border-radius:0; background:transparent; color:#142b44; font-size:13px; font-weight:500; line-height:20px; }
 .account-email-section { gap:12px; }
 .account-email-links { display:flex; justify-content:space-between; gap:8px; }
-.account-guest-section .account-grid__item:last-child { grid-column:1; }
 @media (max-width:360px) {
   .account-content { padding-right:12px; padding-left:12px; }
   .account-section, .account-summary { padding:12px; }
@@ -135,7 +130,6 @@ page { background:#f3f6fa; }
   border-radius:14px; background:#fff; color:#142b44; font-size:13px; font-weight:500;
   line-height:20px; text-align:left;
 }
-.account-rebuild .account-all-services { padding:10px 14px; }
 .account-rebuild .account-shortcuts button[disabled],.account-rebuild .account-group .uir01-menu-row[disabled],.account-rebuild .account-more[disabled],.account-rebuild .account-profile[disabled] { opacity:.6; }
 @media(max-width:360px) {
   .account-rebuild .account-profile { gap:10px; padding:12px; }
@@ -150,3 +144,15 @@ page { background:#f3f6fa; }
 page .uir01-page.account-rebuild .account-profile { border-radius:17px; }
 page .uir01-page.account-rebuild .account-section { border-radius:16px; }
 .account-profile__arrow,.account-menu-arrow { display:flex; align-items:center; justify-content:center; }
+
+/* ACCOUNT03 guest flow: one login/recovery entry, explicit capability state and four browse destinations;
+ * retain V4 visual language and preserve all consent, busy and session checks. */
+.account-rebuild .account-summary { min-height:100px; border-radius:17px; background:linear-gradient(131deg,#102a45 7%,#2a5379 96%); color:#fff; }
+.account-summary__subtitle { color:#d0deed; }
+.account-rebuild .account-login-section .account-login-status { min-height:60px; padding:10px 12px; border-radius:12px; }
+.account-rebuild .account-login-status.is-unavailable { background:#f3f6fa; }
+.account-rebuild .account-login-status.is-available { background:#e5f7ee; }
+.account-login-status .account-status { background:transparent; padding:0; }
+.account-rebuild .account-login-section .account-login-option { min-height:52px; padding:8px 0; }
+.account-login-option + .account-login-option { border-top:1px solid #e6ebf2; margin-top:0; }
+.account-rebuild .account-login-section .account-login-option[disabled],.account-rebuild .account-login-section button.account-login-status[disabled] { opacity:.65; }

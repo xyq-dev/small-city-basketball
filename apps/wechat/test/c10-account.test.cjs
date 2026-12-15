@@ -12,7 +12,7 @@ const user = {
   email: 'synthetic@example.test',
 };
 
-test('signed-out account shows the five-tab navigation and keeps email login in a secondary panel', () => {
+test('signed-out account shows the four-tab navigation and keeps email login in a secondary panel', () => {
   const result = buildPreview({
     root,
     route: 'pages/account/index',
@@ -20,7 +20,10 @@ test('signed-out account shows the five-tab navigation and keeps email login in 
   });
   assert.equal(result.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
   assert.doesNotMatch(result.phone, /class="action-bar"/);
-  assert.match(result.phone, />邮箱登录<\/button>/);
+  assert.match(
+    result.phone,
+    /data-mini-bindtap="openEmail"[^>]*>[\s\S]*?class="account-row__title">邮箱登录<\/div>/,
+  );
   assert.match(result.phone, /微信登录暂未开放/);
   assert.doesNotMatch(result.phone, /data-mini-bindtap="login"/);
   const email = buildPreview({
