@@ -22,6 +22,7 @@ page .uir01-page.home-rebuild .uir01-quick-item { min-height:78px; padding:8px 2
 .home-content .uir01-section-title { display:flex; min-width:0; align-items:center; gap:8px; color:#142b44; font-size:16px; font-weight:700; line-height:24px; }
 .home-content .uir01-text-action { gap:3px; color:#526983; flex:none; font-size:12px; }
 page .uir01-page.home-rebuild .home-focus { display:flex; flex-direction:column; align-items:stretch; gap:2px; width:100%; min-height:130px; margin:0; padding:10px 12px 12px; border-radius:16px; background:linear-gradient(120deg,#102a45,#244d72); background-color:#102a45; color:#fff; text-align:left; }
+page .uir01-page.home-rebuild button.home-focus[disabled] { background-color:#102a45; color:#fff; opacity:1; }
 .home-focus__head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .home-focus__status { display:flex; flex:none; align-items:center; gap:5px; padding:3px 8px; border-radius:15px; background:#31536d; color:#fff; font-size:11px; font-weight:700; line-height:16px; }
 .home-focus__dot { width:7px; height:7px; flex:none; border-radius:50%; background:#ff996c; }

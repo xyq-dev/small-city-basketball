@@ -22,34 +22,47 @@ export interface AlbumHeading {
   foreignCount: number;
 }
 
+const FONT =
+  'Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, WenQuanYi Micro Hei, Droid Sans Fallback, sans-serif';
 const WIDTH = 2480;
 const HEIGHT = 3508;
 const COLS = 4;
 const ROWS = 3;
 
+const POSITION_LABELS: Record<string, string> = {
+  PG: '控卫',
+  SG: '分卫',
+  SF: '小前',
+  PF: '大前',
+  C: '中锋',
+};
+
 const escape = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const positionLabel = (value: string) => POSITION_LABELS[value] ?? value;
+
 function cell(player: AlbumPlayer | undefined, x: number, y: number, w: number, h: number): string {
+  const face = `font-family="${FONT}"`;
   const frame = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="2"/>`;
   if (!player) return frame;
   const photo = player.avatarJpeg
     ? `<image href="data:image/jpeg;base64,${player.avatarJpeg.toString('base64')}" x="${x + 36}" y="${y + 28}" width="${w - 72}" height="${Math.round((w - 72) * 1.25)}" preserveAspectRatio="xMidYMid slice"/>`
     : `<rect x="${x + 36}" y="${y + 28}" width="${w - 72}" height="${Math.round((w - 72) * 1.25)}" fill="#f4f4f4" stroke="#111"/>
-       <text x="${x + w / 2}" y="${y + 180}" text-anchor="middle" font-size="28" fill="#666">未授权头像</text>`;
+       <text x="${x + w / 2}" y="${y + 180}" text-anchor="middle" font-size="28" ${face} fill="#666">未授权头像</text>`;
   const star = player.foreign
-    ? `<rect x="${x + 40}" y="${y + h - 168}" width="22" height="22" fill="#c4161c"/><text x="${x + 78}" y="${y + h - 148}" font-size="28" fill="#c4161c">★</text>`
+    ? `<text x="${x + 40}" y="${y + h - 148}" font-size="28" font-family="${FONT}" fill="#c4161c">★</text>`
     : '';
-  const nameX = player.foreign ? x + 110 : x + 40;
+  const nameX = player.foreign ? x + 78 : x + 40;
   const measure = [
     player.heightCm ? `${player.heightCm}cm` : '身高未填',
     player.weightKg ? `${player.weightKg}kg` : '体重未填',
   ].join(' / ');
   return `${frame}${photo}
-    <text x="${nameX}" y="${y + h - 148}" font-size="32" fill="#111">${escape(player.name)}</text>
+    <text x="${nameX}" y="${y + h - 148}" font-size="32" ${face} fill="#111">${escape(player.name)}</text>
     ${star}
-    <text x="${x + 40}" y="${y + h - 100}" font-size="26" fill="#111">${escape(player.jersey)} ${escape(player.position)}</text>
-    <text x="${x + 40}" y="${y + h - 58}" font-size="24" fill="#333">${escape(measure)}</text>`;
+    <text x="${x + 40}" y="${y + h - 100}" font-size="26" ${face} fill="#111">${escape(player.jersey)} ${escape(positionLabel(player.position))}</text>
+    <text x="${x + 40}" y="${y + h - 58}" font-size="24" ${face} fill="#333">${escape(measure)}</text>`;
 }
 
 export function albumSvg(
@@ -77,13 +90,13 @@ export function albumSvg(
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
   <rect width="100%" height="100%" fill="#ffffff"/>
-  <text x="${WIDTH / 2}" y="90" text-anchor="middle" font-size="54" font-family="Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, sans-serif" fill="#111">${escape(heading.title)}</text>
-  <text x="${WIDTH / 2}" y="150" text-anchor="middle" font-size="32" font-family="Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, sans-serif" fill="#111">${escape(heading.group)}　${escape(heading.unit)}</text>
-  <text x="${WIDTH / 2}" y="210" text-anchor="middle" font-size="28" font-family="Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, sans-serif" fill="#222">${escape(staff)}</text>
+  <text x="${WIDTH / 2}" y="90" text-anchor="middle" font-size="54" font-family="${FONT}" fill="#111">${escape(heading.title)}</text>
+  <text x="${WIDTH / 2}" y="150" text-anchor="middle" font-size="32" font-family="${FONT}" fill="#111">${escape(heading.group)}　${escape(heading.unit)}</text>
+  <text x="${WIDTH / 2}" y="210" text-anchor="middle" font-size="28" font-family="${FONT}" fill="#222">${escape(staff)}</text>
   ${cells.join('\n')}
-  <text x="${margin}" y="${HEIGHT - 70}" font-size="26" font-family="Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, sans-serif" fill="#c4161c">★ 表示外援球员</text>
-  <text x="${WIDTH / 2}" y="${HEIGHT - 70}" text-anchor="middle" font-size="26" font-family="Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, sans-serif" fill="#111">全队 ${total} 人</text>
-  <text x="${WIDTH - margin}" y="${HEIGHT - 70}" text-anchor="end" font-size="26" font-family="Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Zen Hei, sans-serif" fill="#111">全队 ${heading.foreignCount} 名外援　第 ${pageIndex + 1} / ${pageCount} 页</text>
+  <text x="${margin}" y="${HEIGHT - 70}" font-size="26" font-family="${FONT}" fill="#c4161c">★ 表示外援球员</text>
+  <text x="${WIDTH / 2}" y="${HEIGHT - 70}" text-anchor="middle" font-size="26" font-family="${FONT}" fill="#111">全队 ${total} 人</text>
+  <text x="${WIDTH - margin}" y="${HEIGHT - 70}" text-anchor="end" font-size="26" font-family="${FONT}" fill="#111">全队 ${heading.foreignCount} 名外援　第 ${pageIndex + 1} / ${pageCount} 页</text>
 </svg>`;
 }
 

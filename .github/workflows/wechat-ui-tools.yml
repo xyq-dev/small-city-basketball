@@ -7,6 +7,9 @@ on:
       - 'scripts/start-wechat-ui-cli.ps1'
       - 'tests/wechat-tools/**'
       - 'tools/wechat-ui/**'
+      - 'docs/tasks/accept-full.ps1'
+      - 'docs/tasks/accept-full.cmd'
+      - 'docs/tasks/accept-wxnav04.ps1'
       - '.github/workflows/wechat-ui-tools.yml'
   push:
     branches: [main]
@@ -16,6 +19,9 @@ on:
       - 'scripts/start-wechat-ui-cli.ps1'
       - 'tests/wechat-tools/**'
       - 'tools/wechat-ui/**'
+      - 'docs/tasks/accept-full.ps1'
+      - 'docs/tasks/accept-full.cmd'
+      - 'docs/tasks/accept-wxnav04.ps1'
       - '.github/workflows/wechat-ui-tools.yml'
 permissions:
   contents: read
@@ -34,9 +40,9 @@ jobs:
         run: |
           $errors = $null
           $tokens = $null
-          foreach ($file in @('accept-wechat-ui.ps1', 'start-wechat-ui-cli.ps1')) {
+          foreach ($file in @('scripts/accept-wechat-ui.ps1', 'scripts/start-wechat-ui-cli.ps1', 'docs/tasks/accept-full.ps1', 'docs/tasks/accept-wxnav04.ps1')) {
             [void][System.Management.Automation.Language.Parser]::ParseFile(
-              (Join-Path $env:GITHUB_WORKSPACE "scripts/$file"),
+              (Join-Path $env:GITHUB_WORKSPACE $file),
               [ref]$tokens, [ref]$errors)
             if ($errors.Count -gt 0) { throw ($errors | Out-String) }
           }
@@ -49,5 +55,61 @@ jobs:
           console.log('SDK contract loaded; no WeChat runtime executed');"
       - name: Exercise isolated preparation and SDK test doubles
         run: node --test tests/wechat-tools/devtools-ui.test.mjs
+      - name: Run the one-click acceptance script against a local Git remote
+        run: node --test tests/wechat-tools/accept-full-script.test.mjs
       - name: Prepare six-page isolated fixture project
         run: node scripts/wechat-devtools-ui.mjs prepare
+  node-shell-matrix:
+    name: Node 22-24 and PowerShell 5.1-7
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - name: Record Node.js 22
+        shell: pwsh
+        run: '"NODE_TEST_22=$((Get-Command node).Source)" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '23'
+      - name: Record Node.js 23
+        shell: pwsh
+        run: '"NODE_TEST_23=$((Get-Command node).Source)" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Record Node.js 24
+        shell: pwsh
+        run: '"NODE_TEST_24=$((Get-Command node).Source)" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8'
+      - name: Require every Node and both PowerShell hosts
+        run: node --test tests/wechat-tools/accept-node-matrix.test.mjs
+  windows-ps51-node23:
+    name: Windows PowerShell 5.1 and Node 23 acceptance
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '23'
+      - name: Accept with Windows PowerShell 5.1 and the installed Node 23
+        shell: powershell
+        run: |
+          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          $gitDir = Split-Path -Parent (Get-Command git).Source
+          $kept = @($nodeDir, $gitDir)
+          foreach ($entry in ($env:Path -split ';')) {
+            if (-not $entry) { continue }
+            if (Test-Path -LiteralPath (Join-Path $entry 'pwsh.exe')) { continue }
+            $kept += $entry
+          }
+          $env:Path = (($kept | Select-Object -Unique) -join ';')
+          if (Get-Command pwsh -ErrorAction SilentlyContinue) { throw 'PowerShell 7 is still on PATH' }
+          $shellMajor = (& powershell.exe -NoProfile -Command 'Write-Output $PSVersionTable.PSVersion.Major').Trim()
+          if ($shellMajor -ne '5') { throw "Expected Windows PowerShell 5, got $shellMajor" }
+          $nodeMajor = & node -e "process.stdout.write(String(process.versions.node.split('.')[0]))"
+          if ($nodeMajor -ne '23') { throw "Expected Node 23, got $nodeMajor" }
+          npm run test:wechat
+          if ($LASTEXITCODE -ne 0) { throw "test:wechat exited $LASTEXITCODE" }

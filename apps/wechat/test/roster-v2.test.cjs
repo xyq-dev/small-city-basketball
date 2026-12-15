@@ -4,8 +4,62 @@ const fs = require('node:fs');
 const path = require('node:path');
 const api = require('../utils/api');
 const { createWx, loadPage } = require('./helpers/native-page.cjs');
+const { buildPreview } = require('./helpers/native-preview.cjs');
 
 const id = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const rosterSample = fs.readFileSync(
+  path.resolve(__dirname, '../../../docs/evidence/FULLACC01/roster-album-2480x3508.png'),
+);
+const rosterSampleBase64 = rosterSample.toString('base64');
+
+function assertRealRoster(bytes) {
+  assert.equal(bytes.length, 2811769);
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(bytes.readUInt32BE(16), 2480);
+  assert.equal(bytes.readUInt32BE(20), 3508);
+  assert.equal(bytes.equals(rosterSample), true);
+}
+
+function assertNoAlbumPayload(updates) {
+  const legacy = Buffer.byteLength(
+    JSON.stringify({
+      page: 0,
+      pageCount: 2,
+      png: rosterSampleBase64,
+      image: 'data:image/png;base64,' + rosterSampleBase64,
+    }),
+  );
+  assert.equal(legacy, 7498122);
+  for (const update of updates) {
+    const encoded = JSON.stringify(update);
+    assert.equal(Object.hasOwn(update, 'png'), false);
+    assert.equal(encoded.includes('data:image'), false);
+    assert.equal(encoded.includes(rosterSampleBase64), false);
+    assert.ok(Buffer.byteLength(encoded) < 4096);
+  }
+}
+
+function installRosterFiles(harness) {
+  const files = new Map();
+  harness.wx.env = { USER_DATA_PATH: '/synthetic' };
+  harness.wx.getFileSystemManager = () => ({
+    writeFile(options) {
+      assert.equal(options.encoding, 'base64');
+      assert.equal(options.data.includes('data:image'), false);
+      files.set(options.filePath, Buffer.from(options.data, 'base64'));
+      options.success?.();
+    },
+    unlink(options) {
+      files.delete(options.filePath);
+      options.success?.();
+    },
+  });
+  return files;
+}
+
+async function settle(times = 8) {
+  for (let index = 0; index < times; index += 1) await Promise.resolve();
+}
 
 test('season roster routes are explicit and do not accept a token in the query', () => {
   const org = '/v1/orgs/' + id(1);
@@ -598,15 +652,369 @@ test('profile save and album download read the response data', async () => {
       return { data: { token: 'export-token', pageCount: 2 }, meta: { requestId: 'album' } };
     }
     return {
-      data: { page: 0, pageCount: 2, pngBase64: 'abc' },
+      data: { page: 0, pageCount: 2, pngBase64: rosterSampleBase64 },
       meta: { requestId: 'download' },
     };
   });
+  const files = installRosterFiles(album);
   album.page.onLoad({ orgId: id(1), teamId: id(2), eventId: id(3) });
   await album.page.render();
   assert.equal(album.page.data.token, 'export-token');
-  assert.equal(album.page.data.png, 'abc');
-  assert.equal(album.page.data.image, 'data:image/png;base64,abc');
+  assert.equal(album.page.data.png, undefined);
+  assert.match(album.page.data.image, /^\/synthetic\/scb-roster-/);
+  assert.equal(album.page.data.image.includes(id(2)), true);
+  assertRealRoster(files.get(album.page.data.image));
+  assertNoAlbumPayload(album.updates);
+});
+
+test('album paging stops before a missing page and at the last page', async () => {
+  const calls = [];
+  const album = page('pages/roster-album/index', async (url, method, body) => {
+    calls.push({ url, method, body });
+    if (String(url).endsWith('/roster-album')) {
+      return { data: { token: 'export-token', pageCount: 2 }, meta: { requestId: 'album' } };
+    }
+    return {
+      data: { page: body.page, pageCount: 2, pngBase64: rosterSampleBase64 },
+      meta: { requestId: 'download' },
+    };
+  });
+  const files = installRosterFiles(album);
+  await album.page.next();
+  await album.page.previous();
+  assert.equal(calls.length, 0);
+  album.page.onLoad({ orgId: id(1), teamId: id(2), eventId: id(3) });
+  await album.page.render();
+  album.page.setData({ pageCount: 1, page: 0 });
+  await album.page.next();
+  album.page.setData({ pageCount: 2, page: 0 });
+  await album.page.next();
+  assert.equal(album.page.data.page, 1);
+  await album.page.next();
+  assert.equal(album.page.data.page, 1);
+  await album.page.previous();
+  assert.equal(album.page.data.page, 0);
+  await album.page.previous();
+  const downloads = calls.filter((item) => String(item.url).includes('/roster-exports/download'));
+  assert.deepEqual(
+    downloads.map((item) => item.body.page),
+    [0, 1, 0],
+  );
+  assert.equal(files.size, 1);
+  assertRealRoster(files.get(album.page.data.image));
+  assertNoAlbumPayload(album.updates);
+  const root = path.resolve(__dirname, '..');
+  for (const data of [
+    { page: 0, pageCount: 0 },
+    { page: 0, pageCount: 1 },
+    { page: 1, pageCount: 2 },
+  ]) {
+    const preview = buildPreview({
+      root,
+      route: 'pages/roster-album/index',
+      data,
+      width: 390,
+      height: 844,
+    });
+    assert.match(preview.phone, /下一页/);
+    assert.match(preview.phone, /<button[^>]*>下一页<\/button>/);
+    assert.match(preview.phone, /<button[^>]*disabled[^>]*>下一页<\/button>/);
+  }
+  const middle = buildPreview({
+    root,
+    route: 'pages/roster-album/index',
+    data: { page: 0, pageCount: 2 },
+    width: 390,
+    height: 844,
+  });
+  assert.doesNotMatch(middle.phone, /<button[^>]*disabled[^>]*>下一页<\/button>/);
+  const busyPage = buildPreview({
+    root,
+    route: 'pages/roster-album/index',
+    data: { page: 0, pageCount: 2, busy: true, image: 'wxfile://usr/scb-roster.png' },
+    width: 390,
+    height: 844,
+  });
+  assert.match(busyPage.phone, /<button[^>]*disabled[^>]*>生成高清名册<\/button>/);
+  assert.match(busyPage.phone, /<button[^>]*disabled[^>]*>下一页<\/button>/);
+  assert.match(busyPage.phone, /<button[^>]*disabled[^>]*>保存当前页<\/button>/);
+});
+
+test('album downloads keep one real roster file and drop late responses', async () => {
+  const calls = [];
+  const waiting = [];
+  const album = page('pages/roster-album/index', async (url, method, body) => {
+    calls.push({ url: String(url), body });
+    if (String(url).endsWith('/roster-album')) {
+      return {
+        data: { token: 'export-' + calls.length, pageCount: 2 },
+        meta: { requestId: 'album' },
+      };
+    }
+    return new Promise((resolve) => {
+      waiting.push(() =>
+        resolve({
+          data: { page: body.page, pageCount: 2, pngBase64: rosterSampleBase64 },
+          meta: { requestId: 'download' },
+        }),
+      );
+    });
+  });
+  const files = installRosterFiles(album);
+  const teamA = id(2);
+  const teamB = id(8);
+  album.page.onLoad({ orgId: id(1), teamId: teamA, eventId: id(3) });
+  const first = album.page.render();
+  await settle();
+  assert.equal(album.page.data.busy, true);
+  const started = calls.length;
+  await album.page.render();
+  await album.page.next();
+  await album.page.previous();
+  await album.page.save();
+  assert.equal(calls.length, started);
+  album.page.onLoad({ orgId: id(1), teamId: teamB, eventId: id(9) });
+  waiting.shift()();
+  await first;
+  assert.equal(album.page.data.teamId, teamB);
+  assert.equal(album.page.data.image, '');
+  assert.equal(files.size, 0);
+  assert.equal(album.page.data.busy, false);
+  const second = album.page.render();
+  await settle();
+  waiting.shift()();
+  await second;
+  assert.equal(files.size, 1);
+  assert.equal(album.page.data.image.includes(teamB), true);
+  assert.equal(album.page.data.image.includes(teamA), false);
+  assertRealRoster(files.get(album.page.data.image));
+  const turning = album.page.next();
+  await settle();
+  const downloads = calls.filter((item) => item.url.includes('/roster-exports/download')).length;
+  await album.page.next();
+  await album.page.previous();
+  await album.page.render();
+  assert.equal(
+    calls.filter((item) => item.url.includes('/roster-exports/download')).length,
+    downloads,
+  );
+  waiting.shift()();
+  await turning;
+  assert.equal(album.page.data.page, 1);
+  assert.equal(files.size, 1);
+  assertRealRoster(files.get(album.page.data.image));
+  const previous = album.page.data.image;
+  const again = album.page.render();
+  await settle();
+  waiting.shift()();
+  await again;
+  assert.equal(files.has(previous), false);
+  assert.equal(files.size, 1);
+  assert.notEqual(album.page.data.image, previous);
+  assert.equal(album.page.data.page, 0);
+  assertRealRoster(files.get(album.page.data.image));
+  const shown = album.page.data.image;
+  album.page.onUnload();
+  assert.equal(album.page.data.image, '');
+  assert.equal(files.has(shown), false);
+  assert.equal(files.size, 0);
+  assertNoAlbumPayload(album.updates);
+});
+
+test('saving the real roster page uses the album and keeps the preview file', async () => {
+  const album = page('pages/roster-album/index', async (url) => {
+    if (String(url).endsWith('/roster-album')) {
+      return { data: { token: 'export-token', pageCount: 1 }, meta: { requestId: 'album' } };
+    }
+    return {
+      data: { page: 0, pageCount: 1, pngBase64: rosterSampleBase64 },
+      meta: { requestId: 'download' },
+    };
+  });
+  const files = installRosterFiles(album);
+  const saved = [];
+  const previews = [];
+  let setting = {};
+  let authorize = 'success';
+  let opened = null;
+  album.wx.getSetting = (options) => options.success({ authSetting: { ...setting } });
+  album.wx.authorize = (options) => {
+    if (authorize === 'success') {
+      setting['scope.writePhotosAlbum'] = true;
+      options.success();
+    } else options.fail({ errMsg: 'authorize:fail auth deny' });
+  };
+  album.wx.showModal = (options) => options.success({ confirm: options._confirm === true });
+  album.wx.openSetting = (options) => {
+    opened = true;
+    options.success({ authSetting: { 'scope.writePhotosAlbum': options._granted === true } });
+  };
+  album.wx.saveImageToPhotosAlbum = (options) => {
+    saved.push(options.filePath);
+    if (options._fail) options.fail({ errMsg: 'saveImageToPhotosAlbum:fail' });
+    else options.success();
+  };
+  album.wx.previewImage = (options) => {
+    previews.push(options.urls[0]);
+    options.success?.();
+  };
+  album.page.onLoad({ orgId: id(1), teamId: id(2), eventId: id(3) });
+  await album.page.save();
+  assert.equal(saved.length, 0);
+  await album.page.render();
+  const image = album.page.data.image;
+  assertRealRoster(files.get(image));
+  album.page.preview();
+  assert.deepEqual(previews, [image]);
+  await album.page.save();
+  assert.deepEqual(saved, [image]);
+  assert.equal(album.page.data.notice, '已保存到系统相册。');
+  assert.equal(album.page.data.image, image);
+  assert.equal(files.has(image), true);
+
+  setting = {};
+  authorize = 'deny';
+  saved.length = 0;
+  await album.page.save();
+  assert.equal(saved.length, 0);
+  assert.equal(album.page.data.error, '没有获得相册权限，这一页还在预览里。');
+  assert.equal(album.page.data.image, image);
+
+  setting = { 'scope.writePhotosAlbum': false };
+  album.wx.showModal = (options) => options.success({ confirm: false, cancel: true });
+  await album.page.save();
+  assert.equal(saved.length, 0);
+  assert.equal(opened, null);
+  assert.equal(album.page.data.error, '没有获得相册权限，这一页还在预览里。');
+
+  album.wx.showModal = (options) => options.success({ confirm: true });
+  album.wx.openSetting = (options) => {
+    opened = 'denied';
+    options.success({ authSetting: { 'scope.writePhotosAlbum': false } });
+  };
+  await album.page.save();
+  assert.equal(opened, 'denied');
+  assert.equal(saved.length, 0);
+  assert.equal(album.page.data.image, image);
+
+  album.wx.openSetting = (options) => {
+    opened = 'granted';
+    options.success({ authSetting: { 'scope.writePhotosAlbum': true } });
+  };
+  await album.page.save();
+  assert.equal(opened, 'granted');
+  assert.deepEqual(saved, [image]);
+  assert.equal(album.page.data.notice, '已保存到系统相册。');
+
+  album.wx.saveImageToPhotosAlbum = (options) => {
+    saved.push('failed');
+    options.fail({ errMsg: 'saveImageToPhotosAlbum:fail' });
+  };
+  setting = { 'scope.writePhotosAlbum': true };
+  await album.page.save();
+  assert.equal(album.page.data.error, '这一页没有保存成功，请重试。');
+  assert.equal(album.page.data.notice, '');
+  assert.equal(album.page.data.image, image);
+  assertRealRoster(files.get(image));
+  assertNoAlbumPayload(album.updates);
+});
+
+test('an old roster page cannot delete the file written by a new page', async () => {
+  const files = new Map();
+  const delayed = [];
+  const paths = [];
+  function shareFiles(harness, late) {
+    harness.wx.env = { USER_DATA_PATH: '/synthetic' };
+    harness.wx.getFileSystemManager = () => ({
+      writeFile(options) {
+        paths.push(options.filePath);
+        const finish = () => {
+          assert.equal(options.encoding, 'base64');
+          files.set(options.filePath, Buffer.from(options.data, 'base64'));
+          options.success?.();
+        };
+        if (late) delayed.push(finish);
+        else finish();
+      },
+      unlink(options) {
+        files.delete(options.filePath);
+        options.success?.();
+      },
+    });
+  }
+  const request = async (url) => {
+    if (String(url).endsWith('/roster-album')) {
+      return { data: { token: 'export-token', pageCount: 1 }, meta: { requestId: 'album' } };
+    }
+    return {
+      data: { page: 0, pageCount: 1, pngBase64: rosterSampleBase64 },
+      meta: { requestId: 'download' },
+    };
+  };
+  const older = page('pages/roster-album/index', request);
+  const newer = page('pages/roster-album/index', request);
+  assert.notEqual(older.page, newer.page);
+  shareFiles(older, true);
+  shareFiles(newer, false);
+  const query = { orgId: id(1), teamId: id(2), eventId: id(3) };
+  older.page.onLoad(query);
+  const leaving = older.page.render();
+  await settle();
+  assert.equal(delayed.length, 1);
+  older.page.onUnload();
+  newer.page.onLoad(query);
+  await newer.page.render();
+  const kept = newer.page.data.image;
+  assert.match(kept, /^\/synthetic\/scb-roster-[0-9a-f-]{36}-[0-9a-f-]{36}-[0-9a-f-]{36}\.png$/);
+  assert.equal(paths.length, 2);
+  assert.notEqual(paths[0], paths[1]);
+  assert.equal(paths[1], kept);
+  assertRealRoster(files.get(kept));
+  delayed.shift()();
+  await leaving;
+  assert.equal(older.page.data.image, '');
+  assert.equal(newer.page.data.image, kept);
+  assert.equal(files.has(kept), true);
+  assert.equal(files.has(paths[0]), false);
+  assertRealRoster(files.get(kept));
+  assertNoAlbumPayload(older.updates);
+  assertNoAlbumPayload(newer.updates);
+});
+
+test('the workbench shows Chinese labels and keeps the server enums', () => {
+  const root = path.resolve(__dirname, '..');
+  const preview = buildPreview({
+    root,
+    route: 'pages/roster-workbench/index',
+    data: {
+      events: [{ id: id(3), name: '城市篮球邀请赛' }],
+      eventIndex: 0,
+      board: {
+        role: 'CAPTAIN',
+        foreignPlayers: 1,
+        maxForeignPlayers: 3,
+        invites: [],
+        applications: [
+          { id: id(4), display_name: '合成甲', status: 'PENDING', version: 1 },
+          { id: id(5), display_name: '合成乙', status: 'APPROVED', version: 2 },
+          { id: id(6), display_name: '合成丙', status: 'REJECTED', version: 3 },
+          { id: id(7), display_name: '合成丁', status: 'WITHDRAWN', version: 4 },
+        ],
+        entries: [],
+      },
+    },
+    width: 390,
+    height: 1400,
+  });
+  assert.match(preview.phone, /身份 领队/);
+  assert.match(preview.phone, /合成甲 · 待审核/);
+  assert.match(preview.phone, /合成乙 · 已通过/);
+  assert.match(preview.phone, /合成丙 · 未通过/);
+  assert.match(preview.phone, /合成丁 · 已撤回/);
+  assert.doesNotMatch(preview.phone, /身份 CAPTAIN/);
+  assert.doesNotMatch(preview.phone, / · PENDING| · APPROVED| · REJECTED| · WITHDRAWN/);
+  assert.equal(preview.data.board.role, 'CAPTAIN');
+  assert.equal(preview.data.board.applications[0].status, 'PENDING');
 });
 
 test('a late roster board does not replace the later event', async () => {

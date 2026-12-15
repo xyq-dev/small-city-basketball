@@ -81,7 +81,7 @@ page .uir01-page.watch-page .watch-scoreboard--compact { min-height:0; padding-t
 .watch-scoreboard__buttons { display:flex; gap:8px; position:relative; }
 .uir01-page .watch-scoreboard__action { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; padding:0 8px; border-radius:12px; background:#c94b1b; color:#fff; font-size:14px; font-weight:700; line-height:20px; }
 .uir01-page .watch-scoreboard__action.is-secondary { flex:.55; background:#334d68; }
-.uir01-page .watch-scoreboard__action[disabled] { background:#526983; }
+.uir01-page .watch-scoreboard__action[disabled] { background:#526983; color:#fff; opacity:1; }
 .watch-platforms { padding:14px; border-radius:16px; background:#fff; }
 .watch-platform { display:flex; align-items:center; gap:12px; padding-top:12px; }
 .watch-platform + .watch-platform { margin-top:12px; border-top:1px solid #e6ebf2; }

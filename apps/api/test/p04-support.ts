@@ -14,6 +14,7 @@ import type {
   UpdateScheduleAllocationsInput,
 } from '@small-city-basketball/contracts';
 import { createApi } from '../src/app.js';
+import type { FanObjectStore } from '../src/fan-media-store.js';
 import { migrate } from '../src/database/migrate.js';
 import { hashPassword } from '../src/security.js';
 import {
@@ -73,7 +74,10 @@ export function plusMinutes(startsAt: string, minutes: number): string {
   return new Date(Date.parse(startsAt) + minutes * 60000).toISOString();
 }
 
-export async function createHarness(teamCount = 4): Promise<Harness> {
+export async function createHarness(
+  teamCount = 4,
+  options: { fanStore?: FanObjectStore } = {},
+): Promise<Harness> {
   const url = new URL(testDatabaseUrl());
   url.searchParams.set('application_name', APPLICATION_NAME);
   const databaseUrl = url.toString();
@@ -88,7 +92,12 @@ export async function createHarness(teamCount = 4): Promise<Harness> {
   }
   // Each case drives durable workers explicitly; automatic timers must not
   // mutate another file's shared database fixtures between assertions.
-  const api = await createApi({ databaseUrl, appOrigin: ORIGIN, backgroundWorkersEnabled: false });
+  const api = await createApi({
+    databaseUrl,
+    appOrigin: ORIGIN,
+    backgroundWorkersEnabled: false,
+    fanStore: options.fanStore,
+  });
   try {
     // Dedicated synthetic identities avoid spending the registration limiter's
     // shared IP budget. Production scrypt and real HTTP login remain unchanged.

@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -519,6 +520,123 @@ describe('season roster on isolated PostgreSQL', () => {
     expect(JSON.stringify(board.invites)).not.toMatch(/token_hash|invite-token/i);
   }, 60000);
 
+  test('twelve synthetic players including three foreign players export one hd roster page', async () => {
+    const sheetEventId = (await createEvent(api, owner, '合成十二人名单')).id;
+    const sheet = (suffix: string) =>
+      `/v1/orgs/${owner.orgId}/teams/${teamId}/events/${sheetEventId}${suffix}`;
+    data(
+      await call(api, 'post', `/v1/orgs/${owner.orgId}/events/${sheetEventId}/roster-rule`, {
+        cookie: owner.cookie,
+        body: { maxForeignPlayers: 3 },
+      }),
+    );
+    const issued = data<{ token: string }>(
+      await call(api, 'post', sheet('/roster-invites'), {
+        cookie: captain.cookie,
+        body: { maxUses: 12, expiresInHours: 24 },
+      }),
+      201,
+    );
+    const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
+    const portraits = new Set<string>();
+    for (let index = 0; index < 12; index += 1) {
+      const actor = await participant(api, `sheet-${index}`);
+      const foreign = index < 3;
+      const jersey = String(index + 1);
+      const applied = data<{ application: { id: string } }>(
+        await call(api, 'post', '/v1/roster-applications', {
+          cookie: actor.cookie,
+          body: {
+            token: issued.token,
+            displayName: `合成球员${jersey}`,
+            clientRequestId: randomUUID(),
+          },
+        }),
+        201,
+      );
+      data(
+        await call(api, 'post', sheet(`/roster-applications/${applied.application.id}/review`), {
+          cookie: captain.cookie,
+          body: { decision: 'APPROVED', reason: '确认是本队球员', expectedVersion: 1 },
+        }),
+      );
+      const entry = data<{ id: string }>(
+        await call(api, 'post', '/v1/me/roster-profile', {
+          cookie: actor.cookie,
+          body: {
+            ...profile(applied.application.id, jersey, foreign ? 'FOREIGN' : 'REGULAR'),
+            playerName: `合成球员${jersey}`,
+            position: positions[index % positions.length],
+            heightCm: 176 + index,
+            weightKg: 70 + index,
+          },
+        }),
+      );
+      const portrait = await portraitJpeg(index);
+      portraits.add(createHash('sha256').update(portrait).digest('hex'));
+      data(
+        await call(api, 'post', `/v1/me/roster-entries/${entry.id}/avatar`, {
+          cookie: actor.cookie,
+          body: { imageBase64: portrait.toString('base64') },
+        }),
+      );
+      data(
+        await call(api, 'post', `/v1/me/roster-entries/${entry.id}/submit`, {
+          cookie: actor.cookie,
+        }),
+      );
+      data(
+        await call(api, 'post', sheet(`/roster-entries/${entry.id}/kind`), {
+          cookie: captain.cookie,
+          body: {
+            kind: foreign ? 'FOREIGN' : 'REGULAR',
+            reason: foreign ? '核定为本届外援' : '核定为本队球员',
+          },
+        }),
+      );
+    }
+    expect(portraits.size).toBe(12);
+    const phone = '13800001234';
+    data(
+      await call(api, 'post', sheet('/roster-sheet'), {
+        cookie: captain.cookie,
+        body: {
+          unitName: '合成高州队',
+          leaderName: '合成领队',
+          coachName: '合成教练',
+          liaisonName: '合成联络',
+          liaisonPhone: phone,
+        },
+      }),
+    );
+    data(await call(api, 'post', sheet('/roster-sheet/submit'), { cookie: captain.cookie }));
+    const locked = data<{ players: number }>(
+      await call(api, 'post', sheet('/roster-sheet/lock'), { cookie: reviewer.cookie }),
+    );
+    expect(locked.players).toBe(12);
+    const album = data<{ token: string; pageCount: number }>(
+      await call(api, 'post', sheet('/roster-album'), { cookie: captain.cookie }),
+    );
+    expect(album.pageCount).toBe(1);
+    const page = data<{ pngBase64: string }>(
+      await call(api, 'post', '/v1/roster-exports/download', {
+        cookie: captain.cookie,
+        body: { token: album.token, page: 0 },
+      }),
+    );
+    const png = Buffer.from(page.pngBase64, 'base64');
+    const meta = await sharp(png).metadata();
+    expect(meta.width).toBe(2480);
+    expect(meta.height).toBe(3508);
+    expect(png.includes(Buffer.from(phone))).toBe(false);
+    const hidden = await call(api, 'post', '/v1/roster-exports/download', {
+      cookie: outsider.cookie,
+      body: { token: album.token, page: 0 },
+    });
+    error(hidden, 404);
+    if (process.env.FULLACC_ROSTER_OUT) writeFileSync(process.env.FULLACC_ROSTER_OUT, png);
+  }, 180000);
+
   test('a disabled captain grant cannot keep using an old invite', async () => {
     await grant(api, owner, rosterTeam, captain, 'DISABLED');
     const blocked = await call(api, 'post', roster('/roster-invites'), {
@@ -528,6 +646,27 @@ describe('season roster on isolated PostgreSQL', () => {
     error(blocked, 404);
   });
 });
+
+async function portraitJpeg(index: number) {
+  const skins = ['#f3c7a6', '#e2aa78', '#c47d4e', '#8d5524', '#f6d3b4', '#d89a6a'];
+  const hairs = ['#1a1a1a', '#4a2c17', '#c4a35a', '#2b2118', '#111827', '#6b3a2a'];
+  const shirts = ['#1d4e89', '#c4161c', '#087e4a', '#132c49', '#ff5a18', '#5c4b8a'];
+  const skin = skins[index % skins.length]!;
+  const hair = hairs[Math.floor(index / 2) % hairs.length]!;
+  const shirt = shirts[index % shirts.length]!;
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="240">
+  <rect width="180" height="240" fill="#d7e2f0"/>
+  <ellipse cx="90" cy="196" rx="74" ry="50" fill="${shirt}"/>
+  <circle cx="90" cy="96" r="50" fill="${skin}"/>
+  <path d="M40 92 Q90 ${18 + (index % 4) * 10} 140 92 Q122 40 90 36 Q58 40 40 92" fill="${hair}"/>
+  <circle cx="72" cy="98" r="5" fill="#1b1b1b"/>
+  <circle cx="108" cy="98" r="5" fill="#1b1b1b"/>
+  <path d="M76 ${120 + (index % 3) * 2} Q90 ${132 + (index % 4)} 104 ${120 + (index % 3) * 2}" stroke="#7a3b2e" fill="none" stroke-width="3"/>
+  <text x="90" y="214" text-anchor="middle" font-size="28" fill="#ffffff">${index + 1}</text>
+</svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+}
 
 function profile(applicationId: string, jersey: string, kind: 'REGULAR' | 'FOREIGN') {
   return {

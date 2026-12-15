@@ -63,10 +63,10 @@ test('dispatch page keeps its own dispatch glyph and the schedule instances', ()
 
 test('dark back uses the 115:237 export and still rejects a path or color change', () => {
   const file = 'assets/figma/chevron-left-inverse.svg';
-  const bytes = fs.readFileSync(path.join(root, file));
-  const identity = crypto.createHash('sha256').update(text(file)).digest('hex');
+  const source = text(file);
+  const identity = crypto.createHash('sha256').update(source).digest('hex');
   assert.equal(identity, 'd66368fd46dbd4ae79f8c6a69da9fc63d85f041802d9a25e7200c6d44b6dc465');
-  assert.equal(bytes.length, 213);
+  assert.equal(Buffer.byteLength(source, 'utf8'), 213);
   const header = text('components/header/index.wxml');
   assert.match(
     header,
@@ -76,7 +76,6 @@ test('dark back uses the 115:237 export and still rejects a path or color change
   const style = text('components/header/index.wxss');
   assert.match(style, /button\.figma-header__back[\s\S]*width:44px/);
   assert.match(style, /\.figma-header__back image \{ width:24px; height:24px; \}/);
-  const source = text(file);
   const pathChanged = source.replace('M15 18L9 12L15 6', 'M16 18L9 12L15 6');
   const colorChanged = source.replace('stroke="white"', 'stroke="#123C73"');
   const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
