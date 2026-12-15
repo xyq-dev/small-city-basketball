@@ -165,7 +165,7 @@ Page({
       if (Number.isFinite(info.windowHeight))
         contentHeight = Math.max(
           320,
-          info.windowHeight - headerHeight - 62 - Math.max(14, safeBottom),
+          info.windowHeight - headerHeight - 64 - Math.max(12, safeBottom),
         );
     } catch {}
     if (contentHeight !== this.data.contentHeight) this.setData({ contentHeight });

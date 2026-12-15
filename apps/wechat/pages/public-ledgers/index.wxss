@@ -33,7 +33,7 @@
 }
 
 .ledger-tabs button.is-active {
-  background: #123c73;
+  background: #142b44;
   color: #ffffff;
   font-weight: 700;
 }
@@ -49,12 +49,12 @@
   min-width: 0;
   padding: 10px;
   border-radius: 10px;
-  background: #f4f6fa;
+  background: #f3f6fa;
 }
 
 .ledger-metric__value {
   margin-bottom: 4px;
-  color: #123c73;
+  color: #142b44;
   font-size: 20px;
   font-weight: 700;
   line-height: 28px;
@@ -81,13 +81,13 @@
   width: 100%;
   padding: 14px;
   border-radius: 12px;
-  background: #f4f6fa;
+  background: #f3f6fa;
   text-align: center;
 }
 
 .ledger-balance__value {
   margin-top: 3px;
-  color: #123c73;
+  color: #142b44;
   font-size: 28px;
   font-weight: 700;
   line-height: 36px;
@@ -135,7 +135,7 @@
 
 .ledger-entry__amount {
   flex: none;
-  color: #123c73;
+  color: #142b44;
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
@@ -169,13 +169,13 @@
 .ledger-search button {
   border: 1px solid #7c8ea5;
   background: #ffffff;
-  color: #123c73;
+  color: #142b44;
 }
 
 .ledger-page .ledger-primary {
   width: 100%;
-  background: #f28c28;
-  color: #18283f;
+  background: #f47a42;
+  color: #142b44;
   font-weight: 600;
 }
 
@@ -226,7 +226,7 @@
 }
 
 .ledger-preview-metric__title {
-  color: #123c73;
+  color: #142b44;
   font-size: 20px;
   font-weight: 700;
   line-height: 28px;
@@ -238,7 +238,7 @@
   padding: 3px 7px;
   border-radius: 7px;
   background: #fff1e2;
-  color: #18283f;
+  color: #142b44;
   font-size: 11px;
   line-height: 16px;
 }
@@ -260,7 +260,7 @@
   justify-content: center;
   border-radius: 10px;
   background: #eaf2fc;
-  color: #123c73;
+  color: #142b44;
   font-size: 11px;
   font-weight: 700;
   line-height: 16px;

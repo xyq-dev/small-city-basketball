@@ -154,7 +154,7 @@ Page({
             : statusBarHeight + 50;
         contentHeight = Math.max(
           320,
-          info.windowHeight - headerHeight - 62 - Math.max(14, safeBottom),
+          info.windowHeight - headerHeight - 64 - Math.max(12, safeBottom),
         );
       }
     } catch {
@@ -293,6 +293,34 @@ Page({
   reloadSchedule() {
     const first = this.data.publicEvents[0];
     if (first && !this.uiPreview) this.loadSchedule(first.publicEventId, this._publicLoad);
+  },
+  openScores() {
+    if (this.uiPreview) return;
+    if (this.data.featuredMatch) this.openFeaturedMatch();
+    else ui.open('watch', { mode: 'live' });
+  },
+  openUpcoming() {
+    if (this.uiPreview) return;
+    const first = this.data.publicEvents[0];
+    if (!first) return this.openEvents();
+    try {
+      ui.open('event', { event: api.publicId(first.publicEventId), tab: 'schedule' });
+    } catch {
+      this.loadPublicEvents();
+    }
+  },
+  openUpcomingMatch(e) {
+    if (this.uiPreview) return;
+    const first = this.data.publicEvents[0];
+    if (!first) return this.openEvents();
+    try {
+      ui.open('match', {
+        event: api.publicId(first.publicEventId),
+        match: api.publicId(e.currentTarget.dataset.match),
+      });
+    } catch {
+      this.reloadSchedule();
+    }
   },
   openHighlight(e) {
     if (this.uiPreview) return;

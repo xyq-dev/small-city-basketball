@@ -143,7 +143,7 @@ test('A01 exposes identity, four personal priorities and three resource work ent
       assert.ok(html.includes(text), text);
     assert.ok(html.indexOf('account-profile') < html.indexOf('uir01-menu'));
     assert.doesNotMatch(html, /data-page="team-request"|角色工作台|记分与赛果复核|直播与媒体/);
-    assert.ok(output.assets.some((asset) => asset.path === 'assets/uir01/nav-account.svg'));
+    assert.ok(output.assets.some((asset) => asset.path === 'assets/icon-v4/account.png'));
     assert.equal(
       output.assets.some((asset) => /player-sample|portrait|placeholder\.png/.test(asset.path)),
       false,

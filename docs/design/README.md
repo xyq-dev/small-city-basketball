@@ -1,6 +1,10 @@
 # UI 设计入口
 
-## 最新视觉交付：UI001 微信小程序UI v2
+## 当前微信小程序视觉规范：WXICON04 V4
+
+[原创双色 SVG 图标与四项主页面设计](WECHAT_DUOTONE_V4.md) · [Figma 可编辑稿](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=194-4259)。四栏首页/赛事/直播/我的；适用全小程序共享主题，既有业务和授权规则不变。
+
+## 历史视觉交付：UI001 微信小程序UI v2
 
 2026-11-01：[可编辑Figma与最新封面](https://www.figma.com/design/BSQ64CrDTJ2P4tOIowOSFk?node-id=48-7)、[200张设计交付、原型、代码差异及前端顺序](WECHAT_UI_V2.md)、[全部画板/角色/状态/68路由矩阵](UI001_SCREEN_INDEX.md)。原127张核心稿保留，另补73张DOC006六项稿；底部首页／赛事／同城／球队／我的，后台与角色工作台单列。17个原型起点；规划及正式接入待验逐项注明。
 

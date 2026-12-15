@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "录像与媒体作业",
-  "navigationStyle": "custom"
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "figma-icon": "/components/figma-icon/index"
+  }
 }

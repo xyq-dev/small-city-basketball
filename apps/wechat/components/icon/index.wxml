@@ -1,1 +1,4 @@
-<image class="scb-icon" src="/assets/approved-ui/icon-{{name}}-{{tone}}.png" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:if="{{duotoneIcons['icon-'+name]}}" class="scb-icon scb-icon--duotone" src="{{duotoneIcons['icon-'+name]}}" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:elif="{{pngIcons['icon-'+name]}}" class="scb-icon" src="/assets/approved-ui/icon-{{pngIcons['icon-'+name]}}-{{pngTones['tone-'+tone] || 'navy'}}.png" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:elif="{{vectorIcons['icon-'+name]}}" class="scb-icon" src="/assets/figma/{{vectorIcons['icon-'+name]}}.svg" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>
+<image wx:else class="scb-icon" src="/assets/approved-ui/icon-info-{{pngTones['tone-'+tone] || 'navy'}}.png" mode="aspectFit" style="width:{{size}}px;height:{{size}}px" aria-hidden="true"/>

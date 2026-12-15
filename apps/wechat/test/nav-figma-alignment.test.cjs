@@ -66,7 +66,7 @@ test('UIR01 events binds real directory rows and separate loading, error and emp
   for (const id of ['watch-private', 'watch-recent', 'watch-link-entry'])
     assert.ok(page.includes(`id="${id}"`), id);
   assert.match(style, /\.uir01-page \.uir01-tab[^}]*min-height:44px/s);
-  assert.match(style, /\.uir01-page \.uir01-tab\.is-active[^}]*background:#132c49/s);
+  assert.match(style, /\.uir01-page \.uir01-tab\.is-active[^}]*background:#102a45/s);
 });
 
 test('the local active tab wins its own rule and only the local title is 21/30', () => {
@@ -74,7 +74,7 @@ test('the local active tab wins its own rule and only the local title is 21/30',
   const shared = read('styles/figma-pages.wxss');
   assert.match(
     local,
-    /\.local-rebuild \.local-tabs > \.local-tab\.is-active[^}]*background:#132c49[^}]*color:#fff/s,
+    /\.local-rebuild \.local-tabs > \.local-tab\.is-active[^}]*background:#142b44[^}]*color:#fff/s,
   );
   assert.match(
     local,

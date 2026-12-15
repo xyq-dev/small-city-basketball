@@ -28,8 +28,8 @@
   width: 100%;
   padding: 10px;
   border-radius: 10px;
-  background: #f4f6fa;
-  color: #123c73;
+  background: #f3f6fa;
+  color: #142b44;
   font-size: 13px;
   line-height: 18px;
   overflow-wrap: anywhere;
@@ -69,7 +69,7 @@
 
 .manage-kind-tabs button.is-active {
   background: #ffffff;
-  color: #123c73;
+  color: #142b44;
   font-weight: 700;
 }
 
@@ -90,8 +90,8 @@
 
 .trade-manage-page .manage-primary {
   width: 100%;
-  background: #f28c28;
-  color: #18283f;
+  background: #f47a42;
+  color: #142b44;
   font-weight: 600;
 }
 
@@ -99,7 +99,7 @@
 .manage-action-stack button {
   border: 1px solid #7c8ea5;
   background: #ffffff;
-  color: #123c73;
+  color: #142b44;
 }
 
 .manage-text-action {
@@ -143,7 +143,7 @@
 
 .manage-money {
   flex: none;
-  color: #123c73;
+  color: #142b44;
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;

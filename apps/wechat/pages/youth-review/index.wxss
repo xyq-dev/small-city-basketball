@@ -16,7 +16,7 @@
   justify-content: center;
   border-radius: 50%;
   background: #eaf2fc;
-  color: #123c73;
+  color: #142b44;
   font-size: 12px;
   font-weight: 700;
 }
@@ -43,6 +43,6 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #123c73;
+  color: #142b44;
   font-size: 13px;
 }

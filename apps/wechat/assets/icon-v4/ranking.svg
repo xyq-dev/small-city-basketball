@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D7FAEE"/><stop offset="1" stop-color="#B8F4E1"/></linearGradient>
+<linearGradient id="glyph" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16B98B"/><stop offset="1" stop-color="#00896E"/></linearGradient>
+</defs>
+<rect width="64" height="64" rx="14" fill="url(#tile)"/>
+<path d="M26 27.5 21.8 36.1l5.3-.9 3.8 3.7 2.4-9.8z" fill="#058D76" /><path d="M38.1 27.5 42.4 36.1l-5.3-.9-3.8 3.7-2.4-9.8z" fill="#058D76" /><circle cx="32" cy="20.5" r="11.2" fill="url(#glyph)" /><polygon points="32.00,14.40 33.65,18.23 37.80,18.61 34.67,21.37 35.59,25.44 32.00,23.31 28.41,25.44 29.33,21.37 26.20,18.61 30.35,18.23" fill="#FFFFFF" stroke="#FFFFFF" stroke-width=".5" stroke-linejoin="round"/><rect x="10" y="41" width="14" height="15" rx="4" fill="#18B98C" /><rect x="25" y="33" width="14" height="23" rx="4" fill="url(#glyph)" /><rect x="40" y="41" width="14" height="15" rx="4" fill="#00886D" />
+</svg>

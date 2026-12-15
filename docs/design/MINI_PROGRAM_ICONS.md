@@ -1,5 +1,7 @@
 # 小程序图标规范（C13）
 
+> 历史基础规范。当前双色业务图标与共享样式以 [WXICON04 V4](WECHAT_DUOTONE_V4.md) 为准；未被替换的工具图标保留 C13 语义。
+
 2026-10-26 Asia/Shanghai。适用于 `apps/wechat` 全部 `scb-icon` 图标。
 
 ## 规范
