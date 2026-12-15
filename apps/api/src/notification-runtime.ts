@@ -8,7 +8,12 @@ import type { NotificationTemplate } from './notification-domain.js';
 import type { NotificationKind } from '../../../packages/contracts/notifications.js';
 import { OfficialWechatNotificationProvider } from './notification-provider.js';
 import type { NotificationOptions } from './notification-service.js';
-import { OfficialWechatExchange, readWechatConfiguration } from './wechat-provider.js';
+import {
+  OfficialWechatExchange,
+  readWechatConfiguration,
+  validateWechatConfiguration,
+} from './wechat-provider.js';
+import type { WechatProviderContext } from './wechat-provider.js';
 
 /** Both capture hooks and the dispatcher use the same validated, resolved API option. */
 export function notificationLeadMinutes(options: object): number {
@@ -19,18 +24,30 @@ export function notificationLeadMinutes(options: object): number {
     throw new Error('Invalid notification lead time');
   return Number(lead);
 }
-export function readNotificationOptions(): NotificationOptions {
+export function readNotificationStartingLeadMinutes(): number {
+  const rawLead = process.env.NOTIFICATION_STARTING_LEAD_MINUTES ?? '15';
+  if (!/^[1-9][0-9]{0,2}$/.test(rawLead)) throw new Error('Invalid notification lead time');
+  return notificationLeadMinutes({
+    notificationStartingLeadMinutes: Number(rawLead),
+  });
+}
+export function readNotificationOptions(
+  sharedWechat?: WechatProviderContext,
+  startingLeadMinutes = readNotificationStartingLeadMinutes(),
+): NotificationOptions {
   const flag = process.env.WECHAT_NOTIFICATIONS_ENABLED;
   if (flag !== undefined && flag !== 'true' && flag !== 'false')
     throw new Error('Invalid notification enabled switch');
-  const rawLead = process.env.NOTIFICATION_STARTING_LEAD_MINUTES ?? '15';
-  if (!/^[1-9][0-9]{0,2}$/.test(rawLead)) throw new Error('Invalid notification lead time');
-  const startingLeadMinutes = notificationLeadMinutes({
-    notificationStartingLeadMinutes: Number(rawLead),
+  startingLeadMinutes = notificationLeadMinutes({
+    notificationStartingLeadMinutes: startingLeadMinutes,
   });
   if (flag !== 'true') return { startingLeadMinutes };
   try {
-    const wechat = readWechatConfiguration();
+    // Keep direct legacy callers compatible. The API composition root always
+    // supplies its effective provider, independent of the legacy endpoint switch.
+    const wechat = validateWechatConfiguration(
+      sharedWechat?.configuration ?? readWechatConfiguration(),
+    );
     if (!wechat.enabled || !wechat.appId || !wechat.appSecret) throw Error();
     const encryptionKey = readRequiredSecret('SCB_NOTIFICATION_DATA_KEY');
     notificationKey(encryptionKey);
@@ -63,7 +80,7 @@ export function readNotificationOptions(): NotificationOptions {
       appId: wechat.appId,
       encryptionKey,
       templates,
-      exchange: new OfficialWechatExchange(wechat),
+      exchange: sharedWechat?.exchange ?? new OfficialWechatExchange(wechat),
       provider: new OfficialWechatNotificationProvider({
         appId: wechat.appId,
         appSecret: wechat.appSecret,

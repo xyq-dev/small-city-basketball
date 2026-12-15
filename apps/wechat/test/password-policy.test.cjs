@@ -42,45 +42,20 @@ function harness(route) {
   return { h, calls };
 }
 
-test('native registration rejects invalid new passwords before sending a command', async () => {
+test('native V6 registration has no password submission path; existing recovery retains password policy', async () => {
   const { h, calls } = harness('account');
-  for (const password of invalid) {
-    h.page.setData({
-      canRegister: true,
-      email: 'policy@example.test',
-      displayName: '合成用户',
-      password,
-    });
-    h.page.register();
+  for (const password of invalid.concat(valid)) {
+    h.page.setData({ password, email: 'synthetic@example.test' });
+    assert.equal(typeof h.page.register, 'undefined');
+    h.page.wechatLogin();
+    h.page.sendSms();
     await h.flush();
     assert.equal(
       calls.some(({ method }) => method === 'POST'),
       false,
     );
-    assert.equal(h.page.data.message, '密码需为6–128个字符，且包含英文大写和小写字母');
-    assert.equal(h.page.data.password, password);
   }
 });
-
-test('native registration sends six-letter and Unicode passwords unchanged', async () => {
-  for (const password of valid) {
-    const { h, calls } = harness('account');
-    h.page.setData({
-      canRegister: true,
-      email: 'policy@example.test',
-      displayName: '合成用户',
-      password,
-    });
-    h.page.register();
-    await h.flush();
-    assert.equal(
-      calls.find(({ url }) => url === '/v1/auth/register-participant').payload.password,
-      password,
-    );
-    assert.equal(h.page.data.password, '');
-  }
-});
-
 test('recovery validates a provided new password before persisting a pending id or consuming a token', async () => {
   const { h, calls } = harness('account-recovery');
   for (const newPassword of invalid) {
@@ -108,10 +83,9 @@ test('native password entry hints match the policy and permit the UTF-16 size of
   const registration = buildPreview({
     root,
     route: 'pages/account/index',
-    data: { user: null, registerMode: true, canRegister: true },
+    data: { user: null, ...require('./helpers/mobile-fixture.cjs').consentData },
   }).phone;
-  assert.match(registration, /密码需为6–128个字符，且包含英文大写和小写字母/);
-  assert.match(registration, /data-field="password"[^>]*maxlength="256"/);
+  assert.doesNotMatch(registration, /data-field="password"|邮箱登录/);
   const recovery = buildPreview({
     root,
     route: 'pages/account-recovery/index',

@@ -90,6 +90,14 @@ export async function quarantineRestoredDatabase({ pool, ownership }) {
       [now],
     );
     const wechatAttempts = await client.query('DELETE FROM wechat_auth_attempts');
+    // Preserve immutable phone ownership and policy consent receipts, but no
+    // live phone identity or temporary mobile authorization may survive restore.
+    const mobilePhoneIdentities = await client.query(
+      "UPDATE mobile_phone_identities SET status='REVOKED',version=version+1,updated_at=$1::timestamptz,revoked_at=$1::timestamptz WHERE status='ACTIVE'",
+      [now],
+    );
+    const mobileAuthChallenges = await client.query('DELETE FROM mobile_auth_challenges');
+    const mobileReauthTokens = await client.query('DELETE FROM mobile_reauth_tokens');
     const invitations = await client.query(
       `UPDATE team_invitations SET revoked_at=$1::timestamptz
        WHERE accepted_at IS NULL AND revoked_at IS NULL`,
@@ -459,6 +467,9 @@ export async function quarantineRestoredDatabase({ pool, ownership }) {
       platformOperatorsDisabled: operators.rowCount,
       wechatIdentitiesRevoked: wechatIdentities.rowCount,
       wechatChallengesRemoved: wechatAttempts.rowCount,
+      mobilePhoneIdentitiesRevoked: mobilePhoneIdentities.rowCount,
+      mobileAuthChallengesRemoved: mobileAuthChallenges.rowCount,
+      mobileReauthTokensRemoved: mobileReauthTokens.rowCount,
       pendingInvitationsRevoked: invitations.rowCount,
       teamRequestLinksRevoked: requestLinks.rowCount,
       teamJoinCodesRevoked: joinCodes.rowCount,

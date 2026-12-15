@@ -100,6 +100,8 @@ export class AccountRecoveryService extends ApplicationService {
         email: a.user.email,
         emailVerified: !!r.rows[0]?.email_verified_at,
         ...this.capabilities(),
+        canVerifyEmail: !!a.user.email && this.capabilities().canVerifyEmail,
+        canResetPassword: !!a.user.email && this.capabilities().canResetPassword,
       };
     });
   }
@@ -111,6 +113,7 @@ export class AccountRecoveryService extends ApplicationService {
     const b = objectInput(raw, ['clientRequestId']);
     const id = recoveryId(b.clientRequestId);
     const email = await this.transaction(async (c) => (await this.lockActor(c, cookie)).user.email);
+    if (!email) throw new ApiError(403, 'EMAIL_CREDENTIAL_REQUIRED', '当前账号未设置邮箱凭证');
     return this.issue('VERIFY_EMAIL', id, email, peer, cookie);
   }
   private async issue(
@@ -153,7 +156,7 @@ export class AccountRecoveryService extends ApplicationService {
         'INSERT INTO account_action_requests(id,purpose,request_hash) VALUES($1,$2,$3)',
         [id, purpose, fingerprint],
       );
-      if (user?.status === 'ACTIVE') {
+      if (user?.status === 'ACTIVE' && user.password_hash) {
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
           `account-token:${user.id}`,
         ]);
@@ -271,7 +274,13 @@ export class AccountRecoveryService extends ApplicationService {
           [candidate.id],
         )
       ).rows[0];
-      if (!user || user.status !== 'ACTIVE' || !t || t.email_snapshot !== user.email)
+      if (
+        !user ||
+        user.status !== 'ACTIVE' ||
+        !user.password_hash ||
+        !t ||
+        t.email_snapshot !== user.email
+      )
         throw invalidCode();
       if (
         (
@@ -293,6 +302,7 @@ export class AccountRecoveryService extends ApplicationService {
       if (
         !t.valid ||
         t.revoked_at ||
+        !user.password_hash ||
         t.credential_fingerprint !== accountTokenHash(user.password_hash)
       )
         throw invalidCode();
@@ -381,6 +391,7 @@ export class AccountRecoveryService extends ApplicationService {
         t.revoked_at ||
         t.used_at ||
         t.email_snapshot !== user.email ||
+        !user.password_hash ||
         t.credential_fingerprint !== accountTokenHash(user.password_hash)
       )
         throw invalidCode();

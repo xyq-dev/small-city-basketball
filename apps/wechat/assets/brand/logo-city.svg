@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="138" height="138" viewBox="0 0 138 138" fill="none"><g id="Mark / Editable vector">
+<g id="Logo / City Court">
+<g id="Editable mark">
+<g id="basketball">
+<path id="Vector" d="M69 128C101.585 128 128 101.585 128 69C128 36.4152 101.585 10 69 10C36.4152 10 10 36.4152 10 69C10 101.585 36.4152 128 69 128Z" fill="#E65B22" />
+</g>
+<g id="community-skyline">
+<path id="Vector_2" d="M37 60V38H55V23H83V38H101V60L83 57H55L37 60Z" fill="#102A45" />
+</g>
+<g id="Clip path group">
+<mask id="mask0_182_4186" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="10" y="10" width="118" height="118">
+<g id="ball-boundary">
+<path id="Vector_3" d="M69 128C101.585 128 128 101.585 128 69C128 36.4152 101.585 10 69 10C36.4152 10 10 36.4152 10 69C10 101.585 36.4152 128 69 128Z" fill="white" />
+</g>
+</mask>
+<g mask="url(#mask0_182_4186)">
+<g id="basketball-seams">
+<path id="Vector_4" d="M10 70C49.3333 52.6667 88.6667 52.6667 128 70" stroke-width="6" stroke="#102A45" />
+<path id="Vector_5" d="M69 56V129" stroke-width="6" stroke="#102A45" />
+<path id="Vector_6" d="M39 59C51 79 46 104 28 113" stroke-width="6" stroke="#102A45" />
+<path id="Vector_7" d="M98.9997 59C86.9997 79 91.9997 104 110 113" stroke-width="6" stroke="#102A45" />
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</svg>

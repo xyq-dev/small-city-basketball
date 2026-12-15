@@ -493,7 +493,9 @@ describe(
           ]),
         );
       try {
-        const result = await anonymous(h, publicSchedulePath(key));
+        await schedule(h, key);
+        expect(lookup).not.toHaveBeenCalled();
+        const result = await anonymous(h, publicSchedulePath(key) + '?view=live');
         publicEnvelope(result, true);
         const projected = data<PublicScheduleMatchData[]>(result);
         expect(lookup).toHaveBeenCalledWith(

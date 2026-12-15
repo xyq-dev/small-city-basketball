@@ -46,7 +46,10 @@ const h = (read) => {
         publicTime: api.publicTime,
         publicId: api.publicId,
         getClient: () => ({}),
-        allSchedule: (_, eventId) => read(eventId),
+        allSchedule: (_, eventId, view) => {
+          assert.equal(view, 'live');
+          return read(eventId);
+        },
       },
     },
   });
@@ -276,4 +279,26 @@ test('LIVEUI01 signed-in users poll anonymously, lose withdrawn channels and sto
   for (const call of calls) assert.equal(call.header.Cookie, undefined);
   page.onHide();
   assert.equal(intervals.size, 0);
+});
+
+test('LIVEUI01 live-only public schedule fields are requested throughout pagination, without changing legacy callers', async () => {
+  const calls = [];
+  const client = {
+    async request(url, method, body, anonymous) {
+      assert.equal(anonymous, true);
+      assert.equal(method, 'GET');
+      assert.equal(body, undefined);
+      calls.push(url);
+      return { data: [], meta: { nextCursor: calls.length === 1 ? 'p2' : null } };
+    },
+  };
+  await api.allSchedule(client, event.publicEventId, 'live');
+  await api.allSchedule(client, event.publicEventId);
+  const path = '/v1/public/events/' + event.publicEventId + '/schedule?limit=50';
+  assert.deepEqual(calls, [path + '&view=live', path + '&view=live&cursor=p2', path]);
+  for (const url of calls) assert.ok(api.pathAllowed(url));
+  assert.equal(api.pathAllowed(path + '&view=live', 'POST'), false);
+  assert.equal(api.pathAllowed(path + '&view=admin'), false);
+  assert.equal(api.pathAllowed(path.replace('/schedule', '/groups') + '&view=live'), false);
+  assert.equal(api.pathAllowed(path + '&view=live&view=live'), false);
 });

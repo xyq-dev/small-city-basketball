@@ -70,7 +70,10 @@ import {
   SCB_SPONSOR_COMMERCE_SERVICE,
 } from './sponsor-commerce-controller.js';
 import type { LocalSearchOptions } from './local-services-service.js';
-import { readNotificationOptions } from './notification-runtime.js';
+import {
+  readNotificationOptions,
+  readNotificationStartingLeadMinutes,
+} from './notification-runtime.js';
 import { readTradeRuntime } from './trade-runtime.js';
 import { NotificationController, SCB_NOTIFICATIONS } from './notification-controller.js';
 import {
@@ -172,7 +175,11 @@ import {
 } from './player-booking/controller.js';
 import { WechatService } from './wechat-service.js';
 import type { WechatServiceOptions } from './wechat-service.js';
+import { sharedWechatProvider } from './wechat-provider.js';
 import { WechatController, SCB_WECHAT_SERVICE } from './wechat-controller.js';
+import { MobileAuthController, SCB_MOBILE_AUTH } from './mobile-auth-controller.js';
+import { MobileAuthService, assertMobileCutover } from './mobile-auth-service.js';
+import type { MobileAuthOptions } from './mobile-auth-service.js';
 import { RegistrationService } from './registration-service.js';
 import { ParticipantMaterialsService } from './participant-materials-service.js';
 import {
@@ -438,6 +445,7 @@ export async function createApi(
   input: ApiOptions &
     ExpansionOptions & {
       wechat?: WechatServiceOptions;
+      mobileAuth?: MobileAuthOptions;
       media?: { trustedExternalHosts?: string[]; objectStore?: CosObjectStore };
       commercePayments?: WechatPayClient;
       accountRecovery?: AccountRecoveryOptions;
@@ -482,6 +490,12 @@ export async function createApi(
       input = {
         ...input,
         wechat: { configuration: { enabled: false } },
+        mobileAuth: {
+          wechatEnabled: false,
+          phoneEnabled: false,
+          registrationEnabled: false,
+          policy: null,
+        },
         commercePayments: new WechatPayClient({ enabled: false }),
         accountRecovery: { autoDispatch: false },
         notifications: { autoDispatch: false },
@@ -506,7 +520,6 @@ export async function createApi(
         training: input.training ?? remainingSix.training,
         dispatch: input.dispatch ?? remainingSix.dispatch,
         localSearch: input.localSearch ?? remainingSix.localSearch,
-        notifications: input.notifications ?? readNotificationOptions(),
         trade: tradeRuntime,
         sponsorCommerce: input.sponsorCommerce ?? tradeRuntime.sponsorCommerce,
       };
@@ -515,10 +528,28 @@ export async function createApi(
       ...options,
       ...(restored ? { commerceMode: 'OFF', wechatPay: { enabled: false } } : {}),
       notificationStartingLeadMinutes:
-        input.notifications?.startingLeadMinutes ?? input.notificationStartingLeadMinutes,
+        input.notifications === undefined
+          ? readNotificationStartingLeadMinutes()
+          : (input.notifications.startingLeadMinutes ?? input.notificationStartingLeadMinutes),
     });
     const wechat = new WechatService(pool, options, input.wechat);
-    const expansion = await createExpansionServices(pool, options, input, wechat);
+    const mobileAuth = new MobileAuthService(pool, options, input.mobileAuth);
+    const mobileCapabilities = mobileAuth.capabilities();
+    assertMobileCutover(
+      options.production,
+      mobileCapabilities.wechatLogin || mobileCapabilities.phoneLogin,
+      options.mobileAuthRegistrationOnly,
+      wechat.configuration.enabled,
+    );
+    const sharedWechat = sharedWechatProvider(wechat, mobileAuth.wechatProvider());
+    input = {
+      ...input,
+      notifications:
+        input.notifications ??
+        readNotificationOptions(sharedWechat, options.notificationStartingLeadMinutes),
+    };
+    await mobileAuth.assertConfiguration();
+    const expansion = await createExpansionServices(pool, options, input, sharedWechat);
     const service = new RegistrationService(
       pool,
       options,
@@ -691,6 +722,7 @@ export async function createApi(
         PlayerBookingController,
         PlayerPerformanceController,
         WechatController,
+        MobileAuthController,
         GroupKnockoutController,
         MediaController,
         PublicMediaController,
@@ -761,6 +793,7 @@ export async function createApi(
         { provide: SCB_PLAYER_BOOKING_SERVICE, useValue: playerBooking },
         { provide: SCB_PLAYER_PERFORMANCE_SERVICE, useValue: playerPerformance },
         { provide: SCB_WECHAT_SERVICE, useValue: wechat },
+        { provide: SCB_MOBILE_AUTH, useValue: mobileAuth },
         { provide: SCB_GROUP_KNOCKOUT_SERVICE, useValue: knockout },
         { provide: SCB_MEDIA_SERVICE, useValue: media },
         { provide: 'SCB_MEDIA_OBJECT_STORAGE', useValue: mediaStorage },

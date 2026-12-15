@@ -62,36 +62,29 @@ test('我的 V4 retains ACCOUNT03 one personal shortcut per task and the four re
   }
 });
 
-test('我的 V4 retains ACCOUNT03 guest login capability and consent explicit at each width', () => {
+test('我的 V6 retains guest browsing and only two logins, closed and unchecked states at each width', () => {
+  const { openData, consentData } = require('./helpers/mobile-fixture.cjs');
   for (const width of [320, 390, 430]) {
-    for (const wechatState of ['closed', 'open', 'unknown']) {
-      const { body } = render({ user: null, wechatState }, width);
-      assert.match(body, /class="account-summary__name">游客访问<\/div>/);
+    for (const capabilityState of ['closed', 'open', 'unknown']) {
+      const data = capabilityState === 'open' ? openData : { capabilityState };
+      const { body } = render({ user: null, ...data }, width);
+      assert.match(body, /欢迎来到主场/);
       assert.match(body, /游客可浏览/);
-      assert.match(body, /未勾选/);
-      assert.doesNotMatch(body, /data-mini-bindtap="wechatLogin"|我的入队申请/);
-      for (const page of ['watch', 'local', 'public-archives', 'all-services', 'account-recovery'])
+      assert.match(body, /微信一键登录/);
+      assert.match(body, /手机号登录/);
+      assert.doesNotMatch(body, /邮箱登录|找回账号|我的入队申请/);
+      for (const page of ['watch', 'local', 'public-archives', 'all-services'])
         assert.match(body, new RegExp('data-page="' + page + '"'));
-      assert.equal((body.match(/data-mini-bindtap="openEmail"/g) || []).length, 1);
-      assert.equal((body.match(/data-page="account-recovery"/g) || []).length, 1);
-      if (wechatState === 'open') assert.match(body, /data-mini-bindtap="startWechat"/);
-      else {
-        assert.doesNotMatch(body, /data-mini-bindtap="startWechat"/);
-        assert.match(
-          body,
-          wechatState === 'closed' ? /微信登录暂未开放/ : /data-mini-bindtap="retryWechat"/,
-        );
-      }
+      assert.match(body, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
+      assert.match(body, /data-mini-bindtap="openPhone"[^>]*disabled/);
+      if (capabilityState === 'closed') assert.match(body, /注册协议暂未发布/);
+      if (capabilityState === 'unknown') assert.match(body, /重新核对/);
     }
-    const consent = render({ user: null, wechatState: 'open', consentOpen: true }, width).body;
-    assert.match(consent, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
-    for (const loginNotice of ['unbound', 'failed']) {
-      const { body } = render({ user: null, wechatState: 'open', loginNotice }, width);
-      assert.match(body, /data-mini-bindtap="startWechat"[^>]*disabled/);
-      assert.match(
-        body,
-        loginNotice === 'unbound' ? /当前微信尚未绑定应用账号/ : /本次登录尚未完成/,
-      );
-    }
+    const phone = render({ user: null, ...consentData, phoneOpen: true }, width).body;
+    assert.match(phone, /手机号登录/);
+    assert.match(phone, /获取验证码/);
+    assert.match(phone, /验证并登录/);
+    const failed = render({ user: null, ...openData, loginNotice: 'failed' }, width).body;
+    assert.match(failed, /本次登录尚未完成/);
   }
 });

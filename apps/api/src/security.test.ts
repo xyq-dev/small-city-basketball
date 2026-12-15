@@ -23,6 +23,7 @@ describe('密码与持久会话凭据', () => {
   it('未知用户和损坏的密码记录不会被接受', async () => {
     expect(await verifyPassword('some-long-password')).toBe(false);
     expect(await verifyPassword('some-long-password', 'broken')).toBe(false);
+    expect(await verifyPassword('some-long-password', null)).toBe(false);
   });
 
   it('会话token是32字节随机值，只允许唯一且格式正确的cookie', () => {

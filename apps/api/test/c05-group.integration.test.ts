@@ -261,9 +261,14 @@ describe('C05 GROUP_KNOCKOUT real PostgreSQL and HTTP boundaries', { concurrent:
     const publicGroups = data<PublicGroupKnockoutData>(
       await anonymous(h, `${publicEventPath(history.publication.publicEventId)}/groups`),
     );
-    const schedule = data<PublicScheduleMatchData[]>(
-      await anonymous(h, `${publicEventPath(history.publication.publicEventId)}/schedule`),
-    );
+    const path = `${publicEventPath(history.publication.publicEventId)}/schedule`;
+    const standard = data<PublicScheduleMatchData[]>(await anonymous(h, path));
+    expect(standard).toHaveLength(5);
+    for (const row of standard) {
+      expect(row).not.toHaveProperty('groupKey');
+      expect(row).not.toHaveProperty('liveChannels');
+    }
+    const schedule = data<PublicScheduleMatchData[]>(await anonymous(h, path + '?view=live'));
     expect(schedule).toHaveLength(5);
     expect(schedule.flatMap((m) => (m.groupKey ? [m.groupKey] : [])).sort()).toEqual(['A', 'B']);
     for (const row of schedule) {

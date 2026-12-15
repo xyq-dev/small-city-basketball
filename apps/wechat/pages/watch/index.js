@@ -309,7 +309,7 @@ Page({
     for (const event of (items || []).slice(0, 3)) {
       let matches;
       try {
-        matches = await api.allSchedule(api.getClient(), event.publicEventId);
+        matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
       } catch {
         if (!current()) return;
         continue;
@@ -414,7 +414,7 @@ Page({
       this.setData({ ...closedChannels, checkingMatch: opened });
     }
     try {
-      const matches = await api.allSchedule(api.getClient(), event.publicEventId);
+      const matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
       if (version !== this._liveGen) return;
       await this.publishLiveBoard(matches, group, opened, version);
     } catch (error) {

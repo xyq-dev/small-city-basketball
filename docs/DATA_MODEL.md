@@ -1,5 +1,10 @@
 # 数据模型与状态
 
+## WXAUTH06：057 移动登录（新增 Migration，生产未执行）
+
+`057_mobile_auth_v6.sql` 保留原用户 UUID、角色和业务关系；邮箱及密码散列允许同时为空且不得半空，移动专用用户没有虚构邮箱、密码或强制改密标记。微信仍用原身份表和同一 AppID；手机号采用带密钥 HMAC、后四位及不可重归属的验证身份。新增五表：`mobile_auth_configuration`（密钥指纹钉住）、`mobile_phone_identities`、`mobile_auth_challenges`（用途/会话绑定、过期、有限尝试）、`mobile_policy_consents`（版本摘要及不可变收据）、`mobile_reauth_tokens`（凭证版本/会话/用途单次证明）。正式协议正文来自独立审核配置；恢复隔离撤销移动身份与令牌，不将其重新分配。001–056 保持不变；057 只在隔离环境执行。
+
+
 ## MEMBER02：052机构软件会员增量（已编写并隔离执行，生产未执行）
 
 唯一新增表`software_membership_periods`；原比赛、计时、赛事状态和付款/退款账本复用。001—051原文保持，052执行与验收按[任务卡](tasks/MEMBER02.md)区分代码、隔离及生产事实。

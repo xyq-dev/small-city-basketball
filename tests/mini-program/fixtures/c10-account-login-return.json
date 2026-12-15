@@ -4,7 +4,7 @@
   "state": "permission",
   "figmaNode": "30:2288",
   "referenceKind": "derived",
-  "expectText": ["成功后返回本次选择和原请求核对入口", "登录并返回刚才的操作"],
+  "expectText": ["手机号登录", "输入手机号码", "验证并登录"],
   "primary": false,
   "data": {
     "loading": false,
@@ -13,7 +13,7 @@
     "binding": null,
     "connected": false,
     "enabled": true,
-    "canRegister": false,
+    "canRegister": true,
     "registerMode": false,
     "consent": false,
     "securityOpen": false,
@@ -24,6 +24,21 @@
     "hasReturn": true,
     "emailOpen": true,
     "wechatState": "open",
-    "platformOperator": false
+    "platformOperator": false,
+    "capabilityState": "open",
+    "wechatAvailable": true,
+    "phoneAvailable": true,
+    "policy": {
+      "version": "synthetic-v6",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "effectiveDate": "2026-12-15",
+      "operatorName": "合成测试主体（非正式协议）",
+      "contact": "合成测试渠道",
+      "terms": "合成用户服务协议，自动测试专用。",
+      "privacy": "合成隐私政策，自动测试专用。"
+    },
+    "termsRead": true,
+    "acceptedDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "phoneOpen": true
   }
 }

@@ -3,12 +3,16 @@ import type { Pool, PoolClient } from 'pg';
 import { hashToken } from './security.js';
 import { createTradePayerResolver } from './trade-payer.js';
 import type { TradeMerchant } from './trade-provider.js';
+import { MobileAuthService } from './mobile-auth-service.js';
+import { validateMobilePolicy } from './mobile-policy.js';
+import { sharedWechatProvider } from './wechat-provider.js';
+import { WechatService } from './wechat-service.js';
 
 const appId = 'wx1234567890abcdef';
 const openid = 'bound_openid_123456789';
-function fixture(change?: () => void) {
+function fixture(change?: () => void, mobileOnly = false) {
   let binding: any = { id: 'binding', version: 1, openid_hash: hashToken(`${appId}\n${openid}`) };
-  let password = 'current-private-password-hash';
+  let password: string | null = mobileOnly ? null : 'current-private-password-hash';
   let session = true;
   let connections = 0;
   const client = {
@@ -32,19 +36,52 @@ function fixture(change?: () => void) {
   const merchant = { key: 'merchant', appId, payments: { enabled: true } } as TradeMerchant;
   let exchanges = 0;
   let result = { appId, openid };
-  const resolve = createTradePayerResolver(
-    pool,
-    { enabled: true, appId },
-    {
-      async exchange() {
-        exchanges++;
-        expect(connections).toBe(0);
-        change?.();
-        return result;
-      },
+  const exchange = {
+    async exchange() {
+      exchanges++;
+      expect(connections).toBe(0);
+      change?.();
+      return result;
     },
-    { organization: merchant },
-  );
+  };
+  const options = {
+    databaseUrl: 'postgresql://localhost/scb_test_shared_provider',
+    appOrigin: 'https://fixture.invalid',
+  };
+  const legacy = new WechatService(pool, options, {
+    configuration: mobileOnly
+      ? { enabled: false, appId }
+      : { enabled: true, appId, appSecret: 'SYNTHETIC_WECHAT_SECRET' },
+    exchange: mobileOnly
+      ? {
+          async exchange() {
+            throw new Error('Disabled legacy transport must not be used');
+          },
+        }
+      : exchange,
+  });
+  const mobile = mobileOnly
+    ? new MobileAuthService(pool, options, {
+        wechatEnabled: true,
+        phoneEnabled: false,
+        registrationEnabled: true,
+        policy: validateMobilePolicy({
+          approved: true,
+          version: 'fixture-v1',
+          effectiveDate: '2020-01-01',
+          operatorName: '隔离测试主体',
+          contact: 'privacy@scb-fixture.invalid',
+          terms: '仅供隔离单元测试的用户服务协议。'.repeat(12),
+          privacy: '仅供隔离单元测试的隐私政策。'.repeat(12),
+        }),
+        wechatConfiguration: { enabled: true, appId, appSecret: 'SYNTHETIC_WECHAT_SECRET' },
+        exchange,
+      })
+    : undefined;
+  const shared = sharedWechatProvider(legacy, mobile?.wechatProvider());
+  const resolve = createTradePayerResolver(pool, shared.configuration, shared.exchange, {
+    organization: merchant,
+  });
   return {
     client: client as unknown as PoolClient,
     call: () =>
@@ -55,6 +92,8 @@ function fixture(change?: () => void) {
         code: 'fresh_code',
       }),
     resolve,
+    legacy,
+    mobile,
     get exchanges() {
       return exchanges;
     },
@@ -80,6 +119,19 @@ describe('trusted trade payer resolver', () => {
     const f = fixture();
     await expect(f.call()).resolves.toMatchObject({ appId, openid });
     expect(f.exchanges).toBe(1);
+  });
+  it('resolves a mobile-only user with V6 enabled and legacy login disabled', async () => {
+    const f = fixture(undefined, true);
+    expect(f.legacy.capabilities().canLogin).toBe(false);
+    expect(f.mobile?.capabilities().wechatLogin).toBe(true);
+    const payer = await f.call();
+    expect(payer).toMatchObject({ appId, openid });
+    expect(f.exchanges).toBe(1);
+    await expect(payer.assertCurrent(f.client)).resolves.toBeUndefined();
+    f.unbind();
+    await expect(payer.assertCurrent(f.client)).rejects.toMatchObject({
+      code: 'TRADE_PAYER_IDENTITY_CHANGED',
+    });
   });
   for (const operation of ['unbind', 'version', 'reset', 'revoke'] as const)
     it(`rejects ${operation} while the exchange was in flight`, async () => {

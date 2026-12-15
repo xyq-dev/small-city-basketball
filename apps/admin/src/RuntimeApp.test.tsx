@@ -119,7 +119,7 @@ describe('API模式登录与机构边界', () => {
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: '欢迎回到你的主场' })).toBeVisible();
     expect(screen.queryByText('青锋杯篮球邀请赛')).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText(/邮箱/), session.user.email);
+    await user.type(screen.getByLabelText(/邮箱/), session.user.email!);
     await user.type(screen.getByLabelText('密码'), 'wrong-password');
     await user.click(screen.getByRole('button', { name: '登录工作台' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('邮箱或密码错误');
@@ -254,7 +254,7 @@ describe('API模式登录与机构边界', () => {
     );
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: '欢迎回到你的主场' })).toBeVisible();
-    await user.type(screen.getByLabelText(/邮箱/), session.user.email);
+    await user.type(screen.getByLabelText(/邮箱/), session.user.email!);
     await user.type(screen.getByLabelText('密码'), 'correct-password');
     await user.click(screen.getByRole('button', { name: '登录工作台' }));
     expect(await screen.findByRole('link', { name: '新身份的赛事' })).toBeVisible();
@@ -481,7 +481,7 @@ describe('领队个人账号与绑定邀请', () => {
     await user.click(await screen.findByRole('button', { name: '球队领队？创建个人账号' }));
     expect(screen.getByRole('heading', { name: '创建领队账号' })).toBeVisible();
     expect(screen.queryByLabelText('机构名称')).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText(/邮箱/), participant.user.email);
+    await user.type(screen.getByLabelText(/邮箱/), participant.user.email!);
     await user.type(screen.getByLabelText('密码'), 'Abcdef');
     await user.type(screen.getByLabelText('称呼'), participant.user.displayName);
     await user.click(screen.getByRole('button', { name: '创建账号并进入' }));
@@ -559,7 +559,7 @@ describe('领队个人账号与绑定邀请', () => {
     expect(window.location.hash).toBe('');
     expect(await screen.findByText(/已读取球队邀请/)).toBeVisible();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/邮箱/), participant.user.email);
+    await user.type(screen.getByLabelText(/邮箱/), participant.user.email!);
     await user.type(screen.getByLabelText('密码'), 'strong-test-password');
     await user.click(screen.getByRole('button', { name: '登录工作台' }));
     expect(await screen.findByRole('dialog', { name: '个人账号与球队邀请' })).toBeVisible();

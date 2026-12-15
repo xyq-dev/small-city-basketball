@@ -1,5 +1,10 @@
 # 任务看板
 
+## WXAUTH06 · 手机端双登录和协议注册
+
+[任务](tasks/WXAUTH06.md) · [设计](design/wechat-auth-v6/README.md) · [验收](evidence/WXAUTH06/README.md) · [交接](handoffs/WXAUTH06.md)。正式信息确认前保持新注册关闭，不部署；Git 集成仅在验证通过后进行。
+
+
 ## WXICON04 · 小程序 V4 原创双色图标与视觉统一
 
 [任务](tasks/WXICON04.md) · [设计稿与规范](design/WECHAT_DUOTONE_V4.md) · [截图验收](evidence/WXICON04/README.md) · [交接](handoffs/WXICON04.md)。四主页面和子页统一配色与图标；保留所有业务授权。GitHub CI 与合并状态以实际 PR 为准；不部署、不发布微信。
