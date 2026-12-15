@@ -4,7 +4,7 @@
   "state": "permission",
   "figmaNode": "36:116",
   "referenceKind": "latest-ui006",
-  "expectText": ["当前能力状态", "微信登录暂未开放"],
+  "expectText": ["可使用已有应用账号", "微信登录暂未开放"],
   "primary": false,
   "data": {
     "loading": false,

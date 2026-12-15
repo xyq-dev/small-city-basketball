@@ -1,0 +1,2295 @@
+{
+  "method": "native-preview WXML/WXSS in headless Chromium CDP (hide-scrollbars matches scroll-view show-scrollbar=false); synthetic fixtures; no runtime interactions or API",
+  "chromium": "Chromium 140.0.7339.0",
+  "height": 844,
+  "contentHeight": 670,
+  "results": [
+    {
+      "width": 320,
+      "state": "signed-in",
+      "screenshot": "account-signed-in-320.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 320,
+        "height": 844,
+        "viewportScrollWidth": 320,
+        "scrollWidth": 320,
+        "scrollClientWidth": 320,
+        "scrollBottom": 764,
+        "contentWidth": 320,
+        "contentClientWidth": 320,
+        "smallestTapHeight": 48,
+        "targets": [
+          {
+            "text": "我的报名",
+            "x": 32,
+            "y": 276,
+            "w": 61,
+            "h": 91,
+            "bottom": 367,
+            "right": 93
+          },
+          {
+            "text": "我的预约",
+            "x": 97,
+            "y": 276,
+            "w": 61,
+            "h": 91,
+            "bottom": 367,
+            "right": 158
+          },
+          {
+            "text": "我的订单",
+            "x": 162,
+            "y": 276,
+            "w": 61,
+            "h": 91,
+            "bottom": 367,
+            "right": 223
+          },
+          {
+            "text": "我的入队申请",
+            "x": 227,
+            "y": 276,
+            "w": 61,
+            "h": 91,
+            "bottom": 367,
+            "right": 288
+          },
+          {
+            "text": "上传素材 分享比赛图片或视频",
+            "x": 32,
+            "y": 443,
+            "w": 256,
+            "h": 68,
+            "bottom": 511,
+            "right": 288
+          },
+          {
+            "text": "我的投稿 照片与视频",
+            "x": 32,
+            "y": 519,
+            "w": 256,
+            "h": 52,
+            "bottom": 571,
+            "right": 288
+          },
+          {
+            "text": "我的球队 球队工作台",
+            "x": 32,
+            "y": 639,
+            "w": 256,
+            "h": 52,
+            "bottom": 691,
+            "right": 288
+          },
+          {
+            "text": "比赛记录 授权数据",
+            "x": 32,
+            "y": 691,
+            "w": 256,
+            "h": 52,
+            "bottom": 743,
+            "right": 288
+          },
+          {
+            "text": "关注与收藏",
+            "x": 32,
+            "y": 743,
+            "w": 256,
+            "h": 52,
+            "bottom": 795,
+            "right": 288
+          },
+          {
+            "text": "消息通知",
+            "x": 32,
+            "y": 795,
+            "w": 256,
+            "h": 52,
+            "bottom": 847,
+            "right": 288
+          },
+          {
+            "text": "办赛服务",
+            "x": 32,
+            "y": 915,
+            "w": 256,
+            "h": 52,
+            "bottom": 967,
+            "right": 288
+          },
+          {
+            "text": "更多服务",
+            "x": 32,
+            "y": 967,
+            "w": 256,
+            "h": 52,
+            "bottom": 1019,
+            "right": 288
+          },
+          {
+            "text": "账号与隐私",
+            "x": 32,
+            "y": 1019,
+            "w": 256,
+            "h": 52,
+            "bottom": 1071,
+            "right": 288
+          },
+          {
+            "text": "帮助与反馈",
+            "x": 32,
+            "y": 1071,
+            "w": 256,
+            "h": 52,
+            "bottom": 1123,
+            "right": 288
+          },
+          {
+            "text": "其他服务与工作台",
+            "x": 16,
+            "y": 1151,
+            "w": 288,
+            "h": 48,
+            "bottom": 1199,
+            "right": 304
+          }
+        ],
+        "overflow": [],
+        "images": 18,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 288,
+            "h": 76,
+            "bottom": 844,
+            "right": 304
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 88
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 88,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 160
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 160,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 232
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 232,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 304
+              }
+            }
+          ]
+        },
+        "text": "合 合成参与者 个人账号 我的事务 我的报名 我的预约 我的订单 我的入队申请 我的素材 上传素材 分享比赛图片或视频 我的投稿 照片与视频 篮球活动 我的球队 球队工作台 比赛记录 授权数据 关注与收藏 消息通知 服务与设置 办赛服务 更多服务 账号与隐私 帮助与反馈 其他服务与工作台 管理入口按当前身份和服务端权限显示。"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 288,
+            "h": 76,
+            "bottom": 844,
+            "right": 304
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 88
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 88,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 160
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 160,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 232
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 232,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 304
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 710
+      }
+    },
+    {
+      "width": 320,
+      "state": "guest-open",
+      "screenshot": "account-guest-open-320.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 320,
+        "height": 844,
+        "viewportScrollWidth": 320,
+        "scrollWidth": 320,
+        "scrollClientWidth": 320,
+        "scrollBottom": 764,
+        "contentWidth": 320,
+        "contentClientWidth": 320,
+        "smallestTapHeight": 52,
+        "targets": [
+          {
+            "text": "微信快捷登录 使用已绑定的微信登录 可用",
+            "x": 32,
+            "y": 270,
+            "w": 256,
+            "h": 60,
+            "bottom": 330,
+            "right": 288
+          },
+          {
+            "text": "邮箱登录",
+            "x": 32,
+            "y": 342,
+            "w": 256,
+            "h": 52,
+            "bottom": 394,
+            "right": 288
+          },
+          {
+            "text": "找回账号",
+            "x": 32,
+            "y": 398,
+            "w": 256,
+            "h": 52,
+            "bottom": 450,
+            "right": 288
+          },
+          {
+            "text": "用户协议与隐私说明 阅读条款不会自动勾选",
+            "x": 32,
+            "y": 598,
+            "w": 256,
+            "h": 55,
+            "bottom": 653,
+            "right": 288
+          },
+          {
+            "text": "公开赛事 赛程、比分与结果",
+            "x": 32,
+            "y": 721,
+            "w": 256,
+            "h": 52,
+            "bottom": 773,
+            "right": 288
+          },
+          {
+            "text": "同城服务 按浏览城市查看供给",
+            "x": 32,
+            "y": 773,
+            "w": 256,
+            "h": 52,
+            "bottom": 825,
+            "right": 288
+          },
+          {
+            "text": "球队广场 获授权的公开档案",
+            "x": 32,
+            "y": 825,
+            "w": 256,
+            "h": 52,
+            "bottom": 877,
+            "right": 288
+          },
+          {
+            "text": "全部服务",
+            "x": 32,
+            "y": 877,
+            "w": 256,
+            "h": 52,
+            "bottom": 929,
+            "right": 288
+          },
+          {
+            "text": "同意用户协议与隐私说明 本人主动勾选 未勾选",
+            "x": 32,
+            "y": 522,
+            "w": 256,
+            "h": 55,
+            "bottom": 577,
+            "right": 288
+          }
+        ],
+        "overflow": [],
+        "images": 13,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 288,
+            "h": 76,
+            "bottom": 844,
+            "right": 304
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 88
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 88,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 160
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 160,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 232
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 232,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 304
+              }
+            }
+          ]
+        },
+        "text": "游客访问 登录后管理报名、球队与预约 登录账户 微信快捷登录 使用已绑定的微信登录 可用 邮箱登录 找回账号 阅读并确认 同意用户协议与隐私说明 本人主动勾选 未勾选 用户协议与隐私说明 阅读条款不会自动勾选 游客可浏览 公开赛事 赛程、比分与结果 同城服务 按浏览城市查看供给 球队广场 获授权的公开档案 全部服务"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 288,
+            "h": 76,
+            "bottom": 844,
+            "right": 304
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 88
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 88,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 160
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 160,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 232
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 232,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 304
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 724
+      }
+    },
+    {
+      "width": 320,
+      "state": "guest-closed",
+      "screenshot": "account-guest-closed-320.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 320,
+        "height": 844,
+        "viewportScrollWidth": 320,
+        "scrollWidth": 320,
+        "scrollClientWidth": 320,
+        "scrollBottom": 764,
+        "contentWidth": 320,
+        "contentClientWidth": 320,
+        "smallestTapHeight": 52,
+        "targets": [
+          {
+            "text": "邮箱登录",
+            "x": 32,
+            "y": 342,
+            "w": 256,
+            "h": 52,
+            "bottom": 394,
+            "right": 288
+          },
+          {
+            "text": "找回账号",
+            "x": 32,
+            "y": 398,
+            "w": 256,
+            "h": 52,
+            "bottom": 450,
+            "right": 288
+          },
+          {
+            "text": "用户协议与隐私说明 阅读条款不会自动勾选",
+            "x": 32,
+            "y": 598,
+            "w": 256,
+            "h": 55,
+            "bottom": 653,
+            "right": 288
+          },
+          {
+            "text": "公开赛事 赛程、比分与结果",
+            "x": 32,
+            "y": 721,
+            "w": 256,
+            "h": 52,
+            "bottom": 773,
+            "right": 288
+          },
+          {
+            "text": "同城服务 按浏览城市查看供给",
+            "x": 32,
+            "y": 773,
+            "w": 256,
+            "h": 52,
+            "bottom": 825,
+            "right": 288
+          },
+          {
+            "text": "球队广场 获授权的公开档案",
+            "x": 32,
+            "y": 825,
+            "w": 256,
+            "h": 52,
+            "bottom": 877,
+            "right": 288
+          },
+          {
+            "text": "全部服务",
+            "x": 32,
+            "y": 877,
+            "w": 256,
+            "h": 52,
+            "bottom": 929,
+            "right": 288
+          },
+          {
+            "text": "同意用户协议与隐私说明 本人主动勾选 未勾选",
+            "x": 32,
+            "y": 522,
+            "w": 256,
+            "h": 55,
+            "bottom": 577,
+            "right": 288
+          }
+        ],
+        "overflow": [],
+        "images": 13,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 288,
+            "h": 76,
+            "bottom": 844,
+            "right": 304
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 88
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 88,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 160
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 160,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 232
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 232,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 304
+              }
+            }
+          ]
+        },
+        "text": "游客访问 登录后管理报名、球队与预约 登录账户 微信登录暂未开放 可使用已有应用账号 未开放 邮箱登录 找回账号 阅读并确认 同意用户协议与隐私说明 本人主动勾选 未勾选 用户协议与隐私说明 阅读条款不会自动勾选 游客可浏览 公开赛事 赛程、比分与结果 同城服务 按浏览城市查看供给 球队广场 获授权的公开档案 全部服务"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 288,
+            "h": 76,
+            "bottom": 844,
+            "right": 304
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 88
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 88,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 160
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 160,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 232
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 232,
+                "y": 773,
+                "w": 72,
+                "h": 54,
+                "bottom": 827,
+                "right": 304
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 724
+      }
+    },
+    {
+      "width": 390,
+      "state": "signed-in",
+      "screenshot": "account-signed-in-390.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 390,
+        "height": 844,
+        "viewportScrollWidth": 390,
+        "scrollWidth": 390,
+        "scrollClientWidth": 390,
+        "scrollBottom": 764,
+        "contentWidth": 390,
+        "contentClientWidth": 390,
+        "smallestTapHeight": 48,
+        "targets": [
+          {
+            "text": "我的报名",
+            "x": 32,
+            "y": 276,
+            "w": 78.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 110.5
+          },
+          {
+            "text": "我的预约",
+            "x": 114.5,
+            "y": 276,
+            "w": 78.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 193
+          },
+          {
+            "text": "我的订单",
+            "x": 197,
+            "y": 276,
+            "w": 78.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 275.5
+          },
+          {
+            "text": "我的入队申请",
+            "x": 279.5,
+            "y": 276,
+            "w": 78.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 358
+          },
+          {
+            "text": "上传素材 分享比赛图片或视频",
+            "x": 32,
+            "y": 432,
+            "w": 326,
+            "h": 68,
+            "bottom": 500,
+            "right": 358
+          },
+          {
+            "text": "我的投稿 照片与视频",
+            "x": 32,
+            "y": 508,
+            "w": 326,
+            "h": 52,
+            "bottom": 560,
+            "right": 358
+          },
+          {
+            "text": "我的球队 球队工作台",
+            "x": 32,
+            "y": 628,
+            "w": 326,
+            "h": 52,
+            "bottom": 680,
+            "right": 358
+          },
+          {
+            "text": "比赛记录 授权数据",
+            "x": 32,
+            "y": 680,
+            "w": 326,
+            "h": 52,
+            "bottom": 732,
+            "right": 358
+          },
+          {
+            "text": "关注与收藏",
+            "x": 32,
+            "y": 732,
+            "w": 326,
+            "h": 52,
+            "bottom": 784,
+            "right": 358
+          },
+          {
+            "text": "消息通知",
+            "x": 32,
+            "y": 784,
+            "w": 326,
+            "h": 52,
+            "bottom": 836,
+            "right": 358
+          },
+          {
+            "text": "办赛服务",
+            "x": 32,
+            "y": 904,
+            "w": 326,
+            "h": 52,
+            "bottom": 956,
+            "right": 358
+          },
+          {
+            "text": "更多服务",
+            "x": 32,
+            "y": 956,
+            "w": 326,
+            "h": 52,
+            "bottom": 1008,
+            "right": 358
+          },
+          {
+            "text": "账号与隐私",
+            "x": 32,
+            "y": 1008,
+            "w": 326,
+            "h": 52,
+            "bottom": 1060,
+            "right": 358
+          },
+          {
+            "text": "帮助与反馈",
+            "x": 32,
+            "y": 1060,
+            "w": 326,
+            "h": 52,
+            "bottom": 1112,
+            "right": 358
+          },
+          {
+            "text": "其他服务与工作台",
+            "x": 16,
+            "y": 1140,
+            "w": 358,
+            "h": 48,
+            "bottom": 1188,
+            "right": 374
+          }
+        ],
+        "overflow": [],
+        "images": 18,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 358,
+            "h": 76,
+            "bottom": 844,
+            "right": 374
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 105.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 105.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 195
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 195,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 284.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 284.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 374
+              }
+            }
+          ]
+        },
+        "text": "合 合成参与者 个人账号 我的事务 我的报名 我的预约 我的订单 我的入队申请 我的素材 上传素材 分享比赛图片或视频 我的投稿 照片与视频 篮球活动 我的球队 球队工作台 比赛记录 授权数据 关注与收藏 消息通知 服务与设置 办赛服务 更多服务 账号与隐私 帮助与反馈 其他服务与工作台 管理入口按当前身份和服务端权限显示。"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 358,
+            "h": 76,
+            "bottom": 844,
+            "right": 374
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 105.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 105.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 195
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 195,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 284.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 284.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 374
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 710
+      }
+    },
+    {
+      "width": 390,
+      "state": "guest-open",
+      "screenshot": "account-guest-open-390.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 390,
+        "height": 844,
+        "viewportScrollWidth": 390,
+        "scrollWidth": 390,
+        "scrollClientWidth": 390,
+        "scrollBottom": 764,
+        "contentWidth": 390,
+        "contentClientWidth": 390,
+        "smallestTapHeight": 52,
+        "targets": [
+          {
+            "text": "微信快捷登录 使用已绑定的微信登录 可用",
+            "x": 32,
+            "y": 270,
+            "w": 326,
+            "h": 60,
+            "bottom": 330,
+            "right": 358
+          },
+          {
+            "text": "邮箱登录",
+            "x": 32,
+            "y": 342,
+            "w": 326,
+            "h": 52,
+            "bottom": 394,
+            "right": 358
+          },
+          {
+            "text": "找回账号",
+            "x": 32,
+            "y": 398,
+            "w": 326,
+            "h": 52,
+            "bottom": 450,
+            "right": 358
+          },
+          {
+            "text": "用户协议与隐私说明 阅读条款不会自动勾选",
+            "x": 32,
+            "y": 598,
+            "w": 326,
+            "h": 55,
+            "bottom": 653,
+            "right": 358
+          },
+          {
+            "text": "公开赛事 赛程、比分与结果",
+            "x": 32,
+            "y": 721,
+            "w": 326,
+            "h": 52,
+            "bottom": 773,
+            "right": 358
+          },
+          {
+            "text": "同城服务 按浏览城市查看供给",
+            "x": 32,
+            "y": 773,
+            "w": 326,
+            "h": 52,
+            "bottom": 825,
+            "right": 358
+          },
+          {
+            "text": "球队广场 获授权的公开档案",
+            "x": 32,
+            "y": 825,
+            "w": 326,
+            "h": 52,
+            "bottom": 877,
+            "right": 358
+          },
+          {
+            "text": "全部服务",
+            "x": 32,
+            "y": 877,
+            "w": 326,
+            "h": 52,
+            "bottom": 929,
+            "right": 358
+          },
+          {
+            "text": "同意用户协议与隐私说明 本人主动勾选 未勾选",
+            "x": 32,
+            "y": 522,
+            "w": 326,
+            "h": 55,
+            "bottom": 577,
+            "right": 358
+          }
+        ],
+        "overflow": [],
+        "images": 13,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 358,
+            "h": 76,
+            "bottom": 844,
+            "right": 374
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 105.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 105.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 195
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 195,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 284.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 284.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 374
+              }
+            }
+          ]
+        },
+        "text": "游客访问 登录后管理报名、球队与预约 登录账户 微信快捷登录 使用已绑定的微信登录 可用 邮箱登录 找回账号 阅读并确认 同意用户协议与隐私说明 本人主动勾选 未勾选 用户协议与隐私说明 阅读条款不会自动勾选 游客可浏览 公开赛事 赛程、比分与结果 同城服务 按浏览城市查看供给 球队广场 获授权的公开档案 全部服务"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 358,
+            "h": 76,
+            "bottom": 844,
+            "right": 374
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 105.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 105.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 195
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 195,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 284.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 284.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 374
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 724
+      }
+    },
+    {
+      "width": 390,
+      "state": "guest-closed",
+      "screenshot": "account-guest-closed-390.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 390,
+        "height": 844,
+        "viewportScrollWidth": 390,
+        "scrollWidth": 390,
+        "scrollClientWidth": 390,
+        "scrollBottom": 764,
+        "contentWidth": 390,
+        "contentClientWidth": 390,
+        "smallestTapHeight": 52,
+        "targets": [
+          {
+            "text": "邮箱登录",
+            "x": 32,
+            "y": 342,
+            "w": 326,
+            "h": 52,
+            "bottom": 394,
+            "right": 358
+          },
+          {
+            "text": "找回账号",
+            "x": 32,
+            "y": 398,
+            "w": 326,
+            "h": 52,
+            "bottom": 450,
+            "right": 358
+          },
+          {
+            "text": "用户协议与隐私说明 阅读条款不会自动勾选",
+            "x": 32,
+            "y": 598,
+            "w": 326,
+            "h": 55,
+            "bottom": 653,
+            "right": 358
+          },
+          {
+            "text": "公开赛事 赛程、比分与结果",
+            "x": 32,
+            "y": 721,
+            "w": 326,
+            "h": 52,
+            "bottom": 773,
+            "right": 358
+          },
+          {
+            "text": "同城服务 按浏览城市查看供给",
+            "x": 32,
+            "y": 773,
+            "w": 326,
+            "h": 52,
+            "bottom": 825,
+            "right": 358
+          },
+          {
+            "text": "球队广场 获授权的公开档案",
+            "x": 32,
+            "y": 825,
+            "w": 326,
+            "h": 52,
+            "bottom": 877,
+            "right": 358
+          },
+          {
+            "text": "全部服务",
+            "x": 32,
+            "y": 877,
+            "w": 326,
+            "h": 52,
+            "bottom": 929,
+            "right": 358
+          },
+          {
+            "text": "同意用户协议与隐私说明 本人主动勾选 未勾选",
+            "x": 32,
+            "y": 522,
+            "w": 326,
+            "h": 55,
+            "bottom": 577,
+            "right": 358
+          }
+        ],
+        "overflow": [],
+        "images": 13,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 358,
+            "h": 76,
+            "bottom": 844,
+            "right": 374
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 105.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 105.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 195
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 195,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 284.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 284.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 374
+              }
+            }
+          ]
+        },
+        "text": "游客访问 登录后管理报名、球队与预约 登录账户 微信登录暂未开放 可使用已有应用账号 未开放 邮箱登录 找回账号 阅读并确认 同意用户协议与隐私说明 本人主动勾选 未勾选 用户协议与隐私说明 阅读条款不会自动勾选 游客可浏览 公开赛事 赛程、比分与结果 同城服务 按浏览城市查看供给 球队广场 获授权的公开档案 全部服务"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 358,
+            "h": 76,
+            "bottom": 844,
+            "right": 374
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 105.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 105.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 195
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 195,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 284.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 284.5,
+                "y": 773,
+                "w": 89.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 374
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 724
+      }
+    },
+    {
+      "width": 430,
+      "state": "signed-in",
+      "screenshot": "account-signed-in-430.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 430,
+        "height": 844,
+        "viewportScrollWidth": 430,
+        "scrollWidth": 430,
+        "scrollClientWidth": 430,
+        "scrollBottom": 764,
+        "contentWidth": 430,
+        "contentClientWidth": 430,
+        "smallestTapHeight": 48,
+        "targets": [
+          {
+            "text": "我的报名",
+            "x": 32,
+            "y": 276,
+            "w": 88.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 120.5
+          },
+          {
+            "text": "我的预约",
+            "x": 124.5,
+            "y": 276,
+            "w": 88.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 213
+          },
+          {
+            "text": "我的订单",
+            "x": 217,
+            "y": 276,
+            "w": 88.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 305.5
+          },
+          {
+            "text": "我的入队申请",
+            "x": 309.5,
+            "y": 276,
+            "w": 88.5,
+            "h": 80,
+            "bottom": 356,
+            "right": 398
+          },
+          {
+            "text": "上传素材 分享比赛图片或视频",
+            "x": 32,
+            "y": 432,
+            "w": 366,
+            "h": 68,
+            "bottom": 500,
+            "right": 398
+          },
+          {
+            "text": "我的投稿 照片与视频",
+            "x": 32,
+            "y": 508,
+            "w": 366,
+            "h": 52,
+            "bottom": 560,
+            "right": 398
+          },
+          {
+            "text": "我的球队 球队工作台",
+            "x": 32,
+            "y": 628,
+            "w": 366,
+            "h": 52,
+            "bottom": 680,
+            "right": 398
+          },
+          {
+            "text": "比赛记录 授权数据",
+            "x": 32,
+            "y": 680,
+            "w": 366,
+            "h": 52,
+            "bottom": 732,
+            "right": 398
+          },
+          {
+            "text": "关注与收藏",
+            "x": 32,
+            "y": 732,
+            "w": 366,
+            "h": 52,
+            "bottom": 784,
+            "right": 398
+          },
+          {
+            "text": "消息通知",
+            "x": 32,
+            "y": 784,
+            "w": 366,
+            "h": 52,
+            "bottom": 836,
+            "right": 398
+          },
+          {
+            "text": "办赛服务",
+            "x": 32,
+            "y": 904,
+            "w": 366,
+            "h": 52,
+            "bottom": 956,
+            "right": 398
+          },
+          {
+            "text": "更多服务",
+            "x": 32,
+            "y": 956,
+            "w": 366,
+            "h": 52,
+            "bottom": 1008,
+            "right": 398
+          },
+          {
+            "text": "账号与隐私",
+            "x": 32,
+            "y": 1008,
+            "w": 366,
+            "h": 52,
+            "bottom": 1060,
+            "right": 398
+          },
+          {
+            "text": "帮助与反馈",
+            "x": 32,
+            "y": 1060,
+            "w": 366,
+            "h": 52,
+            "bottom": 1112,
+            "right": 398
+          },
+          {
+            "text": "其他服务与工作台",
+            "x": 16,
+            "y": 1140,
+            "w": 398,
+            "h": 48,
+            "bottom": 1188,
+            "right": 414
+          }
+        ],
+        "overflow": [],
+        "images": 18,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 398,
+            "h": 76,
+            "bottom": 844,
+            "right": 414
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 115.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 115.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 215
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 215,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 314.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 314.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 414
+              }
+            }
+          ]
+        },
+        "text": "合 合成参与者 个人账号 我的事务 我的报名 我的预约 我的订单 我的入队申请 我的素材 上传素材 分享比赛图片或视频 我的投稿 照片与视频 篮球活动 我的球队 球队工作台 比赛记录 授权数据 关注与收藏 消息通知 服务与设置 办赛服务 更多服务 账号与隐私 帮助与反馈 其他服务与工作台 管理入口按当前身份和服务端权限显示。"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 398,
+            "h": 76,
+            "bottom": 844,
+            "right": 414
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 115.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 115.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 215
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 215,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 314.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 314.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 414
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 710
+      }
+    },
+    {
+      "width": 430,
+      "state": "guest-open",
+      "screenshot": "account-guest-open-430.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 430,
+        "height": 844,
+        "viewportScrollWidth": 430,
+        "scrollWidth": 430,
+        "scrollClientWidth": 430,
+        "scrollBottom": 764,
+        "contentWidth": 430,
+        "contentClientWidth": 430,
+        "smallestTapHeight": 52,
+        "targets": [
+          {
+            "text": "微信快捷登录 使用已绑定的微信登录 可用",
+            "x": 32,
+            "y": 270,
+            "w": 366,
+            "h": 60,
+            "bottom": 330,
+            "right": 398
+          },
+          {
+            "text": "邮箱登录",
+            "x": 32,
+            "y": 342,
+            "w": 366,
+            "h": 52,
+            "bottom": 394,
+            "right": 398
+          },
+          {
+            "text": "找回账号",
+            "x": 32,
+            "y": 398,
+            "w": 366,
+            "h": 52,
+            "bottom": 450,
+            "right": 398
+          },
+          {
+            "text": "用户协议与隐私说明 阅读条款不会自动勾选",
+            "x": 32,
+            "y": 598,
+            "w": 366,
+            "h": 55,
+            "bottom": 653,
+            "right": 398
+          },
+          {
+            "text": "公开赛事 赛程、比分与结果",
+            "x": 32,
+            "y": 721,
+            "w": 366,
+            "h": 52,
+            "bottom": 773,
+            "right": 398
+          },
+          {
+            "text": "同城服务 按浏览城市查看供给",
+            "x": 32,
+            "y": 773,
+            "w": 366,
+            "h": 52,
+            "bottom": 825,
+            "right": 398
+          },
+          {
+            "text": "球队广场 获授权的公开档案",
+            "x": 32,
+            "y": 825,
+            "w": 366,
+            "h": 52,
+            "bottom": 877,
+            "right": 398
+          },
+          {
+            "text": "全部服务",
+            "x": 32,
+            "y": 877,
+            "w": 366,
+            "h": 52,
+            "bottom": 929,
+            "right": 398
+          },
+          {
+            "text": "同意用户协议与隐私说明 本人主动勾选 未勾选",
+            "x": 32,
+            "y": 522,
+            "w": 366,
+            "h": 55,
+            "bottom": 577,
+            "right": 398
+          }
+        ],
+        "overflow": [],
+        "images": 13,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 398,
+            "h": 76,
+            "bottom": 844,
+            "right": 414
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 115.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 115.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 215
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 215,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 314.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 314.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 414
+              }
+            }
+          ]
+        },
+        "text": "游客访问 登录后管理报名、球队与预约 登录账户 微信快捷登录 使用已绑定的微信登录 可用 邮箱登录 找回账号 阅读并确认 同意用户协议与隐私说明 本人主动勾选 未勾选 用户协议与隐私说明 阅读条款不会自动勾选 游客可浏览 公开赛事 赛程、比分与结果 同城服务 按浏览城市查看供给 球队广场 获授权的公开档案 全部服务"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 398,
+            "h": 76,
+            "bottom": 844,
+            "right": 414
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 115.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 115.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 215
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 215,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 314.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 314.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 414
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 724
+      }
+    },
+    {
+      "width": 430,
+      "state": "guest-closed",
+      "screenshot": "account-guest-closed-430.png",
+      "checks": {
+        "noHorizontalOverflow": true,
+        "contentTapHeight": true,
+        "noBrokenImages": true,
+        "fourTabs": true,
+        "accountActive": true,
+        "navTapHeight": true,
+        "textRendered": true,
+        "fixedBottom": true,
+        "lastTargetVisible": true
+      },
+      "top": {
+        "width": 430,
+        "height": 844,
+        "viewportScrollWidth": 430,
+        "scrollWidth": 430,
+        "scrollClientWidth": 430,
+        "scrollBottom": 764,
+        "contentWidth": 430,
+        "contentClientWidth": 430,
+        "smallestTapHeight": 52,
+        "targets": [
+          {
+            "text": "邮箱登录",
+            "x": 32,
+            "y": 342,
+            "w": 366,
+            "h": 52,
+            "bottom": 394,
+            "right": 398
+          },
+          {
+            "text": "找回账号",
+            "x": 32,
+            "y": 398,
+            "w": 366,
+            "h": 52,
+            "bottom": 450,
+            "right": 398
+          },
+          {
+            "text": "用户协议与隐私说明 阅读条款不会自动勾选",
+            "x": 32,
+            "y": 598,
+            "w": 366,
+            "h": 55,
+            "bottom": 653,
+            "right": 398
+          },
+          {
+            "text": "公开赛事 赛程、比分与结果",
+            "x": 32,
+            "y": 721,
+            "w": 366,
+            "h": 52,
+            "bottom": 773,
+            "right": 398
+          },
+          {
+            "text": "同城服务 按浏览城市查看供给",
+            "x": 32,
+            "y": 773,
+            "w": 366,
+            "h": 52,
+            "bottom": 825,
+            "right": 398
+          },
+          {
+            "text": "球队广场 获授权的公开档案",
+            "x": 32,
+            "y": 825,
+            "w": 366,
+            "h": 52,
+            "bottom": 877,
+            "right": 398
+          },
+          {
+            "text": "全部服务",
+            "x": 32,
+            "y": 877,
+            "w": 366,
+            "h": 52,
+            "bottom": 929,
+            "right": 398
+          },
+          {
+            "text": "同意用户协议与隐私说明 本人主动勾选 未勾选",
+            "x": 32,
+            "y": 522,
+            "w": 366,
+            "h": 55,
+            "bottom": 577,
+            "right": 398
+          }
+        ],
+        "overflow": [],
+        "images": 13,
+        "failedImages": [],
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 398,
+            "h": 76,
+            "bottom": 844,
+            "right": 414
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 115.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 115.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 215
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 215,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 314.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 314.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 414
+              }
+            }
+          ]
+        },
+        "text": "游客访问 登录后管理报名、球队与预约 登录账户 微信登录暂未开放 可使用已有应用账号 未开放 邮箱登录 找回账号 阅读并确认 同意用户协议与隐私说明 本人主动勾选 未勾选 用户协议与隐私说明 阅读条款不会自动勾选 游客可浏览 公开赛事 赛程、比分与结果 同城服务 按浏览城市查看供给 球队广场 获授权的公开档案 全部服务"
+      },
+      "bottom": {
+        "nav": {
+          "position": "fixed",
+          "rect": {
+            "x": 16,
+            "y": 768,
+            "w": 398,
+            "h": 76,
+            "bottom": 844,
+            "right": 414
+          },
+          "items": [
+            {
+              "text": "首页",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 16,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 115.5
+              }
+            },
+            {
+              "text": "赛事",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 115.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 215
+              }
+            },
+            {
+              "text": "直播",
+              "class": "figma-nav__item ",
+              "rect": {
+                "x": 215,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 314.5
+              }
+            },
+            {
+              "text": "我的",
+              "class": "figma-nav__item is-active",
+              "rect": {
+                "x": 314.5,
+                "y": 773,
+                "w": 99.5,
+                "h": 54,
+                "bottom": 827,
+                "right": 414
+              }
+            }
+          ]
+        },
+        "lastTargetBottom": 724
+      }
+    }
+  ],
+  "failures": []
+}
