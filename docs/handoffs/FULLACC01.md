@@ -1,11 +1,12 @@
 # FULLACC01 交接
 
-日期：2026-12-15 07:56 Asia/Shanghai。基线 `81bb535189b92bc65e575b0fe5edff0421df0f23`。分支 `cursor/full-acceptance-74f3`。状态 REVIEW。未合并，未删除分支。
+日期：2026-12-15 08:11 Asia/Shanghai。基线 `81bb535189b92bc65e575b0fe5edff0421df0f23`。分支 `cursor/full-acceptance-74f3`。状态 REVIEW。未合并，未删除分支。
 
 ## 已核对
 
 - 首页和直播比分板在按钮禁用时仍使用 `#111827`。静态预览里正常状态和 `uiPreview` 禁用状态的计算背景都是 `rgb(17, 24, 39)`，比分是白色。四项底栏保留。
-- `npm run test:wechat`：1746 通过，2 项跳过（Windows 批处理桥、实际执行 `accept-full.cmd`），0 失败，2026-12-15 07:24 Asia/Shanghai。本地版本检查只用已安装的 Node，不下载其他版本。Windows 使用 PowerShell 5.1，不要求 PowerShell 7。
+- `npm run test:wechat`：1748 通过，2 项跳过（Windows 批处理桥、实际执行 `accept-full.cmd`），0 失败，2026-12-15 08:11 Asia/Shanghai。本地版本检查只用已安装的 Node，不下载其他版本。Windows 使用 PowerShell 5.1，不要求 PowerShell 7。
+- 高清名册用 `docs/evidence/FULLACC01/roster-album-2480x3508.png` 验收。原图 2811769 字节，2480×3508。旧的 `setData` JSON 是 7498122 字节。现在只写入本地 PNG 路径，`setData` 不含 Base64。保存走系统相册。下载期间重复操作不会发出第二次请求。迟到响应、换队和退出页面都会丢掉旧文件。
 - `chevron-left-inverse.svg` 的长度按 `text()` 统一成 LF 后再用 `Buffer.byteLength` 核对 213。原始 SVG 未改。LF 与 CRLF 都通过；改路径或颜色仍被 SHA-256 拦住。`84d30c0` 的 Windows Node 23 作业失败值是 216。`883eeb7` 的同一作业里这项测试通过，整套 `npm run test:wechat` 为 1747 通过、1 跳过、0 失败。跳过的是 `accept-wxnav04-script.test.mjs` 里要求 `pwsh` 的场景；该作业按设计不安装 PowerShell 7。`accept-full.ps1` 场景和 `accept-full.cmd` 实际执行都通过。
 - `tsc --project apps/api/tsconfig.json --noEmit` 与 `tsc --project tsconfig.tests.json --noEmit` 通过。
 - 隔离库 `scb_test_fullacc`：`roster-season.integration.test.ts` 5 项通过，2026-12-15 01:12 Asia/Shanghai。12 名合成球员使用 12 张不同头像，3 名外援姓名旁只有红色五角星。位置为中文。实际导出 2480×3508 PNG，电话号码没有写进文件。未授权头像仍显示「未授权头像」。图片在 `docs/evidence/FULLACC01/roster-album-2480x3508.png`。
