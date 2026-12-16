@@ -39,20 +39,49 @@ test('V4 homepage score and schedule actions link only to actual public identifi
   assert.equal(wx.calls.length, previousCalls);
 });
 
-test('live section selection is confined to live mode and the three real sections', () => {
-  const { wx, page } = setup('watch');
-  const scrolls = [];
-  wx.pageScrollTo = (options) => scrolls.push(options.selector);
-  page.scrollLiveSection(tap({ section: 'replays' }));
-  assert.equal(page.data.liveSection, 'current');
-  assert.deepEqual(scrolls, []);
-  page.setData({ liveOnly: true });
-  for (const section of ['preview', 'replays', 'current']) {
-    page.scrollLiveSection(tap({ section }));
-    assert.equal(page.data.liveSection, section);
-    assert.equal(scrolls.at(-1), '#watch-live-' + section);
+test('live pickers use the selected event and its real groups, with index 0 for all groups', async () => {
+  const events = [{ publicEventId: eventId }, { publicEventId: 'b'.repeat(43) }];
+  const { page } = loadPage({
+    root,
+    route: 'pages/watch/index',
+    wx: createWx(),
+    modules: {
+      '../../utils/api': {
+        getClient: () => ({}),
+        publicTime: require('../utils/api').publicTime,
+        allSchedule: (_, id) =>
+          (id === eventId ? ['H', 'A'] : ['B']).map((groupKey) => ({
+            publicMatchId: groupKey.repeat(43),
+            groupKey,
+            status: 'LIVE',
+          })),
+      },
+    },
+  });
+  const pick = (value) => ({ detail: { value } });
+  page.setData({ 'dir.items': events });
+  await page.switchLiveEvent(pick(1));
+  assert.equal(page.data.liveBoard.loaded, false);
+  page.onLoad({ mode: 'live' });
+  await page.loadLiveBoard([events[0]]);
+  assert.deepEqual(page.data.liveBoard.groupOptions, ['全部小组', 'A 组', 'H 组']);
+  await page.selectLiveGroup(pick('2'));
+  assert.equal(page.data.liveBoard.activeGroup, 'H');
+  assert.equal(page.data.liveBoard.current[0].publicMatchId, 'H'.repeat(43));
+  for (const invalid of [3, -1, '1.5', '', '  ', null, 'not-an-index']) {
+    await page.selectLiveGroup(pick(invalid));
+    assert.equal(page.data.liveBoard.groupIndex, 2);
   }
-  page.scrollLiveSection(tap({ section: 'invalid' }));
-  assert.equal(scrolls.length, 3);
-  assert.equal(page.data.liveSection, 'current');
+  await page.selectLiveGroup(pick('0'));
+  assert.equal(page.data.liveBoard.current.length, 2);
+  await page.selectLiveGroup(pick(1));
+  await page.switchLiveEvent(pick('1'));
+  assert.equal(page.data.liveBoard.eventIndex, 1);
+  assert.equal(page.data.liveBoard.eventId, events[1].publicEventId);
+  assert.equal(page.data.liveBoard.activeGroup, '');
+  assert.deepEqual(page.data.liveBoard.groupOptions, ['全部小组', 'B 组']);
+  for (const invalid of [2, -1, '1.5', '', '  ', null, 'not-an-index']) {
+    await page.switchLiveEvent(pick(invalid));
+    assert.equal(page.data.liveBoard.eventIndex, 1);
+  }
 });

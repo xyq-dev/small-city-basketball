@@ -1,11 +1,144 @@
-@import "../../styles/figma-pages.wxss";
+/* FANUI02 · 一页投稿 */
+.fan, .fan-sheet {
+  width:100%; max-width:600px; margin:0 auto; padding:6px 16px calc(36px + env(safe-area-inset-bottom));
+  color:#142b44; line-height:24px; overflow-wrap:anywhere;
+}
+.fan button, .fan-sheet button {
+  display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px;
+  margin:0; padding:0; border:0; border-radius:0; color:inherit; background:transparent;
+  font-size:16px; font-weight:700; line-height:24px;
+}
+.fan button::after, .fan-sheet button::after { border:none; }
+.fan .fan-card, .fan-sheet .fan-card { border-radius:16px; background:#fff; }
+.fan button.fan-primary, .fan-sheet button.fan-primary {
+  min-height:62px; margin-top:28px; padding:12px; border-radius:16px;
+  background:#e65b22; color:#fff; font-size:20px; line-height:29px;
+}
+.fan .fan-link, .fan-sheet .fan-link { flex:none; width:auto; font-size:15px; color:#2762cf; }
+.fan button[disabled], .fan-sheet button[disabled] { opacity:.6; }
+.fan-title { font-weight:700; font-size:17px; line-height:25px; }
+.fan-note, .fan-privacy { font-size:14px; font-weight:400; line-height:21px; color:#566d87; }
+.fan-privacy { margin-top:18px; text-align:center; }
+.fan button.fan-history { width:100%; margin:27px auto 0; font-size:16px; }
+.fan-grow { min-width:0; flex:1; text-align:left; }
+.fan-clip { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fan-success, .fan-alert { flex:none; font-size:14px; font-weight:600; color:#007971; }
+.fan-alert, .fan-message { color:#ac3038; }
+.fan-message { margin:12px 0; padding:12px 16px; border-radius:12px; font-size:14px; background:#ffecee; }
 
-.fan-note{color:#5c6b80;font-size:12px;line-height:18px}
-.fan-label{margin-top:8px;color:#142b44;font-size:14px;font-weight:700;line-height:22px}
-.fan-choice{display:flex;align-items:center;width:100%;min-height:44px;margin:8px 0;padding:0 12px;border:1px solid #d5deea;border-radius:12px;background:#fff;box-sizing:border-box}
-.fan-file{display:flex;align-items:center;gap:8px}
-.fan-file__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.figma-page .fan-check{display:flex;width:100%;min-height:44px;align-items:center;justify-content:flex-start;gap:8px;padding:10px 0;text-align:left;line-height:22px}
-.figma-page input{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;border:1px solid #d5deea;border-radius:8px;background:#fff;color:#142b44;font-size:16px;line-height:24px}
-.fan-progress{height:6px;border-radius:3px;background:#e6edf5;overflow:hidden}
-.fan-progress view{height:100%;background:#ff793d}
+.fan button.fan-match { gap:11px; min-height:86px; padding:12px 14px; }
+.fan-match .fan-note { margin-top:5px; }
+.fan-state { padding:40px 16px; text-align:center; color:#566d87; }
+.fan .fan-state { margin-top:18px; }
+.fan-state .fan-title { margin:20px 0 8px; color:#142b44; }
+.fan-state button.fan-link { margin:8px auto 0; }
+.fan-empty { margin-top:18px; padding:27px 12px 49px; text-align:center; color:#566d87; font-size:17px; line-height:25px; }
+.fan-empty__art { display:block; width:100%; height:177px; }
+.fan-empty__lead { margin:21px 0 13px; color:#142b44; font-size:24px; line-height:35px; font-weight:700; }
+.fan-empty__lead + view { margin-bottom:8px; }
+.fan-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; font-weight:700; }
+.fan .fan-heading { margin:14px 2px 10px; }
+.fan-heading .fan-title { font-size:18px; }
+.fan-heading .fan-link { font-size:16px; }
+.fan-gallery, .fan-tile { height:calc(33.3333vw - 16px); max-height:184px; }
+.fan-gallery--multi { height:calc(66.6667vw - 24px); max-height:376px; }
+.fan-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.fan-tile { position:relative; min-width:0; }
+.fan button.fan-preview { position:relative; width:100%; height:100%; overflow:hidden; border-radius:14px; background:#102a45; }
+.fan-photo { display:block; width:100%; height:100%; }
+.fan-tag {
+  position:absolute; left:7px; bottom:7px; min-width:66px; max-width:calc(100% - 14px);
+  padding:0 5px; border-radius:7px; background:rgba(16,42,69,.82); color:#fff;
+  font-size:11px; font-weight:700; line-height:24px; text-align:center; white-space:nowrap;
+}
+.fan button.fan-remove { position:absolute; right:0; top:0; width:44px; height:44px; align-items:flex-start; justify-content:flex-end; padding:6px; }
+.fan-remove text { width:25px; line-height:25px; font-size:18px; border-radius:50%; color:#fff; background:rgba(16,42,69,.72); }
+.fan-options { margin-top:20px; padding:0 16px; }
+.fan-options button { min-height:53px; justify-content:space-between; gap:10px; }
+.fan-options button:first-child { min-height:71px; }
+.fan-options button + button { border-top:1px solid #e5ebf2; }
+.fan-options .fan-clip { margin-top:5px; }
+.fan-options button > text { font-size:15px; }
+.fan-options button > text:first-child { flex:none; font-size:16px; }
+.fan-options + button.fan-primary { margin-top:32px; }
+
+/* 上传、部分失败和已收到 */
+.fan-status { padding:18px; background:#102a45; color:#d1e3f3; border-radius:16px; font-size:14px; }
+.fan-status .fan-title { margin:10px 0 24px; font-size:22px; color:#fff; line-height:32px; }
+.fan-track { height:7px; background:#35506a; margin-bottom:8px; border-radius:4px; overflow:hidden; }
+.fan-track view { height:100%; background:#39dbc0; }
+.fan-list { padding:0 14px; }
+.fan-status + .fan-list { margin-top:18px; }
+.fan-file { display:flex; align-items:center; padding:14px 0; gap:12px; }
+.fan-file + .fan-file, .fan-list button + button { border-top:1px solid #e5ebf2; }
+.fan-file__thumb { width:64px; height:64px; border-radius:10px; flex:none; }
+.fan-file .fan-clip { font-size:14px; font-weight:700; }
+.fan-file .fan-note { font-size:13px; }
+.fan-receipt { margin:21px 0 46px; padding:39px 16px 32px; text-align:center; }
+.fan-check { width:86px; height:86px; margin:0 auto; padding:15px; background:#dcfaf3; border-radius:50%; }
+.fan-check view { position:relative; width:56px; height:56px; border-radius:50%; background:#008b7b; }
+.fan-check view::before { content:""; position:absolute; top:10px; left:18px; width:15px; height:26px; border:solid #fff; border-width:0 5px 5px 0; transform:rotate(42deg); border-radius:2px; }
+.fan-receipt__title { margin:24px 0 17px; font-size:26px; line-height:38px; font-weight:700; }
+.fan-receipt__tip { color:#566d87; font-size:17px; line-height:25px; padding-bottom:34px; border-bottom:1px solid #e5ebf2; }
+.fan-receipt .fan-title { margin:24px 0 28px; }
+.fan-receipt__strip { display:flex; gap:10px; justify-content:center; }
+.fan-receipt__thumb { position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; width:72px; height:72px; border-radius:11px; background:#f3f6fa; }
+.fan-receipt__thumb image { width:100%; height:100%; }
+.fan-more { position:absolute; left:0; top:0; width:100%; line-height:72px; color:#fff; background:rgba(16,42,69,.65); }
+
+/* 场次、拍摄信息和授权的底部面板 */
+.fan-overlay, .fan-shade { position:fixed; left:0; top:0; right:0; bottom:0; }
+.fan-overlay { z-index:31; display:flex; align-items:flex-end; }
+.fan-shade { background:rgba(16,42,69,.43); }
+.fan-sheet {
+  position:relative; display:flex; flex-direction:column; height:calc(100vh - 93px);
+  max-height:calc(751px + env(safe-area-inset-bottom)); padding:9px 16px calc(16px + env(safe-area-inset-bottom));
+  background:#f3f6fa; border-radius:24px 24px 0 0;
+}
+.fan-sheet__handle { flex:none; width:42px; height:4px; margin:0 auto 3px; border-radius:2px; background:#c1ccd9; }
+.fan-sheet__header { flex:none; display:flex; min-height:44px; justify-content:space-between; align-items:center; gap:4px; font-size:19px; font-weight:700; }
+.fan-sheet button.fan-cancel, .fan-sheet__header .fan-success { width:72px; }
+.fan-sheet button.fan-cancel { justify-content:flex-start; padding-left:2px; font-weight:400; color:#566d87; }
+.fan-sheet__header .fan-success { text-align:right; }
+.fan-sheet__body { height:0; flex:1; min-height:0; }
+.fan-sheet .fan-heading { min-height:48px; }
+.fan-sheet .fan-fields, .fan-sheet .fan-permission { padding:0 16px; }
+.fan-sheet .fan-fields + .fan-heading, .fan-sheet .fan-event + .fan-heading { margin-top:9px; }
+.fan-sheet button.fan-primary { flex:none; margin-top:8px; margin-bottom:34px; min-height:56px; font-size:18px; }
+.fan-field { display:flex; align-items:center; gap:8px; min-height:52px; font-size:15px; line-height:22px; }
+.fan-field > text { flex:none; font-weight:700; margin-right:auto; }
+.fan-field + .fan-field { border-top:1px solid #e5ebf2; }
+.fan-field input { flex:1; min-width:0; width:0; height:44px; padding:0; border:none; background:transparent; font-size:15px; text-align:right; }
+.fan-date { display:flex; align-items:center; justify-content:flex-end; min-height:44px; min-width:44px; }
+.fan-placeholder, .fan-field input::placeholder { color:#63798f; }
+.fan-field button.fan-clear { width:44px; font-size:21px; color:#566d87; }
+.fan-switch { display:flex; gap:12px; align-items:center; margin:4px 0 16px; color:#566d87; font-weight:700; }
+.fan-strip { flex:1; min-width:0; white-space:nowrap; height:80px; }
+.fan-strip button.fan-pick { position:relative; display:inline-flex; width:80px; height:80px; margin-right:11px; vertical-align:top; border-radius:14px; background:#fff; padding:1px; }
+.fan-strip button.fan-pick--on { border:2px solid #e65b22; padding:3px; }
+.fan-pick .fan-photo { border-radius:10px; }
+.fan-pick .fan-tag { left:50%; bottom:7px; min-width:58px; transform:translateX(-50%); line-height:21px; }
+.fan-permission { margin-bottom:14px; }
+.fan-permission button.fan-consent { gap:10px; min-height:60px; font-size:15px; justify-content:flex-start; text-align:left; }
+.fan-consent .fan-note { margin-left:auto; flex:none; }
+.fan-box { flex:none; border:1px solid #afbdcd; width:22px; height:22px; border-radius:6px; line-height:20px; text-align:center; }
+.fan-box--checked { background:#e65b22; color:#fff; border-color:#e65b22; }
+.fan-permission > .fan-note { padding:0 0 16px; }
+.fan-event { min-height:52px; padding:14px 16px; }
+.fan-sheet button.fan-choice { min-height:68px; padding:12px 0; text-align:left; justify-content:flex-start; }
+.fan-sheet button.fan-selected { color:#b5410d; }
+
+@media (max-width:360px) {
+  .fan button.fan-match { padding:12px 10px; gap:8px; }
+  .fan-title { font-size:16px; }
+  .fan-match .fan-note { font-size:12px; }
+  .fan-empty { padding:20px 10px 30px; }
+  .fan-empty__art { height:144px; }
+  .fan-empty__lead { font-size:21px; }
+  .fan-field, .fan-field input { font-size:14px; }
+  .fan-field { gap:4px; }
+  .fan-sheet .fan-fields, .fan-sheet .fan-permission { padding:0 12px; }
+  .fan-field--time { gap:2px; font-size:13px; }
+  .fan-file__thumb { width:44px; height:44px; }
+  .fan-heading .fan-note { font-size:13px; }
+}

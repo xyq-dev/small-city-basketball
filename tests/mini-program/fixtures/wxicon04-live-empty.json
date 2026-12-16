@@ -2,8 +2,8 @@
   "name": "wxicon04-live-empty",
   "route": "pages/watch/index",
   "state": "populated",
-  "designSource": "WXICON04 approved design 194:4264; synthetic API-shaped offline fixture; not native-runtime acceptance",
-  "figmaNode": "194:4264",
+  "designSource": "WXPAIR01 approved design 250:5058; synthetic offline layout, not native-runtime acceptance",
+  "figmaNode": "250:5058",
   "static": true,
   "data": {
     "liveOnly": true,
@@ -36,6 +36,18 @@
       "replays": []
     }
   },
-  "expectText": ["暂无进行中的", "查看全部赛事"],
-  "expectAbsentText": ["已提醒", "看直播", "合成扣篮回放"]
+  "expectText": [
+    "暂时没有直播",
+    "查看公开赛事",
+    "切换地区"
+  ],
+  "expectAbsentText": [
+    "已提醒",
+    "看直播",
+    "合成扣篮回放",
+    "观看直播",
+    "看比分",
+    "暂无直播预告",
+    "暂无已发布回放"
+  ]
 }

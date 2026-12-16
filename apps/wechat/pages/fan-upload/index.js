@@ -1,390 +1,649 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const directory = require('../../utils/directory');
-const { sha256 } = require('../../utils/media-request');
-const PART = 5 * 1024 * 1024;
-const CATEGORIES = [
-  'goal',
-  'drive',
-  'three',
-  'dunk',
-  'defense',
-  'cheer',
-  'bts',
-  'team_photo',
-  'award',
-  'other',
-];
-const LABELS = [
-  '精彩进球',
-  '突破',
-  '三分',
-  '扣篮',
-  '防守',
-  '球迷助威',
-  '赛场花絮',
-  '球队合照',
-  '颁奖',
-  '其他',
-];
-
-function uuid() {
-  const hex = '0123456789abcdef';
-  let out = '';
-  for (let i = 0; i < 36; i++) {
-    if (i === 8 || i === 13 || i === 18 || i === 23) out += '-';
-    else if (i === 14) out += '4';
-    else if (i === 19) out += hex[(Math.random() * 4) | 8];
-    else out += hex[(Math.random() * 16) | 0];
-  }
-  return out;
+const cities = require('../../utils/city-preference');
+const draft = require('../../utils/fan-draft');
+const { uploadFile } = require('../../utils/fan-transfer');
+const PUBLIC = /^[A-Za-z0-9_-]{43}$/;
+const noEvent = { publicEventId: '', name: '请选择' };
+const noMatch = { publicMatchId: '', label: '请选择' };
+const currentMatch = (m) => m.status === 'LIVE' || m.status === 'IN_PROGRESS';
+const dataset = (e) => e.currentTarget.dataset;
+const eventIndexOf = (e) => Number(e.currentTarget?.dataset?.index ?? e.detail.value);
+function matchRow(row) {
+  const title = (row.home?.teamName || '主队') + '  vs  ' + (row.away?.teamName || '客队');
+  const time = api.publicTime(row.startsAt);
+  return {
+    publicMatchId: row.publicMatchId,
+    title,
+    time,
+    label: time + '  ' + title,
+    status: row.status || '',
+  };
 }
-function mb(bytes) {
-  return Math.max(1, Math.round(Number(bytes) / (1024 * 1024))) + ' MB';
+function fresh() {
+  return {
+    batch: draft.emptyBatch(),
+    consent: draft.emptyGrant(),
+    grant: draft.emptyGrant(),
+    draft: null,
+    draftItem: null,
+    activeIndex: 0,
+    sheetError: '',
+    summary: '',
+    consentLabel: '',
+    authorized: false,
+    files: [],
+    completed: 0,
+    remaining: 0,
+    stage: 'edit',
+    message: '',
+    busy: false,
+  };
 }
-function readSlice(path, position, length) {
-  return new Promise((resolve, reject) => {
-    wx.getFileSystemManager().readFile({
-      filePath: path,
-      position,
-      length,
-      success(res) {
-        resolve(new Uint8Array(res.data));
-      },
-      fail() {
-        reject({ code: 'READ_FAILED', message: '读取原文件失败，请重新选择' });
-      },
-    });
-  });
+function pick(count) {
+  return new Promise((resolve, reject) =>
+    wx.chooseMedia({
+      count,
+      mediaType: ['image', 'video'],
+      sourceType: ['album', 'camera'],
+      sizeType: ['original'],
+      success: (r) => resolve(r.tempFiles || []),
+      fail: (e) =>
+        /cancel/i.test(e.errMsg || '')
+          ? resolve([])
+          : reject(new Error('无法读取相册或相机，请检查微信权限后再试。')),
+    }),
+  );
+}
+function changedGrant(consent) {
+  return {
+    consent,
+    authorized: consent.promo || consent.commercial,
+    consentLabel: [consent.promo ? '赛事宣传' : '', consent.commercial ? '商业广告' : '']
+      .filter(Boolean)
+      .join('、'),
+  };
 }
 
 Page({
   data: {
+    ...fresh(),
+    sheet: '',
+    loading: false,
+    choiceError: '',
+    limitError: '',
+    loginRequired: false,
+    choosing: true,
     eventId: '',
     matchId: '',
-    choosing: false,
     events: [],
-    eventIndex: 0,
-    eventLabel: '请选择',
     matches: [],
+    eventIndex: 0,
     matchIndex: 0,
+    eventLabel: '请选择',
     matchLabel: '请选择',
-    choiceError: '',
-    files: [],
-    displayName: '',
-    note: '',
-    highlights: '',
-    promoConsent: false,
-    commercialConsent: false,
-    minorDepicted: false,
-    identifiablePeople: false,
-    brand: '',
-    channels: '',
-    categoryIndex: 9,
-    categoryLabels: LABELS,
-    imageLimit: '10 MB',
-    videoLimit: '500 MB',
-    termsPromo: '授权主办方在期限内把素材用于本赛事的宣传、集锦和回放。',
-    termsCommercial: '授权主办方在期限内把素材用于标明品牌的商业广告。',
-    message: '',
-    busy: false,
-    overall: 0,
+    matchTitle: '',
+    matchSubtitle: '',
+    imageLimit: '',
+    videoLimit: '',
+    maxFiles: 20,
+    termsPromo: '',
+    termsCommercial: '',
+    promoDays: 0,
+    commercialDays: 0,
   },
-  onLoad(query) {
-    this.batchId = uuid();
-    const eventId = typeof query.event === 'string' ? query.event : '';
-    const matchId = typeof query.match === 'string' ? query.match : '';
-    this.setData({ eventId, matchId, choosing: !/^[A-Za-z0-9_-]{43}$/.test(eventId) });
-    if (this.data.choosing) this.loadChoices();
-    else this.loadLimits();
+  onLoad(query = {}) {
+    this.epoch = 0;
+    this.version = 0;
+    this.unsubscribe = api.getClient().onSessionChange?.(() => {
+      this.epoch++;
+      this.version++;
+      this.limit = null;
+      this.batchId = null;
+      this.previous = null;
+      this.leaveWarning(false);
+      this.setData({
+        ...fresh(),
+        matchTitle: '',
+        matchSubtitle: '',
+        sheet: '',
+        loading: false,
+        loginRequired: !api.getClient().hasSession(),
+        limitError: '',
+        choiceError: '',
+      });
+    });
+    const eventId = PUBLIC.test(query.event || '') ? query.event : '';
+    const matchId = PUBLIC.test(query.match || '') ? query.match : '';
+    if (!eventId || (query.match && !matchId)) return this.loadChoices();
+    this.setData({ eventId, matchId, eventLabel: '本场赛事', choosing: !!matchId });
+    return this.loadTarget();
   },
-  async loadChoices() {
-    const seq = (this._choiceSeq = (this._choiceSeq || 0) + 1);
+  onShow() {
+    if (
+      this.data.stage === 'edit' &&
+      !this.data.sheet &&
+      !this.data.loading &&
+      !this.limit &&
+      !this.data.limitError &&
+      !this.data.choiceError &&
+      this.readyTarget() &&
+      api.getClient().hasSession()
+    )
+      return this.loadTarget();
+  },
+  onUnload() {
+    this.closed = true;
+    this.epoch++;
+    this.version++;
+    this.unsubscribe?.();
+    this.leaveWarning(false);
+  },
+  leaveWarning(show) {
+    if (show)
+      wx.enableAlertBeforeUnload?.({ message: '离开可能中断上传，未交好的原片可能需要重选。' });
+    else wx.disableAlertBeforeUnload?.();
+  },
+  readyTarget() {
+    return !!this.data.eventId && (!this.data.choosing || !!this.data.matchId);
+  },
+  mine() {
+    if (!this.data.busy) ui.open('fan-submissions');
+  },
+  goHome() {
+    if (!this.data.busy) wx.reLaunch({ url: '/pages/home/index' });
+  },
+  login() {
+    const { eventId, matchId } = this.data;
+    if (!this.readyTarget()) return this.changeMatch();
+    ui.login('/pages/fan-upload/index?event=' + eventId + (matchId ? '&match=' + matchId : ''));
+  },
+  async loadChoices(manual = false) {
+    const v = ++this.version;
+    this.setData({
+      loading: true,
+      choiceError: '',
+      limitError: '',
+      sheet: 'match',
+      loginRequired: false,
+    });
     try {
-      const page = await directory.collect(api.getClient());
-      if (seq !== this._choiceSeq) return;
-      const events = [{ publicEventId: '', name: '请选择' }].concat(page.items || []);
-      const selected = events.findIndex(
-        (item) => item.publicEventId && item.publicEventId === this.data.eventId,
-      );
-      const eventIndex = selected > 0 ? selected : 0;
+      const result = await directory.collect(api.getClient(), cities.query());
+      if (v !== this.version) return;
+      const events = [noEvent, ...result.items];
       this.setData({
         events,
-        eventIndex,
-        eventId: eventIndex ? events[eventIndex].publicEventId : '',
-        eventLabel: eventIndex ? events[eventIndex].name : '请选择',
-        choiceError: page.items && page.items.length ? '' : '当前没有可投稿的公开赛事。',
+        loading: false,
+        choiceError: result.items.length ? '' : '当前没有可投稿的公开赛事。',
       });
+      const active = result.items.filter((e) => e.group === 'live');
+      const only =
+        active.length === 1 ? active[0] : result.items.length === 1 ? result.items[0] : null;
+      if (only && (!manual || result.items.length === 1))
+        return this.loadMatches(events.indexOf(only), !manual);
     } catch (error) {
-      if (seq !== this._choiceSeq) return;
-      this.setData({ choiceError: directory.failure(error) });
+      if (v === this.version)
+        this.setData({ choiceError: directory.failure(error), loading: false });
     }
   },
-  async pickEvent(e) {
-    const eventIndex = Number(e.detail.value) || 0;
+  async loadMatches(eventIndex, auto = false) {
+    const v = ++this.version;
     const event = this.data.events[eventIndex];
     if (!event) return;
-    if (!event.publicEventId) {
-      this._matchSeq = (this._matchSeq || 0) + 1;
-      this.setData({
-        eventIndex: 0,
-        eventId: '',
-        eventLabel: '请选择',
-        matchId: '',
-        matches: [],
-        matchIndex: 0,
-        matchLabel: '请选择',
-      });
-      return;
-    }
-    const seq = (this._matchSeq = (this._matchSeq || 0) + 1);
     const eventId = event.publicEventId;
     this.setData({
       eventIndex,
       eventId,
-      eventLabel: event.name || '请选择',
-      matchId: '',
-      matches: [{ publicMatchId: '', label: '请选择' }],
-      matchIndex: 0,
+      eventLabel: event.name,
+      matches: [noMatch],
       matchLabel: '请选择',
+      matchTitle: '',
+      matchSubtitle: '',
+      matchIndex: 0,
+      matchId: '',
+      choosing: true,
+      message: '',
+      limitError: '',
+      choiceError: '',
+      loading: !!eventId,
     });
+    if (!eventId) return;
     try {
       const rows = await api.allSchedule(api.getClient(), eventId);
-      if (seq !== this._matchSeq || this.data.eventId !== eventId) return;
+      if (v !== this.version) return;
+      const matches = [
+        noMatch,
+        ...rows.filter((row) => PUBLIC.test(row.publicMatchId)).map(matchRow),
+      ];
       this.setData({
-        matches: [{ publicMatchId: '', label: '请选择' }].concat(
-          rows.map((match) => ({
-            publicMatchId: match.publicMatchId,
-            label:
-              api.publicTime(match.startsAt) +
-              ' ' +
-              (match.home && match.home.teamName ? match.home.teamName : '主队') +
-              ' VS ' +
-              (match.away && match.away.teamName ? match.away.teamName : '客队'),
-          })),
-        ),
-        matchIndex: 0,
-        matchId: '',
-        matchLabel: '请选择',
-        choiceError: rows.length ? '' : '这场赛事还没有已发布的比赛。',
+        matches,
+        loading: false,
+        choiceError: matches.length === 1 ? '这场赛事还没有已发布的比赛。' : '',
       });
-      this.loadLimits();
+      const live = matches.filter(currentMatch);
+      if (auto && live.length === 1) return this.selectMatch(matches.indexOf(live[0]));
     } catch (error) {
-      if (seq !== this._matchSeq || this.data.eventId !== eventId) return;
-      this.setData({ choiceError: ui.message(error) });
+      if (v === this.version) this.setData({ loading: false, choiceError: ui.message(error) });
     }
+  },
+  loadTarget() {
+    this.limitsReady = this.readTarget();
+    return this.limitsReady;
+  },
+  async readTarget() {
+    const { eventId, matchId } = this.data;
+    const v = ++this.version;
+    this.limit = null;
+    this.setData({ loading: true, choiceError: '', limitError: '', loginRequired: false });
+    try {
+      if (matchId && !this.data.matchTitle) {
+        const rows = await api.allSchedule(api.getClient(), eventId);
+        if (v !== this.version) return;
+        const row = rows.find((item) => item.publicMatchId === matchId);
+        if (!row) throw new Error('这场比赛已不可选，请换一场。');
+        const match = matchRow(row);
+        this.setData({
+          matchTitle: match.title,
+          matchSubtitle: match.time,
+          matchLabel: match.label,
+        });
+      }
+      const client = api.getClient();
+      if (!client.hasSession()) {
+        this.setData({ loading: false, loginRequired: true });
+        return;
+      }
+      const path =
+        '/v1/fan-media/limits?publicEventId=' +
+        eventId +
+        (matchId ? '&publicMatchId=' + matchId : '');
+      const response = await client.request(path);
+      if (v !== this.version) return;
+      const limit = response.data || response;
+      const maxFiles = limit.maxFilesPerBatch ?? 20;
+      if (
+        ![maxFiles, limit.imageMaxBytes, limit.videoMaxBytes].every(
+          (n) => Number.isSafeInteger(n) && n > 0,
+        )
+      )
+        throw new Error('未能读取当前上传限制');
+      this.limit = limit;
+      const name = limit.eventName || this.data.eventLabel;
+      this.setData({
+        loading: false,
+        maxFiles,
+        eventLabel: name,
+        matchTitle: matchId ? this.data.matchTitle : name,
+        matchSubtitle: matchId ? name + ' · ' + this.data.matchSubtitle : '本次投稿关联整场赛事',
+        imageLimit: draft.mb(limit.imageMaxBytes),
+        videoLimit: draft.mb(limit.videoMaxBytes),
+        termsPromo: limit.termsPromo || '',
+        termsCommercial: limit.termsCommercial || '',
+        promoDays: limit.promoDays || 0,
+        commercialDays: limit.commercialDays || 0,
+      });
+    } catch (error) {
+      if (v !== this.version) return;
+      const expired = error.code === 'UNAUTHENTICATED';
+      this.setData({
+        loading: false,
+        loginRequired: expired,
+        limitError: expired ? '' : ui.message(error),
+      });
+    }
+  },
+  retryLoad() {
+    if (this.data.loading || this.data.busy) return;
+    if (this.data.sheet === 'match' && this.data.eventIndex)
+      return this.loadMatches(this.data.eventIndex);
+    if (this.readyTarget()) return this.loadTarget();
+    return this.loadChoices(!!this.previous);
+  },
+  async changeMatch() {
+    if (this.data.stage !== 'edit' || this.data.busy || this.data.loading) return;
+    const epoch = this.epoch;
+    if (
+      this.data.files.length &&
+      !(await ui.confirm('更换比赛？', '选定另一场后要重新选片，拍摄信息和授权选择也会清空。'))
+    )
+      return;
+    if (this.closed || this.epoch !== epoch || this.data.busy) return;
+    if (this.readyTarget()) {
+      this.previous = {};
+      for (const key of [
+        'events',
+        'eventIndex',
+        'eventId',
+        'eventLabel',
+        'matches',
+        'matchIndex',
+        'matchId',
+        'matchLabel',
+        'matchTitle',
+        'matchSubtitle',
+        'loginRequired',
+        'limitError',
+        'choosing',
+      ])
+        this.previous[key] = this.data[key];
+    }
+    this.setData({
+      eventIndex: 0,
+      eventId: '',
+      eventLabel: '请选择',
+      matchId: '',
+      matchTitle: '',
+      matchSubtitle: '',
+      matches: [],
+      events: [],
+      choosing: true,
+    });
+    return this.loadChoices(true);
+  },
+  pickEvent(e) {
+    if (this.data.sheet === 'match') return this.loadMatches(eventIndexOf(e));
   },
   pickMatch(e) {
-    const matchIndex = Number(e.detail.value) || 0;
-    const match = this.data.matches[matchIndex];
-    if (!match || !match.publicMatchId) {
-      this.setData({ matchIndex: 0, matchId: '', matchLabel: '请选择' });
-      return;
+    if (this.data.sheet === 'match') return this.selectMatch(eventIndexOf(e));
+  },
+  selectMatch(index) {
+    const match = this.data.matches[index];
+    if (!match?.publicMatchId) return;
+    if (
+      this.previous?.eventId === this.data.eventId &&
+      this.previous.matchId === match.publicMatchId
+    )
+      return this.closeSheet();
+    this.previous = null;
+    this.batchId = null;
+    this.setData({
+      ...fresh(),
+      sheet: '',
+      matchIndex: index,
+      matchId: match.publicMatchId,
+      matchTitle: match.title,
+      matchSubtitle: match.time,
+      matchLabel: match.label,
+      choosing: true,
+    });
+    return this.loadTarget();
+  },
+  closeSheet() {
+    if (this.data.sheet === 'match') {
+      this.version++;
+      this.setData({ ...(this.previous || {}), choiceError: '', loading: false });
+      this.previous = null;
     }
     this.setData({
-      matchIndex,
-      matchId: match.publicMatchId,
-      matchLabel: match.label || '请选择',
+      sheet: '',
+      sheetError: '',
+      draft: null,
+      draftItem: null,
+      grant: draft.emptyGrant(),
     });
   },
-  async loadLimits() {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(this.data.eventId)) return;
-    try {
-      const query =
-        '/v1/fan-media/limits?publicEventId=' +
-        this.data.eventId +
-        (this.data.matchId ? '&publicMatchId=' + this.data.matchId : '');
-      const limits = await api.getClient().request(query);
-      const data = limits.data || limits;
-      this.setData({
-        imageLimit: mb(data.imageMaxBytes),
-        videoLimit: mb(data.videoMaxBytes),
-        termsPromo: data.termsPromo || this.data.termsPromo,
-        termsCommercial: data.termsCommercial || this.data.termsCommercial,
-      });
-    } catch (error) {
-      if (error && error.code !== 'UNAUTHENTICATED')
-        this.setData({ message: error.message || '暂时无法读取上传限制' });
-    }
+  editable() {
+    return (
+      !this.closed &&
+      !this.data.busy &&
+      !this.data.sheet &&
+      this.data.stage === 'edit' &&
+      this.readyTarget() &&
+      !!this.limit
+    );
   },
   choose() {
-    if (this.data.busy) return;
-    wx.chooseMedia({
-      count: 9,
-      mediaType: ['image', 'video'],
-      sourceType: ['album', 'camera'],
-      sizeType: ['original'],
-      success: (res) => {
-        const added = (res.tempFiles || []).map((file) => ({
-          clientAssetId: uuid(),
-          path: file.tempFilePath,
-          name: (file.tempFilePath || '素材').split('/').pop(),
-          size: file.size,
-          kind: file.fileType === 'video' ? 'video' : 'image',
-          durationMs: Number.isFinite(file.duration) ? Math.round(file.duration * 1000) : null,
-          progress: 0,
-          assetId: '',
-          received: [],
-        }));
-        this.setData({ files: this.data.files.concat(added).slice(0, 20), message: '' });
-      },
-    });
+    if (this.editable()) return this.addFiles();
   },
-  remove(e) {
-    if (this.data.busy) return;
-    this.setData({
-      files: this.data.files.filter((file) => file.clientAssetId !== e.currentTarget.dataset.id),
-    });
+  reselect(e) {
+    if (this.closed || this.data.stage !== 'partial' || this.data.busy) return;
+    const entry = this.data.files.find((f) => f.clientAssetId === dataset(e).id && f.needReselect);
+    if (entry) return this.addFiles(entry);
   },
-  setName(e) {
-    this.setData({ displayName: e.detail.value });
-  },
-  setNote(e) {
-    this.setData({ note: e.detail.value });
-  },
-  setHighlights(e) {
-    this.setData({ highlights: e.detail.value });
-  },
-  setBrand(e) {
-    this.setData({ brand: e.detail.value });
-  },
-  setCategory(e) {
-    this.setData({ categoryIndex: Number(e.detail.value) || 0 });
-  },
-  togglePromo() {
-    this.setData({ promoConsent: !this.data.promoConsent });
-  },
-  toggleCommercial() {
-    this.setData({
-      commercialConsent: !this.data.commercialConsent,
-      brand: this.data.commercialConsent ? '' : this.data.brand,
-    });
-  },
-  toggleMinor() {
-    this.setData({ minorDepicted: !this.data.minorDepicted });
-  },
-  togglePeople() {
-    this.setData({ identifiablePeople: !this.data.identifiablePeople });
-  },
-  back() {
-    wx.navigateBack({ delta: 1 });
-  },
-  async submit() {
-    if (this.data.busy) return;
-    if (!/^[A-Za-z0-9_-]{43}$/.test(this.data.eventId)) {
-      this.setData({ message: '请先选择赛事。' });
-      return;
-    }
-    if (this.data.choosing && !/^[A-Za-z0-9_-]{43}$/.test(this.data.matchId)) {
-      this.setData({ message: '请先选择比赛。' });
-      return;
-    }
-    const client = api.getClient();
-    if (!client.hasSession()) {
-      ui.login(
-        '/pages/fan-upload/index?event=' +
-          this.data.eventId +
-          (this.data.matchId ? '&match=' + this.data.matchId : ''),
-      );
-      return;
-    }
-    const name = (this.data.displayName || '').trim();
-    if (!name) {
-      this.setData({ message: '请填写投稿署名' });
-      return;
-    }
-    if (this.data.commercialConsent && !(this.data.brand || '').trim()) {
-      this.setData({ message: '选择商业广告授权时请填写品牌' });
-      return;
-    }
-    if (this.data.commercialConsent && !this.channelList().length) {
-      this.setData({ message: '选择商业广告授权时请填写发布渠道' });
-      return;
-    }
+  async addFiles(replace) {
+    const epoch = this.epoch;
+    const capacity = replace ? 1 : this.data.maxFiles - this.data.files.length;
+    if (capacity <= 0) return;
     this.setData({ busy: true, message: '' });
     try {
-      for (let index = 0; index < this.data.files.length; index++) {
-        await this.sendFile(index);
+      const chosen = await pick(Math.min(9, capacity));
+      if (this.epoch !== epoch || !chosen.length) return;
+      const files = this.data.files.slice();
+      const errors = [];
+      for (const item of chosen) {
+        if (this.epoch !== epoch) return;
+        const name = (item.tempFilePath || '').split('/').pop() || '素材';
+        if (!replace && files.length >= this.data.maxFiles) {
+          errors.push(name + '：本批已选满');
+          continue;
+        }
+        const id = await ui.uuid();
+        if (this.epoch !== epoch) return;
+        try {
+          const entry = draft.selectedFile(item, this.limit, id);
+          if (replace) {
+            // A different original cannot reuse an old upload, caption, or consent.
+            entry.newBatch = true;
+            files[files.indexOf(replace)] = entry;
+            break;
+          }
+          files.push(entry);
+        } catch (error) {
+          errors.push(name + '：' + ui.message(error));
+        }
       }
-      this.setData({ busy: false, message: '已提交，主办方审核通过后才会入库' });
-      ui.open('fan-submissions');
+      const message = errors.length
+        ? '未添加 ' + errors.join('；')
+        : replace
+          ? '新原片将单独投稿，不沿用原来的说明和授权。'
+          : '';
+      this.setData({ files, message, summary: draft.summary(this.data.batch, files) });
     } catch (error) {
-      this.setData({
-        busy: false,
-        message: (error && error.message) || '上传未完成，已成功的分段不会重传',
-      });
+      if (epoch === this.epoch) this.setData({ message: ui.message(error) });
+    } finally {
+      if (epoch === this.epoch) this.setData({ busy: false });
     }
   },
-  setChannels(event) {
-    this.setData({ channels: event.detail.value });
+  remove(e) {
+    if (!this.editable()) return;
+    const files = this.data.files.filter((f) => f.clientAssetId !== dataset(e).id);
+    this.setData(
+      files.length
+        ? { files, message: '', summary: draft.summary(this.data.batch, files) }
+        : fresh(),
+    );
   },
-  channelList() {
-    return (this.data.channels || '')
-      .split(/[,，]/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-  },
-  highlights() {
-    return (this.data.highlights || '')
-      .split(/[,，\s]+/)
-      .filter(Boolean)
-      .slice(0, 20)
-      .map((item) => Math.round(Number(item) * 1000))
-      .filter((item) => Number.isInteger(item) && item >= 0 && item <= 86400000);
-  },
-  async sendFile(index) {
-    const file = this.data.files[index];
-    const client = api.getClient();
-    const created = await client.request('/v1/fan-media/assets', 'POST', {
-      clientBatchId: this.batchId,
-      clientAssetId: file.clientAssetId,
-      publicEventId: this.data.eventId,
-      publicMatchId: this.data.matchId || null,
-      displayName: this.data.displayName.trim(),
-      note: this.data.note.trim(),
-      filename: file.name,
-      kind: file.kind,
-      category: CATEGORIES[this.data.categoryIndex] || 'other',
-      byteLength: file.size,
-      durationMs: file.kind === 'video' ? file.durationMs : null,
-      highlights: this.highlights(),
-      caption: this.data.note.trim(),
-      creditName: this.data.displayName.trim(),
-      promoConsent: this.data.promoConsent,
-      commercialConsent: this.data.commercialConsent,
-      brand: this.data.commercialConsent ? this.data.brand.trim() : '',
-      channels: this.data.commercialConsent ? this.channelList() : [],
-      minorDepicted: this.data.minorDepicted,
-      identifiablePeople: this.data.identifiablePeople,
-    });
-    const data = created.data || created;
-    const files = this.data.files.slice();
-    files[index] = {
-      ...file,
-      assetId: data.id,
-      received: data.receivedParts || file.received,
+  preview(e) {
+    if (!this.editable()) return;
+    const files = this.data.files;
+    const current = files.findIndex((f) => f.clientAssetId === dataset(e).id);
+    if (current < 0) return;
+    const epoch = this.epoch;
+    const fail = () => {
+      if (epoch === this.epoch) this.setData({ message: '无法预览，请移除后重新选择原片。' });
     };
-    this.setData({ files });
-    const partCount = data.partCount;
-    for (let part = 1; part <= partCount; part++) {
-      if (files[index].received.includes(part)) continue;
-      const length = part < partCount ? PART : file.size - (partCount - 1) * PART;
-      const bytes = await readSlice(file.path, (part - 1) * PART, length);
-      const digest = sha256(bytes);
-      await client.uploadOctet(
-        '/v1/fan-media/assets/' + data.id + '/parts/' + part,
-        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-        digest,
-      );
-      files[index].received = files[index].received.concat(part);
-      files[index].progress = Math.round((files[index].received.length / partCount) * 100);
-      this.setData({
-        files,
-        overall: Math.round(
-          ((index + files[index].received.length / partCount) / this.data.files.length) * 100,
-        ),
+    if (wx.previewMedia)
+      wx.previewMedia({
+        current,
+        sources: files.map((f) => ({
+          url: f.path,
+          type: f.kind,
+          ...(f.kind === 'video' && f.thumb ? { poster: f.thumb } : {}),
+        })),
+        fail,
       });
+    else if (files[current].kind === 'image' && wx.previewImage)
+      wx.previewImage({
+        current: files[current].path,
+        urls: files.filter((f) => f.kind === 'image').map((f) => f.path),
+        fail,
+      });
+    else fail();
+  },
+  openInfo() {
+    if (!this.editable() || !this.data.files.length) return;
+    const items = this.data.files.map((f) => ({ ...f.details }));
+    this.setData({
+      sheet: 'info',
+      sheetError: '',
+      activeIndex: 0,
+      draft: { ...this.data.batch, items },
+      draftItem: items[0],
+    });
+  },
+  selectFile(e) {
+    const i = Number(dataset(e).index);
+    if (this.data.draft?.items[i])
+      this.setData({ activeIndex: i, draftItem: this.data.draft.items[i], sheetError: '' });
+  },
+  editInfo(e) {
+    if (this.data.sheet !== 'info') return;
+    const key = dataset(e).field;
+    const value = e.detail.value;
+    if (['date', 'time', 'place', 'author'].includes(key))
+      this.setData({ ['draft.' + key]: value, sheetError: '' });
+    if (['who', 'what', 'seconds'].includes(key))
+      this.setData({
+        ['draft.items[' + this.data.activeIndex + '].' + key]: value,
+        ['draftItem.' + key]: value,
+        sheetError: '',
+      });
+  },
+  clearTime() {
+    if (this.data.sheet === 'info')
+      this.setData({ 'draft.date': '', 'draft.time': '', sheetError: '' });
+  },
+  saveInfo() {
+    if (this.data.sheet !== 'info') return;
+    const { items, ...batch } = this.data.draft;
+    const files = this.data.files.map((f, i) => ({ ...f, details: items[i] }));
+    try {
+      draft.validateInfo(batch, files);
+      this.setData({ batch, files, summary: draft.summary(batch, files) });
+      this.closeSheet();
+    } catch (error) {
+      if (Number.isInteger(error.index))
+        this.setData({ activeIndex: error.index, draftItem: items[error.index] });
+      this.setData({ sheetError: ui.message(error) });
     }
-    await client.request('/v1/fan-media/assets/' + data.id + '/complete', 'POST', {});
+  },
+  openConsent() {
+    if (this.editable())
+      this.setData({ grant: { ...this.data.consent }, sheet: 'consent', sheetError: '' });
+  },
+  toggleConsent(e) {
+    if (this.data.sheet !== 'consent') return;
+    const key = dataset(e).field;
+    if (key !== 'promo' && key !== 'commercial') return;
+    const grant = { ...this.data.grant, [key]: !this.data.grant[key] };
+    if (!grant.commercial) {
+      grant.brand = '';
+      grant.channels = '';
+    }
+    this.setData({ grant, sheetError: '' });
+  },
+  editConsent(e) {
+    const key = dataset(e).field;
+    if (
+      this.data.sheet === 'consent' &&
+      this.data.grant.commercial &&
+      ['brand', 'channels'].includes(key)
+    )
+      this.setData({ ['grant.' + key]: e.detail.value, sheetError: '' });
+  },
+  saveConsent() {
+    if (this.data.sheet !== 'consent') return;
+    const { grant, termsPromo, termsCommercial, promoDays, commercialDays } = this.data;
+    if (
+      (grant.promo && (!termsPromo || !promoDays)) ||
+      (grant.commercial && (!termsCommercial || !commercialDays))
+    ) {
+      this.setData({ sheetError: '当前授权条款不完整，可取消授权后继续投稿。' });
+      return;
+    }
+    try {
+      draft.channels(grant);
+      this.setData(changedGrant({ ...grant }));
+      this.closeSheet();
+    } catch (error) {
+      this.setData({ sheetError: ui.message(error) });
+    }
+  },
+  async submit() {
+    const { eventId, matchId, choosing, stage, busy, files } = this.data;
+    if (this.closed || busy || !['edit', 'partial'].includes(stage)) return;
+    if (!eventId) return this.setData({ message: '请先选择赛事。' });
+    if (choosing && !matchId) return this.setData({ message: '请先选择比赛。' });
+    if (this.data.sheet || !files.length) return;
+    const client = api.getClient();
+    if (!client.hasSession()) return this.login();
+    const epoch = this.epoch;
+    if (this.data.loading) await this.limitsReady;
+    if (
+      epoch !== this.epoch ||
+      eventId !== this.data.eventId ||
+      matchId !== this.data.matchId ||
+      this.data.stage !== stage ||
+      files !== this.data.files
+    )
+      return;
+    if (!this.limit || this.data.busy || this.closed || this.data.sheet) return;
+    const current = () => !this.closed && this.epoch === epoch && client.hasSession();
+    const completed = () => files.filter((f) => f.state === 'done').length;
+    const counts = () => ({ completed: completed(), remaining: files.length - completed() });
+    if (!files.some((f) => f.state !== 'done' && !f.needReselect))
+      return this.setData({ message: '请先重新选择无法使用的原片。' });
+    this.setData({ stage: 'uploading', busy: true, message: '', ...counts() });
+    this.leaveWarning(true);
+    try {
+      if (!this.batchId) {
+        const id = await ui.uuid();
+        if (!current()) return;
+        this.batchId = id;
+      }
+      for (const [index, file] of files.entries()) {
+        if (!current()) return;
+        if (file.state === 'done' || file.needReselect) continue;
+        const patch = (changes) => {
+          Object.assign(file, changes);
+          this.setData({ ['files[' + index + ']']: { ...file }, ...counts() });
+        };
+        patch({ state: 'sending', error: '', progress: 0 });
+        try {
+          if (file.newBatch && !file.batchId) file.batchId = await ui.uuid();
+          if (!current()) return;
+          const data = file.newBatch
+            ? { ...this.data, batch: draft.emptyBatch(), consent: draft.emptyGrant() }
+            : this.data;
+          const payload = draft.payload(data, file, file.batchId || this.batchId);
+          const result = await uploadFile(client, file, payload, current, (progress) =>
+            patch({ progress }),
+          );
+          if (!current()) return;
+          patch({
+            state: 'done',
+            progress: 100,
+            statusLabel: { accepted: '已入库', adopted: '已采用' }[result.status] || '待审核',
+          });
+        } catch (error) {
+          if (!current()) return;
+          patch({
+            state: 'failed',
+            error: ui.message(error),
+            needReselect: ['RESELECT', 'READ_FAILED'].includes(error.code),
+          });
+          if (error.code === 'SESSION_CHANGED' || error.code === 'UNAUTHENTICATED') break;
+        }
+      }
+    } catch (error) {
+      if (current()) this.setData({ message: ui.message(error) });
+    } finally {
+      if (current()) {
+        const done = completed() === files.length;
+        this.leaveWarning(!done);
+        this.setData({ stage: done ? 'done' : 'partial', busy: false, ...counts() });
+      }
+    }
   },
 });

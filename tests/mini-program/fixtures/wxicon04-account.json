@@ -2,8 +2,8 @@
   "name": "wxicon04-account",
   "route": "pages/account/index",
   "state": "populated",
-  "designSource": "WXICON04 approved design 194:4265; synthetic API-shaped offline fixture; not native-runtime acceptance",
-  "figmaNode": "194:4265",
+  "designSource": "WXPAIR01 approved design 250:5055; synthetic offline layout, not native-runtime acceptance",
+  "figmaNode": "250:5055",
   "static": true,
   "data": {
     "user": {
@@ -23,16 +23,25 @@
   },
   "expectText": [
     "合成参与者",
-    "我的事务",
     "我的报名",
     "我的预约",
     "我的订单",
     "入队申请",
-    "我的素材",
-    "上传素材",
-    "篮球活动",
-    "服务与设置",
-    "账号与隐私"
+    "我的球队",
+    "比赛记录",
+    "关注与收藏",
+    "消息通知",
+    "我的投稿",
+    "上传",
+    "账号与隐私",
+    "帮助与反馈",
+    "更多服务"
   ],
-  "expectAbsentText": ["机构管理", "建队申请审批"]
+  "expectAbsentText": [
+    "机构管理",
+    "建队申请审批",
+    "我的素材",
+    "办赛服务",
+    "全部服务"
+  ]
 }

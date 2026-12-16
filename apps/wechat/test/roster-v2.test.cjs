@@ -346,12 +346,23 @@ test('home and account upload can choose an event and match before submitting', 
       }
       if (path === '/v1/fan-media/assets' && method === 'POST') {
         return {
-          data: { id: id(4), partCount: 0, receivedParts: [] },
+          data: {
+            id: id(4),
+            status: 'uploading',
+            partSize: 5242880,
+            partCount: 1,
+            receivedParts: [1],
+            kind: body.kind,
+            filename: body.filename,
+            byteLength: body.byteLength,
+            publicEventId: body.publicEventId,
+            publicMatchId: body.publicMatchId,
+          },
           meta: { requestId: 'asset' },
         };
       }
       if (path.endsWith('/complete') && method === 'POST') {
-        return { data: { status: 'SUBMITTED' }, meta: { requestId: 'complete' } };
+        return { data: { id: id(4), status: 'pending_review' }, meta: { requestId: 'complete' } };
       }
       throw new Error('unexpected ' + method + ' ' + path);
     },
@@ -409,9 +420,14 @@ test('home and account upload can choose an event and match before submitting', 
   assert.equal(harness.page.data.matchId, matchB);
   assert.equal(harness.page.data.matches[harness.page.data.matchIndex].publicMatchId, matchB);
   harness.page.setData({
-    displayName: '合成投稿',
     files: [
-      { clientAssetId: 'file-1', path: '/tmp/synthetic.jpg', name: 'synthetic.jpg', kind: 'image' },
+      {
+        clientAssetId: id(5),
+        path: '/tmp/synthetic.jpg',
+        name: 'synthetic.jpg',
+        kind: 'image',
+        size: 128,
+      },
     ],
   });
   await harness.page.submit();

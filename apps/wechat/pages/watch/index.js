@@ -10,6 +10,13 @@ const live = require('./live-board');
 const closedChannels = { channelMatch: '', channelRows: [], checkingMatch: '', channelNote: '' };
 const emptyLiveBoard = { loaded: false, current: [], preview: [], replays: [], groups: [] };
 
+// Native selector values can be decimal strings or numbers. Never coerce a
+// cancelled/blank selection to the first event or the "all groups" option.
+function pickerIndex(value) {
+  if (typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value)) value = Number(value);
+  return Number.isSafeInteger(value) && value >= 0 ? value : -1;
+}
+
 const privateDefaults = {
   signedIn: false,
   organizations: [],
@@ -26,7 +33,7 @@ Page({
   data: {
     figmaState: '',
     liveOnly: false,
-    liveSection: 'current',
+    uiPreview: false,
     moreOpen: false,
     value: '',
     error: '',
@@ -90,13 +97,6 @@ Page({
   },
   openMessages() {
     ui.open('messages');
-  },
-  scrollLiveSection(e) {
-    const section = e.currentTarget.dataset.section;
-    if (!this.data.liveOnly || !['current', 'preview', 'replays'].includes(section)) return;
-    this.setData({ liveSection: section });
-    if (typeof wx.pageScrollTo === 'function')
-      wx.pageScrollTo({ selector: '#watch-live-' + section, duration: 200, fail() {} });
   },
   scrollDirectory() {
     if (typeof wx.pageScrollTo === 'function')
@@ -177,7 +177,7 @@ Page({
       });
       if (this.data.liveOnly) {
         if (items.length) this.loadLiveBoard(items, gen);
-        else this.setData({ liveBoard: { loaded: true, current: [], preview: [], replays: [] } });
+        else this.setData({ liveBoard: { ...emptyLiveBoard, loaded: true } });
       }
     } catch (error) {
       if (gen !== this._dirGen || this._alive === false) return;
@@ -345,13 +345,26 @@ Page({
           .channels(matches.find((match) => match && match.publicMatchId === opened))
           .map((channel) => ({ ...channel, timeLabel: api.publicTime(channel.verifiedAt) }))
       : [];
-    const same =
-      this.data.liveBoard.eventId === view.eventId &&
-      this.data.liveBoard.activeGroup === view.activeGroup;
+    const previous = this.data.liveBoard;
+    const same = previous.eventId === view.eventId && previous.activeGroup === view.activeGroup;
     if (same)
-      view.replays = this.data.liveBoard.replays.filter((item) =>
+      view.replays = previous.replays.filter((item) =>
         finished.some((match) => item.publicMatchId === match.publicMatchId),
       );
+    // Do not flash an empty court between the final whistle and the media read.
+    // A stable empty result should not flash a skeleton again on every poll.
+    const alreadyEmpty =
+      same &&
+      !previous.loadingReplays &&
+      !previous.current.length &&
+      !previous.preview.length &&
+      !previous.replays.length;
+    view.loadingReplays =
+      !alreadyEmpty &&
+      finished.length > 0 &&
+      !view.current.length &&
+      !view.preview.length &&
+      !view.replays.length;
     view.eventIndex = Math.max(
       0,
       this.data.dir.items.findIndex((item) => item.publicEventId === view.eventId),
@@ -366,21 +379,26 @@ Page({
     });
     if (!finished.length) return;
     const replays = await highlights.videos(api.getClient(), view.eventId, finished);
-    if (this._liveGen === version) this.setData({ 'liveBoard.replays': replays.slice(0, 4) });
+    if (this._liveGen === version)
+      this.setData({ 'liveBoard.replays': replays.slice(0, 4), 'liveBoard.loadingReplays': false });
   },
   switchLiveEvent(e) {
-    const event = this.data.dir.items[Number(e.detail.value)];
-    if (!this.data.liveOnly || !event || event.publicEventId === this.data.liveBoard.eventId)
-      return;
+    if (!this.data.liveOnly || this.data.uiPreview) return;
+    const event = this.data.dir.items[pickerIndex(e.detail?.value)];
+    if (!event || event.publicEventId === this.data.liveBoard.eventId) return;
     this._liveEvent = null;
     this._liveBusy = false;
     this.setData({ ...closedChannels, liveError: '', remindNote: '', liveBoard: emptyLiveBoard });
     return this.loadLiveBoard([event], this._dirGen);
   },
   selectLiveGroup(e) {
-    const group = e.currentTarget.dataset.group;
+    // The first picker entry represents all groups, including ungrouped matches.
+    const index = pickerIndex(e.detail?.value);
+    const group =
+      index < 0 ? e.currentTarget?.dataset?.group : ['', ...this.data.liveBoard.groups][index];
     if (
       !this.data.liveOnly ||
+      this.data.uiPreview ||
       typeof group !== 'string' ||
       (group && !this.data.liveBoard.groups.includes(group))
     )
@@ -392,17 +410,22 @@ Page({
     const match = e.currentTarget.dataset.match;
     if (
       !this.data.liveOnly ||
+      this.data.uiPreview ||
+      this.data.checkingMatch ||
       !this.data.liveBoard.current.some((row) => row.publicMatchId === match && row.platformLabel)
     )
       return;
-    if (match === this.data.channelMatch) {
-      this._liveGen++;
-      this._liveBusy = false;
-      this.setData(closedChannels);
-      return;
-    }
+    if (match === this.data.channelMatch) return this.closePlatforms();
     return this.refreshLiveBoard(match);
   },
+  closePlatforms() {
+    if (!this.data.channelMatch) return;
+    // A poll started with this sheet open must not reopen it after dismissal.
+    this._liveGen++;
+    this._liveBusy = false;
+    this.setData(closedChannels);
+  },
+  blockBackdropScroll() {},
   async refreshLiveBoard(opened, group = this.data.liveBoard.activeGroup) {
     const event = this._liveEvent;
     if (!event || this._alive === false || this._dirHidden) return;

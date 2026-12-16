@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   assetUsableFor,
   expectedPartLength,
+  initialPeopleClearance,
   parseFanAssetInput,
   partPlan,
   sniffFanMedia,
@@ -103,6 +104,35 @@ describe('fan media domain', () => {
         new Date('2026-12-13'),
       ).reason,
     ).toBe('授权已撤回');
+  });
+
+  test('no face declaration cannot skip commercial clearance or grant a new purpose', () => {
+    const flags = { minorDepicted: false, identifiablePeople: false };
+    expect(initialPeopleClearance({ ...flags, commercialConsent: false })).toBe('not_required');
+    const pending = initialPeopleClearance({ ...flags, commercialConsent: true });
+    expect(pending).toBe('pending');
+    const asset = { ...flags, status: 'accepted', peopleClearance: pending, purgedAt: null };
+    const request = { brand: '示例品牌', channels: ['示例平台'] };
+    const grant = {
+      ...request,
+      purpose: 'commercial' as const,
+      status: 'active',
+      expiresAt: new Date('2099-01-01'),
+    };
+    const now = new Date('2026-12-16');
+    expect(assetUsableFor(asset, grant, now, request)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('人物许可'),
+    });
+    expect(assetUsableFor({ ...asset, peopleClearance: 'cleared' }, grant, now, request).ok).toBe(
+      true,
+    );
+    expect(assetUsableFor({ ...asset, peopleClearance: 'blocked' }, grant, now, request).ok).toBe(
+      false,
+    );
+    expect(
+      assetUsableFor({ ...asset, peopleClearance: 'cleared' }, undefined, now, request).ok,
+    ).toBe(false);
   });
 
   test('memory store seals parts once and can hash the original bytes', async () => {

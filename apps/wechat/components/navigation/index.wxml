@@ -1,6 +1,9 @@
 <view class="figma-nav {{mode==='uir01' ? 'figma-nav--uir01' : ''}}" style="height:{{64+(safeBottom>12 ? safeBottom : 12)}}px;padding-bottom:{{safeBottom>12 ? safeBottom : 12}}px" role="navigation">
   <button wx:for="{{items}}" wx:key="key" class="figma-nav__item {{(active==='Video'?'Events':active)===item.key ? 'is-active' : ''}}" data-key="{{item.key}}" bindtap="go" disabled="{{disabled}}" aria-label="{{item.label}}">
-    <view class="figma-nav__icon"><figma-icon name="{{item.icon}}" active="{{(active==='Video'?'Events':active)===item.key}}" size="{{(active==='Video'?'Events':active)===item.key ? 30 : 26}}"/></view>
+    <view class="figma-nav__icon">
+      <image wx:if="{{simple && active!==item.key}}" class="figma-nav__muted" src="/assets/simple/tab-{{item.icon}}.svg" mode="aspectFit" aria-hidden="true"/>
+      <figma-icon wx:else name="{{item.icon}}" active="{{(active==='Video'?'Events':active)===item.key}}" size="{{!simple && (active==='Video'?'Events':active)===item.key ? 30 : 26}}"/>
+    </view>
     <view class="figma-nav__label">{{item.label}}</view>
   </button>
 </view>

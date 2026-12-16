@@ -1,52 +1,229 @@
-<scb-header title="上传素材" back="{{true}}"/>
-<view class="figma-page">
-  <view class="figma-page__content figma-page__content--actions">
-    <view class="figma-section">
-      <view class="figma-section__title">现场照片和视频</view>
-      <view class="fan-note">{{eventId && matchId ? '将关联所选赛事和这场比赛。' : eventId ? '将关联当前赛事。' : '请选择赛事和比赛后再投稿。'}}</view>
-      <block wx:if="{{choosing}}">
-        <view class="fan-label">选择赛事</view>
-        <picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent" disabled="{{busy || !events.length}}"><view class="fan-choice">{{eventLabel}}</view></picker>
-        <view class="fan-label">选择比赛</view>
-        <picker range="{{matches}}" range-key="label" value="{{matchIndex}}" bindchange="pickMatch" disabled="{{busy || matches.length<2}}"><view class="fan-choice">{{matchLabel}}</view></picker>
-        <view wx:if="{{choiceError}}" class="fan-note">{{choiceError}}</view>
-      </block>
-      <view class="fan-note">照片 JPG、PNG，单张不超过 {{imageLimit}}。视频 MP4、MOV，单段不超过 {{videoLimit}}。原画质上传，已成功的分段不会重传。</view>
-    </view>
-    <view class="figma-section">
-      <button class="figma-action figma-action--ghost" bindtap="choose" disabled="{{busy}}">从相册或拍摄添加</button>
-      <view wx:for="{{files}}" wx:key="clientAssetId" class="figma-row fan-file">
-        <view class="fan-file__name">{{item.name}}</view>
-        <view class="figma-status">{{item.progress}}%</view>
-        <button data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}">移除</button>
+<scb-header mode="uir01" title="上传素材" back="{{true}}" disabled="{{busy || !!sheet}}"/>
+<view class="scb-ui-page fan" aria-hidden="{{!!sheet}}">
+  <block wx:if="{{stage==='done'}}">
+    <view class="fan-card fan-receipt" role="status" aria-live="polite">
+      <view class="fan-check" aria-hidden="true"><view/></view>
+      <view class="fan-receipt__title">{{files.length}} 份都交好了</view>
+      <view class="fan-receipt__tip">等主办方审核就行</view>
+      <view class="fan-title">{{matchTitle || eventLabel}}</view>
+      <view class="fan-receipt__strip">
+        <block wx:for="{{files}}" wx:key="clientAssetId">
+          <view wx:if="{{index < 3}}" class="fan-receipt__thumb">
+            <image wx:if="{{item.thumb}}" src="{{item.thumb}}" mode="aspectFill"/>
+            <figma-icon wx:else mode="uir01" name="replay" size="32"/>
+            <view wx:if="{{index===2 && files.length>3}}" class="fan-more">+{{files.length - 3}}</view>
+          </view>
+        </block>
       </view>
-      <figma-feedback wx:if="{{!files.length}}" type="empty" title="还没有选择文件" body="可以一次选择多张照片或多个视频。"/>
     </view>
-    <view class="figma-section">
-      <view class="figma-section__title">素材说明</view>
-      <input placeholder="投稿署名" value="{{displayName}}" bindinput="setName" disabled="{{busy}}"/>
-      <picker mode="selector" range="{{categoryLabels}}" value="{{categoryIndex}}" bindchange="setCategory" disabled="{{busy}}">
-        <view class="figma-row"><view class="figma-row__title">分类 {{categoryLabels[categoryIndex]}}</view></view>
-      </picker>
-      <input placeholder="素材说明，可留空" value="{{note}}" bindinput="setNote" disabled="{{busy}}"/>
-      <input placeholder="精彩时间点，用逗号分隔秒数" value="{{highlights}}" bindinput="setHighlights" disabled="{{busy}}"/>
+    <button class="fan-primary" bindtap="goHome">回首页</button>
+  </block>
+  <block wx:elif="{{stage==='uploading' || stage==='partial'}}">
+    <view class="fan-status" role="status" aria-live="polite">
+      <view>{{matchTitle || eventLabel}}</view>
+      <view class="fan-title">{{stage==='partial' ? '还有 ' + remaining + ' 份没传好' : '正在上传，请保持页面打开'}}</view>
+      <view class="fan-track"><view style="width:{{completed * 100 / files.length}}%"/></view>
+      <view>已提交 {{completed}} / {{files.length}} 份</view>
     </view>
-    <view class="figma-section">
-      <view class="figma-section__title">使用授权</view>
-      <button class="fan-check" bindtap="togglePromo" disabled="{{busy}}">{{promoConsent ? '已选择' : '未选择'}} 赛事宣传使用授权。不勾选也可以投稿。</button>
-      <view class="fan-note">{{termsPromo}}</view>
-      <button class="fan-check" bindtap="toggleCommercial" disabled="{{busy}}">{{commercialConsent ? '已选择' : '未选择'}} 商业广告使用授权</button>
-      <view class="fan-note">商业广告默认不勾选，不能强制授权。拒绝后仍可正常投稿。{{termsCommercial}}</view>
-      <input wx:if="{{commercialConsent}}" placeholder="广告品牌" value="{{brand}}" bindinput="setBrand" disabled="{{busy}}"/>
-      <input wx:if="{{commercialConsent}}" placeholder="发布渠道，用逗号分隔" value="{{channels}}" bindinput="setChannels" disabled="{{busy}}"/>
-      <button class="fan-check" bindtap="toggleMinor" disabled="{{busy}}">{{minorDepicted ? '已声明' : '未声明'}} 画面包含未成年人</button>
-      <button class="fan-check" bindtap="togglePeople" disabled="{{busy}}">{{identifiablePeople ? '已声明' : '未声明'}} 画面包含可识别人物</button>
+    <view class="fan-card fan-list">
+      <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-file">
+        <image wx:if="{{item.thumb}}" class="fan-file__thumb" src="{{item.thumb}}" mode="aspectFill"/>
+        <figma-icon wx:else mode="uir01" name="replay" size="40"/>
+        <view class="fan-grow">
+          <view class="fan-clip">{{item.name}}</view>
+          <view class="fan-note">{{item.sizeLabel}} {{item.durationLabel}}</view>
+          <view wx:if="{{item.error}}" class="fan-alert">{{item.error}}</view>
+        </view>
+        <button wx:if="{{item.needReselect}}" class="fan-link" data-id="{{item.clientAssetId}}" bindtap="reselect" disabled="{{busy}}">重新选</button>
+        <view wx:elif="{{item.state==='done'}}" class="fan-success">{{item.statusLabel || '待审核'}}</view>
+        <view wx:elif="{{item.state==='failed'}}" class="fan-alert">未提交</view>
+        <view wx:else class="fan-note">{{item.state==='sending' ? (item.progress===100 ? '校验中' : item.progress + '%') : '等待中'}}</view>
+      </view>
     </view>
-    <view wx:if="{{busy}}" class="fan-progress"><view style="width:{{overall}}%"></view></view>
-    <view wx:if="{{message}}" class="fan-note">{{message}}</view>
-  </view>
-  <view class="figma-fixed-actions">
-    <button class="figma-action figma-action--ghost" bindtap="back">返回</button>
-    <button class="figma-action figma-action--orange" bindtap="submit" disabled="{{busy || !files.length}}" loading="{{busy}}">提交投稿</button>
+    <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+    <button wx:if="{{stage==='partial'}}" class="fan-primary" bindtap="submit" disabled="{{busy}}">重试这 {{remaining}} 份</button>
+  </block>
+  <block wx:else>
+    <button class="fan-card fan-match" bindtap="changeMatch" disabled="{{busy || loading}}" aria-label="选择比赛，{{matchTitle || eventLabel}} {{matchSubtitle}}">
+      <figma-icon mode="uir01" name="event" size="42"/>
+      <view class="fan-grow">
+        <view class="fan-title">{{matchTitle || (eventId ? eventLabel : '请选择比赛')}}</view>
+        <view class="fan-note">{{matchSubtitle || '请确认素材属于哪场比赛'}}</view>
+      </view>
+      <text class="fan-link">{{eventId ? '换一场' : '选择'}}  ›</text>
+    </button>
+    <view wx:if="{{message && (!eventId || (choosing && !matchId))}}" class="fan-message" role="alert">{{message}}</view>
+    <view wx:if="{{loading}}" class="fan-card fan-state" role="status">正在读取比赛…</view>
+    <view wx:elif="{{loginRequired && eventId && (!choosing || matchId)}}" class="fan-card fan-state">
+      <figma-icon mode="uir01" name="upload" size="64"/>
+      <view class="fan-title">登录后添加原片</view>
+      <view class="fan-note">登录后会回到这场比赛，方便你查看审核进度。</view>
+      <button class="fan-primary" bindtap="login">去登录</button>
+    </view>
+    <view wx:elif="{{limitError || choiceError}}" class="fan-card fan-state" role="alert">
+      <view>{{limitError || choiceError}}</view>
+      <button class="fan-link" bindtap="retryLoad">重新读取</button>
+    </view>
+    <view wx:elif="{{!eventId || (choosing && !matchId)}}" class="fan-card fan-state">
+      <figma-icon mode="uir01" name="calendar" size="64"/>
+      <view class="fan-title">先选你拍的那场比赛</view>
+      <button class="fan-primary" bindtap="changeMatch">选择比赛</button>
+    </view>
+    <block wx:else>
+      <view wx:if="{{!files.length}}" class="fan-card fan-empty">
+        <image class="fan-empty__art" src="/assets/fan-upload/scene.jpg" mode="aspectFit" aria-hidden="true"/>
+        <view class="fan-empty__lead">拍到精彩瞬间了？</view>
+        <view>照片、视频可以一起选</view>
+        <view>也可以直接拍</view>
+      </view>
+      <block wx:else>
+        <view class="fan-heading">
+          <view class="fan-title">已选 {{files.length}} 份</view>
+          <button class="fan-link" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}">{{files.length>=maxFiles ? '已选满' : '＋ 再选几份'}}</button>
+        </view>
+        <scroll-view scroll-y class="fan-gallery {{files.length>3 ? 'fan-gallery--multi' : ''}}" enhanced show-scrollbar="{{true}}">
+          <view class="fan-grid">
+            <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-tile">
+              <button class="fan-preview" aria-label="预览第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="preview">
+                <image wx:if="{{item.thumb}}" class="fan-photo" src="{{item.thumb}}" mode="aspectFill"/>
+                <figma-icon wx:else mode="uir01" name="replay" size="34"/>
+                <view class="fan-tag">{{item.kind==='video' ? '▶  ' + item.durationLabel : item.sizeLabel}}</view>
+              </button>
+              <button class="fan-remove" aria-label="移除第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}"><text>×</text></button>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="fan-card fan-options">
+          <button bindtap="openInfo" disabled="{{busy}}">
+            <view class="fan-grow">
+              <view>拍摄信息</view>
+              <view class="fan-note fan-clip">{{summary || '拍摄时间、地点、署名和画面说明'}}</view>
+            </view>
+            <text class="fan-link">{{summary ? '修改' : '选填'}}  ›</text>
+          </button>
+          <button bindtap="openConsent" disabled="{{busy}}">
+            <text>使用授权</text>
+            <text class="{{authorized ? 'fan-link' : 'fan-note'}}">{{consentLabel || '未授权'}}  ›</text>
+          </button>
+        </view>
+      </block>
+      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <button wx:if="{{files.length}}" bindtap="submit" class="fan-primary" disabled="{{busy}}">提交 {{files.length}} 份</button>
+      <button wx:else class="fan-primary" bindtap="choose" disabled="{{busy}}" aria-label="选照片或视频。照片每张不超过 {{imageLimit}}，视频每段不超过 {{videoLimit}}">选照片或视频</button>
+      <view class="fan-privacy">{{authorized ? '已选择授权用途：' + consentLabel : '只交给主办方审核，不会自动公开'}}</view>
+    </block>
+  </block>
+  <button wx:if="{{stage!=='uploading'}}" class="fan-link fan-history" bindtap="mine" disabled="{{busy}}">查看我上传的  ›</button>
+</view>
+
+<view wx:if="{{sheet}}" class="fan-overlay" role="dialog">
+  <view class="fan-shade" bindtap="closeSheet" aria-hidden="true"/>
+  <view class="fan-sheet">
+    <view class="fan-sheet__handle"/>
+    <view class="fan-sheet__header">
+      <button class="fan-cancel" bindtap="closeSheet">取消</button>
+      <view>{{sheet==='match' ? '选择比赛' : sheet==='info' ? '拍摄信息' : '使用授权'}}</view>
+      <text class="fan-success">{{sheet==='match' ? '' : '全部选填'}}</text>
+    </view>
+    <scroll-view scroll-y class="fan-sheet__body">
+      <block wx:if="{{sheet==='match'}}">
+        <view class="fan-heading">选择赛事</view>
+        <picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent" disabled="{{!events.length || (events.length===1 && !events[0].publicEventId)}}">
+          <view class="fan-card fan-event">{{eventLabel || '请选择'}}  ›</view>
+        </picker>
+        <view wx:if="{{loading}}" class="fan-state" role="status">正在读取比赛…</view>
+        <view wx:elif="{{choiceError || !events.length || (events.length===1 && !events[0].publicEventId) || (eventId && matches.length<2)}}" class="fan-state">
+          <view>{{choiceError || (eventId ? '暂无已发布的比赛' : '暂无可选赛事')}}</view>
+          <button class="fan-link" bindtap="retryLoad">重新读取</button>
+        </view>
+        <block wx:elif="{{matches.length>1}}">
+          <view class="fan-heading">选择比赛</view>
+          <view class="fan-card fan-list">
+            <block wx:for="{{matches}}" wx:key="publicMatchId">
+              <button wx:if="{{item.publicMatchId}}" class="fan-choice {{matchId===item.publicMatchId ? 'fan-selected' : ''}}" data-index="{{index}}" bindtap="pickMatch">{{item.label}}</button>
+            </block>
+          </view>
+        </block>
+      </block>
+      <block wx:elif="{{sheet==='info'}}">
+        <view class="fan-heading">这批素材<text class="fan-note">{{files.length}} 份共用</text></view>
+        <view class="fan-card fan-fields">
+          <view class="fan-field fan-field--time">
+            <text>拍摄时间</text>
+            <picker mode="date" value="{{draft.date}}" data-field="date" bindchange="editInfo">
+              <view class="fan-date {{draft.date ? '' : 'fan-placeholder'}}">{{draft.date || '选择日期'}}  ›</view>
+            </picker>
+            <picker mode="time" value="{{draft.time}}" data-field="time" bindchange="editInfo">
+              <view class="fan-date {{draft.time ? '' : 'fan-placeholder'}}">{{draft.time || '时间'}}  ›</view>
+            </picker>
+            <button wx:if="{{draft.date || draft.time}}" class="fan-clear" aria-label="清除拍摄时间" bindtap="clearTime">×</button>
+          </view>
+          <view class="fan-field">
+            <text>拍摄地点</text>
+            <input placeholder="如 石鼓文化体育中心" maxlength="200" value="{{draft.place}}" data-field="place" bindinput="editInfo" aria-label="拍摄地点" cursor-spacing="24"/>
+          </view>
+          <view class="fan-field">
+            <text>拍摄人</text>
+            <input placeholder="默认署名「现场球迷」" maxlength="40" value="{{draft.author}}" data-field="author" bindinput="editInfo" aria-label="拍摄人" cursor-spacing="24"/>
+          </view>
+        </view>
+        <view class="fan-heading">单独说说这一份<text wx:if="{{files.length>1}}" class="fan-note">点缩略图切换</text></view>
+        <view wx:if="{{files.length>1}}" class="fan-switch">
+          <scroll-view scroll-x class="fan-strip" scroll-into-view="fan-slide-{{activeIndex}}">
+            <button wx:for="{{files}}" wx:key="clientAssetId" id="fan-slide-{{index}}" class="fan-pick {{index===activeIndex ? 'fan-pick--on' : ''}}" aria-label="第 {{index+1}} 份{{index===activeIndex ? '，已选' : ''}}" data-index="{{index}}" bindtap="selectFile">
+              <image wx:if="{{item.thumb}}" class="fan-photo" src="{{item.thumb}}" mode="aspectFill"/>
+              <figma-icon wx:else mode="uir01" name="replay" size="30"/>
+              <view wx:if="{{item.kind==='video'}}" class="fan-tag">▶  {{item.durationLabel}}</view>
+            </button>
+          </scroll-view>
+          <view>{{activeIndex+1}} / {{files.length}}</view>
+        </view>
+        <view class="fan-card fan-fields">
+          <view class="fan-field">
+            <text>拍到谁</text>
+            <input placeholder="如 球队或球衣号码" maxlength="200" value="{{draftItem.who}}" data-field="who" bindinput="editInfo" aria-label="拍到谁" cursor-spacing="24"/>
+          </view>
+          <view class="fan-field">
+            <text>拍了什么</text>
+            <input placeholder="如 第四节快攻上篮" maxlength="200" value="{{draftItem.what}}" data-field="what" bindinput="editInfo" aria-label="拍了什么" cursor-spacing="24"/>
+          </view>
+          <view wx:if="{{files[activeIndex].kind==='video'}}" class="fan-field">
+            <text>精彩时间</text>
+            <input placeholder="第几秒，多个用逗号隔开" maxlength="220" value="{{draftItem.seconds}}" data-field="seconds" bindinput="editInfo" aria-label="视频精彩秒数" cursor-spacing="24"/>
+          </view>
+        </view>
+        <view class="fan-privacy">只填你知道的，不用写姓名或电话。</view>
+      </block>
+      <block wx:elif="{{sheet==='consent'}}">
+        <view class="fan-heading">不授权也可以投稿</view>
+        <view class="fan-card fan-permission">
+          <button class="fan-consent" bindtap="toggleConsent" data-field="promo" role="checkbox" aria-checked="{{grant.promo}}">
+            <view class="fan-box {{grant.promo ? 'fan-box--checked' : ''}}">{{grant.promo ? '✓' : ''}}</view>
+            赛事宣传使用授权<text class="fan-note">{{promoDays}} 天</text>
+          </button>
+          <view class="fan-note">{{termsPromo}}</view>
+        </view>
+        <view class="fan-card fan-permission">
+          <button class="fan-consent" bindtap="toggleConsent" data-field="commercial" role="checkbox" aria-checked="{{grant.commercial}}">
+            <view class="fan-box {{grant.commercial ? 'fan-box--checked' : ''}}">{{grant.commercial ? '✓' : ''}}</view>
+            商业广告使用授权<text class="fan-note">{{commercialDays}} 天</text>
+          </button>
+          <view class="fan-note">{{termsCommercial}}</view>
+          <block wx:if="{{grant.commercial}}">
+            <view class="fan-field">
+              <text>广告品牌</text>
+              <input value="{{grant.brand}}" data-field="brand" bindinput="editConsent" placeholder="请输入品牌名称" aria-label="广告品牌" maxlength="40" cursor-spacing="24"/>
+            </view>
+            <view class="fan-field">
+              <text>发布渠道</text>
+              <input value="{{grant.channels}}" data-field="channels" bindinput="editConsent" placeholder="多个渠道用逗号隔开" aria-label="发布渠道" maxlength="327" cursor-spacing="24"/>
+            </view>
+          </block>
+        </view>
+      </block>
+    </scroll-view>
+    <view wx:if="{{sheetError}}" class="fan-message" role="alert">{{sheetError}}</view>
+    <button wx:if="{{sheet==='info'}}" class="fan-primary" bindtap="saveInfo">保存信息</button>
+    <button wx:elif="{{sheet==='consent'}}" class="fan-primary" bindtap="saveConsent">保存选择</button>
   </view>
 </view>

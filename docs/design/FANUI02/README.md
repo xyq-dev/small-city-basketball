@@ -2,6 +2,14 @@
 
 [打开 Figma 拍摄信息稿](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=276-6247) · [一页上传流程](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=268-6268) · [任务卡](../../tasks/FANUI02.md) · [交接](../../handoffs/FANUI02.md)
 
+## 2026-12-16 · 确认稿与实现
+
+按 02 的一页流程和 03 的选填面板实现。已移除整块人物勾选区。人物许可交给后台核验，新商业投稿在核验通过前不可用于广告。宣传和商业授权分别选择，默认均关闭。对应授权期限不得超过用户看到的天数。
+
+[六组 Figma 与实现对照](./07-compare.jpg) · [更多状态与窄屏检查](./08-states.jpg)
+
+对照使用真实 WXML、WXSS 和页面逻辑，接口与选片用模拟数据。Chromium 预览覆盖 320 × 568、390 × 844、430 × 932 共 23 种状态。六个 390 × 844 主要状态的 17 处卡片与主按钮位置、尺寸均对齐。原生日期时间采用分开的选择器，提示文案、缩略图裁切与系统栏和示意图略有差异。微信开发者工具、真机键盘、相册和网络仍需验证。
+
 ## 评审稿 03 · 拍摄信息全部选填
 
 2026-12-16（Asia/Shanghai）。保留一页提交。选好照片或视频就能直接交，想补充拍摄细节时才打开下方的“拍摄信息”。“使用授权”单独一行，填信息不会开启任何授权。
@@ -10,7 +18,7 @@
 
 [选填入口](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=276-6264) · [空白面板](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=276-6323) · [视频示例](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=276-6431) · [保存后](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=276-6539)
 
-| 范围 | 村民可以填什么 | 拟复用的字段 |
+| 范围 | 村民可以填什么 | 对应字段 |
 | --- | --- | --- |
 | 本批共用 | 拍摄时间，按当地日期和时间选择，可清空 | `capturedAt`，明确时区后转 ISO 格式。留空传空值，不能拿开球时刻、上传时间代填 |
 | 本批共用 | 拍摄地点，例如石鼓文化体育中心 | 手填场馆名称写入 `note`，最多 200 字。无需定位，不读照片经纬度 |

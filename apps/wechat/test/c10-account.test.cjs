@@ -30,7 +30,7 @@ test('signed-out V6 offers only two login methods, two independent policy links 
   assert.match(phone.phone, /验证并登录/);
   const signedIn = render({ user, navigationMoreOpen: true });
   assert.equal(signedIn.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
-  assert.ok(signedIn.phone.indexOf('我的球队') < signedIn.phone.indexOf('隐私与账号'));
+  assert.match(signedIn.phone, />我的球队<[\s\S]*>账号与隐私</);
 });
 test('security view switching cannot bypass an in-flight account action', () => {
   const h = loadPage({ root, route: 'pages/account/index' });
@@ -267,6 +267,7 @@ test('all account and planned visual fixtures expand real WXML and retain disabl
             !/^assets[\\/]ui002[\\/][^\\/]+\.svg$/.test(asset.path) &&
             !accountBrand.test(asset.path) &&
             !/^assets[\\/]brand[\\/]logo-city\.png$/.test(asset.path) &&
+            !/^assets[\\/]simple[\\/][a-z-]+\.svg$/.test(asset.path) &&
             !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path) &&
             !/^assets[\\/]uir01[\\/](?:icons[\\/])?[a-z-]+\.svg$/.test(asset.path) &&
             !/^assets[\\/]icon-v4[\\/][a-z-]+\.png$/.test(asset.path),
