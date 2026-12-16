@@ -416,8 +416,26 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
       reviewer.rows[0].id,
     ],
   );
+  const snapshot = {
+    purpose: 'FREE',
+    note: '合成资格快照只证明表可恢复，不代表这场自由约球已转预约',
+  };
+  await pool.query(
+    `INSERT INTO player_market_eligibility_checks
+     (id,org_id,team_id,event_id,actor_id,snapshot,snapshot_hash)
+     VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+    [
+      randomUUID(),
+      orgId,
+      teamId,
+      eventId,
+      userId,
+      JSON.stringify(snapshot),
+      createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
+    ],
+  );
 }
-async function capturePlayerMarket({ orgId, cookie, userId, registration, commerce }) {
+async function capturePlayerMarket({ orgId, cookie, registration, commerce }) {
   const root = '/v1/player-bookings/market';
   const { data: market } = await call(root, { cookie });
   const { rows } = await readPool.query(
@@ -451,30 +469,6 @@ async function capturePlayerMarket({ orgId, cookie, userId, registration, commer
   });
   assert.ok(data.dealId);
   assert.equal(data.orderId, null);
-  const event = await readPool.query('SELECT id FROM events WHERE org_id=$1 ORDER BY id LIMIT 1', [
-    orgId,
-  ]);
-  assert.ok(event.rows[0], 'Eligibility acceptance needs an event');
-  const snapshot = {
-    purpose: 'FREE',
-    dealId: data.dealId,
-    note: '合成资格快照只证明表可恢复，不代表这场自由约球已转预约',
-  };
-  await readPool.query(
-    `INSERT INTO player_market_eligibility_checks
-     (id,org_id,team_id,event_id,deal_id,actor_id,snapshot,snapshot_hash)
-     VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
-    [
-      randomUUID(),
-      orgId,
-      rows[0].id,
-      event.rows[0].id,
-      data.dealId,
-      userId,
-      JSON.stringify(snapshot),
-      createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
-    ],
-  );
   // Exercise the public API with two independent synthetic players and a third-party reviewer.
   const members = [];
   for (const [actor, position] of [
