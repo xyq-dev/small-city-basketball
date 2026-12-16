@@ -1,0 +1,175 @@
+{
+  "renderer": "Chromium compatibility preview of WXML. Not WeChat DevTools and not a physical device.",
+  "widths": [
+    320,
+    390,
+    430
+  ],
+  "cases": [
+    {
+      "file": "01-market-320.png",
+      "width": 320,
+      "route": "pages/market/index"
+    },
+    {
+      "file": "01-market-390.png",
+      "width": 390,
+      "route": "pages/market/index"
+    },
+    {
+      "file": "01-market-430.png",
+      "width": 430,
+      "route": "pages/market/index"
+    },
+    {
+      "file": "02-combo-320.png",
+      "width": 320,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "02-combo-390.png",
+      "width": 390,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "02-combo-430.png",
+      "width": 430,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "03-progress-320.png",
+      "width": 320,
+      "route": "pages/market-progress/index"
+    },
+    {
+      "file": "03-progress-390.png",
+      "width": 390,
+      "route": "pages/market-progress/index"
+    },
+    {
+      "file": "03-progress-430.png",
+      "width": 430,
+      "route": "pages/market-progress/index"
+    },
+    {
+      "file": "04-invite-320.png",
+      "width": 320,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "04-invite-390.png",
+      "width": 390,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "04-invite-430.png",
+      "width": 430,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "05-roster-320.png",
+      "width": 320,
+      "route": "pages/roster-progress/index"
+    },
+    {
+      "file": "05-roster-390.png",
+      "width": 390,
+      "route": "pages/roster-progress/index"
+    },
+    {
+      "file": "05-roster-430.png",
+      "width": 430,
+      "route": "pages/roster-progress/index"
+    },
+    {
+      "file": "06-confirm-320.png",
+      "width": 320,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "06-confirm-390.png",
+      "width": 390,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "06-confirm-430.png",
+      "width": 430,
+      "route": "pages/market-board/index"
+    },
+    {
+      "file": "07-arrive-320.png",
+      "width": 320,
+      "route": "pages/my-appearance/index"
+    },
+    {
+      "file": "07-arrive-390.png",
+      "width": 390,
+      "route": "pages/my-appearance/index"
+    },
+    {
+      "file": "07-arrive-430.png",
+      "width": 430,
+      "route": "pages/my-appearance/index"
+    },
+    {
+      "file": "08-complete-320.png",
+      "width": 320,
+      "route": "pages/confirm-complete/index"
+    },
+    {
+      "file": "08-complete-390.png",
+      "width": 390,
+      "route": "pages/confirm-complete/index"
+    },
+    {
+      "file": "08-complete-430.png",
+      "width": 430,
+      "route": "pages/confirm-complete/index"
+    },
+    {
+      "file": "09-review-320.png",
+      "width": 320,
+      "route": "pages/appearance-review/index"
+    },
+    {
+      "file": "09-review-390.png",
+      "width": 390,
+      "route": "pages/appearance-review/index"
+    },
+    {
+      "file": "09-review-430.png",
+      "width": 430,
+      "route": "pages/appearance-review/index"
+    },
+    {
+      "file": "state-login-390.png",
+      "width": 390,
+      "route": "pages/market/index"
+    },
+    {
+      "file": "state-empty-390.png",
+      "width": 390,
+      "route": "pages/market/index"
+    },
+    {
+      "file": "state-error-390.png",
+      "width": 390,
+      "route": "pages/market-progress/index"
+    },
+    {
+      "file": "state-denied-390.png",
+      "width": 390,
+      "route": "pages/roster-progress/index"
+    },
+    {
+      "file": "state-conflict-390.png",
+      "width": 390,
+      "route": "pages/roster-progress/index"
+    },
+    {
+      "file": "state-success-390.png",
+      "width": 390,
+      "route": "pages/appearance-review/index"
+    }
+  ]
+}

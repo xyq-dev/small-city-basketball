@@ -8,7 +8,7 @@ import { PosterImageGenerator, type PosterImageRequest } from './poster-image-ge
 const endpoint = '/v1/platform/poster-studio/images';
 const configured = () => new Response(JSON.stringify({ configured: true, size: '1152x2048' }));
 const png = () =>
-  new Response(new Blob(['test-png'], { type: 'image/png' }), {
+  new Response(Uint8Array.from([116, 101, 115, 116]), {
     headers: { 'content-type': 'image/png' },
   });
 const failed = (status = 502, code = 'GENERATION_FAILED') =>

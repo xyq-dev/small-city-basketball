@@ -42,6 +42,11 @@
   "subpackages": [
     { "root": "pages/market", "pages": ["index"] },
     { "root": "pages/market-board", "pages": ["index"] },
+    { "root": "pages/market-progress", "pages": ["index"] },
+    { "root": "pages/roster-progress", "pages": ["index"] },
+    { "root": "pages/my-appearance", "pages": ["index"] },
+    { "root": "pages/confirm-complete", "pages": ["index"] },
+    { "root": "pages/appearance-review", "pages": ["index"] },
     {
       "root": "pages/all-services",
       "pages": ["index"]

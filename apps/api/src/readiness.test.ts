@@ -208,14 +208,14 @@ describe('complete expansion migration and least-privilege surface', () => {
   }
   it('matches every checked-in table, function signature and granted update column across the full contiguous sequence', async () => {
     const v = await checkedIn();
-    expect(v.names).toHaveLength(62);
+    expect(v.names).toHaveLength(63);
     expect(v.names.slice(-6)).toEqual([
-      '057_mobile_auth_v6.sql',
       '058_player_market.sql',
       '059_market_quotes.sql',
       '060_market_packs.sql',
       '061_wechat_app_credentials.sql',
       '062_wechat_login_console.sql',
+      '063_player_market_phase2.sql',
     ]);
     expect(assertMigrationManifestSurface(v.manifest, v.sources)).toEqual({
       tables: Object.keys(v.manifest.tables).length,
@@ -266,6 +266,12 @@ describe('complete expansion migration and least-privilege surface', () => {
       if (/^(?:e0[1-8]_|wxauth06_)/.test(signature)) expect(privileges, signature).toEqual([]);
     expect(manifest.functions['pm01_deal_guard()']).toEqual([]);
     expect(manifest.functions['pm01_pack_guard()']).toEqual([]);
+    expect(manifest.functions['pm02_eligibility_guard()']).toEqual([]);
+    expect(manifest.tables.player_market_eligibility_checks).toEqual({
+      privileges: ['SELECT', 'INSERT'],
+      updateColumns: [],
+    });
+    expect(manifest.tables.event_roster_rules!.updateColumns).toContain('local_policy');
     expect(manifest.tables.player_market_packs).toEqual({
       privileges: ['SELECT', 'INSERT'],
       updateColumns: ['members', 'status', 'updated_at', 'version'],
@@ -327,7 +333,7 @@ describe('complete expansion migration and least-privilege surface', () => {
 
 it('loads the exact runtime manifest including versioned digit-bearing table names before connecting', async () => {
   const v = await readRuntimeExpectations();
-  expect(v.expected.size).toBe(62);
+  expect(v.expected.size).toBe(63);
   expect(v.manifest.tables.software_membership_periods).toEqual({
     privileges: ['SELECT', 'INSERT'],
     updateColumns: ['revoked_at', 'revoke_reason'],

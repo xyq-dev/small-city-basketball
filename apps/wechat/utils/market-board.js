@@ -157,6 +157,8 @@ function enrich(d, profile) {
     mine: !!mine,
     public: d.mode === 'PUBLIC',
     budget: d.budgetFen === null ? '仅领队可见' : ui.money(d.budgetFen),
+    purpose: d.purpose === 'EVENT' ? 'EVENT' : 'FREE',
+    purposeText: d.purpose === 'EVENT' ? '赛事邀请' : '自由约球',
     positionsText,
     when:
       ui.localTime(d.startAt, true) +
@@ -255,12 +257,43 @@ function review(preview, deal) {
     rows.push({ ...displayFees(q), name: b.name, role: b.role });
   }
   check(summary.totalFen <= deal.budgetFen && summary.platformFeeFen <= 8000);
+  const raw = preview.eligibility;
+  let eligibility = null;
+  if (raw) {
+    check(
+      typeof raw.canBook === 'boolean' &&
+        typeof raw.blockReason === 'string' &&
+        Array.isArray(raw.players) &&
+        raw.players.every(
+          (item) =>
+            item &&
+            id(item.profileId) &&
+            typeof item.message === 'string' &&
+            typeof item.next === 'string' &&
+            typeof item.bookable === 'boolean',
+        ),
+    );
+    eligibility = {
+      canBook: raw.canBook,
+      blockReason: raw.blockReason,
+      lineupNote: typeof raw.lineupNote === 'string' ? raw.lineupNote : '',
+      checkId: typeof raw.checkId === 'string' && id(raw.checkId) ? raw.checkId : '',
+      players: raw.players.map((item) => ({
+        profileId: item.profileId,
+        message: item.message,
+        next: item.next,
+        bookable: item.bookable,
+      })),
+    };
+  }
+  if (deal.purpose === 'EVENT') check(eligibility);
   return {
     enabled: preview.enabled,
     merchantName: preview.merchantName || '',
     terms: preview.terms || '',
     rows,
     ids,
+    eligibility,
     ...displayFees(summary),
   };
 }
@@ -305,9 +338,17 @@ function buildCreate(data, workspace) {
   )
     throw new Error('含费合计超出总预算，请调整出价或预算');
   if (!data.eligibility) throw new Error('请先核对参赛资格与报名规则');
+  const purpose = form.purpose === 'EVENT' ? 'EVENT' : 'FREE';
+  if (purpose === 'EVENT' && !id(form.eventId)) throw new Error('请选择本届赛事');
+  if (purpose === 'EVENT' && form.matchId && !id(form.matchId)) throw new Error('请选择正式比赛');
+  if (purpose === 'FREE' && (form.eventId || form.matchId))
+    throw new Error('自由约球不绑定赛事或正式比赛');
   return {
     action: 'CREATE',
     mode: direct ? 'DIRECT' : 'PUBLIC',
+    purpose,
+    eventId: purpose === 'EVENT' ? form.eventId : null,
+    matchId: purpose === 'EVENT' && form.matchId ? form.matchId : null,
     orgId: team.orgId,
     teamId: team.id,
     title,

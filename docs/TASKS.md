@@ -1,5 +1,9 @@
 # 任务看板
 
+## PM02 · 球员市场二期
+
+[任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。自由约球与赛事邀请分开，本届名册和正式比赛名单分开。新增 063，只在隔离库执行。未部署、未开真实支付、未发布微信。本机 CI 同等集成已通过，GitHub CI 与合并以本次 PR 为准。
+
 ## WXPAIR01 · 小程序直播与我的
 
 [任务](tasks/WXPAIR01.md) · [六屏对照](design/WXPAIR01/README.md) · [交接](handoffs/WXPAIR01.md)。直播聚合比分、预告、回放与可核验的观赛账号。个人中心整理游客登录、常用入口与分权工作台。仅小程序端变更，CI 与合入以本次 PR 记录为准，未部署、未发布，微信真机待验。

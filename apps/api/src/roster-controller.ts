@@ -25,6 +25,41 @@ export class RosterController {
     );
   }
 
+  @Post('orgs/:orgId/events/:eventId/lineup-constraint') @HttpCode(200) async lineup(
+    @Req() request: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('eventId') eventId: string,
+    @Body() body: unknown,
+  ) {
+    return envelope(
+      request,
+      await this.service.setLineup(request.headers.cookie, org, eventId, body),
+    );
+  }
+
+  @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-entries/:entryId/local-qualification')
+  @HttpCode(200)
+  async localQualification(
+    @Req() request: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('teamId') teamId: string,
+    @Param('eventId') eventId: string,
+    @Param('entryId') entryId: string,
+    @Body() body: unknown,
+  ) {
+    return envelope(
+      request,
+      await this.service.recordLocalQualification(
+        request.headers.cookie,
+        org,
+        teamId,
+        eventId,
+        entryId,
+        body,
+      ),
+    );
+  }
+
   @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-invites') async invite(
     @Req() request: ApiRequest,
     @Param('orgId') org: string,

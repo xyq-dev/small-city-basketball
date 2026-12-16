@@ -1,0 +1,15 @@
+{
+  "name": "pm02-my-appearance",
+  "route": "pages/my-appearance/index",
+  "data": {
+    "phase": "ready",
+    "title": "自由约球",
+    "when": "1月16日 19:30",
+    "venue": "石鼓文化体育中心",
+    "name": "林浩然",
+    "state": "已接单",
+    "hint": "报到前 30 分钟至结束后 24 小时内可以声明到场。",
+    "canArrive": true,
+    "confirmed": true
+  }
+}

@@ -36,6 +36,9 @@ export function parseMarketCommand(raw: unknown): MarketCommand {
       'offers',
       'settingsVersion',
       'eligibilityConfirmed',
+      'purpose',
+      'eventId',
+      'matchId',
     ]);
     if (v.mode !== 'PUBLIC' && v.mode !== 'DIRECT') invalid('请选择招募或定向邀请');
     if (!Array.isArray(v.positions) || v.positions.length < 1 || v.positions.length > 5)
@@ -57,6 +60,12 @@ export function parseMarketCommand(raw: unknown): MarketCommand {
       invalid('同一球员不能占用多个席位');
     if (typeof v.requireAll !== 'boolean' || v.eligibilityConfirmed !== true)
       invalid('请核对成团条件与参赛资格');
+    const purpose = v.purpose === undefined ? 'FREE' : v.purpose;
+    if (purpose !== 'FREE' && purpose !== 'EVENT') invalid('请选择自由约球或赛事邀请');
+    const eventId = v.eventId === undefined || v.eventId === null ? null : id(v.eventId);
+    const matchId = v.matchId === undefined || v.matchId === null ? null : id(v.matchId);
+    if (purpose === 'FREE' && (eventId || matchId)) invalid('自由约球不绑定赛事或正式比赛');
+    if (purpose === 'EVENT' && !eventId) invalid('赛事邀请必须选择本届赛事');
     return {
       commandId: id(v.commandId),
       action,
@@ -66,6 +75,9 @@ export function parseMarketCommand(raw: unknown): MarketCommand {
       venue: text(v.venue, 'venue', 1, 120),
       ...schedule(v),
       mode: v.mode,
+      purpose,
+      eventId,
+      matchId,
       positions: v.positions.map(position),
       budgetFen: integer(v.budgetFen, 'budgetFen', 1, 200_000_000),
       requireAll: v.requireAll,
@@ -76,7 +88,13 @@ export function parseMarketCommand(raw: unknown): MarketCommand {
   }
   const extra =
     action === 'BOOK'
-      ? ['eligibilityConfirmed', 'settingsVersion', 'acceptedTermsIds', 'chargeConsent']
+      ? [
+          'eligibilityConfirmed',
+          'settingsVersion',
+          'acceptedTermsIds',
+          'chargeConsent',
+          'eligibilityCheckId',
+        ]
       : action === 'BID'
         ? ['profileVersion', 'serviceFen']
         : action === 'ACCEPT' || action === 'DECLINE'
@@ -129,11 +147,30 @@ export function parseMarketCommand(raw: unknown): MarketCommand {
         eligibilityConfirmed: true,
         acceptedTermsIds,
         ...(v.chargeConsent === true ? { chargeConsent: true } : {}),
+        ...(v.eligibilityCheckId === undefined
+          ? {}
+          : { eligibilityCheckId: id(v.eligibilityCheckId) }),
       };
     }
     default:
       invalid('不支持的球员市场操作');
   }
+}
+
+export function parseEligibilityPreview(raw: unknown) {
+  const v = objectInput(raw, ['orgId', 'teamId', 'eventId', 'matchId', 'profileIds', 'dealId']);
+  if (!Array.isArray(v.profileIds) || v.profileIds.length < 1 || v.profileIds.length > 5)
+    invalid('请选择 1 至 5 名球员');
+  const profileIds = v.profileIds.map((item) => id(item));
+  if (new Set(profileIds).size !== profileIds.length) invalid('同一球员不能重复核对');
+  return {
+    orgId: id(v.orgId),
+    teamId: id(v.teamId),
+    eventId: id(v.eventId),
+    matchId: v.matchId === undefined || v.matchId === null ? null : id(v.matchId),
+    dealId: v.dealId === undefined || v.dealId === null ? null : id(v.dealId),
+    profileIds,
+  };
 }
 
 export function marketTotals(bids: StoredBid[], feeBps: number): MarketAmounts {

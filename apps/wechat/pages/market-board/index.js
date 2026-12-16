@@ -29,6 +29,10 @@ const empty = () => ({
   form: {},
   people: [],
   estimate: null,
+  events: [],
+  matches: [],
+  eventIndex: 0,
+  matchIndex: 0,
   feeRate: '',
   direct: false,
   listed: false,
@@ -237,6 +241,9 @@ Page({
         end: '21:00',
         budget: '',
         requireAll: true,
+        purpose: 'FREE',
+        eventId: '',
+        matchId: '',
       };
       const estimate = direct
         ? market.priceSummary(
@@ -354,6 +361,77 @@ Page({
     else if (d && d.orderId)
       ui.open('booking-detail', { id: d.orderId, view: d.owner ? 'sent' : 'received' });
   },
+  goProgress() {
+    const id = this.data.receipt ? '' : this.data.selected && this.data.selected.id;
+    if (this.data.selected && this.data.selected.id)
+      ui.open('market-progress', { deal: this.data.selected.id });
+    else if (id) ui.open('market-progress', { deal: id });
+  },
+  async purpose(e) {
+    if (!this.editable()) return;
+    const purpose = e.currentTarget.dataset.purpose === 'EVENT' ? 'EVENT' : 'FREE';
+    this.setData({
+      'form.purpose': purpose,
+      'form.eventId': '',
+      'form.matchId': '',
+      events: [],
+      matches: [],
+      eventIndex: 0,
+      matchIndex: 0,
+      eligibility: false,
+    });
+    if (purpose === 'EVENT') await this.loadEvents();
+  },
+  async loadEvents() {
+    const team = this._ws && this._ws.teams[this.data.teamIndex];
+    if (!team || !this.editable()) return;
+    try {
+      const result = (
+        await api
+          .getClient()
+          .request('/v1/player-bookings/market/events?orgId=' + team.orgId + '&teamId=' + team.id)
+      ).data;
+      const events = Array.isArray(result && result.events)
+        ? result.events.filter((item) => item && market.id(item.id) && item.name)
+        : [];
+      this.setData({
+        events,
+        eventIndex: 0,
+        'form.eventId': events[0] ? events[0].id : '',
+        matches: [],
+        'form.matchId': '',
+      });
+      if (events[0]) await this.loadMatches(events[0].id);
+    } catch (e) {
+      this.fail(e);
+    }
+  },
+  async loadMatches(eventId) {
+    const team = this._ws && this._ws.teams[this.data.teamIndex];
+    if (!team || !market.id(eventId) || !this.editable()) return;
+    const result = (
+      await api
+        .getClient()
+        .request(
+          '/v1/player-bookings/market/matches?orgId=' +
+            team.orgId +
+            '&teamId=' +
+            team.id +
+            '&eventId=' +
+            eventId,
+        )
+    ).data;
+    const matches = Array.isArray(result && result.matches) ? result.matches : [];
+    const first = matches[0];
+    const patch = { matches, matchIndex: 0, 'form.matchId': first && first.id ? first.id : '' };
+    if (first && first.startAt && first.endAt && first.venue) {
+      patch['form.day'] = ui.datePart(first.startAt);
+      patch['form.start'] = ui.timePart(first.startAt);
+      patch['form.end'] = ui.timePart(first.endAt);
+      patch['form.venue'] = first.venue;
+    }
+    this.setData(patch);
+  },
   change(e) {
     if (!this.editable()) return;
     const { field, index } = e.currentTarget.dataset;
@@ -363,7 +441,37 @@ Page({
       return;
     }
     if (field === 'team' && this._ws.teams[Number(value)]) {
-      this.setData({ teamIndex: Number(value), eligibility: false });
+      this.setData({
+        teamIndex: Number(value),
+        eligibility: false,
+        'form.eventId': '',
+        'form.matchId': '',
+      });
+      if (this.data.form.purpose === 'EVENT') this.loadEvents();
+      return;
+    }
+    if (field === 'event' && this.data.events[Number(value)]) {
+      const event = this.data.events[Number(value)];
+      this.setData({
+        eventIndex: Number(value),
+        'form.eventId': event.id,
+        'form.matchId': '',
+        eligibility: false,
+      });
+      this.loadMatches(event.id);
+      return;
+    }
+    if (field === 'match' && this.data.matches[Number(value)]) {
+      const match = this.data.matches[Number(value)];
+      this.setData({
+        matchIndex: Number(value),
+        'form.matchId': match.id,
+        'form.venue': match.venue || this.data.form.venue,
+        'form.day': match.startAt ? ui.datePart(match.startAt) : this.data.form.day,
+        'form.start': match.startAt ? ui.timePart(match.startAt) : this.data.form.start,
+        'form.end': match.endAt ? ui.timePart(match.endAt) : this.data.form.end,
+        eligibility: false,
+      });
       return;
     }
     if (field === 'value' && !this.data.listed && this.data.people[index]) {
@@ -436,6 +544,13 @@ Page({
       const r = this.data.review;
       if (!this.data.eligibility || (r.enabled && !this.data.charge))
         return this.fail(new Error('请先逐项确认参赛资格和收费条款'));
+      if (
+        d.purpose === 'EVENT' &&
+        !(r.eligibility && r.eligibility.canBook && r.eligibility.checkId)
+      )
+        return this.fail(
+          new Error((r.eligibility && r.eligibility.blockReason) || '名单尚未核对通过，不能转预约'),
+        );
       return this.submit(
         {
           ...input,
@@ -443,6 +558,9 @@ Page({
           settingsVersion: this._ws.settings.version,
           acceptedTermsIds: r.ids,
           ...(r.enabled ? { chargeConsent: true } : {}),
+          ...(d.purpose === 'EVENT'
+            ? { eligibilityCheckId: r.eligibility && r.eligibility.checkId }
+            : {}),
         },
         '确认转预约',
         d.title +

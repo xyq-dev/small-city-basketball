@@ -35,6 +35,21 @@ describe('PM01 成人球员市场输入与费用边界', () => {
     expect(parseMarketCommand(direct)).toMatchObject({
       offers: direct.offers,
       reportAt: '2027-01-02T11:00:00.000Z',
+      purpose: 'FREE',
+      eventId: null,
+      matchId: null,
+    });
+  });
+  test('自由约球不能绑定赛事，赛事邀请必须选择本届', () => {
+    const eventId = randomUUID();
+    expect(() => parseMarketCommand({ ...direct, purpose: 'FREE', eventId })).toThrow(/自由约球/);
+    expect(() => parseMarketCommand({ ...direct, purpose: 'EVENT' })).toThrow(/本届赛事/);
+    expect(
+      parseMarketCommand({ ...direct, purpose: 'EVENT', eventId, matchId: null }),
+    ).toMatchObject({
+      purpose: 'EVENT',
+      eventId,
+      matchId: null,
     });
   });
   test.each([

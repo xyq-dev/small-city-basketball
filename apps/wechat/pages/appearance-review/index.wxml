@@ -1,0 +1,25 @@
+<scb-header mode="uir01" title="出场评价"/>
+<view class="page scb-ui-page">
+  <figma-feedback wx:if="{{phase==='loading'}}" type="empty" title="正在准备评价" body="请稍候"/>
+  <figma-feedback wx:elif="{{phase==='login'}}" type="permission" title="登录已失效" body="请重新登录后评价这场出场。" action-label="重新登录" bind:action="login"/>
+  <figma-feedback wx:elif="{{phase==='empty'}}" type="empty" title="还不能评价" body="{{message}}" action-label="查看预约" bind:action="bookings"/>
+  <figma-feedback wx:elif="{{phase==='success'}}" type="empty" title="评价已提交" body="公开内容会在审核后显示。24 小时内仍可按规则提出争议。"/>
+  <figma-feedback wx:elif="{{phase==='error'}}" type="error" title="评价没有提交" body="{{message}}" action-label="重新读取" bind:action="reload"/>
+  <block wx:elif="{{phase==='ready'}}">
+    <view class="card">
+      <view class="title">{{name}}</view>
+      <view class="muted">{{title}}</view>
+      <view class="notice">只评价已确认完成的出场。争议可在完成后 24 小时内提出。</view>
+    </view>
+    <view class="card">
+      <view class="field-label">评分 1 至 5</view>
+      <view class="inline">
+        <button wx:for="{{stars}}" wx:key="*this" class="{{score===item?'accent':'secondary'}}" data-score="{{item}}" bindtap="star">{{item}} 星</button>
+      </view>
+      <view class="field-label">评价内容</view>
+      <textarea class="field" maxlength="1000" value="{{body}}" bindinput="body" disabled="{{busy}}"/>
+      <label class="inline"><checkbox checked="{{consent}}" disabled="{{busy}}" bindtap="consent"/>我同意审核后公开这段评价，不公开账号或订单编号</label>
+    </view>
+    <button class="primary" bindtap="submit" disabled="{{busy || !consent || !body}}">提交评价</button>
+  </block>
+</view>
