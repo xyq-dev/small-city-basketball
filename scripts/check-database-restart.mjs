@@ -278,6 +278,12 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
      ON CONFLICT (org_id,event_id) DO NOTHING`,
     [orgId, eventId, userId],
   );
+  await pool.query(
+    `INSERT INTO event_lineup_constraints(org_id,event_id,on_court_foreign_max,on_court_local_min,updated_by)
+     VALUES($1,$2,4,1,$3)
+     ON CONFLICT (org_id,event_id) DO NOTHING`,
+    [orgId, eventId, userId],
+  );
   const inviteId = randomUUID();
   await pool.query(
     `INSERT INTO roster_invites(id,org_id,team_id,event_id,token_hash,created_by,max_uses,created_at,expires_at)
@@ -381,8 +387,37 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
      VALUES($1,$2,$3,'roster.accept','合成验收记录')`,
     [randomUUID(), orgId, userId],
   );
+  const qualified = await pool.query(
+    `SELECT id,team_id,user_id FROM roster_entries
+     WHERE org_id=$1 AND event_id=$2
+       AND NOT EXISTS (
+         SELECT 1 FROM roster_local_qualifications q
+         WHERE q.entry_id=roster_entries.id AND q.status='APPROVED'
+       )
+     ORDER BY id LIMIT 1`,
+    [orgId, eventId],
+  );
+  assert.ok(qualified.rows[0], 'Local qualification acceptance needs a roster entry');
+  const reviewer = await pool.query('SELECT id FROM users WHERE id<>$1 ORDER BY id LIMIT 1', [
+    qualified.rows[0].user_id,
+  ]);
+  assert.ok(reviewer.rows[0], 'Local qualification acceptance needs an independent reviewer');
+  await pool.query(
+    `INSERT INTO roster_local_qualifications(
+       id,org_id,team_id,event_id,entry_id,user_id,status,basis,reviewer_id)
+     VALUES($1,$2,$3,$4,$5,$6,'APPROVED','合成本土资格审核',$7)`,
+    [
+      randomUUID(),
+      orgId,
+      qualified.rows[0].team_id,
+      eventId,
+      qualified.rows[0].id,
+      qualified.rows[0].user_id,
+      reviewer.rows[0].id,
+    ],
+  );
 }
-async function capturePlayerMarket({ orgId, cookie, registration, commerce }) {
+async function capturePlayerMarket({ orgId, cookie, userId, registration, commerce }) {
   const root = '/v1/player-bookings/market';
   const { data: market } = await call(root, { cookie });
   const { rows } = await readPool.query(
@@ -416,6 +451,30 @@ async function capturePlayerMarket({ orgId, cookie, registration, commerce }) {
   });
   assert.ok(data.dealId);
   assert.equal(data.orderId, null);
+  const event = await readPool.query('SELECT id FROM events WHERE org_id=$1 ORDER BY id LIMIT 1', [
+    orgId,
+  ]);
+  assert.ok(event.rows[0], 'Eligibility acceptance needs an event');
+  const snapshot = {
+    purpose: 'FREE',
+    dealId: data.dealId,
+    note: '合成资格快照只证明表可恢复，不代表这场自由约球已转预约',
+  };
+  await readPool.query(
+    `INSERT INTO player_market_eligibility_checks
+     (id,org_id,team_id,event_id,deal_id,actor_id,snapshot,snapshot_hash)
+     VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
+    [
+      randomUUID(),
+      orgId,
+      rows[0].id,
+      event.rows[0].id,
+      data.dealId,
+      userId,
+      JSON.stringify(snapshot),
+      createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
+    ],
+  );
   // Exercise the public API with two independent synthetic players and a third-party reviewer.
   const members = [];
   for (const [actor, position] of [
