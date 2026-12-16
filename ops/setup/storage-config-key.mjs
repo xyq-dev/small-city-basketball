@@ -4,7 +4,6 @@ import * as hostFileSystem from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const KEY_NAME = 'storage_config_key';
 const RUNTIME_UID = 10001;
 
 async function privateDirectory(directory, fileSystem, effectiveUid) {
@@ -59,14 +58,21 @@ async function existingKey(file, fileSystem) {
 }
 
 /** Host-only preparation; never changes an existing key or prints its value. */
-export async function prepareStorageConfigKey(
+export function prepareStorageConfigKey(directory, options) {
+  return prepareConfigKey('storage_config_key', directory, options);
+}
+export function prepareWechatConfigKey(directory, options) {
+  return prepareConfigKey('wechat_config_key', directory, options);
+}
+async function prepareConfigKey(
+  keyName,
   directory,
   { fileSystem = hostFileSystem, effectiveUid = process.geteuid?.() } = {},
 ) {
   await privateDirectory(directory, fileSystem, effectiveUid);
-  const destination = path.join(directory, KEY_NAME);
+  const destination = path.join(directory, keyName);
   if (await existingKey(destination, fileSystem)) return { status: 'retained' };
-  const temporary = path.join(directory, `.storage-config-key-${randomUUID()}`);
+  const temporary = path.join(directory, `.${keyName.replaceAll('_', '-')}-${randomUUID()}`);
   let handle,
     created = false;
   try {

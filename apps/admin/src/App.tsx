@@ -82,6 +82,7 @@ const StorageSettingsPage = lazy(() =>
     default: m.StorageSettingsPage,
   })),
 );
+const WechatSettingsPage = lazy(() => import('./wechat-settings/WechatSettingsPage'));
 const LocationSettingsPage = lazy(() =>
   import('./location-settings/LocationSettingsPage').then((m) => ({
     default: m.LocationSettingsPage,
@@ -1457,8 +1458,10 @@ function WorkspaceLayout() {
                 : '海报制作'
               : location.pathname === '/system/storage'
                 ? '系统设置 / 对象存储'
-                : location.pathname === '/system/location'
-                  ? '系统设置 / 定位与地图'
+                : location.pathname === '/system/location' || location.pathname === '/system/wechat'
+                  ? location.pathname === '/system/wechat'
+                    ? '系统设置 / 微信小程序'
+                    : '系统设置 / 定位与地图'
                   : location.pathname === '/commerce'
                     ? '套餐、订单与权益'
                     : location.pathname === '/membership'
@@ -1763,6 +1766,21 @@ function WorkspaceLayout() {
                     <ShieldCheck size={30} />
                     <h1>当前身份无法管理平台存储</h1>
                     <p>对象存储仅限平台管理员配置，请使用具备平台权限的业务账号。</p>
+                  </section>
+                )
+              }
+            />
+            <Route
+              path="/system/wechat"
+              element={
+                workspace.storageSettings?.platformOperator ? (
+                  <Suspense fallback={<p role="status">正在读取微信小程序配置…</p>}>
+                    <WechatSettingsPage {...workspace.storageSettings} />
+                  </Suspense>
+                ) : (
+                  <section className="panel empty-state">
+                    <ShieldCheck size={30} />
+                    <h1>仅平台管理员可配置微信小程序</h1>
                   </section>
                 )
               }

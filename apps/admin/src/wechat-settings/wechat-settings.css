@@ -1,0 +1,52 @@
+.wx-settings fieldset,
+.wx-settings dl {
+  display: grid;
+  gap: 20px;
+}
+.wx-settings dl,
+.wx-settings dd {
+  margin: 0;
+}
+.wx-settings dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  gap: 10px;
+}
+.wx-settings dt {
+  color: #53677d;
+  flex-shrink: 0;
+}
+.wx-settings dd {
+  text-align: right;
+  font-weight: 600;
+}
+.wx-settings aside .ss-hint {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ss-line);
+}
+.wx-settings .ss-hint,
+.wx-settings .ss-form-footer > span {
+  color: #586d80;
+  line-height: 1.65;
+}
+.wx-settings .ss-message {
+  margin: 20px 0 0;
+}
+.wx-settings .button-primary {
+  background: #ff6b2d;
+  border-color: #ff6b2d;
+  color: #132c49;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .wx-settings .ss-form-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wx-settings .ss-form-footer > span {
+    max-width: none;
+  }
+}

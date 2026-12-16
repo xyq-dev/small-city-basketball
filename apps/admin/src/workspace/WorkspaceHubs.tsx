@@ -103,14 +103,11 @@ export function WorkspaceHub({
                     ? [
                         { label: '对象存储', to: '/system/storage' },
                         { label: '定位与地图', to: '/system/location' },
+                        { label: '微信小程序', to: '/system/wechat' },
                       ]
                     : []
                 }
-                note={
-                  platform
-                    ? '仅平台管理员可操作；保存、检测与启用分别执行'
-                    : '当前账号没有平台配置权限'
-                }
+                note={platform ? '仅平台管理员可管理服务配置与密钥' : '当前账号没有平台配置权限'}
               />
             )}
             {kind === 'system' && (

@@ -5,7 +5,7 @@ const { chmod, chown, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, wri
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { prepareStorageConfigKey } from './storage-config-key.mjs';
+import { prepareStorageConfigKey, prepareWechatConfigKey } from './storage-config-key.mjs';
 
 let hostOwnershipSupported = false;
 const ownershipProbe = await mkdtemp(path.join(tmpdir(), 'scb-key-owner-test-'));
@@ -185,3 +185,19 @@ test(
     assert.deepEqual(await readdir(directory), []);
   },
 );
+
+test('WeChat has an independent durable key and never overwrites either credential root', async (t) => {
+  const { directory, file } = await fixture(t);
+  const ownership = ownershipFixture();
+  const wx = path.join(directory, 'wechat_config_key');
+  await prepareStorageConfigKey(directory, ownership.options);
+  const storage = await readFile(file, 'utf8');
+  assert.equal((await prepareWechatConfigKey(directory, ownership.options)).status, 'created');
+  const first = await readFile(wx, 'utf8');
+  assert.match(first, /^[0-9a-f]{64}\n$/);
+  assert.notEqual(storage, first);
+  assert.equal((await lstat(wx)).mode & 0o7777, 0o400);
+  assert.equal((await prepareWechatConfigKey(directory, ownership.options)).status, 'retained');
+  assert.equal(await readFile(wx, 'utf8'), first);
+  assert.equal(await readFile(file, 'utf8'), storage);
+});

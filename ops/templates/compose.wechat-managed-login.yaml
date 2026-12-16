@@ -1,0 +1,14 @@
+# OPTIONAL, separate approval only AFTER the administrator has saved credentials.
+# Combine with compose.wechat-credentials.yaml and the approved policy. No SMS secrets required.
+services:
+  api:
+    environment:
+      WECHAT_MINI_LOGIN_ENABLED: 'false'
+      MOBILE_AUTH_WECHAT_ENABLED: ${MOBILE_AUTH_WECHAT_ENABLED:-false}
+      MOBILE_AUTH_REGISTRATION_ONLY: ${MOBILE_AUTH_REGISTRATION_ONLY:-false}
+      MOBILE_AUTH_POLICY_FILE: /run/secrets/mobile_auth_policy
+    secrets:
+      - mobile_auth_policy
+secrets:
+  mobile_auth_policy:
+    file: ${SCB_MOBILE_POLICY_FILE:?Supply a reviewed production policy file}

@@ -91,7 +91,7 @@ function flag(name: string) {
   return value === 'true';
 }
 
-export function readMobileAuthOptions(): MobileAuthOptions {
+export function readMobileAuthOptions(managed?: WechatConfiguration): MobileAuthOptions {
   const wechatEnabled = flag('MOBILE_AUTH_WECHAT_ENABLED');
   const phoneEnabled = flag('MOBILE_AUTH_PHONE_ENABLED');
   const registrationEnabled = flag('MOBILE_AUTH_REGISTRATION_ENABLED');
@@ -108,11 +108,13 @@ export function readMobileAuthOptions(): MobileAuthOptions {
     sms = new TencentSmsProvider(readTencentSmsConfiguration());
   }
   const wechatConfiguration = wechatEnabled
-    ? validateWechatConfiguration({
-        enabled: true,
-        appId: process.env.WECHAT_MINI_APP_ID,
-        appSecret: readRequiredSecret('WECHAT_MINI_APP_SECRET'),
-      })
+    ? validateWechatConfiguration(
+        managed ?? {
+          enabled: true,
+          appId: process.env.WECHAT_MINI_APP_ID,
+          appSecret: readRequiredSecret('WECHAT_MINI_APP_SECRET'),
+        },
+      )
     : undefined;
   const rawLimit = process.env.MOBILE_AUTH_SMS_HOURLY_LIMIT;
   if (rawLimit !== undefined && !/^\d{1,4}$/.test(rawLimit))
