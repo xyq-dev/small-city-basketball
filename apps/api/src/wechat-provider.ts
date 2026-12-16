@@ -48,13 +48,14 @@ export function validateWechatConfiguration(value: WechatConfiguration): WechatC
     ...(value.enabled ? { appSecret: value.appSecret } : {}),
   };
 }
-export function readWechatConfiguration(): WechatConfiguration {
+export function readWechatConfiguration(managed?: WechatConfiguration): WechatConfiguration {
   const enabled = process.env.WECHAT_MINI_LOGIN_ENABLED;
   if (enabled !== undefined && enabled !== 'true' && enabled !== 'false')
     throw new Error('Invalid WeChat configuration');
+  if (enabled === 'true' && managed) return validateWechatConfiguration(managed);
   return validateWechatConfiguration({
     enabled: enabled === 'true',
-    appId: process.env.WECHAT_MINI_APP_ID,
+    appId: process.env.WECHAT_MINI_APP_ID || undefined,
     ...(enabled === 'true' ? { appSecret: readRequiredSecret('WECHAT_MINI_APP_SECRET') } : {}),
   });
 }

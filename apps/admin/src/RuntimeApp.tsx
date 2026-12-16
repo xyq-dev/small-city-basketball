@@ -56,6 +56,7 @@ const StorageSettingsPage = lazy(() =>
     default: m.StorageSettingsPage,
   })),
 );
+const WechatSettingsPage = lazy(() => import('./wechat-settings/WechatSettingsPage'));
 const LocationSettingsPage = lazy(() =>
   import('./location-settings/LocationSettingsPage').then((m) => ({
     default: m.LocationSettingsPage,
@@ -584,6 +585,9 @@ function IdentityPanel({
               <a className="button button-secondary" href="/system/location">
                 系统设置 · 定位与地图
               </a>
+              <a className="button button-secondary" href="/system/wechat">
+                系统设置 · 微信小程序
+              </a>
             </>
           )}
         </div>
@@ -666,12 +670,7 @@ function IdentityPanel({
 export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
   const sessionEpoch = useRef(0);
   const [posterPath, setPosterPath] = useState(() => isPosterPath(window.location.pathname));
-  const [storagePath, setStoragePath] = useState(
-    () => window.location.pathname === '/system/storage',
-  );
-  const [locationPath, setLocationPath] = useState(
-    () => window.location.pathname === '/system/location',
-  );
+  const [settingsPath, setSettingsPath] = useState(() => window.location.pathname);
   const [accountView, setAccountView] = useState<
     'wechat' | 'platform' | 'platform-membership' | 'booking' | null
   >(() =>
@@ -688,8 +687,7 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
   useEffect(() => {
     const sync = () => {
       setPosterPath(isPosterPath(window.location.pathname));
-      setStoragePath(window.location.pathname === '/system/storage');
-      setLocationPath(window.location.pathname === '/system/location');
+      setSettingsPath(window.location.pathname);
       setAccountView(
         isBookingPath(window.location.pathname)
           ? 'booking'
@@ -1030,6 +1028,14 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
       ) : null}
     </div>
   );
+  const StandaloneSettings =
+    settingsPath === '/system/wechat'
+      ? WechatSettingsPage
+      : settingsPath === '/system/location'
+        ? LocationSettingsPage
+        : settingsPath === '/system/storage'
+          ? StorageSettingsPage
+          : null;
   const hasContext = contextMode === 'organization' ? Boolean(organization) : Boolean(team);
   return (
     <>
@@ -1149,7 +1155,7 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
             </section>
           )}
         </main>
-      ) : locationPath ? (
+      ) : StandaloneSettings ? (
         <main className="runtime-account-tools">
           <div className="runtime-account-actions">
             <a className="button button-secondary" href="/">
@@ -1157,26 +1163,8 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
             </a>
             {logoutButton}
           </div>
-          <Suspense fallback={<p role="status">正在读取定位与地图设置…</p>}>
-            <LocationSettingsPage
-              key={session.user.id}
-              client={guardedClient}
-              userId={session.user.id}
-              platformOperator={session.platformOperator === true}
-              identityKey={`${session.user.id}:${sessionEpoch.current}`}
-            />
-          </Suspense>
-        </main>
-      ) : storagePath ? (
-        <main className="runtime-account-tools">
-          <div className="runtime-account-actions">
-            <a className="button button-secondary" href="/">
-              返回工作台
-            </a>
-            {logoutButton}
-          </div>
-          <Suspense fallback={<p role="status">正在读取对象存储设置…</p>}>
-            <StorageSettingsPage
+          <Suspense fallback={<p role="status">正在读取平台配置…</p>}>
+            <StandaloneSettings
               key={session.user.id}
               client={guardedClient}
               userId={session.user.id}
@@ -1220,6 +1208,9 @@ export function ApiRuntime({ client: providedClient }: { client?: ApiClient }) {
                 </a>
                 <a className="button button-secondary" href="/system/location">
                   定位与地图
+                </a>
+                <a className="button button-secondary" href="/system/wechat">
+                  微信小程序
                 </a>
               </>
             )}

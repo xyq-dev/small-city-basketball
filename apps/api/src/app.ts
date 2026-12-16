@@ -180,6 +180,12 @@ import {
 import { WechatService } from './wechat-service.js';
 import type { WechatServiceOptions } from './wechat-service.js';
 import { sharedWechatProvider } from './wechat-provider.js';
+import { runtimeWechat } from './wechat-credentials/runtime.js';
+import {
+  WECHAT_CREDENTIALS,
+  WechatCredentialsController,
+} from './wechat-credentials/controller.js';
+import { WechatCredentialsService } from './wechat-credentials/service.js';
 import { WechatController, SCB_WECHAT_SERVICE } from './wechat-controller.js';
 import { MobileAuthController, SCB_MOBILE_AUTH } from './mobile-auth-controller.js';
 import { MobileAuthService, assertMobileCutover } from './mobile-auth-service.js';
@@ -449,6 +455,7 @@ export async function createApi(
   input: ApiOptions &
     ExpansionOptions & {
       wechat?: WechatServiceOptions;
+      wechatCredentialsTransport?: typeof fetch;
       mobileAuth?: MobileAuthOptions;
       media?: { trustedExternalHosts?: string[]; objectStore?: CosObjectStore };
       commercePayments?: WechatPayClient;
@@ -536,8 +543,16 @@ export async function createApi(
           ? readNotificationStartingLeadMinutes()
           : (input.notifications.startingLeadMinutes ?? input.notificationStartingLeadMinutes),
     });
-    const wechat = new WechatService(pool, options, input.wechat);
-    const mobileAuth = new MobileAuthService(pool, options, input.mobileAuth);
+    const runtime = await runtimeWechat(pool, input);
+    const wechat = new WechatService(pool, options, runtime.wechat);
+    const mobileAuth = new MobileAuthService(pool, options, runtime.mobileAuth);
+    const wechatCredentials = new WechatCredentialsService(
+      pool,
+      options,
+      mobileAuth,
+      restored,
+      input.wechatCredentialsTransport,
+    );
     const mobileCapabilities = mobileAuth.capabilities();
     assertMobileCutover(
       options.production,
@@ -550,7 +565,11 @@ export async function createApi(
       ...input,
       notifications:
         input.notifications ??
-        readNotificationOptions(sharedWechat, options.notificationStartingLeadMinutes),
+        readNotificationOptions(
+          sharedWechat,
+          options.notificationStartingLeadMinutes,
+          runtime.resolveSecret,
+        ),
     };
     await mobileAuth.assertConfiguration();
     const expansion = await createExpansionServices(pool, options, input, sharedWechat);
@@ -680,6 +699,7 @@ export async function createApi(
     @Module({
       controllers: [
         PlatformStorageSettingsController,
+        WechatCredentialsController,
         PlatformLocationSettingsController,
         PosterStudioController,
         FirstRunSetupController,
@@ -803,6 +823,7 @@ export async function createApi(
         { provide: PlayerPackService, useValue: new PlayerPackService(pool, options) },
         { provide: SCB_PLAYER_BOOKING_SERVICE, useValue: playerBooking },
         { provide: SCB_PLAYER_PERFORMANCE_SERVICE, useValue: playerPerformance },
+        { provide: WECHAT_CREDENTIALS, useValue: wechatCredentials },
         { provide: SCB_WECHAT_SERVICE, useValue: wechat },
         { provide: SCB_MOBILE_AUTH, useValue: mobileAuth },
         { provide: SCB_GROUP_KNOCKOUT_SERVICE, useValue: knockout },

@@ -34,6 +34,7 @@ export function readNotificationStartingLeadMinutes(): number {
 export function readNotificationOptions(
   sharedWechat?: WechatProviderContext,
   startingLeadMinutes = readNotificationStartingLeadMinutes(),
+  resolveSecret?: () => Promise<string>,
 ): NotificationOptions {
   const flag = process.env.WECHAT_NOTIFICATIONS_ENABLED;
   if (flag !== undefined && flag !== 'true' && flag !== 'false')
@@ -84,6 +85,7 @@ export function readNotificationOptions(
       provider: new OfficialWechatNotificationProvider({
         appId: wechat.appId,
         appSecret: wechat.appSecret,
+        resolveSecret,
         state: state as 'formal' | 'trial' | 'developer',
       }),
     };

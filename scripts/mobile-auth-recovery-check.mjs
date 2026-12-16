@@ -9,16 +9,32 @@ export const MOBILE_AUTH_EPHEMERAL_TABLES = Object.freeze([
 ]);
 const tables = Object.freeze([
   'mobile_auth_configuration',
+  'wechat_app_credentials',
   'mobile_phone_identities',
   'mobile_policy_consents',
   ...MOBILE_AUTH_EPHEMERAL_TABLES,
 ]);
 
+// Only this isolated checker derives a nonsecret test key from its synthetic
+// principals. No production configuration, provider call or key file is involved.
+const appId = 'wx0000000000000001';
+const appSecret = 'SYNTHETIC_RECOVERY_SECRET';
+const fixtureKey = (ids) =>
+  createHash('sha256')
+    .update('synthetic-wxkey01:' + ids.join(':'))
+    .digest();
+
 async function snapshot(readPool, userIds) {
+  const { credentialRow, openCredential } =
+    await import('../apps/api/dist/wechat-credentials/store.js');
   const c = await readPool.connect();
   try {
     await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await c.query("SET LOCAL TIME ZONE 'UTC'");
+    const row = await credentialRow(c);
+    assert.ok(row, 'Missing encrypted WeChat recovery fixture');
+    const opened = openCredential(row, fixtureKey(userIds));
+    assert.ok(opened.appId === appId && opened.appSecret === appSecret, 'WeChat recovery mismatch');
     const proofs = {};
     let identities;
     for (const t of tables) {
@@ -66,7 +82,6 @@ export async function captureMobileAuthRecovery(context) {
     terms: '仅用于隔离数据库恢复验收的合成服务协议。'.repeat(10),
     privacy: '仅用于隔离数据库恢复验收的合成隐私政策。'.repeat(10),
   });
-  const appId = 'wx0000000000000001';
   const openid = 'synthetic-' + randomUUID();
   const codes = new Set();
   const sent = new Map();
@@ -87,7 +102,7 @@ export async function captureMobileAuthRecovery(context) {
       // whose isolated acceptance database may already have pinned its fingerprint.
       // Never replace an existing fingerprint or load a production key here.
       hmacKey: Buffer.alloc(32, 17),
-      wechatConfiguration: { enabled: true, appId, appSecret: 'SYNTHETIC_RECOVERY_SECRET' },
+      wechatConfiguration: { enabled: true, appId, appSecret },
       exchange: {
         async exchange(code) {
           assert.ok(codes.delete(code), 'Only synthetic one-time WeChat codes can be exchanged');
@@ -155,6 +170,12 @@ export async function captureMobileAuthRecovery(context) {
   assert.equal(stepUp.kind, 'REAUTH');
   await challenge('WECHAT', 'LOGIN', { agreement });
   const userIds = [wx.session.user.id, authenticated.session.user.id].sort();
+  const { seal } = await import('../apps/api/dist/wechat-credentials/store.js');
+  const { ciphertext, nonce, tag } = seal(appId, appSecret, 1, fixtureKey(userIds));
+  await context.runtimePool.query(
+    'INSERT INTO wechat_app_credentials(app_id,version,ciphertext,nonce,tag) VALUES($1,1,$2,$3,$4)',
+    [appId, ciphertext, nonce, tag],
+  );
   const saved = await snapshot(context.readPool, userIds);
   for (const t of tables) assert.ok(saved.proofs[t].rows > 0, t + ' requires real acceptance rows');
   assert.equal(saved.principals.length, 2);

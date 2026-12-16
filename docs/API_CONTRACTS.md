@@ -1,4 +1,9 @@
 # API 契约
+## WXKEY01
+
+平台操作员 Cookie 会话。GET 和 PUT `/v1/platform/wechat-credentials` 都返回 data/meta，禁止缓存。PUT 需要同源 Origin，JSON 只接受 appId、appSecret、expectedVersion，首次保存版本为 0。每个管理员 10 分钟内最多向微信提交 10 次核验请求。响应只有 appId、configured、source（ADMIN / SERVER / NONE）、version、canSave、updatedAt、wechatLogin、agreementReady、canRegister，不包含 AppSecret、微信返回的令牌或加密数据。
+
+核验时释放数据库连接。写入前重新核对会话、平台角色、历史 AppID 和版本，用唯一行及版本条件防止覆盖并发更改。事务同时写入仅包含版本的审计元数据。无会话 401，非平台操作员、跨源或恢复隔离写入 403，版本或 AppID 冲突 409，格式或凭据错误 422，限流 429，根密钥或微信服务不可用 503。详见[部署交接](handoffs/WXKEY01.md)。
 
 ## WXAUTH06：移动端双凭证（默认关闭，正式协议待确认）
 

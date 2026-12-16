@@ -1520,6 +1520,10 @@
         "updated_at"
       ]
     },
+    "wechat_app_credentials": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["ciphertext", "nonce", "tag", "updated_at", "version"]
+    },
     "wechat_auth_attempts": {
       "privileges": ["SELECT", "INSERT", "DELETE"],
       "updateColumns": ["code_hash", "status", "claimed_at", "finished_at"]

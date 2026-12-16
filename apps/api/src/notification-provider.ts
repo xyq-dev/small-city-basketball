@@ -36,6 +36,42 @@ async function boundedJson(response: Response): Promise<Record<string, unknown>>
     throw new Error('Invalid notification provider response');
   return parsed as Record<string, unknown>;
 }
+export class WechatCredentialsRejected extends Error {}
+
+/** Shared with the administrator's explicit verify-and-save action. */
+export async function requestWechatToken(
+  transport: typeof fetch,
+  appId: string,
+  appSecret: string,
+) {
+  const response = await transport('https://api.weixin.qq.com/cgi-bin/stable_token', {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      grant_type: 'client_credential',
+      appid: appId,
+      secret: appSecret,
+      force_refresh: false,
+    }),
+  });
+  const data = await boundedJson(response);
+  if (response.ok && (data.errcode === 40013 || data.errcode === 40125 || data.errcode === 40001))
+    throw new WechatCredentialsRejected();
+  if (
+    !response.ok ||
+    (data.errcode !== undefined && data.errcode !== 0) ||
+    typeof data.access_token !== 'string' ||
+    !/^[A-Za-z0-9_-]{1,2048}$/.test(data.access_token) ||
+    !Number.isInteger(data.expires_in) ||
+    Number(data.expires_in) < 120 ||
+    Number(data.expires_in) > 7200
+  )
+    throw new Error('Notification token unavailable');
+  return { access_token: data.access_token, expires_in: Number(data.expires_in) };
+}
+
 /** Official host only; credentials/provider errors are never returned or logged. */
 export class OfficialWechatNotificationProvider implements WechatNotificationProvider {
   private token?: { value: string; until: number };
@@ -43,6 +79,7 @@ export class OfficialWechatNotificationProvider implements WechatNotificationPro
     private readonly configuration: {
       appId: string;
       appSecret: string;
+      resolveSecret?: () => Promise<string>;
       state?: 'formal' | 'trial' | 'developer';
     },
     private readonly transport: typeof fetch = fetch,
@@ -58,29 +95,10 @@ export class OfficialWechatNotificationProvider implements WechatNotificationPro
   }
   private async accessToken(): Promise<string> {
     if (this.token && this.token.until > this.now()) return this.token.value;
-    const response = await this.transport('https://api.weixin.qq.com/cgi-bin/stable_token', {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        grant_type: 'client_credential',
-        appid: this.configuration.appId,
-        secret: this.configuration.appSecret,
-        force_refresh: false,
-      }),
-    });
-    const data = await boundedJson(response);
-    if (
-      !response.ok ||
-      (data.errcode !== undefined && data.errcode !== 0) ||
-      typeof data.access_token !== 'string' ||
-      !/^[A-Za-z0-9_-]{1,2048}$/.test(data.access_token) ||
-      !Number.isInteger(data.expires_in) ||
-      Number(data.expires_in) < 120 ||
-      Number(data.expires_in) > 7200
-    )
-      throw new Error('Notification token unavailable');
+    const secret = this.configuration.resolveSecret
+      ? await this.configuration.resolveSecret()
+      : this.configuration.appSecret;
+    const data = await requestWechatToken(this.transport, this.configuration.appId, secret);
     this.token = {
       value: data.access_token,
       until: this.now() + (Number(data.expires_in) - 60) * 1000,

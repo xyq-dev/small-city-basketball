@@ -200,3 +200,7 @@ node ops/db/participant-material-cleanup.mjs
 清理器按actor→机构→赛事→球队→entry→材料加锁，仅清除已归档/取消、赛事结束**超过90日**且无 `legal_hold` 的私有密文。它不解密资料、不删除head/revision、请求ID或指纹，不改名单、冻结快照和审核结论；保留墓碑阻止旧ID再次创建。清理与审计同事务，审计仅记录资源ID和数量。当前操作要求机构及授权账号有效；禁用机构的留存处置须先由维护人员明确处理授权，不能假称该手工入口已自动覆盖全部历史数据。
 
 完整归档指纹对私有密文在PostgreSQL侧计算长度和SHA256，报表不输出原文或完整密文。恢复隔离会撤回head上的宣传许可，随后重新启用机构也不能让旧revision中的历史许可自行生效；不可变资料及冻结参赛快照保留。本轮仅交付脚本与隔离测试入口，实际清理、生产Migration、生产备份/恢复和真机验收均须另有执行证据。
+
+### 微信小程序后台凭据 WXKEY01
+
+[管理页覆盖](compose.wechat-credentials.yaml) 可在不打开微信登录的情况下部署。先按[运维交接](../../docs/handoffs/WXKEY01.md)准备独立加密根密钥并核对升级版本。后续若只启用微信登录，另行批准后可使用[无 AppSecret 文件的登录覆盖](compose.wechat-managed-login.yaml)。

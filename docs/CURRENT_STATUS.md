@@ -1,4 +1,8 @@
 # 当前状态
+## WXKEY01 · 后台设置微信小程序凭据
+
+[任务与验收](tasks/WXKEY01.md) · [运维交接](handoffs/WXKEY01.md)。独立设置 AppSecret，保留登录与注册审批。迁移 061 已在隔离库验证。生产未改。
+
 ## PM01 · 球员市场与单场组合报价
 
 [任务卡](tasks/PM01.md) · [9 张可编辑设计稿与报价规则](design/PM01/README.md) · [验收](evidence/PM01/README.md) · [交接](handoffs/PM01.md)。本地验证完成，远端结论以该提交的 Application checks 与 PR 为准。新增 058–060，未部署或执行生产迁移。
