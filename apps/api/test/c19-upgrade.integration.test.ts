@@ -528,6 +528,21 @@ describe(
       // Only migration-seeded configuration rows are allowed; no listing, follow, binding,
       // season grant, performance link, operator, WeChat identity or booking appears.
       expect(nonEmpty).toEqual(SEEDED_CONFIGURATION);
+      // 062 must not publish terms, claim a check, or change any login path at upgrade.
+      expect((await pool!.query('SELECT * FROM wechat_login_settings')).rows).toEqual([
+        {
+          singleton: true,
+          revision: 0,
+          draft: null,
+          published_version: null,
+          wechat_login: false,
+          auto_register: false,
+          mobile_only: false,
+          checked_version: null,
+          checked_at: null,
+          check_status: null,
+        },
+      ]);
       // Migration 049 closes an existing real instance without issuing a link
       // or changing any legacy identity; restore must preserve this durable row.
       expect(
@@ -1319,6 +1334,7 @@ const SEEDED_CONFIGURATION: Record<string, number> = {
   event_commercial_activations: 1,
   // E05's only initial scheduling row has no recipient, grant, source or message.
   notification_start_scan: 1,
+  wechat_login_settings: 1,
 };
 // New columns on legacy rows take only neutral defaults: a legacy publication is LIVE, legacy
 // scoring stays team-only without player statistics, no group config, no login name.
