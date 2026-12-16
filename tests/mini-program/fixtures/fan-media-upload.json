@@ -1,10 +1,29 @@
 {
-  "designSource": "Fan media upload; synthetic empty selection",
+  "designSource": "FANUI02 one-page upload; synthetic optional permissions",
   "static": true,
   "name": "fan-media-upload",
   "route": "pages/fan-upload/index",
-  "state": "empty",
-  "figmaNode": "170:9001",
-  "data": {},
-  "expectText": ["上传素材", "赛事宣传使用授权", "商业广告使用授权"]
+  "state": "consent",
+  "figmaNode": "276:6264",
+  "data": {
+    "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "matchId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "matchTitle": "合成主队 vs 合成客队",
+    "matchSubtitle": "合成邀请赛 · 10/24 19:30",
+    "files": [
+      {
+        "clientAssetId": "video-1",
+        "name": "合成进球.mp4",
+        "kind": "video",
+        "durationLabel": "00:12"
+      }
+    ],
+    "sheet": "consent",
+    "grant": { "promo": false, "commercial": false, "brand": "", "channels": "" },
+    "promoDays": 365,
+    "commercialDays": 90,
+    "termsPromo": "可用于本赛事宣传、集锦和回放。",
+    "termsCommercial": "仅限指定品牌与发布渠道。"
+  },
+  "expectText": ["上传素材", "赛事宣传使用授权", "商业广告使用授权", "不授权也可以投稿"]
 }

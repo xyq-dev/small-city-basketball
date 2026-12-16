@@ -10,6 +10,7 @@ import {
   assetUsableFor,
   assertSha,
   expectedPartLength,
+  initialPeopleClearance,
   orientationOf,
   parseFanAssetInput,
   parseFanCommand,
@@ -325,8 +326,7 @@ export class FanMediaService extends StandingsService {
           clientBatchId: `最多 ${settings.maxFilesPerBatch} 个`,
         });
       const assetId = randomUUID();
-      const clearance =
-        input.minorDepicted || input.identifiablePeople ? 'pending' : 'not_required';
+      const clearance = initialPeopleClearance(input);
       await c.query(
         `INSERT INTO fan_media_assets(id,batch_id,org_id,event_id,match_id,contributor_id,client_asset_id,kind,category,filename,byte_length,width,height,duration_ms,orientation,highlights,caption,minor_depicted,identifiable_people,credit_name,people_clearance,status)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,'uploading')`,
@@ -357,7 +357,9 @@ export class FanMediaService extends StandingsService {
       const now = new Date();
       for (const purpose of ['promo', 'commercial'] as const) {
         if (purpose === 'promo' ? !input.promoConsent : !input.commercialConsent) continue;
-        const days = purpose === 'promo' ? settings.promoDays : settings.commercialDays;
+        // Settings may change while a batch is uploading. Never extend a displayed grant.
+        const key = purpose === 'promo' ? 'promoDays' : 'commercialDays';
+        const days = Math.min(input[key] ?? settings[key], settings[key]);
         await c.query(
           `INSERT INTO fan_media_consents(id,asset_id,contributor_id,org_id,event_id,purpose,brand,channels,terms_version,granted_at,expires_at,status)
            VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,'active')`,

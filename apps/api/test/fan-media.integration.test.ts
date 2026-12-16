@@ -279,3 +279,33 @@ test('a fan can submit a photo and a video, and only event staff can review them
   });
   error(rejectedPart, 422);
 }, 120_000);
+
+test('commercial submission without people declarations goes to staff clearance', async () => {
+  const created = data<{
+    peopleClearance: string;
+    commercial: { grantedAt: string; expiresAt: string };
+  }>(
+    await call(h.api, 'post', '/v1/fan-media/assets', {
+      cookie: contributor.cookie,
+      body: {
+        clientBatchId: randomUUID(),
+        clientAssetId: randomUUID(),
+        publicEventId,
+        displayName: '现场球迷',
+        filename: 'venue.jpg',
+        kind: 'image',
+        category: 'other',
+        byteLength: 128,
+        commercialConsent: true,
+        commercialDays: 7,
+        brand: '合成品牌',
+        channels: ['合成频道'],
+      },
+    }),
+    201,
+  );
+  expect(created.peopleClearance).toBe('pending');
+  expect(Date.parse(created.commercial.expiresAt) - Date.parse(created.commercial.grantedAt)).toBe(
+    7 * 86400000,
+  );
+});

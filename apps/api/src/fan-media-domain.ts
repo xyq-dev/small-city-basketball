@@ -125,6 +125,8 @@ export interface FanAssetInput {
   creditName: string;
   promoConsent: boolean;
   commercialConsent: boolean;
+  promoDays?: number;
+  commercialDays?: number;
   brand: string;
   channels: string[];
 }
@@ -152,6 +154,8 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
     'creditName',
     'promoConsent',
     'commercialConsent',
+    'promoDays',
+    'commercialDays',
     'brand',
     'channels',
   ]);
@@ -171,6 +175,13 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
     if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > 8192)
       invalid('画面尺寸无效', { [field]: '请填写 1–8192 的整数' });
     return value as number;
+  };
+  const days = (key: 'promoDays' | 'commercialDays') => {
+    const value = body[key];
+    if (value === undefined) return undefined;
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 3650)
+      invalid('授权期限无效', { [key]: '请重新确认授权期限' });
+    return value;
   };
   const commercial = flag(body.commercialConsent ?? false, 'commercialConsent');
   const brand = commercial ? words(body.brand, 'brand', 1, 40) : '';
@@ -217,6 +228,8 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
     creditName: words(body.creditName ?? body.displayName, 'creditName', 1, 40),
     promoConsent: flag(body.promoConsent ?? false, 'promoConsent'),
     commercialConsent: commercial,
+    promoDays: days('promoDays'),
+    commercialDays: days('commercialDays'),
     brand,
     channels: grantedChannels,
   };
@@ -246,6 +259,15 @@ export interface AssetFacts {
   identifiablePeople: boolean;
   purgedAt: Date | null;
 }
+// The one-page client no longer asks contributors to certify who appears on camera.
+// New commercial grants always go through the existing staff clearance flow.
+export function initialPeopleClearance(
+  input: Pick<FanAssetInput, 'commercialConsent' | 'minorDepicted' | 'identifiablePeople'>,
+) {
+  return input.commercialConsent || input.minorDepicted || input.identifiablePeople
+    ? 'pending'
+    : 'not_required';
+}
 export function consentUsable(consent: ConsentFacts | undefined, now: Date) {
   return !!consent && consent.status === 'active' && consent.expiresAt.getTime() > now.getTime();
 }
@@ -263,7 +285,7 @@ export function assetUsableFor(
       reason: consent?.status === 'withdrawn' ? '授权已撤回' : '没有对应授权或授权已到期',
     };
   if (
-    (asset.minorDepicted || asset.identifiablePeople) &&
+    (asset.peopleClearance === 'pending' || asset.minorDepicted || asset.identifiablePeople) &&
     asset.peopleClearance !== 'cleared' &&
     consent?.purpose === 'commercial'
   )
