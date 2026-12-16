@@ -204,3 +204,9 @@ node ops/db/participant-material-cleanup.mjs
 ### 微信小程序后台凭据 WXKEY01
 
 [管理页覆盖](compose.wechat-credentials.yaml) 可在不打开微信登录的情况下部署。先按[运维交接](../../docs/handoffs/WXKEY01.md)准备独立加密根密钥并核对升级版本。后续若只启用微信登录，另行批准后可使用[无 AppSecret 文件的登录覆盖](compose.wechat-managed-login.yaml)。
+
+## WXKEY02 · 由管理员管理微信登录
+
+在现有 compose.wechat-credentials.yaml 后叠加 compose.wechat-login-console.yaml，将 SCB_WECHAT_LOGIN_CONSOLE_ENABLED 设为 true。需要 062 和匹配的权限清单，首次启用仅增加管理入口。原凭据、加密根密钥及网络保留，平台管理员在 /system/wechat 单独发布协议、检测连接、开启登录与注册。配置通过数据库即时读取。
+
+仅适用于单小程序纯微信模式。与 compose.wechat-managed-login.yaml、文件协议、旧微信登录、静态移动登录或短信开关互斥。个人注册仍受 PARTICIPANT_REGISTRATION_ENABLED 限制。首次打开微信登录会持续关闭旧个人邮箱自助注册，移除模板也不会重开。恢复隔离不会启用后台登录管理。详见 [WXKEY02 切换与验收](../../docs/handoffs/WXKEY02.md)。

@@ -17,6 +17,17 @@ import {
   seal,
 } from './store.js';
 
+import {
+  applyCommand,
+  noCredentials,
+  parseCommand,
+  publicSettings,
+  settings,
+  unavailable,
+  type CheckStatus,
+  type Command,
+} from './settings.js';
+
 function parseInput(raw: unknown) {
   const { appId, appSecret, expectedVersion } = objectInput(raw, [
     'appId',
@@ -60,6 +71,7 @@ export class WechatCredentialsService extends ApplicationService {
     private readonly mobile: MobileAuthService,
     private readonly quarantined: boolean,
     private readonly transport: typeof fetch = fetch,
+    private readonly consoleEnabled = false,
   ) {
     super(pool, options);
   }
@@ -111,12 +123,89 @@ export class WechatCredentialsService extends ApplicationService {
       agreementReady: !!capabilities.agreement,
       wechatLogin: capabilities.wechatLogin,
       canRegister: capabilities.canRegister,
+      ...(this.consoleEnabled
+        ? publicSettings(
+            await settings(client),
+            row?.version ?? 0,
+            this.participantRegistrationEnabled,
+          )
+        : {}),
     };
   }
 
   async snapshot(cookie?: string) {
     return this.transaction(async (client) => {
       await this.operator(client, cookie);
+      return this.view(client);
+    });
+  }
+
+  async command(cookie: string | undefined, kind: Command, raw: unknown) {
+    // Authenticate before parsing. Recheck both the session and versions after external I/O.
+    const initial = await this.transaction(async (client) => {
+      const actor = await this.operator(client, cookie);
+      if (this.quarantined || !this.consoleEnabled) throw unavailable();
+      const command = parseCommand(kind, raw);
+      if (kind !== 'check') return { actorId: actor.user.id, command };
+      const current = await this.view(client);
+      if (
+        current.version !== command.expectedVersion ||
+        current.console?.revision !== command.expectedRevision
+      )
+        throw changed();
+      const row = await credentialRow(client);
+      if (!row) throw noCredentials();
+      if (row.version !== command.expectedVersion) throw changed();
+      return { actorId: actor.user.id, command, credential: openCredential(row) };
+    });
+    const { actorId, command } = initial;
+    let check: CheckStatus | undefined;
+    if (initial.credential) {
+      await this.rateLimit('wechat-credentials:' + actorId, 10, 600);
+      try {
+        await requestWechatToken(
+          this.transport,
+          initial.credential.appId!,
+          initial.credential.appSecret!,
+        );
+        check = 'OK';
+      } catch (e) {
+        check = e instanceof WechatCredentialsRejected ? 'REJECTED' : 'UNAVAILABLE';
+      }
+    }
+    return this.transaction(async (client) => {
+      const actor = await this.operator(client, cookie);
+      if (actor.user.id !== actorId) throw forbidden();
+      // Lock first, then join in a fresh statement so a concurrent publication
+      // committed while waiting is visible under READ COMMITTED.
+      await client.query('SELECT revision FROM wechat_login_settings WHERE singleton FOR UPDATE');
+      const state = await settings(client);
+      const row = await credentialRow(client, true);
+      if ((row?.version ?? 0) !== command.expectedVersion) throw changed();
+      if (
+        kind === 'switches' &&
+        ((command.wechatLogin && !state.wechat_login) ||
+          (command.canRegister && !state.auto_register))
+      ) {
+        if (!row) throw noCredentials();
+        openCredential(row);
+      }
+      const details = await applyCommand(
+        client,
+        command,
+        state,
+        check,
+        this.participantRegistrationEnabled,
+      );
+      await this.audit(
+        client,
+        actorId,
+        null,
+        'WECHAT_LOGIN_' + kind.toUpperCase(),
+        'wechat_login_settings',
+        randomUUID(),
+        { revision: state.revision + 1, credentialVersion: command.expectedVersion, ...details },
+      );
       return this.view(client);
     });
   }

@@ -1,4 +1,21 @@
 # API 契约
+## WXKEY02 · 协议、连接和开关
+
+沿用 WXKEY01 的 `/v1/platform/wechat-credentials`。管理模式下在 data 增加 console，包含 revision、draft、published、publishedAt、checkedAt、checkStatus、checkFresh、registrationAllowed。无记录时文档、时间和检测状态为 null。draft 是下表的 policy，published 另含服务端核定的 SHA-256 digest。顶层 version 为凭据版本。agreementReady、wechatLogin、canRegister 表示实际能力。管理模式未启用时不返回 console，新增写接口拒绝操作。
+
+下列路径都以此地址为前缀，使用同源 POST 和新鲜的 ACTIVE 平台操作员 Cookie 会话。JSON 须携带 expectedVersion 和 expectedRevision 两个非负整数。成功返回 200 和新快照，revision 加一。版本冲突为 409，操作员需重读后重新确认。提交前重新鉴权，事务内写审计，不保存微信响应、正文到审计或任何明文密钥。
+
+| 路径 | 其他输入 | 结果 |
+| --- | --- | --- |
+| /draft | policy 对象，包含 version、effectiveDate、operatorName、contact、terms、privacy 六个字符串 | 可含空字段，最多 512 KiB，仅平台可见 |
+| /publish | approved 为 true | 校验并发布已保存草稿，清空草稿。版本及摘要保留，禁止复用历史版本。开关不变 |
+| /check | 无 | 只检测 ADMIN 已保存凭据，与保存操作共用每人每 10 分钟 10 次上限。读取 checkStatus 判断 OK、REJECTED 或 UNAVAILABLE。不会开启或停用登录 |
+| /switches | wechatLogin 和 canRegister 两个布尔值 | 注册依赖登录和服务端个人注册上限。开启需已发布协议及当前凭据 30 分钟内的成功检测。关闭无需检测，关登录时同时传两个 false |
+
+发布复用移动登录既有校验。版本使用 1–80 位英文字母、数字、点、下划线或短横线。生效日为不晚于北京时间当天的 YYYY-MM-DD，主体 2–200 字、联系方式 3–300 字，两份正文分别 100–60000 字，内容不同且无占位信息。公开 `GET /v1/auth/mobile/capabilities` 只读已发布协议。每个请求读取当前状态，登录换码后重新检查。切换开关同时作废待完成的微信挑战。关闭登录不撤销已签发会话。首次启用后，原 `/v1/auth/register-participant` 入口持续关闭，后台密码登录保留。
+
+详见 [交接与切换边界](handoffs/WXKEY02.md)。
+
 ## WXKEY01
 
 平台操作员 Cookie 会话。GET 和 PUT `/v1/platform/wechat-credentials` 都返回 data/meta，禁止缓存。PUT 需要同源 Origin，JSON 只接受 appId、appSecret、expectedVersion，首次保存版本为 0。每个管理员 10 分钟内最多向微信提交 10 次核验请求。响应只有 appId、configured、source（ADMIN / SERVER / NONE）、version、canSave、updatedAt、wechatLogin、agreementReady、canRegister，不包含 AppSecret、微信返回的令牌或加密数据。

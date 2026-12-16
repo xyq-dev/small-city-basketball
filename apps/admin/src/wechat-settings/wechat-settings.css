@@ -50,3 +50,235 @@
     max-width: none;
   }
 }
+
+.wx-console {
+  grid-template-columns: minmax(0, 1.18fr) minmax(320px, 1fr);
+  align-items: stretch;
+}
+.wx-console > form {
+  display: flex;
+  flex-direction: column;
+}
+.wx-console .ss-form-footer {
+  margin-top: auto;
+}
+.wx-settings p.wx-credential-source {
+  color: #53677d;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.wx-settings .wx-control,
+.wx-settings .wx-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.wx-control strong {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 650;
+}
+.wx-row strong small {
+  font-size: 11px;
+  font-weight: 500;
+  color: #617589;
+  white-space: nowrap;
+}
+.wx-row strong .wx-on {
+  color: #08785e;
+}
+.wx-settings .wx-row {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ss-line);
+}
+.wx-settings .wx-usage .ss-hint {
+  border: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.wx-settings .wx-connection {
+  padding: 15px;
+  background: #f5f8fb;
+  border-radius: 8px;
+}
+.wx-settings .wx-connection .button {
+  padding: 9px 13px;
+}
+.wx-settings .ss-hint.wx-good {
+  color: #08785e;
+}
+.wx-settings .ss-hint.wx-bad {
+  color: #a44c3b;
+}
+.wx-settings .wx-switch {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  width: 48px;
+  height: 44px;
+  flex-shrink: 0;
+  background: transparent;
+}
+.wx-switch > span {
+  display: flex;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  background: #74889b;
+  border-radius: 20px;
+}
+.wx-switch > span::after {
+  content: '';
+  width: 20px;
+  height: 20px;
+  display: block;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #152c4326;
+}
+.wx-switch[aria-checked='true'] > span {
+  justify-content: flex-end;
+  background: #098063;
+}
+.wx-switch:disabled > span {
+  opacity: 0.5;
+}
+.wx-settings .wx-next {
+  margin-top: 18px;
+  color: #935132;
+  background: #fff6ed;
+  padding: 10px 13px;
+  font-size: 12px;
+  line-height: 1.7;
+  border-radius: 7px;
+}
+.wx-settings .ss-message {
+  flex-wrap: wrap;
+}
+.wx-settings .wx-policy {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.wx-settings .wx-policy .wx-control,
+.wx-settings .wx-actions {
+  flex-wrap: wrap;
+}
+.wx-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.wx-dialog.wx-wide {
+  max-width: 880px;
+}
+.wx-dialog .ss-dialog-head,
+.wx-dialog .ss-dialog-footer {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.wx-dialog .ss-dialog-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wx-dialog .ss-dialog-head h2 {
+  color: var(--ss-navy);
+  font-size: 17px;
+}
+.wx-dialog .ss-target {
+  gap: 5px;
+  grid-template-columns: 1fr;
+  margin-top: 0;
+}
+.wx-dialog .ss-target > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+}
+.wx-dialog .ss-target dd {
+  text-align: left;
+}
+.wx-dialog .wx-preview {
+  margin-top: 15px;
+}
+.wx-preview h3 {
+  font-size: 15px;
+}
+.wx-dialog .wx-preview p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+.wx-dialog .ss-field-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.wx-dialog .ss-field {
+  display: flex;
+  flex-direction: column;
+}
+.wx-dialog .ss-field small {
+  margin-left: auto;
+  font-weight: normal;
+}
+.wx-dialog .ss-field textarea {
+  resize: vertical;
+  border: 1px solid #dce4eb;
+  border-radius: 7px;
+  color: #233e56;
+  padding: 10px 12px;
+  font: inherit;
+  min-height: 112px;
+}
+.wx-dialog .ss-field textarea:focus-visible {
+  outline: 2px solid #f8a581;
+  outline-offset: 1px;
+}
+.wx-dialog .ss-private-confirm {
+  font-size: 14px;
+  color: #233e56;
+}
+.wx-settings .wx-dialog .ss-message {
+  margin-top: 12px;
+}
+@media (max-width: 1000px) {
+  .wx-console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .wx-dialog .ss-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wx-dialog .ss-field textarea {
+    font-size: 16px;
+  }
+  .wx-settings .wx-actions {
+    width: 100%;
+  }
+  .wx-actions .button {
+    flex: auto;
+  }
+  .wx-dialog .ss-dialog-footer .button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 440px) {
+  .wx-connection .wx-control {
+    flex-wrap: wrap;
+  }
+  .wx-connection .button {
+    width: 100%;
+  }
+  .wx-dialog .ss-dialog-footer {
+    gap: 6px;
+    padding: 10px;
+  }
+}

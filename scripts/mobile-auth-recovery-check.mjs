@@ -10,6 +10,8 @@ export const MOBILE_AUTH_EPHEMERAL_TABLES = Object.freeze([
 const tables = Object.freeze([
   'mobile_auth_configuration',
   'wechat_app_credentials',
+  'wechat_login_settings',
+  'wechat_policy_publications',
   'mobile_phone_identities',
   'mobile_policy_consents',
   ...MOBILE_AUTH_EPHEMERAL_TABLES,
@@ -73,7 +75,7 @@ export async function captureMobileAuthRecovery(context) {
   await assertExpansionTarget(context);
   const { MobileAuthService } = await import('../apps/api/dist/mobile-auth-service.js');
   const { validateMobilePolicy } = await import('../apps/api/dist/mobile-policy.js');
-  const policy = validateMobilePolicy({
+  const document = {
     approved: true,
     version: 'synthetic-recovery-v6',
     effectiveDate: '2020-01-01',
@@ -81,7 +83,8 @@ export async function captureMobileAuthRecovery(context) {
     contact: 'fixture-privacy@scb.invalid',
     terms: '仅用于隔离数据库恢复验收的合成服务协议。'.repeat(10),
     privacy: '仅用于隔离数据库恢复验收的合成隐私政策。'.repeat(10),
-  });
+  };
+  const policy = validateMobilePolicy(document);
   const openid = 'synthetic-' + randomUUID();
   const codes = new Set();
   const sent = new Map();
@@ -175,6 +178,14 @@ export async function captureMobileAuthRecovery(context) {
   await context.runtimePool.query(
     'INSERT INTO wechat_app_credentials(app_id,version,ciphertext,nonce,tag) VALUES($1,1,$2,$3,$4)',
     [appId, ciphertext, nonce, tag],
+  );
+  await context.runtimePool.query(
+    'INSERT INTO wechat_policy_publications(version,policy,digest) VALUES($1,$2,$3)',
+    [policy.version, document, policy.digest],
+  );
+  await context.runtimePool.query(
+    'UPDATE wechat_login_settings SET revision=revision+1,published_version=$1 WHERE singleton',
+    [policy.version],
   );
   const saved = await snapshot(context.readPool, userIds);
   for (const t of tables) assert.ok(saved.proofs[t].rows > 0, t + ' requires real acceptance rows');

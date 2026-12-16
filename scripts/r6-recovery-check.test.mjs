@@ -85,6 +85,8 @@ test('mobile recovery count exceptions are precisely the two transient tables', 
     mobile_reauth_tokens: 2,
     mobile_auth_configuration: 1,
     wechat_app_credentials: 1,
+    wechat_login_settings: 1,
+    wechat_policy_publications: 1,
     mobile_policy_consents: 2,
     mobile_phone_identities: 2,
   });
@@ -95,6 +97,8 @@ test('mobile recovery count exceptions are precisely the two transient tables', 
   for (const table of [
     'mobile_auth_configuration',
     'wechat_app_credentials',
+    'wechat_login_settings',
+    'wechat_policy_publications',
     'mobile_policy_consents',
     'mobile_phone_identities',
   ])
@@ -111,6 +115,8 @@ test('mobile quarantine retains policy, key and phone ownership but revokes mobi
       mobile_reauth_tokens: { rows: 2, sha256: 'reauth' },
       mobile_auth_configuration: { rows: 1, sha256: 'key' },
       wechat_app_credentials: { rows: 1, sha256: 'encrypted-app-secret' },
+      wechat_login_settings: { rows: 1, sha256: 'settings' },
+      wechat_policy_publications: { rows: 1, sha256: 'policies' },
       mobile_policy_consents: { rows: 2, sha256: 'consent' },
       mobile_phone_identities: { rows: 1, sha256: 'active' },
     },
@@ -147,6 +153,8 @@ test('mobile quarantine retains policy, key and phone ownership but revokes mobi
     ['mobile_policy_consents', { sha256: 'tampered-consent' }],
     ['mobile_auth_configuration', { sha256: 'rotated-key' }],
     ['wechat_app_credentials', { sha256: 'changed-ciphertext' }],
+    ['wechat_login_settings', { sha256: 'changed-switch' }],
+    ['wechat_policy_publications', { sha256: 'changed-policy' }],
     ['mobile_reauth_tokens', { rows: 1 }],
   ]) {
     const bad = structuredClone(after);

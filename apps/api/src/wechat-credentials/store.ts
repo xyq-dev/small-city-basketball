@@ -56,9 +56,14 @@ export function openCredential(row: CredentialRow, key = configKey()): WechatCon
   }
 }
 
-export async function credentialRow(db: Pool | PoolClient): Promise<CredentialRow | undefined> {
+export async function credentialRow(
+  db: Pool | PoolClient,
+  lock = false,
+): Promise<CredentialRow | undefined> {
   return (
-    await db.query<CredentialRow>('SELECT * FROM wechat_app_credentials WHERE singleton=true')
+    await db.query<CredentialRow>(
+      'SELECT * FROM wechat_app_credentials WHERE singleton=true' + (lock ? ' FOR SHARE' : ''),
+    )
   ).rows[0];
 }
 

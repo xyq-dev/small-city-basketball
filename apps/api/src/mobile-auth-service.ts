@@ -68,6 +68,8 @@ export interface MobileAuthStatus {
   canUnbindPhone: boolean;
 }
 export interface MobileAuthOptions {
+  /** Request-scoped cutover fence. Runs again after the external code exchange. */
+  guard?: (client: PoolClient) => Promise<void>;
   wechatEnabled: boolean;
   phoneEnabled: boolean;
   registrationEnabled: boolean;
@@ -399,6 +401,7 @@ export class MobileAuthService extends ApplicationService {
     const state = newSessionToken();
     const otp = phone ? String(randomInt(0, 1000000)).padStart(6, '0') : null;
     const result = await this.transaction(async (c) => {
+      await this.configuration.guard?.(c);
       let actor: Actor | null = null;
       if (purpose !== 'LOGIN') {
         actor = await this.mobileActor(c, cookie);
@@ -488,6 +491,7 @@ export class MobileAuthService extends ApplicationService {
     } else if (body.phone !== undefined) invalid('认证用途无效');
 
     const result = await this.transaction(async (c) => {
+      await this.configuration.guard?.(c);
       const actor = candidate.purpose !== 'LOGIN' ? await this.mobileActor(c, cookie) : null;
       const row = (
         await c.query<Challenge>(
@@ -573,6 +577,7 @@ export class MobileAuthService extends ApplicationService {
     try {
       const key = row.method === 'WECHAT' ? await this.exchanged(claim.code) : row.phone_hash!;
       return await this.transaction<MobileVerifyResult>(async (c) => {
+        await this.configuration.guard?.(c);
         const actor = row.purpose !== 'LOGIN' ? await this.mobileActor(c, cookie) : null;
         // Identity advisory lock covers concurrent automatic registration of the same key.
         // User locks precede identity row locks to match account maintenance.
@@ -706,6 +711,7 @@ export class MobileAuthService extends ApplicationService {
     this.enabled(method);
     await this.rateLimit(`mobile-unbind-ip:${hashToken(ip)}`, 10, 900);
     return this.transaction(async (c) => {
+      await this.configuration.guard?.(c);
       const actor = await this.mobileActor(c, cookie, true);
       const bound = await this.statusFor(c, actor.user.id);
       if (!bound.canUnbindPhone || !bound.canUnbindWechat)

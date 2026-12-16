@@ -180,6 +180,7 @@ import {
 import { WechatService } from './wechat-service.js';
 import type { WechatServiceOptions } from './wechat-service.js';
 import { sharedWechatProvider } from './wechat-provider.js';
+import { loginConsoleEnabled, managedMobile } from './wechat-credentials/managed-mobile.js';
 import { runtimeWechat } from './wechat-credentials/runtime.js';
 import {
   WECHAT_CREDENTIALS,
@@ -300,8 +301,8 @@ class AuthController {
   constructor(@Inject(SERVICE) private readonly service: RegistrationService) {}
 
   @Get('capabilities')
-  capabilities(@Req() request: ApiRequest) {
-    return envelope(request, this.service.authCapabilities());
+  async capabilities(@Req() request: ApiRequest) {
+    return envelope(request, await this.service.registrationCapabilities());
   }
 
   @Post('register-participant')
@@ -543,6 +544,7 @@ export async function createApi(
           ? readNotificationStartingLeadMinutes()
           : (input.notifications.startingLeadMinutes ?? input.notificationStartingLeadMinutes),
     });
+    const consoleEnabled = loginConsoleEnabled(restored, !!input.mobileAuth || !!input.wechat);
     const runtime = await runtimeWechat(pool, input);
     const wechat = new WechatService(pool, options, runtime.wechat);
     const mobileAuth = new MobileAuthService(pool, options, runtime.mobileAuth);
@@ -552,6 +554,7 @@ export async function createApi(
       mobileAuth,
       restored,
       input.wechatCredentialsTransport,
+      consoleEnabled,
     );
     const mobileCapabilities = mobileAuth.capabilities();
     assertMobileCutover(
@@ -578,6 +581,7 @@ export async function createApi(
       options,
       expansion.trade,
       expansion.materialGuards,
+      consoleEnabled || options.production,
     );
     const firstRunSetup = new FirstRunSetupService(pool, options, options.firstRunSetupEnabled);
     const changePassword = new ChangePasswordService(pool, options);
@@ -825,7 +829,12 @@ export async function createApi(
         { provide: SCB_PLAYER_PERFORMANCE_SERVICE, useValue: playerPerformance },
         { provide: WECHAT_CREDENTIALS, useValue: wechatCredentials },
         { provide: SCB_WECHAT_SERVICE, useValue: wechat },
-        { provide: SCB_MOBILE_AUTH, useValue: mobileAuth },
+        {
+          provide: SCB_MOBILE_AUTH,
+          useValue: consoleEnabled
+            ? () => managedMobile(pool, options, input.wechatCredentialsTransport)
+            : async () => mobileAuth,
+        },
         { provide: SCB_GROUP_KNOCKOUT_SERVICE, useValue: knockout },
         { provide: SCB_MEDIA_SERVICE, useValue: media },
         { provide: 'SCB_MEDIA_OBJECT_STORAGE', useValue: mediaStorage },
