@@ -43,6 +43,14 @@ function scoreOf(score) {
     : '';
 }
 
+// Match times, including the switch from 今天 to 明天, use the same UTC+8
+// calendar as api.publicTime regardless of the spectator's device time zone.
+function matchDay(time, now, date) {
+  const day = (ms) => Math.floor((ms + 8 * 3600000) / 86400000);
+  const offset = day(time) - day(now);
+  return offset === 0 ? '今天' : offset === 1 ? '明天' : date;
+}
+
 function board(event, matches, group, publicTime) {
   matches = matches.filter(
     (row) =>
@@ -74,13 +82,21 @@ function board(event, matches, group, publicTime) {
     else continue;
     const home = { teamName: match.home?.teamName || '主队' };
     const away = { teamName: match.away?.teamName || '客队' };
-    const groupLabel = groups.includes(match.groupKey) ? ' · ' + match.groupKey + '组' : '';
+    const groupLabel = groups.includes(match.groupKey) ? match.groupKey + ' 组' : '';
+    const startLabel = publicTime(match.startsAt);
+    const [date, timeLabel] = startLabel.split(' ');
+    const venue = match.courtName || event.venueName || '';
+
     destination.push({
       eventId: event.publicEventId,
-      eventName: (event.name || '公开赛程') + groupLabel,
+      eventName: event.name || '公开赛程',
+      stageLabel: groupLabel ? '小组赛 · ' + groupLabel : venue,
+      metaLabel: [groupLabel, venue].filter(Boolean).join(' · '),
       publicMatchId: match.publicMatchId,
       label: home.teamName + ' VS ' + away.teamName,
-      startLabel: publicTime(match.startsAt),
+      startLabel,
+      timeLabel: timeLabel || '',
+      dayLabel: matchDay(starts, now, date),
       starts,
       home,
       away,
@@ -98,6 +114,8 @@ function board(event, matches, group, publicTime) {
       eventId: event.publicEventId,
       eventName: event.name || '',
       groups,
+      groupOptions: ['全部小组', ...groups.map((key) => key + ' 组')],
+      groupIndex: groups.indexOf(activeGroup) + 1,
       activeGroup,
       teamCount: teams.size,
       current: current.slice(0, 16),

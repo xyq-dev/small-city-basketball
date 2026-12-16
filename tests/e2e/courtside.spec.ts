@@ -135,7 +135,7 @@ for (const width of [320, 390, 430]) {
       await expect(title).toBeVisible();
       await expect(title).toHaveText(['小城市篮球', '赛事日历', '同城服务', '我的球队', '我的'][i]);
       if (key === 'account') {
-        await expect(page.locator('.mobile-brand__name')).toHaveText('小城市篮球');
+        await expect(page.locator('.mobile-brand__logo')).toBeVisible();
         await expect(page.locator('.mobile-welcome')).toHaveText('欢迎来到主场');
         await expect(page.locator('.mobile-welcome')).toBeVisible();
         await expect(page.locator('.mobile-auth-action')).toHaveText([

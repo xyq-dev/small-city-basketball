@@ -147,16 +147,27 @@ test('Four destinations use the V4 runtime images and exactly one active item', 
   ]) {
     const preview = buildPreview({ root, route, data });
     const files = preview.assets.map((asset) => asset.path);
-    for (const name of ['home', 'event', 'live', 'account'])
-      assert.ok(files.includes('assets/icon-v4/' + name + '.png'), route + ': ' + name);
-    const tabs = preview.components.filter((component) => component.tag === 'figma-icon').slice(-4);
+    const simple = active === 'Live' || active === 'Account';
+    const names = ['home', 'event', 'live', 'account'];
+    const keys = ['Home', 'Events', 'Live', 'Account'];
+    const selected = names[keys.indexOf(active)];
+    for (const name of names) {
+      const icon =
+        simple && name !== selected
+          ? 'assets/simple/tab-' + name + '.svg'
+          : 'assets/icon-v4/' + name + '.png';
+      assert.ok(files.includes(icon), route + ': ' + icon);
+    }
+    const tabs = preview.components
+      .filter((component) => component.tag === 'figma-icon')
+      .slice(simple ? -1 : -4);
     assert.deepEqual(
       tabs.map((item) => item.properties.name),
-      ['home', 'event', 'live', 'account'],
+      simple ? [selected] : names,
     );
     assert.deepEqual(
       tabs.map((item) => item.properties.size),
-      ['Home', 'Events', 'Live', 'Account'].map((key) => (key === active ? 30 : 26)),
+      simple ? [26] : keys.map((key) => (key === active ? 30 : 26)),
     );
     const current = preview.phone.matchAll(
       /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,

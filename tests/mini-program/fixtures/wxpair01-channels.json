@@ -1,0 +1,189 @@
+{
+  "name": "wxpair01-channels",
+  "route": "pages/watch/index",
+  "state": "channels",
+  "designSource": "WXPAIR01 250:5062 · synthetic verified channel accounts for layout only",
+  "figmaNode": "250:5062",
+  "static": true,
+  "data": {
+    "liveOnly": true,
+    "citySelection": {
+      "label": "高州",
+      "city": "高州",
+      "mode": "REGION",
+      "source": "上次选择",
+      "guide": false,
+      "warning": ""
+    },
+    "dir": {
+      "group": "LIVE",
+      "city": "高州",
+      "cityInput": "高州",
+      "cityError": "",
+      "items": [
+        {
+          "publicEventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "石鼓镇渔网杯",
+          "dateLabel": "12/15 19:30",
+          "displayCity": "高州",
+          "venueName": "石鼓文化体育中心",
+          "statusLabel": "进行中",
+          "group": "live"
+        },
+        {
+          "publicEventId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "合成邀请赛",
+          "dateLabel": "12/15 19:30",
+          "displayCity": "高州",
+          "venueName": "石鼓文化体育中心",
+          "statusLabel": "进行中",
+          "group": "live"
+        }
+      ],
+      "loading": false,
+      "loadingMore": false,
+      "loaded": true,
+      "done": true,
+      "error": "",
+      "moreError": ""
+    },
+    "liveBoard": {
+      "loaded": true,
+      "current": [
+        {
+          "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "eventName": "石鼓镇渔网杯",
+          "publicMatchId": "ccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "LIVE",
+          "statusLabel": "进行中",
+          "home": {
+            "teamName": "甘竹"
+          },
+          "away": {
+            "teamName": "黄坡"
+          },
+          "score": {
+            "home": 58,
+            "away": 54
+          },
+          "startLabel": "12/15 18:00",
+          "watchLabel": "看比分",
+          "scoreLabel": "58 : 54",
+          "label": "甘竹 VS 黄坡",
+          "stageLabel": "小组赛 · A 组",
+          "platformLabel": "微信视频号 · 抖音"
+        }
+      ],
+      "preview": [
+        {
+          "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "eventName": "石鼓镇渔网杯",
+          "publicMatchId": "ddddddddddddddddddddddddddddddddddddddddddd",
+          "startLabel": "12/15 19:30",
+          "home": {
+            "teamName": "尖山"
+          },
+          "away": {
+            "teamName": "沙田"
+          },
+          "label": "尖山 VS 沙田",
+          "timeLabel": "19:30",
+          "dayLabel": "今天",
+          "metaLabel": "B 组 · 石鼓文化体育中心"
+        },
+        {
+          "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "eventName": "石鼓镇渔网杯",
+          "publicMatchId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "startLabel": "12/16 20:15",
+          "home": {
+            "teamName": "石鼓"
+          },
+          "away": {
+            "teamName": "青锋"
+          },
+          "label": "石鼓 VS 青锋",
+          "timeLabel": "20:15",
+          "dayLabel": "明天",
+          "metaLabel": "C 组 · 石鼓文化体育中心"
+        }
+      ],
+      "replays": [
+        {
+          "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "publicMatchId": "fffffffffffffffffffffffffffffffffffffffffff",
+          "publicMediaId": "ggggggggggggggggggggggggggggggggggggggggggg",
+          "kind": "VIDEO",
+          "title": "全场回放",
+          "label": "黄坡 VS 尖山"
+        },
+        {
+          "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "publicMatchId": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "publicMediaId": "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+          "kind": "VIDEO",
+          "title": "精彩集锦",
+          "label": "沙田 VS 甘竹"
+        }
+      ],
+      "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "eventName": "石鼓镇渔网杯",
+      "groups": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "groupOptions": [
+        "全部小组",
+        "A 组",
+        "B 组",
+        "C 组",
+        "D 组",
+        "E 组",
+        "F 组",
+        "G 组",
+        "H 组"
+      ],
+      "groupIndex": 0,
+      "activeGroup": ""
+    },
+    "channelMatch": "ccccccccccccccccccccccccccccccccccccccccccc",
+    "channelRows": [
+      {
+        "key": "WECHAT_CHANNELS:小城市篮球",
+        "name": "微信视频号",
+        "icon": "/assets/live/wechat-channels.png",
+        "account": "小城市篮球",
+        "timeLabel": "12/16 18:56"
+      },
+      {
+        "key": "DOUYIN:小城市篮球",
+        "name": "抖音",
+        "icon": "/assets/live/douyin.png",
+        "account": "小城市篮球",
+        "timeLabel": "12/16 18:56"
+      }
+    ]
+  },
+  "expectText": [
+    "长按复制账号，在对应平台搜索观看",
+    "小城市篮球",
+    "微信视频号",
+    "抖音",
+    "12/16 18:56 核验"
+  ],
+  "expectAbsentText": [
+    "仅比分",
+    "已提醒",
+    "暂无已发布回放"
+  ],
+  "expectVisible": [
+    ".watch-platforms",
+    ".watch-platforms__close"
+  ]
+}

@@ -30,6 +30,7 @@ Page({
     loading: false,
     busy: false,
     user: null,
+    profileInitial: '',
     mobileStatus: null,
     capabilityState: 'loading',
     wechatAvailable: false,
@@ -88,6 +89,7 @@ Page({
           this.clearCredentials();
           this.setData({
             user: null,
+            profileInitial: '',
             mobileStatus: null,
             securityOpen: false,
             workspaceTab: 'personal',
@@ -125,7 +127,7 @@ Page({
       const headerHeight =
         Number.isFinite(this._headerHeight) && this._headerHeight > 0
           ? this._headerHeight
-          : statusBarHeight + 44;
+          : statusBarHeight + 50;
       if (Number.isFinite(info.windowHeight))
         contentHeight = Math.max(
           320,
@@ -146,6 +148,7 @@ Page({
   },
   onHide() {
     this.closed = true;
+    if (this.data.navigationMoreOpen) this.setData({ navigationMoreOpen: false });
     this.seq = (this.seq || 0) + 1;
     this.authEpoch = (this.authEpoch || 0) + 1;
     this.clearCredentials();
@@ -232,6 +235,8 @@ Page({
     this.clearCredentials();
     this.setData({
       loading: true,
+      navigationMoreOpen: false,
+      profileInitial: '',
       capabilityState: 'loading',
       loginPhase: '',
       loginNotice: '',
@@ -281,6 +286,7 @@ Page({
       )
         throw new Error('登录资料无效，请重新登录');
       api.uuid(current.user.id);
+      const displayName = current.user.displayName.trim();
       if (this.closed || seq !== this.seq || client.viewerId() !== current.user.id) return;
       let mobileStatus = null;
       try {
@@ -290,7 +296,8 @@ Page({
       }
       if (!this.closed && seq === this.seq && client.viewerId() === current.user.id)
         this.setData({
-          user: current.user,
+          user: { ...current.user, displayName },
+          profileInitial: Array.from(displayName)[0] || '我',
           mobileStatus,
           platformOperator: current.platformOperator === true,
           ...roleView(current),
@@ -569,6 +576,7 @@ Page({
           this.clearCredentials();
           this.setData({
             user: null,
+            profileInitial: '',
             mobileStatus: null,
             securityOpen: false,
             message: '已解除绑定并退出登录。',
@@ -652,6 +660,7 @@ Page({
         this.clearCredentials();
         this.setData({
           user: null,
+          profileInitial: '',
           mobileStatus: null,
           securityOpen: false,
           message: '已退出登录。',
@@ -669,7 +678,7 @@ Page({
   },
   showSecurity() {
     if (!this.data.user || this.data.busy || this.commandBusy) return;
-    this.setData({ securityOpen: true });
+    this.setData({ securityOpen: true, navigationMoreOpen: false });
   },
   closeSecurity() {
     if (this.data.busy || this.commandBusy) return;
@@ -687,8 +696,18 @@ Page({
       this.setData({ ordersOpen: !this.data.ordersOpen });
   },
   toggleMore() {
-    if (this.data.user && !this.data.busy && !this.commandBusy)
-      this.setData({ navigationMoreOpen: !this.data.navigationMoreOpen });
+    if (
+      this.uiPreview ||
+      this.closed ||
+      !this.data.user ||
+      this.data.securityOpen ||
+      this.data.agreement ||
+      this.data.loading ||
+      this.data.busy ||
+      this.commandBusy
+    )
+      return;
+    this.setData({ navigationMoreOpen: !this.data.navigationMoreOpen });
   },
   toggleWorkspace() {
     if (this.data.user && this.data.roles.length && !this.data.busy && !this.commandBusy)
@@ -711,6 +730,10 @@ Page({
     if (this.data.busy) return;
     if (key === 'watch') {
       wx.redirectTo({ url: '/pages/watch/index' });
+      return;
+    }
+    if (key === 'public-archive') {
+      ui.open(key, { kind: 'TEAM' });
       return;
     }
     const kind = e.currentTarget.dataset.kind;

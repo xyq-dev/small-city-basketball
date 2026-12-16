@@ -43,11 +43,14 @@ test('我的 V4 retains ACCOUNT03 one personal shortcut per task and the four re
       'performance',
       'follows',
       'messages',
-      'event-service',
-      'all-services',
       'governance',
     ])
       assert.match(body, new RegExp('data-page="' + page + '"[^>]*data-mini-bindtap="go"'));
+    const services = render({ navigationMoreOpen: true }, width).body;
+    for (const page of ['event-service', 'all-services']) {
+      assert.doesNotMatch(body, new RegExp('data-page="' + page + '"'));
+      assert.match(services, new RegExp('data-page="' + page + '"[^>]*data-mini-bindtap="go"'));
+    }
     assert.match(body, /class="account-quick-item"[^>]*data-mini-bindtap="toggleOrders"/);
     assert.match(body, /aria-label="我的入队申请"[^>]*>[\s\S]*?>入队申请<\/span>/);
     assert.match(body, /data-mini-bindtap="showSecurity"/);
@@ -56,7 +59,7 @@ test('我的 V4 retains ACCOUNT03 one personal shortcut per task and the four re
     assert.doesNotMatch(body, /角色工作台|机构管理|平台服务资料与独立处理/);
     const expanded = render({ ordersOpen: true }, width).body;
     assert.ok(expanded.indexOf('我的入队申请') < expanded.indexOf('选择订单与预约'));
-    assert.ok(expanded.indexOf('选择订单与预约') < expanded.indexOf('我的素材'));
+    assert.ok(expanded.indexOf('选择订单与预约') < expanded.indexOf('我的球队'));
     for (const page of ['local-bookings', 'bookings', 'player-center'])
       assert.match(expanded, new RegExp('data-page="' + page + '"'));
   }
@@ -73,7 +76,7 @@ test('我的 V6 retains guest browsing and only two logins, closed and unchecked
       assert.match(body, /微信一键登录/);
       assert.match(body, /手机号登录/);
       assert.doesNotMatch(body, /邮箱登录|找回账号|我的入队申请/);
-      for (const page of ['watch', 'local', 'public-archives', 'all-services'])
+      for (const page of ['watch', 'local', 'public-archive', 'all-services'])
         assert.match(body, new RegExp('data-page="' + page + '"'));
       assert.match(body, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
       assert.match(body, /data-mini-bindtap="openPhone"[^>]*disabled/);
