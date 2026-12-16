@@ -2,8 +2,8 @@
   "name": "wxicon04-live",
   "route": "pages/watch/index",
   "state": "populated",
-  "designSource": "WXICON04 approved design 194:4264; synthetic API-shaped offline fixture; not native-runtime acceptance",
-  "figmaNode": "194:4264",
+  "designSource": "WXPAIR01 approved design 250:5054; synthetic offline layout, not native-runtime acceptance",
+  "figmaNode": "250:5054",
   "static": true,
   "data": {
     "liveOnly": true,
@@ -23,10 +23,19 @@
       "items": [
         {
           "publicEventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "石鼓镇渔网杯",
+          "dateLabel": "12/15 19:30",
+          "displayCity": "高州",
+          "venueName": "石鼓文化体育中心",
+          "statusLabel": "进行中",
+          "group": "live"
+        },
+        {
+          "publicEventId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "name": "合成邀请赛",
           "dateLabel": "12/15 19:30",
           "displayCity": "高州",
-          "venueName": "合成球场",
+          "venueName": "石鼓文化体育中心",
           "statusLabel": "进行中",
           "group": "live"
         }
@@ -43,52 +52,60 @@
       "current": [
         {
           "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "eventName": "合成邀请赛",
+          "eventName": "石鼓镇渔网杯",
           "publicMatchId": "ccccccccccccccccccccccccccccccccccccccccccc",
           "status": "LIVE",
           "statusLabel": "进行中",
           "home": {
-            "teamName": "合成主队"
+            "teamName": "甘竹"
           },
           "away": {
-            "teamName": "合成客队"
+            "teamName": "黄坡"
           },
           "score": {
-            "home": 86,
-            "away": 79
+            "home": 58,
+            "away": 54
           },
           "startLabel": "12/15 18:00",
           "watchLabel": "看比分",
-          "scoreLabel": "86 : 79",
-          "label": "合成主队 VS 合成客队"
+          "scoreLabel": "58 : 54",
+          "label": "甘竹 VS 黄坡",
+          "stageLabel": "小组赛 · A 组",
+          "platformLabel": "微信视频号 · 抖音"
         }
       ],
       "preview": [
         {
           "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "eventName": "合成邀请赛",
+          "eventName": "石鼓镇渔网杯",
           "publicMatchId": "ddddddddddddddddddddddddddddddddddddddddddd",
           "startLabel": "12/15 19:30",
           "home": {
-            "teamName": "合成甲"
+            "teamName": "尖山"
           },
           "away": {
-            "teamName": "合成乙"
+            "teamName": "沙田"
           },
-          "label": "合成甲 VS 合成乙"
+          "label": "尖山 VS 沙田",
+          "timeLabel": "19:30",
+          "dayLabel": "今天",
+          "metaLabel": "B 组 · 石鼓文化体育中心"
         },
         {
           "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "eventName": "合成邀请赛",
+          "eventName": "石鼓镇渔网杯",
           "publicMatchId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
           "startLabel": "12/16 20:15",
           "home": {
-            "teamName": "合成丙"
+            "teamName": "石鼓"
           },
           "away": {
-            "teamName": "合成丁"
+            "teamName": "青锋"
           },
-          "label": "合成丙 VS 合成丁"
+          "label": "石鼓 VS 青锋",
+          "timeLabel": "20:15",
+          "dayLabel": "明天",
+          "metaLabel": "C 组 · 石鼓文化体育中心"
         }
       ],
       "replays": [
@@ -97,22 +114,63 @@
           "publicMatchId": "fffffffffffffffffffffffffffffffffffffffffff",
           "publicMediaId": "ggggggggggggggggggggggggggggggggggggggggggg",
           "kind": "VIDEO",
-          "title": "合成扣篮回放",
-          "label": "合成主队 VS 合成客队"
+          "title": "全场回放",
+          "label": "黄坡 VS 尖山"
+        },
+        {
+          "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "publicMatchId": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "publicMediaId": "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+          "kind": "VIDEO",
+          "title": "精彩集锦",
+          "label": "沙田 VS 甘竹"
         }
-      ]
+      ],
+      "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "eventName": "石鼓镇渔网杯",
+      "groups": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "groupOptions": [
+        "全部小组",
+        "A 组",
+        "B 组",
+        "C 组",
+        "D 组",
+        "E 组",
+        "F 组",
+        "G 组",
+        "H 组"
+      ],
+      "groupIndex": 0,
+      "activeGroup": ""
     }
   },
   "expectText": [
-    "直播",
-    "进行中的赛事",
+    "石鼓镇渔网杯",
+    "全部小组",
+    "直播中",
+    "小组赛 · A 组",
     "看比分",
-    "86",
-    "79",
+    "58 : 54",
+    "微信视频号 · 抖音",
+    "观看直播",
     "直播预告",
     "比赛回放",
-    "合成扣篮回放",
+    "全场回放",
+    "精彩集锦",
     "提醒"
   ],
-  "expectAbsentText": ["看直播", "已提醒"]
+  "expectAbsentText": [
+    "仅比分",
+    "已提醒",
+    "暂无已发布回放"
+  ]
 }

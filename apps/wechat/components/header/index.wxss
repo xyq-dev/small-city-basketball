@@ -57,3 +57,11 @@ button.figma-header__uir01-city { display:flex; flex:none; align-items:center; j
 .figma-header--uir01 .figma-header__uir01-home {gap:8px;}
 .figma-header--uir01 .figma-header__uir01-home .figma-header__uir01-title {font-size:21px;}
 @media(max-width:360px){.figma-header--uir01 .figma-header__uir01-home {gap:6px;}.figma-header--uir01 .figma-header__uir01-brand {width:24px;height:24px;}.figma-header--uir01 .figma-header__uir01-home .figma-header__uir01-title {font-size:17px;}.figma-header--uir01 .figma-header__uir01-home button.figma-header__uir01-city {padding:0 6px;}}
+
+/* Compact live/account header. Keep the platform capsule and status inset. */
+.figma-header--simple .figma-header__uir01-row { padding-left:18px; gap:15px; }
+.figma-header--simple .figma-header__uir01-title { flex:0 0 auto; max-width:100%; font-size:25px; font-weight:800; color:#132c49; }
+.figma-header--simple button.figma-header__uir01-city { flex:0 1 auto; min-width:44px; max-width:56%; padding:0; gap:4px; background:transparent; color:#64748b; font-size:14px; font-weight:500; }
+.figma-header__city-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.figma-header__pin { width:16px; height:16px; flex:none; }
+.figma-header__expand { width:14px; height:14px; transform:rotate(90deg); flex:none; }

@@ -345,11 +345,12 @@ test('Live empty action returns to all events, while a failed read offers a retr
   const view = () => buildPreview({ root, route: 'pages/watch/index', data: h.page.data }).phone;
   await h.page.loadDirectory();
   assert.match(view(), /重新读取/);
-  assert.doesNotMatch(view(), /暂无进行中的赛事/);
+  assert.doesNotMatch(view(), /暂时没有直播/);
   failed = false;
   await h.page.loadDirectory();
-  assert.match(view(), /暂无进行中的赛事/);
-  assert.match(view(), /查看全部赛事/);
+  assert.match(view(), /暂时没有直播/);
+  assert.match(view(), /查看公开赛事/);
+  assert.match(view(), /切换地区/);
   h.page.resetDirGroup();
   assert.equal(h.wx.calls.at(-1).type, 'redirectTo');
   assert.equal(h.wx.calls.at(-1).url, '/pages/watch/index');

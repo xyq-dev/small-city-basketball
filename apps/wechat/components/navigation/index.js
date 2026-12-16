@@ -6,6 +6,7 @@ const destinations = {
 };
 Component({
   properties: {
+    simple: { type: Boolean, value: false },
     compact: { type: Boolean, value: false },
     active: { type: String, value: 'Home' },
     // Compact/variant/mode are retained for caller compatibility; all pages share the V4 bar.
