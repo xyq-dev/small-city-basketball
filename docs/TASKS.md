@@ -2,7 +2,7 @@
 
 ## PM02 · 球员市场二期
 
-[任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。自由约球与赛事邀请分开，本届名册和正式比赛名单分开。新增 063，只在隔离库执行。未部署、未开真实支付、未发布微信。本机 CI 同等集成已通过，GitHub CI 与合并以本次 PR 为准。
+[任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。已合并 main `cd1ae13465c0398f936aa730f8a06a2ed9fd7636`，GitHub 七项检查在 `9731e994954fcca14c77d653761c4be81aece7ad` 通过，开发分支已删除。自由约球与赛事邀请分开。063 只在隔离库执行。未部署、未开真实支付、未发布微信。
 
 ## WXPAIR01 · 小程序直播与我的
 

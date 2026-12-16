@@ -2,7 +2,7 @@
 
 ## PM02 · 球员市场二期
 
-[任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。开发分支 `feat/player-market-phase2` 从 `e6cfa5961d507c4a2ac2af0bdb2b7ea50ca7751f` 开始。可编辑稿在 Figma `299:6389`。063 已在隔离 PostgreSQL 18.7 验证；CI 同等集成 726 项通过。本机不是 18.6，也没有 Docker，完整命令里的 p07 恢复角色检查未在本机成立。生产未执行。微信真机未验。CI 与合并以本次 PR 为准。
+[任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。[PR #85](https://github.com/xyq-dev/small-city-basketball/pull/85) 已于 2026-12-17 01:46 Asia/Shanghai 合并。合并提交 `cd1ae13465c0398f936aa730f8a06a2ed9fd7636`，应用内容与通过 GitHub 七项检查的 `9731e994954fcca14c77d653761c4be81aece7ad` 相同。开发分支已删除。063 只在隔离库执行。生产未部署，真实支付未开，微信未发布。微信真机未验。
 
 ## WXPAIR01 · 小程序直播与我的
 
