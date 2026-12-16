@@ -334,5 +334,25 @@
   {
     "route": "pages/market-board/index",
     "figmaNode": "228:5185"
+  },
+  {
+    "route": "pages/market-progress/index",
+    "figmaNode": "299:6463"
+  },
+  {
+    "route": "pages/roster-progress/index",
+    "figmaNode": "299:6528"
+  },
+  {
+    "route": "pages/my-appearance/index",
+    "figmaNode": "299:6599"
+  },
+  {
+    "route": "pages/confirm-complete/index",
+    "figmaNode": "299:6627"
+  },
+  {
+    "route": "pages/appearance-review/index",
+    "figmaNode": "299:6654"
   }
 ]

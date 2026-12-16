@@ -1,0 +1,22 @@
+<scb-header mode="uir01" title="报名进度"/>
+<view class="page scb-ui-page">
+  <figma-feedback wx:if="{{phase==='loading'}}" type="empty" title="正在读取报名进度" body="请稍候"/>
+  <figma-feedback wx:elif="{{phase==='login'}}" type="permission" title="登录已失效" body="请重新登录后查看报名进度。" action-label="重新登录" bind:action="login"/>
+  <figma-feedback wx:elif="{{phase==='denied'}}" type="permission" title="没有查看权限" body="{{message}}" action-label="返回" bind:action="back"/>
+  <figma-feedback wx:elif="{{phase==='empty'}}" type="empty" title="还没有报名进度" body="{{message}}" action-label="查看我的申请" bind:action="reload"/>
+  <figma-feedback wx:elif="{{phase==='error'}}" type="error" title="暂时无法读取" body="{{message}}" action-label="重新读取" bind:action="reload"/>
+  <block wx:elif="{{phase==='ready'}}">
+    <view class="card">
+      <view class="title">{{title}}</view>
+      <view class="muted">{{summary}}</view>
+      <view wx:if="{{lineupNote}}" class="notice">{{lineupNote}}</view>
+      <view wx:if="{{blockReason}}" class="notice danger">{{blockReason}}</view>
+    </view>
+    <view class="card" wx:for="{{rows}}" wx:key="key">
+      <view class="section-title">{{item.title}}</view>
+      <view class="muted">{{item.detail}}</view>
+      <view class="muted">{{item.next}}</view>
+    </view>
+    <button class="secondary" bindtap="reload">刷新进度</button>
+  </block>
+</view>

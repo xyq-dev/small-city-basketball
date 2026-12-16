@@ -1,0 +1,12 @@
+{
+  "name": "pm02-appearance-review",
+  "route": "pages/appearance-review/index",
+  "data": {
+    "phase": "ready",
+    "name": "合成球员林浩然",
+    "title": "自由约球",
+    "score": 5,
+    "body": "合成出场评价",
+    "consent": true
+  }
+}

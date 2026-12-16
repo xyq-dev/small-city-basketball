@@ -124,6 +124,22 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'GET';
   if (base === root + '/market/packs') return noQuery && ['GET', 'POST'].includes(method);
   if (base === root + '/market/commands') return noQuery && method === 'POST';
+  if (base === root + '/market/eligibility-preview') return noQuery && method === 'POST';
+  if (base === root + '/market/events')
+    return (
+      method === 'GET' &&
+      queryAllowed(query, ['orgId', 'teamId']) &&
+      uuidRegex.test(query.orgId || '') &&
+      uuidRegex.test(query.teamId || '')
+    );
+  if (base === root + '/market/matches')
+    return (
+      method === 'GET' &&
+      queryAllowed(query, ['orgId', 'teamId', 'eventId']) &&
+      uuidRegex.test(query.orgId || '') &&
+      uuidRegex.test(query.teamId || '') &&
+      uuidRegex.test(query.eventId || '')
+    );
   if (base === root + '/workspace') return noQuery && method === 'GET';
   if ([root + '/profile', root + '/settings'].includes(base)) return noQuery && method === 'PUT';
   if (base === root + '/orders') return noQuery && method === 'POST';
@@ -471,6 +487,8 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'POST';
   const rosterEvent = team + '/events/' + uuidPattern;
   if (matches(org + '/events/' + uuidPattern + '/roster-rule')) return noQuery && method === 'POST';
+  if (matches(org + '/events/' + uuidPattern + '/lineup-constraint'))
+    return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster')) return noQuery && method === 'GET';
   if (matches(rosterEvent + '/roster-invites')) return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-invites/' + uuidPattern + '/revoke'))
@@ -481,6 +499,8 @@ function pathAllowed(path, method = 'GET') {
   if (matches(rosterEvent + '/roster-applications/' + uuidPattern + '/review'))
     return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/kind'))
+    return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/local-qualification'))
     return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-album')) return noQuery && method === 'POST';
   if (

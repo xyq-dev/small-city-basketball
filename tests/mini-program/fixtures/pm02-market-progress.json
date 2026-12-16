@@ -1,0 +1,20 @@
+{
+  "name": "pm02-market-progress",
+  "route": "pages/market-progress/index",
+  "data": {
+    "phase": "ready",
+    "title": "合成自由约球",
+    "when": "1月16日 19:30–21:00",
+    "venue": "石鼓文化体育中心",
+    "purpose": "自由约球",
+    "rows": [
+      {
+        "profileId": "11111111-1111-4111-8111-111111111111",
+        "name": "陈一鸣",
+        "role": "1号 控卫",
+        "state": "已接单",
+        "price": "¥180.00"
+      }
+    ]
+  }
+}

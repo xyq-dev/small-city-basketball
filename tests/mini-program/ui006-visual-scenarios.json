@@ -3226,5 +3226,40 @@
     "figmaNode": "228:5185",
     "name": "market-board-jobs",
     "fixture": "market-board-jobs.json"
+  },
+  {
+    "route": "pages/market-progress/index",
+    "figmaNode": "299:6463",
+    "name": "pm02-market-progress",
+    "fixture": "pm02-market-progress.json",
+    "expectText": ["同意报价不占档"]
+  },
+  {
+    "route": "pages/roster-progress/index",
+    "figmaNode": "299:6528",
+    "name": "pm02-roster-progress",
+    "fixture": "pm02-roster-progress.json",
+    "expectText": ["本届名册和正式比赛名单分开处理"]
+  },
+  {
+    "route": "pages/my-appearance/index",
+    "figmaNode": "299:6599",
+    "name": "pm02-my-appearance",
+    "fixture": "pm02-my-appearance.json",
+    "expectText": ["到场由球员本人声明"]
+  },
+  {
+    "route": "pages/confirm-complete/index",
+    "figmaNode": "299:6627",
+    "name": "pm02-confirm-complete",
+    "fixture": "pm02-confirm-complete.json",
+    "expectText": ["一人取消或未到场"]
+  },
+  {
+    "route": "pages/appearance-review/index",
+    "figmaNode": "299:6654",
+    "name": "pm02-appearance-review",
+    "fixture": "pm02-appearance-review.json",
+    "expectText": ["只评价已确认完成的出场"]
   }
 ]

@@ -1,5 +1,9 @@
 # 当前状态
 
+## PM02 · 球员市场二期
+
+[任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。开发分支 `feat/player-market-phase2` 从 `e6cfa5961d507c4a2ac2af0bdb2b7ea50ca7751f` 开始。可编辑稿在 Figma `299:6389`。063 已在隔离 PostgreSQL 18.7 验证；CI 同等集成 726 项通过。本机不是 18.6，也没有 Docker，完整命令里的 p07 恢复角色检查未在本机成立。生产未执行。微信真机未验。CI 与合并以本次 PR 为准。
+
 ## WXPAIR01 · 小程序直播与我的
 
 [任务](tasks/WXPAIR01.md) · [六屏对照](design/WXPAIR01/README.md) · [交接](handoffs/WXPAIR01.md)。直播聚合比分、预告、回放与可核验的观赛账号。个人中心整理游客登录、常用入口与分权工作台。仅小程序端变更，CI 与合入以本次 PR 记录为准，未部署、未发布，微信真机待验。

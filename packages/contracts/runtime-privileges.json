@@ -304,13 +304,17 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["status", "version", "decided_at", "entry_id"]
     },
+    "event_lineup_constraints": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["on_court_foreign_max", "on_court_local_min", "updated_at", "updated_by"]
+    },
     "event_rulesets": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []
     },
     "event_roster_rules": {
       "privileges": ["SELECT", "INSERT"],
-      "updateColumns": ["max_foreign_players", "updated_at", "updated_by"]
+      "updateColumns": ["max_foreign_players", "local_policy", "updated_at", "updated_by"]
     },
     "event_staff": {
       "privileges": ["SELECT", "INSERT"],
@@ -902,6 +906,10 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["bids", "order_id", "status", "updated_at", "version"]
     },
+    "player_market_eligibility_checks": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
     "player_market_packs": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["members", "status", "updated_at", "version"]
@@ -1061,6 +1069,10 @@
     "roster_invites": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["use_count", "revoked_at", "revoked_by"]
+    },
+    "roster_local_qualifications": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["status", "basis", "revoked_at", "revoked_by"]
     },
     "roster_sheets": {
       "privileges": ["SELECT", "INSERT"],
@@ -1709,6 +1721,7 @@
     "p06_reject_overlay_session_mutation()": [],
     "pm01_deal_guard()": [],
     "pm01_pack_guard()": [],
+    "pm02_eligibility_guard()": [],
     "r6_dispatch_history_guard()": [],
     "r6_insurance_reconciliation()": [],
     "r6_refund_binding_immutable()": [],

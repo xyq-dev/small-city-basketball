@@ -44,9 +44,15 @@
               <checkbox-group data-field="charge" bindchange="check"><label class="mb-check"><checkbox value="yes" checked="{{charge}}" color="#E65B22" disabled="{{busy}}"/>我已阅读并同意本次收费条款</label></checkbox-group>
             </view>
             <view wx:else class="mb-caption mb-gap">本场未启用在线收费。</view>
-            <view class="mb-caption">转预约后等待球员逐人接单，未确认的意向同时结束。</view>
+            <view wx:if="{{review.eligibility}}" class="mb-line">
+              <view class="mb-title">名单核对</view>
+              <view wx:for="{{review.eligibility.players}}" wx:key="profileId" wx:for-item="player" class="mb-caption">{{player.bookable ? '可转预约' : '暂不能转预约'}} · {{player.message}} {{player.next}}</view>
+              <view wx:if="{{review.eligibility.lineupNote}}" class="mb-caption">{{review.eligibility.lineupNote}}</view>
+              <view wx:if="{{!review.eligibility.canBook}}" class="mb-caption">{{review.eligibility.blockReason}}</view>
+            </view>
+            <view class="mb-caption">转预约后等待球员逐人接单，未确认的意向同时结束。同意报价不占档。</view>
             <checkbox-group data-field="eligibility" bindchange="check"><label class="mb-check"><checkbox value="yes" checked="{{eligibility}}" color="#E65B22" disabled="{{busy}}"/>已核对资格、保险、场次与报价</label></checkbox-group>
-            <button class="mb-primary" data-action="BOOK" bindtap="act" disabled="{{busy || !eligibility || (review.enabled && !charge)}}">{{busy ? '提交中…' : '确认转预约'}}</button>
+            <button class="mb-primary" data-action="BOOK" bindtap="act" disabled="{{busy || !eligibility || (review.enabled && !charge) || (review.eligibility && !review.eligibility.canBook)}}">{{busy ? '提交中…' : '确认转预约'}}</button>
           </view>
         </block>
         <block wx:else>
@@ -105,6 +111,19 @@
           <view class="mb-card">
             <view class="mb-flex"><figma-icon name="calendar" size="28"/><view class="mb-title">比赛安排</view></view>
             <view class="mb-field">代表球队</view><picker mode="selector" range="{{teams}}" value="{{teamIndex}}" bindchange="change" data-field="team" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{teams[teamIndex]}}<figma-icon name="chevron-down" size="18"/></view></picker>
+            <view class="mb-field">约球场景</view>
+            <view class="mb-row">
+              <button class="{{form.purpose==='EVENT'?'':'mb-primary'}}" data-purpose="FREE" bindtap="purpose" disabled="{{busy}}">自由约球</button>
+              <button class="{{form.purpose==='EVENT'?'mb-primary':''}}" data-purpose="EVENT" bindtap="purpose" disabled="{{busy}}">赛事邀请</button>
+            </view>
+            <block wx:if="{{form.purpose==='EVENT'}}">
+              <view class="mb-field">本届赛事</view>
+              <picker wx:if="{{events.length}}" mode="selector" range="{{events}}" range-key="name" value="{{eventIndex}}" data-field="event" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{events[eventIndex].name}}<figma-icon name="chevron-down" size="18"/></view></picker>
+              <view wx:else class="mb-caption">当前没有可邀请的本届赛事。</view>
+              <view class="mb-field">正式比赛</view>
+              <picker wx:if="{{matches.length}}" mode="selector" range="{{matches}}" range-key="label" value="{{matchIndex}}" data-field="match" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{matches[matchIndex].label}}<figma-icon name="chevron-down" size="18"/></view></picker>
+              <view wx:else class="mb-caption">尚未排赛。可以发送意向邀请，意向不占档，也不能直接转预约。</view>
+            </block>
             <view class="mb-field">比赛名称</view><input class="mb-input" value="{{form.title}}" placeholder="填写赛事与场次" maxlength="80" data-field="title" bindinput="change" disabled="{{busy}}"/>
             <view class="mb-field">比赛地点</view><input class="mb-input" value="{{form.venue}}" placeholder="填写城市、球馆和场地号" maxlength="120" data-field="venue" bindinput="change" disabled="{{busy}}"/>
             <view class="mb-field">比赛日期 · 北京时间</view><picker mode="date" value="{{form.day}}" start="{{today}}" data-field="day" bindchange="change" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{form.day}}<figma-icon name="calendar" size="18"/></view></picker>

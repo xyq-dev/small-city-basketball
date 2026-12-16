@@ -1,0 +1,17 @@
+{
+  "name": "pm02-roster-progress",
+  "route": "pages/roster-progress/index",
+  "data": {
+    "phase": "ready",
+    "title": "青锋杯",
+    "summary": "本届名册和正式比赛名单分开处理。",
+    "rows": [
+      {
+        "key": "materials",
+        "title": "球员资料",
+        "detail": "合成资料：陈一鸣已补齐",
+        "next": "领队核定为本队球员"
+      }
+    ]
+  }
+}

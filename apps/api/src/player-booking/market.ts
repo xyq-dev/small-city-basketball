@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { BookingPosition, BookingWindow } from '@small-city-basketball/contracts';
 import type {
@@ -6,6 +6,7 @@ import type {
   MarketCommand,
   MarketCreate,
   MarketDeal,
+  MarketEligibility,
   MarketResult,
   MarketTerms,
   MarketWorkspace,
@@ -14,8 +15,15 @@ import { ApplicationService, isAdministrator } from '../service.js';
 import type { Actor, ApiOptions } from '../service.js';
 import { notFound, forbidden } from '../errors.js';
 import { lockTradeSourceCalendar } from '../trade-source-hooks.js';
-import { bookingFail, bookingHash, futureSchedule, insideAvailability } from './domain.js';
-import { parseMarketCommand, marketTotals, validateLineup } from './market-domain.js';
+import { bookingFail, bookingHash, futureSchedule, id, insideAvailability } from './domain.js';
+import { canonicalJson, decideEligibility } from './eligibility.js';
+import type { EligibilityPlayerInput, LocalPolicy, RosterKind } from './eligibility.js';
+import {
+  parseEligibilityPreview,
+  parseMarketCommand,
+  marketTotals,
+  validateLineup,
+} from './market-domain.js';
 import type { StoredBid } from './market-domain.js';
 import type { PlayerBookingService } from './service.js';
 
@@ -27,7 +35,7 @@ interface DealRow {
   owner_id: string;
   mode: MarketDeal['mode'];
   status: 'OPEN' | 'BOOKED' | 'CANCELLED';
-  terms: MarketTerms & { feeBps: number; settingsVersion: number };
+  terms: MarketTerms & { feeBps: number; settingsVersion: number; purpose?: 'FREE' | 'EVENT' };
   bids: StoredBid[];
   version: number;
   order_id: string | null;
@@ -78,6 +86,9 @@ function displayDeal(
     orderId: owner || visible.some((b) => b.status === 'ACCEPTED') ? d.order_id : null,
     mode: d.mode,
     ...terms,
+    purpose: terms.purpose ?? 'FREE',
+    eventId: terms.eventId ?? null,
+    matchId: terms.matchId ?? null,
     budgetFen: owner || d.mode === 'PUBLIC' ? terms.budgetFen : null,
     bids: visible.map(({ profileVersion: _, ...b }) => ({
       ...b,
@@ -117,24 +128,63 @@ function makeBid(
   };
 }
 
-async function requireLeader(c: PoolClient, userId: string, orgId: string, teamId: string) {
+async function leaderOf(c: PoolClient, userId: string, orgId: string, teamId: string) {
   const team = await c.query(
     `SELECT t.id FROM teams t JOIN organizations o ON o.id=t.org_id AND o.status='ACTIVE' JOIN users u ON u.id=$3 AND u.status='ACTIVE' WHERE t.org_id=$1 AND t.id=$2 FOR SHARE OF t,o,u`,
     [orgId, teamId, userId],
   );
-  if (!team.rowCount) throw notFound();
+  if (!team.rowCount) return false;
   const member = (
     await c.query(
       "SELECT role FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE' FOR SHARE",
       [orgId, userId],
     )
   ).rows[0];
-  if (member && isAdministrator(member.role)) return;
+  if (member && isAdministrator(member.role)) return true;
   const grant = await c.query(
     "SELECT user_id FROM team_access_grants WHERE org_id=$1 AND team_id=$2 AND user_id=$3 AND status='ACTIVE' FOR SHARE",
     [orgId, teamId, userId],
   );
-  if (!grant.rowCount) throw notFound();
+  return Boolean(grant.rowCount);
+}
+async function requireLeader(c: PoolClient, userId: string, orgId: string, teamId: string) {
+  if (!(await leaderOf(c, userId, orgId, teamId))) throw notFound();
+}
+
+function iso(value: Date | string | null | undefined) {
+  if (!value) return '';
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : '';
+}
+
+async function assertOfficialSlot(
+  c: PoolClient,
+  input: {
+    orgId: string;
+    teamId: string;
+    eventId: string | null;
+    matchId: string | null;
+    startAt: string;
+    endAt: string;
+    venue: string;
+  },
+) {
+  const match = (
+    await c.query<{ starts_at: Date; ends_at: Date; court_name: string; status: string }>(
+      `SELECT starts_at,ends_at,court_name,status FROM published_matches
+       WHERE id=$1 AND org_id=$2 AND event_id=$3 AND ($4=home_team_id OR $4=away_team_id) FOR SHARE`,
+      [input.matchId, input.orgId, input.eventId, input.teamId],
+    )
+  ).rows[0];
+  if (!match) throw notFound();
+  if (['CANCELLED', 'POSTPONED'].includes(match.status))
+    bookingFail('MATCH_SCHEDULE_CHANGED', '正式比赛已取消或延期，请重新选择场次');
+  if (
+    iso(match.starts_at) !== input.startAt ||
+    iso(match.ends_at) !== input.endAt ||
+    match.court_name !== input.venue
+  )
+    bookingFail('MATCH_SCHEDULE_CHANGED', '请按正式赛程填写时间与地点');
 }
 
 async function getSettings(c: PoolClient) {
@@ -266,6 +316,14 @@ export class PlayerMarketService extends ApplicationService {
       v.endAt,
       (await c.query('SELECT clock_timestamp() AS now')).rows[0].now,
     );
+    if (v.purpose === 'EVENT') {
+      const event = await c.query('SELECT id FROM events WHERE org_id=$1 AND id=$2 FOR SHARE', [
+        v.orgId,
+        v.eventId,
+      ]);
+      if (!event.rowCount) throw notFound();
+      if (v.matchId) await assertOfficialSlot(c, v);
+    }
     const terms = {
       title: v.title,
       venue: v.venue,
@@ -277,6 +335,9 @@ export class PlayerMarketService extends ApplicationService {
       requireAll: v.requireAll,
       settingsVersion: v.settingsVersion,
       feeBps: settings.fee_bps,
+      purpose: v.purpose,
+      eventId: v.eventId,
+      matchId: v.matchId,
     };
     const bids = v.offers.map((o, i) => {
       const p = profiles.find((p) => p.id === o.profileId);
@@ -320,10 +381,54 @@ export class PlayerMarketService extends ApplicationService {
       )
         bookingFail('MARKET_PREVIEW_CHANGED', '请重新核对全部球员报价');
     }
+    const purpose = t.purpose ?? 'FREE';
+    let eligibility: MarketEligibility | undefined;
+    if (purpose === 'EVENT') {
+      eligibility = await this.recordEligibility(c, actor, {
+        orgId: d.org_id,
+        teamId: d.team_id,
+        eventId: t.eventId ?? '',
+        matchId: t.matchId ?? null,
+        profileIds: players.map((b) => b.profileId),
+        dealId: d.id,
+        startAt: t.startAt,
+        endAt: t.endAt,
+        venue: t.venue,
+        persist: v.action === 'PREVIEW',
+      });
+      if (v.action === 'BOOK') {
+        if (!v.eligibilityCheckId)
+          bookingFail('MARKET_ELIGIBILITY_REQUIRED', '请先核对名单后再转预约');
+        const saved = (
+          await c.query<{
+            snapshot_hash: string;
+            actor_id: string;
+            event_id: string;
+            team_id: string;
+            match_id: string | null;
+          }>(
+            'SELECT snapshot_hash,actor_id,event_id,team_id,match_id FROM player_market_eligibility_checks WHERE id=$1 FOR SHARE',
+            [v.eligibilityCheckId],
+          )
+        ).rows[0];
+        if (
+          !saved ||
+          saved.actor_id !== actor.user.id ||
+          saved.event_id !== t.eventId ||
+          saved.team_id !== d.team_id ||
+          saved.match_id !== (t.matchId ?? null) ||
+          saved.snapshot_hash !== eligibility.snapshotHash
+        )
+          bookingFail('MARKET_ELIGIBILITY_STALE', '名单、赛程或资格已变化，请重新核对');
+        if (!eligibility.canBook)
+          bookingFail('MARKET_ELIGIBILITY_BLOCKED', eligibility.blockReason || '当前不能转预约');
+      }
+    }
     const raw = {
       commandId: randomUUID(),
       orgId: d.org_id,
       teamId: d.team_id,
+      ...(purpose === 'EVENT' && t.eventId ? { eventId: t.eventId } : {}),
       eventName: t.title,
       scope: 'SINGLE',
       eligibilityConfirmed: true,
@@ -333,6 +438,7 @@ export class PlayerMarketService extends ApplicationService {
       ),
       appearances: players.map((b) => ({
         profileId: b.profileId,
+        ...(purpose === 'EVENT' && t.matchId ? { matchId: t.matchId } : {}),
         label: t.title,
         venue: t.venue,
         reportAt: t.reportAt,
@@ -356,7 +462,12 @@ export class PlayerMarketService extends ApplicationService {
     );
     if (preview.quotes.reduce((sum, b) => sum + b.totalFen, 0) > t.budgetFen)
       bookingFail('MARKET_BUDGET_EXCEEDED', '最终含费总额超过预算');
-    if (v.action === 'PREVIEW') return { dealId: d.id, orderId: null, preview };
+    if (v.action === 'PREVIEW')
+      return {
+        dealId: d.id,
+        orderId: null,
+        preview: { ...preview, ...(eligibility ? { eligibility } : {}) },
+      };
     const order = await execute();
     return { dealId: d.id, orderId: order.id };
   }
@@ -439,6 +550,340 @@ export class PlayerMarketService extends ApplicationService {
     );
     if (!changed.rowCount) bookingFail('MARKET_CLOSED', '该招募已结束');
     return result;
+  }
+
+  async listLeaderEvents(cookie: string | undefined, orgId: string, teamId: string) {
+    const org = id(orgId);
+    const team = id(teamId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await requireLeader(c, actor.user.id, org, team);
+      const rows = await c.query<{ id: string; name: string }>(
+        `SELECT id,name FROM events WHERE org_id=$1 AND status NOT IN ('COMPLETED','ARCHIVED','CANCELLED')
+         ORDER BY created_at DESC,id LIMIT 50`,
+        [org],
+      );
+      return { events: rows.rows };
+    });
+  }
+
+  async listLeaderMatches(
+    cookie: string | undefined,
+    orgId: string,
+    teamId: string,
+    eventId: string,
+  ) {
+    const org = id(orgId);
+    const team = id(teamId);
+    const event = id(eventId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await requireLeader(c, actor.user.id, org, team);
+      const rows = await c.query<{
+        id: string;
+        home_team_name: string;
+        away_team_name: string;
+        starts_at: Date;
+        ends_at: Date;
+        court_name: string;
+        status: string;
+      }>(
+        `SELECT id,home_team_name,away_team_name,starts_at,ends_at,court_name,status
+         FROM published_matches WHERE org_id=$1 AND event_id=$2 AND ($3=home_team_id OR $3=away_team_id)
+         ORDER BY starts_at,id LIMIT 50`,
+        [org, event, team],
+      );
+      return {
+        matches: rows.rows.map((row) => ({
+          id: row.id,
+          label: `${row.home_team_name} vs ${row.away_team_name}`,
+          startAt: iso(row.starts_at),
+          endAt: iso(row.ends_at),
+          venue: row.court_name,
+          status: row.status,
+        })),
+      };
+    });
+  }
+
+  async previewEligibility(cookie: string | undefined, raw: unknown): Promise<MarketEligibility> {
+    const input = parseEligibilityPreview(raw);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      return this.recordEligibility(c, actor, { ...input, persist: true });
+    });
+  }
+
+  private async recordEligibility(
+    c: PoolClient,
+    actor: Actor,
+    input: {
+      orgId: string;
+      teamId: string;
+      eventId: string;
+      matchId: string | null;
+      profileIds: string[];
+      dealId: string | null;
+      startAt?: string;
+      endAt?: string;
+      venue?: string;
+      persist: boolean;
+    },
+  ): Promise<MarketEligibility> {
+    const leader = await leaderOf(c, actor.user.id, input.orgId, input.teamId);
+    const mine = await ownProfile(c, actor.user.id);
+    const profileIds = leader ? input.profileIds : input.profileIds.filter((id) => id === mine);
+    if (!profileIds.length) throw notFound();
+    const event = await c.query('SELECT id FROM events WHERE org_id=$1 AND id=$2 FOR SHARE', [
+      input.orgId,
+      input.eventId,
+    ]);
+    if (!event.rowCount) throw notFound();
+    if (input.dealId) {
+      const deal = (
+        await c.query<{ org_id: string; team_id: string; owner_id: string; terms: MarketTerms }>(
+          'SELECT org_id,team_id,owner_id,terms FROM player_market_deals WHERE id=$1 FOR SHARE',
+          [input.dealId],
+        )
+      ).rows[0];
+      if (
+        !deal ||
+        deal.org_id !== input.orgId ||
+        deal.team_id !== input.teamId ||
+        (deal.terms.eventId ?? null) !== input.eventId ||
+        (deal.owner_id !== actor.user.id && !profileIds.every((id) => id === mine))
+      )
+        throw notFound();
+    }
+    const profiles = (
+      await c.query<{ id: string; user_id: string }>(
+        `SELECT id,user_id FROM booking_profiles WHERE id=ANY($1::uuid[]) AND status='APPROVED'`,
+        [profileIds],
+      )
+    ).rows;
+    const users = profiles.map((row) => row.user_id);
+    const roster = users.length
+      ? (
+          await c.query<{
+            user_id: string;
+            binding_id: string | null;
+            member_id: string | null;
+            application_status: string | null;
+            entry_id: string | null;
+            entry_status: string | null;
+            entry_version: number | null;
+            kind_confirmed: RosterKind | null;
+            sheet_status: string | null;
+            sheet_version: number | null;
+          }>(
+            `SELECT p.user_id,b.id AS binding_id,b.member_id,a.status AS application_status,
+              e.id AS entry_id,e.status AS entry_status,e.version AS entry_version,e.kind_confirmed,
+              s.status AS sheet_status,s.version AS sheet_version
+             FROM booking_profiles p
+             LEFT JOIN team_member_bindings b
+               ON b.org_id=$2 AND b.team_id=$3 AND b.user_id=p.user_id AND b.status='ACTIVE'
+             LEFT JOIN roster_applications a
+               ON a.org_id=$2 AND a.team_id=$3 AND a.event_id=$4 AND a.applicant_id=p.user_id
+              AND a.status IN ('PENDING','APPROVED')
+             LEFT JOIN roster_entries e ON e.application_id=a.id
+             LEFT JOIN roster_sheets s
+               ON (s.org_id,s.team_id,s.event_id)=(e.org_id,e.team_id,e.event_id)
+             WHERE p.id=ANY($1::uuid[])`,
+            [profileIds, input.orgId, input.teamId, input.eventId],
+          )
+        ).rows
+      : [];
+    const rule = (
+      await c.query<{ max_foreign_players: number; local_policy: LocalPolicy | null }>(
+        'SELECT max_foreign_players,local_policy FROM event_roster_rules WHERE org_id=$1 AND event_id=$2 FOR SHARE',
+        [input.orgId, input.eventId],
+      )
+    ).rows[0];
+    const lineup = (
+      await c.query<{ on_court_foreign_max: number; on_court_local_min: number }>(
+        'SELECT on_court_foreign_max,on_court_local_min FROM event_lineup_constraints WHERE org_id=$1 AND event_id=$2 FOR SHARE',
+        [input.orgId, input.eventId],
+      )
+    ).rows[0];
+    const counted = (
+      await c.query<{
+        user_id: string;
+        kind: RosterKind;
+        kind_confirmed: RosterKind | null;
+        status: string;
+      }>(
+        `SELECT user_id,kind,kind_confirmed,status FROM roster_entries
+         WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND status IN ('SUBMITTED','LOCKED') FOR SHARE`,
+        [input.orgId, input.teamId, input.eventId],
+      )
+    ).rows;
+    const foreignUsers = new Set(
+      counted
+        .filter((row) => (row.kind_confirmed ?? row.kind) === 'FOREIGN')
+        .map((row) => row.user_id),
+    );
+    const cross = new Set(
+      users.length
+        ? (
+            await c.query<{ user_id: string }>(
+              `SELECT applicant_id AS user_id FROM roster_applications
+               WHERE org_id=$1 AND event_id=$2 AND team_id<>$3 AND applicant_id=ANY($4::uuid[])
+                 AND status IN ('PENDING','APPROVED')
+               UNION
+               SELECT user_id FROM roster_entries
+               WHERE org_id=$1 AND event_id=$2 AND team_id<>$3 AND user_id=ANY($4::uuid[])
+                 AND status<>'RETURNED'`,
+              [input.orgId, input.eventId, input.teamId, users],
+            )
+          ).rows.map((row) => row.user_id)
+        : [],
+    );
+    const locals = new Set(
+      (
+        await c.query<{ entry_id: string }>(
+          `SELECT entry_id FROM roster_local_qualifications
+           WHERE org_id=$1 AND event_id=$2 AND status='APPROVED'`,
+          [input.orgId, input.eventId],
+        )
+      ).rows.map((row) => row.entry_id),
+    );
+    let match: {
+      status: string;
+      side: boolean;
+      scheduleMatches: boolean;
+      version: number;
+      startsAt: string;
+      endsAt: string;
+      court: string;
+      revisionId: string | null;
+    } | null = null;
+    const onRoster = new Set<string>();
+    if (input.matchId) {
+      const row = (
+        await c.query<{
+          status: string;
+          version: number;
+          starts_at: Date;
+          ends_at: Date;
+          court_name: string;
+          home_team_id: string;
+          away_team_id: string;
+          home_roster_revision_id: string;
+          away_roster_revision_id: string;
+        }>(
+          `SELECT status,version,starts_at,ends_at,court_name,home_team_id,away_team_id,
+            home_roster_revision_id,away_roster_revision_id
+           FROM published_matches WHERE id=$1 AND org_id=$2 AND event_id=$3 FOR SHARE`,
+          [input.matchId, input.orgId, input.eventId],
+        )
+      ).rows[0];
+      if (!row) throw notFound();
+      const side = row.home_team_id === input.teamId || row.away_team_id === input.teamId;
+      const revisionId =
+        row.home_team_id === input.teamId
+          ? row.home_roster_revision_id
+          : row.away_team_id === input.teamId
+            ? row.away_roster_revision_id
+            : null;
+      const startsAt = iso(row.starts_at);
+      const endsAt = iso(row.ends_at);
+      match = {
+        status: row.status,
+        side,
+        scheduleMatches:
+          !input.startAt ||
+          (input.startAt === startsAt && input.endAt === endsAt && input.venue === row.court_name),
+        version: row.version,
+        startsAt,
+        endsAt,
+        court: row.court_name,
+        revisionId,
+      };
+      if (revisionId) {
+        const members = await c.query<{ member_id: string }>(
+          'SELECT member_id FROM entry_roster_players WHERE org_id=$1 AND revision_id=$2',
+          [input.orgId, revisionId],
+        );
+        for (const member of members.rows) onRoster.add(member.member_id);
+      }
+    }
+    const byUser = new Map(roster.map((row) => [row.user_id, row]));
+    const facts: EligibilityPlayerInput[] = profileIds.map((profileId) => {
+      const profile = profiles.find((row) => row.id === profileId);
+      const row = profile ? byUser.get(profile.user_id) : undefined;
+      const kind = row?.kind_confirmed ?? null;
+      return {
+        profileId,
+        bound: Boolean(row?.binding_id),
+        application: (row?.application_status ?? 'NONE') as EligibilityPlayerInput['application'],
+        entry: (row?.entry_status ?? 'NONE') as EligibilityPlayerInput['entry'],
+        kindConfirmed: kind,
+        sheet: (row?.sheet_status ?? 'NONE') as EligibilityPlayerInput['sheet'],
+        crossTeam: profile ? cross.has(profile.user_id) : false,
+        duplicate: false,
+        foreignLimit: rule ? rule.max_foreign_players : null,
+        foreignCount: foreignUsers.size,
+        localPolicy:
+          rule?.local_policy === 'NOT_REQUIRED' || rule?.local_policy === 'REQUIRED'
+            ? rule.local_policy
+            : 'UNSET',
+        localRecord: row?.entry_id && locals.has(row.entry_id) ? 'APPROVED' : 'NONE',
+        onMatchRoster: match ? Boolean(row?.member_id && onRoster.has(row.member_id)) : null,
+      };
+    });
+    const decision = decideEligibility({
+      players: facts,
+      match: match
+        ? { status: match.status, side: match.side, scheduleMatches: match.scheduleMatches }
+        : null,
+      lineup: lineup
+        ? {
+            onCourtForeignMax: lineup.on_court_foreign_max,
+            onCourtLocalMin: lineup.on_court_local_min,
+          }
+        : null,
+    });
+    const snapshot = {
+      eventId: input.eventId,
+      matchId: input.matchId,
+      match,
+      foreignLimit: rule ? rule.max_foreign_players : null,
+      localPolicy: rule?.local_policy ?? null,
+      lineup: lineup ?? null,
+      players: facts.map((fact, index) => ({ ...fact, code: decision.players[index]?.code })),
+    };
+    const snapshotHash = createHash('sha256').update(canonicalJson(snapshot)).digest('hex');
+    let checkId: string | null = null;
+    if (input.persist && leader) {
+      checkId = randomUUID();
+      await c.query(
+        `INSERT INTO player_market_eligibility_checks
+         (id,org_id,team_id,event_id,match_id,deal_id,actor_id,snapshot,snapshot_hash)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)`,
+        [
+          checkId,
+          input.orgId,
+          input.teamId,
+          input.eventId,
+          input.matchId,
+          input.dealId,
+          actor.user.id,
+          JSON.stringify(snapshot),
+          snapshotHash,
+        ],
+      );
+    }
+    const visible = leader
+      ? decision.players
+      : decision.players.filter((item) => item.profileId === mine);
+    return {
+      checkId,
+      snapshotHash,
+      canBook: leader ? decision.canBook : false,
+      blockReason: decision.blockReason,
+      lineupNote: decision.lineupNote,
+      players: visible,
+    };
   }
 
   async command(cookie: string | undefined, raw: unknown): Promise<MarketResult> {

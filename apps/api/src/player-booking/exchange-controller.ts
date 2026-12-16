@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
 import type { ApiRequest } from '../errors.js';
 import { PlayerMarketService } from './market.js';
 import { PlayerValueService } from './value.js';
@@ -26,5 +26,29 @@ export class PlayerExchangeController {
   }
   @Post('commands') @HttpCode(200) async command(@Req() req: ApiRequest, @Body() body: unknown) {
     return envelope(req, await this.market.command(req.headers.cookie, body));
+  }
+  @Get('events') async events(
+    @Req() req: ApiRequest,
+    @Query('orgId') orgId: string,
+    @Query('teamId') teamId: string,
+  ) {
+    return envelope(req, await this.market.listLeaderEvents(req.headers.cookie, orgId, teamId));
+  }
+  @Get('matches') async matches(
+    @Req() req: ApiRequest,
+    @Query('orgId') orgId: string,
+    @Query('teamId') teamId: string,
+    @Query('eventId') eventId: string,
+  ) {
+    return envelope(
+      req,
+      await this.market.listLeaderMatches(req.headers.cookie, orgId, teamId, eventId),
+    );
+  }
+  @Post('eligibility-preview') @HttpCode(200) async eligibility(
+    @Req() req: ApiRequest,
+    @Body() body: unknown,
+  ) {
+    return envelope(req, await this.market.previewEligibility(req.headers.cookie, body));
   }
 }

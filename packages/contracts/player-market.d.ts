@@ -8,6 +8,10 @@ export interface MarketTerms {
   positions: BookingPosition[];
   budgetFen: number;
   requireAll: boolean;
+  /** Missing on deals created before PM02. Those deals stay free invitations. */
+  purpose?: 'FREE' | 'EVENT';
+  eventId?: string | null;
+  matchId?: string | null;
 }
 export interface MarketAmounts {
   serviceFen: number;
@@ -54,9 +58,27 @@ export interface MarketCreate extends MarketTerms {
   orgId: string;
   teamId: string;
   mode: MarketDeal['mode'];
+  purpose: 'FREE' | 'EVENT';
+  eventId: string | null;
+  matchId: string | null;
   offers: { profileId: string; serviceFen: number; profileVersion: number }[];
   settingsVersion: number;
   eligibilityConfirmed: true;
+}
+export interface MarketEligibilityPlayer {
+  profileId: string;
+  code: string;
+  message: string;
+  next: string;
+  bookable: boolean;
+}
+export interface MarketEligibility {
+  checkId: string | null;
+  snapshotHash: string;
+  canBook: boolean;
+  blockReason: string;
+  lineupNote: string | null;
+  players: MarketEligibilityPlayer[];
 }
 export type MarketCommand =
   | MarketCreate
@@ -74,6 +96,7 @@ export type MarketCommand =
           eligibilityConfirmed: true;
           acceptedTermsIds: Record<string, string>;
           chargeConsent?: true;
+          eligibilityCheckId?: string;
         }
     ));
 export interface MarketResult {
@@ -84,5 +107,6 @@ export interface MarketResult {
     merchantName: string;
     terms: string;
     quotes: (MarketAmounts & { profileId: string; termsId: string })[];
+    eligibility?: MarketEligibility;
   };
 }

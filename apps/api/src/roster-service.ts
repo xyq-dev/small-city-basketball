@@ -55,10 +55,12 @@ export class RosterService extends ApplicationService {
   }
 
   async setForeignLimit(cookie: string | undefined, org: string, eventId: string, body: unknown) {
-    const input = objectInput(body, ['maxForeignPlayers']);
+    const input = objectInput(body, ['maxForeignPlayers', 'localPolicy']);
     const limit = input.maxForeignPlayers;
     if (!Number.isInteger(limit) || (limit as number) < 0 || (limit as number) > 60)
       throw rule('FOREIGN_LIMIT_UNSET', '本届外援上限无效');
+    const policyProvided = Object.prototype.hasOwnProperty.call(input, 'localPolicy');
+    const policy = policyProvided ? localPolicy(input.localPolicy) : null;
     return this.transaction(async (client) => {
       const ctx = await this.org(client, cookie, org);
       if (!ctx.admin) throw forbidden();
@@ -69,15 +71,112 @@ export class RosterService extends ApplicationService {
       ]);
       if (!exists.rowCount) throw notFound();
       await client.query(
-        `INSERT INTO event_roster_rules(org_id,event_id,max_foreign_players,updated_by)
-         VALUES($1,$2,$3,$4)
-         ON CONFLICT (org_id,event_id) DO UPDATE SET max_foreign_players=$3,updated_at=clock_timestamp(),updated_by=$4`,
-        [ctx.orgId, event, limit, ctx.user.id],
+        `INSERT INTO event_roster_rules(org_id,event_id,max_foreign_players,local_policy,updated_by)
+         VALUES($1,$2,$3,$4,$5)
+         ON CONFLICT (org_id,event_id) DO UPDATE SET
+           max_foreign_players=EXCLUDED.max_foreign_players,
+           local_policy=CASE WHEN $6 THEN EXCLUDED.local_policy ELSE event_roster_rules.local_policy END,
+           updated_at=clock_timestamp(),
+           updated_by=EXCLUDED.updated_by`,
+        [ctx.orgId, event, limit, policy, ctx.user.id, policyProvided],
       );
       await this.audit(client, ctx.user.id, ctx.orgId, 'roster.rule', 'event', event, {
         maxForeignPlayers: limit,
+        ...(policyProvided ? { localPolicy: policy } : {}),
       });
-      return { eventId: event, maxForeignPlayers: limit };
+      return {
+        eventId: event,
+        maxForeignPlayers: limit,
+        ...(policyProvided ? { localPolicy: policy } : {}),
+      };
+    });
+  }
+
+  async setLineup(cookie: string | undefined, org: string, eventId: string, body: unknown) {
+    const input = objectInput(body, ['onCourtForeignMax', 'onCourtLocalMin']);
+    const foreignMax = input.onCourtForeignMax;
+    const localMin = input.onCourtLocalMin;
+    if (!Number.isInteger(foreignMax) || (foreignMax as number) < 0 || (foreignMax as number) > 5)
+      throw rule('LINEUP_INVALID', '场上外援人数无效');
+    if (!Number.isInteger(localMin) || (localMin as number) < 0 || (localMin as number) > 5)
+      throw rule('LINEUP_INVALID', '场上本土人数无效');
+    if ((foreignMax as number) + (localMin as number) > 5)
+      throw rule('LINEUP_INVALID', '场上外援与本土人数之和不能超过 5，这不是整队报名上限');
+    return this.transaction(async (client) => {
+      const ctx = await this.org(client, cookie, org);
+      if (!ctx.admin) throw forbidden();
+      const event = resourceId(eventId);
+      const exists = await client.query('SELECT 1 FROM events WHERE org_id=$1 AND id=$2', [
+        ctx.orgId,
+        event,
+      ]);
+      if (!exists.rowCount) throw notFound();
+      await client.query(
+        `INSERT INTO event_lineup_constraints(org_id,event_id,on_court_foreign_max,on_court_local_min,updated_by)
+         VALUES($1,$2,$3,$4,$5)
+         ON CONFLICT (org_id,event_id) DO UPDATE SET
+           on_court_foreign_max=$3,on_court_local_min=$4,updated_at=clock_timestamp(),updated_by=$5`,
+        [ctx.orgId, event, foreignMax, localMin, ctx.user.id],
+      );
+      return { eventId: event, onCourtForeignMax: foreignMax, onCourtLocalMin: localMin };
+    });
+  }
+
+  async recordLocalQualification(
+    cookie: string | undefined,
+    org: string,
+    teamId: string,
+    eventId: string,
+    entryId: string,
+    body: unknown,
+  ) {
+    const input = objectInput(body, ['decision', 'basis']);
+    const decision =
+      input.decision === 'APPROVED' || input.decision === 'REVOKED' ? input.decision : null;
+    if (!decision) throw rule('LOCAL_INVALID', '本土资格结论无效');
+    const basis = words(input.basis, 2, 200);
+    return this.transaction(async (client) => {
+      const ctx = await this.org(client, cookie, org);
+      if (!ctx.admin) throw forbidden();
+      const entry = await client.query<{ id: string; user_id: string; status: string }>(
+        'SELECT id,user_id,status FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 FOR UPDATE',
+        [ctx.orgId, resourceId(teamId), resourceId(eventId), resourceId(entryId)],
+      );
+      const row = entry.rows[0];
+      if (!row || row.user_id === ctx.user.id) throw notFound();
+      if (decision === 'REVOKED') {
+        const revoked = await client.query(
+          `UPDATE roster_local_qualifications
+           SET status='REVOKED',basis=$2,revoked_at=clock_timestamp(),revoked_by=$3
+           WHERE entry_id=$1 AND status='APPROVED' AND reviewer_id<>user_id
+           RETURNING id`,
+          [row.id, basis, ctx.user.id],
+        );
+        if (!revoked.rowCount) throw notFound();
+        return { entryId: row.id, status: 'REVOKED' };
+      }
+      try {
+        await client.query(
+          `INSERT INTO roster_local_qualifications
+           (id,org_id,team_id,event_id,entry_id,user_id,status,basis,reviewer_id)
+           VALUES($1,$2,$3,$4,$5,$6,'APPROVED',$7,$8)`,
+          [
+            randomUUID(),
+            ctx.orgId,
+            resourceId(teamId),
+            resourceId(eventId),
+            row.id,
+            row.user_id,
+            basis,
+            ctx.user.id,
+          ],
+        );
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505')
+          throw conflict('LOCAL_EXISTS', '已有有效的本土资格记录');
+        throw error;
+      }
+      return { entryId: row.id, status: 'APPROVED' };
     });
   }
 
@@ -328,6 +427,7 @@ export class RosterService extends ApplicationService {
         [row.org_id, row.team_id, row.event_id, actor.user.id],
       );
       if (open.rowCount) throw conflict('ROSTER_OPEN', '已有待处理的入队申请');
+      await this.rejectCrossTeam(client, row.org_id, row.event_id, row.team_id, actor.user.id);
       const id = randomUUID();
       await client.query(
         `INSERT INTO roster_applications(id,org_id,team_id,event_id,invite_id,applicant_id,client_request_id,display_name,status)
@@ -454,6 +554,7 @@ export class RosterService extends ApplicationService {
         throw conflict('VERSION_CONFLICT', '记录已更新，请重新读取后再操作');
       if (row.status !== 'PENDING') throw conflict('ROSTER_CLOSED', '该申请已处理');
       if (decision === 'APPROVED') {
+        await this.rejectCrossTeam(client, ctx.orgId, event, team, row.applicant_id);
         const invite = await client.query<{
           max_uses: number;
           revoked_at: Date | null;
@@ -613,6 +714,8 @@ export class RosterService extends ApplicationService {
       const actor = await this.lockActor(client, cookie);
       const entry = await this.ownEntry(client, actor.user.id, entryId);
       if (entry.player_name === '待填写') throw rule('PROFILE_INCOMPLETE', '请先填写本人资料');
+      if (entry.kind === 'FOREIGN')
+        await this.lockForeignSeats(client, entry.org_id, entry.event_id, entry.team_id);
       const limit = await this.foreignLimit(client, entry.org_id, entry.event_id);
       const peers = await client.query<{
         kind: RosterKind;
@@ -626,11 +729,13 @@ export class RosterService extends ApplicationService {
         try {
           assertForeignLimit(
             foreignCount(
-              peers.rows.map((row) => ({
-                kind: row.kind,
-                kindConfirmed: row.kind_confirmed,
-                status: row.status,
-              })),
+              peers.rows
+                .filter((row) => row.status !== 'DRAFT')
+                .map((row) => ({
+                  kind: row.kind,
+                  kindConfirmed: row.kind_confirmed,
+                  status: row.status,
+                })),
               'FOREIGN',
             ),
             limit,
@@ -678,6 +783,8 @@ export class RosterService extends ApplicationService {
       );
       const row = entry.rows[0];
       if (!row || row.status === 'LOCKED') throw notFound();
+      if (kind === 'FOREIGN')
+        await this.lockForeignSeats(client, row.org_id, row.event_id, row.team_id);
       const limit = await this.foreignLimit(client, row.org_id, row.event_id);
       const peers = await client.query<{
         kind: RosterKind;
@@ -690,11 +797,13 @@ export class RosterService extends ApplicationService {
       if (kind === 'FOREIGN') {
         guardForeign(
           foreignCount(
-            peers.rows.map((item) => ({
-              kind: item.kind,
-              kindConfirmed: item.kind_confirmed,
-              status: item.status,
-            })),
+            peers.rows
+              .filter((item) => item.status !== 'DRAFT')
+              .map((item) => ({
+                kind: item.kind,
+                kindConfirmed: item.kind_confirmed,
+                status: item.status,
+              })),
             'FOREIGN',
           ),
           limit,
@@ -821,6 +930,7 @@ export class RosterService extends ApplicationService {
       const current = sheet.rows[0];
       if (!current || current.status !== 'SUBMITTED') throw notFound();
       if (current.submitted_by === ctx.user.id) throw forbidden();
+      await this.lockForeignSeats(client, ctx.orgId, event, team);
       const entries = await client.query(
         "SELECT id,kind,kind_confirmed,status,player_name,jersey_number,position,height_cm,weight_kg,album_consent FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND status='SUBMITTED' FOR UPDATE",
         [ctx.orgId, team, event],
@@ -1060,6 +1170,38 @@ export class RosterService extends ApplicationService {
     return found.rows[0];
   }
 
+  private async lockForeignSeats(
+    client: PoolClient,
+    orgId: string,
+    eventId: string,
+    teamId: string,
+  ) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      `roster-foreign:${orgId}:${eventId}:${teamId}`,
+    ]);
+  }
+
+  private async rejectCrossTeam(
+    client: PoolClient,
+    orgId: string,
+    eventId: string,
+    teamId: string,
+    userId: string,
+  ) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      `roster-season-user:${orgId}:${eventId}:${userId}`,
+    ]);
+    const cross = await client.query(
+      `SELECT 1 FROM roster_applications
+       WHERE org_id=$1 AND event_id=$2 AND team_id<>$3 AND applicant_id=$4 AND status IN ('PENDING','APPROVED')
+       UNION ALL
+       SELECT 1 FROM roster_entries
+       WHERE org_id=$1 AND event_id=$2 AND team_id<>$3 AND user_id=$4 AND status<>'RETURNED'`,
+      [orgId, eventId, teamId, userId],
+    );
+    if (cross.rowCount) throw conflict('ROSTER_CROSS_TEAM', '同一届已有其他球队的报名或名册');
+  }
+
   private async foreignLimit(client: PoolClient, orgId: string, eventId: string) {
     const ruleRow = await client.query<{ max_foreign_players: number }>(
       'SELECT max_foreign_players FROM event_roster_rules WHERE org_id=$1 AND event_id=$2',
@@ -1071,6 +1213,12 @@ export class RosterService extends ApplicationService {
 
 function words(value: unknown, minimum: number, maximum: number) {
   return text(value, 'value', minimum, maximum);
+}
+
+function localPolicy(value: unknown) {
+  if (value === null) return null;
+  if (value === 'NOT_REQUIRED' || value === 'REQUIRED') return value;
+  throw rule('LOCAL_POLICY_INVALID', '本土资格规则无效');
 }
 
 function guardForeign(count: number, limit: number | null) {
