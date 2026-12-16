@@ -50,7 +50,7 @@
         <view class="fan-title">{{matchTitle || (eventId ? eventLabel : '请选择比赛')}}</view>
         <view class="fan-note">{{matchSubtitle || '请确认素材属于哪场比赛'}}</view>
       </view>
-      <text class="fan-link">{{eventId ? '换一场' : '选择'}}  ›</text>
+      <view class="fan-link fan-next">{{eventId ? '换一场' : '选择'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
     </button>
     <view wx:if="{{message && (!eventId || (choosing && !matchId))}}" class="fan-message" role="alert">{{message}}</view>
     <view wx:if="{{loading}}" class="fan-card fan-state" role="status">正在读取比赛…</view>
@@ -79,7 +79,7 @@
       <block wx:else>
         <view class="fan-heading">
           <view class="fan-title">已选 {{files.length}} 份</view>
-          <button class="fan-link" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}">{{files.length>=maxFiles ? '已选满' : '＋ 再选几份'}}</button>
+          <button class="fan-link" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}"><scb-icon wx:if="{{files.length < maxFiles}}" name="plus" size="16"/>{{files.length>=maxFiles ? '已选满' : '再选几份'}}</button>
         </view>
         <scroll-view scroll-y class="fan-gallery {{files.length>3 ? 'fan-gallery--multi' : ''}}" enhanced show-scrollbar="{{true}}">
           <view class="fan-grid">
@@ -87,9 +87,9 @@
               <button class="fan-preview" aria-label="预览第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="preview">
                 <image wx:if="{{item.thumb}}" class="fan-photo" src="{{item.thumb}}" mode="aspectFill"/>
                 <figma-icon wx:else mode="uir01" name="replay" size="34"/>
-                <view class="fan-tag">{{item.kind==='video' ? '▶  ' + item.durationLabel : item.sizeLabel}}</view>
+                <view class="fan-tag"><scb-icon wx:if="{{item.kind==='video'}}" name="play" tone="white" size="11"/>{{item.kind==='video' ? item.durationLabel : item.sizeLabel}}</view>
               </button>
-              <button class="fan-remove" aria-label="移除第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}"><text>×</text></button>
+              <button class="fan-remove" aria-label="移除第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}"><view class="fan-cross"><scb-icon name="plus" tone="white" size="18"/></view></button>
             </view>
           </view>
         </scroll-view>
@@ -99,11 +99,11 @@
               <view>拍摄信息</view>
               <view class="fan-note fan-clip">{{summary || '拍摄时间、地点、署名和画面说明'}}</view>
             </view>
-            <text class="fan-link">{{summary ? '修改' : '选填'}}  ›</text>
+            <view class="fan-link fan-next">{{summary ? '修改' : '选填'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
           </button>
           <button bindtap="openConsent" disabled="{{busy}}">
             <text>使用授权</text>
-            <text class="{{authorized ? 'fan-link' : 'fan-note'}}">{{consentLabel || '未授权'}}  ›</text>
+            <view class="fan-next {{authorized ? 'fan-link' : 'fan-note'}}">{{consentLabel || '未授权'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
           </button>
         </view>
       </block>
@@ -113,7 +113,7 @@
       <view class="fan-privacy">{{authorized ? '已选择授权用途：' + consentLabel : '只交给主办方审核，不会自动公开'}}</view>
     </block>
   </block>
-  <button wx:if="{{stage!=='uploading'}}" class="fan-link fan-history" bindtap="mine" disabled="{{busy}}">查看我上传的  ›</button>
+  <button wx:if="{{stage!=='uploading'}}" class="fan-link fan-history" bindtap="mine" disabled="{{busy}}">查看我上传的<scb-icon name="chevron-right" tone="gray" size="14"/></button>
 </view>
 
 <view wx:if="{{sheet}}" class="fan-overlay" role="dialog">
@@ -129,7 +129,7 @@
       <block wx:if="{{sheet==='match'}}">
         <view class="fan-heading">选择赛事</view>
         <picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent" disabled="{{!events.length || (events.length===1 && !events[0].publicEventId)}}">
-          <view class="fan-card fan-event">{{eventLabel || '请选择'}}  ›</view>
+          <view class="fan-card fan-event">{{eventLabel || '请选择'}}<scb-icon name="chevron-down" tone="gray" size="12"/></view>
         </picker>
         <view wx:if="{{loading}}" class="fan-state" role="status">正在读取比赛…</view>
         <view wx:elif="{{choiceError || !events.length || (events.length===1 && !events[0].publicEventId) || (eventId && matches.length<2)}}" class="fan-state">
@@ -151,12 +151,12 @@
           <view class="fan-field fan-field--time">
             <text>拍摄时间</text>
             <picker mode="date" value="{{draft.date}}" data-field="date" bindchange="editInfo">
-              <view class="fan-date {{draft.date ? '' : 'fan-placeholder'}}">{{draft.date || '选择日期'}}  ›</view>
+              <view class="fan-date {{draft.date ? '' : 'fan-placeholder'}}">{{draft.date || '选择日期'}}<scb-icon name="chevron-down" tone="gray" size="12"/></view>
             </picker>
             <picker mode="time" value="{{draft.time}}" data-field="time" bindchange="editInfo">
-              <view class="fan-date {{draft.time ? '' : 'fan-placeholder'}}">{{draft.time || '时间'}}  ›</view>
+              <view class="fan-date {{draft.time ? '' : 'fan-placeholder'}}">{{draft.time || '时间'}}<scb-icon name="chevron-down" tone="gray" size="12"/></view>
             </picker>
-            <button wx:if="{{draft.date || draft.time}}" class="fan-clear" aria-label="清除拍摄时间" bindtap="clearTime">×</button>
+            <button wx:if="{{draft.date || draft.time}}" class="fan-clear" aria-label="清除拍摄时间" bindtap="clearTime"><view class="fan-cross"><scb-icon name="plus" tone="gray" size="20"/></view></button>
           </view>
           <view class="fan-field">
             <text>拍摄地点</text>
@@ -173,7 +173,7 @@
             <button wx:for="{{files}}" wx:key="clientAssetId" id="fan-slide-{{index}}" class="fan-pick {{index===activeIndex ? 'fan-pick--on' : ''}}" aria-label="第 {{index+1}} 份{{index===activeIndex ? '，已选' : ''}}" data-index="{{index}}" bindtap="selectFile">
               <image wx:if="{{item.thumb}}" class="fan-photo" src="{{item.thumb}}" mode="aspectFill"/>
               <figma-icon wx:else mode="uir01" name="replay" size="30"/>
-              <view wx:if="{{item.kind==='video'}}" class="fan-tag">▶  {{item.durationLabel}}</view>
+              <view wx:if="{{item.kind==='video'}}" class="fan-tag"><scb-icon name="play" tone="white" size="10"/>{{item.durationLabel}}</view>
             </button>
           </scroll-view>
           <view>{{activeIndex+1}} / {{files.length}}</view>
@@ -198,14 +198,14 @@
         <view class="fan-heading">不授权也可以投稿</view>
         <view class="fan-card fan-permission">
           <button class="fan-consent" bindtap="toggleConsent" data-field="promo" role="checkbox" aria-checked="{{grant.promo}}">
-            <view class="fan-box {{grant.promo ? 'fan-box--checked' : ''}}">{{grant.promo ? '✓' : ''}}</view>
+            <view class="fan-box {{grant.promo ? 'fan-box--checked' : ''}}"><scb-icon wx:if="{{grant.promo}}" name="check" tone="white" size="17"/></view>
             赛事宣传使用授权<text class="fan-note">{{promoDays}} 天</text>
           </button>
           <view class="fan-note">{{termsPromo}}</view>
         </view>
         <view class="fan-card fan-permission">
           <button class="fan-consent" bindtap="toggleConsent" data-field="commercial" role="checkbox" aria-checked="{{grant.commercial}}">
-            <view class="fan-box {{grant.commercial ? 'fan-box--checked' : ''}}">{{grant.commercial ? '✓' : ''}}</view>
+            <view class="fan-box {{grant.commercial ? 'fan-box--checked' : ''}}"><scb-icon wx:if="{{grant.commercial}}" name="check" tone="white" size="17"/></view>
             商业广告使用授权<text class="fan-note">{{commercialDays}} 天</text>
           </button>
           <view class="fan-note">{{termsCommercial}}</view>

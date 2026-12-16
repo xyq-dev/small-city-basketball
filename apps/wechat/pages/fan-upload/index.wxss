@@ -19,6 +19,8 @@
 .fan-title { font-weight:700; font-size:17px; line-height:25px; }
 .fan-note, .fan-privacy { font-size:14px; font-weight:400; line-height:21px; color:#566d87; }
 .fan-privacy { margin-top:18px; text-align:center; }
+.fan-next { display:flex; align-items:center; flex:none; gap:2px; font-size:15px; }
+.fan-heading button.fan-link, .fan button.fan-history { gap:4px; }
 .fan button.fan-history { width:100%; margin:27px auto 0; font-size:16px; }
 .fan-grow { min-width:0; flex:1; text-align:left; }
 .fan-clip { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -47,12 +49,13 @@
 .fan button.fan-preview { position:relative; width:100%; height:100%; overflow:hidden; border-radius:14px; background:#102a45; }
 .fan-photo { display:block; width:100%; height:100%; }
 .fan-tag {
-  position:absolute; left:7px; bottom:7px; min-width:66px; max-width:calc(100% - 14px);
+  display:flex; align-items:center; justify-content:center; gap:3px; min-height:24px; position:absolute; left:7px; bottom:7px; min-width:66px; max-width:calc(100% - 14px);
   padding:0 5px; border-radius:7px; background:rgba(16,42,69,.82); color:#fff;
   font-size:11px; font-weight:700; line-height:24px; text-align:center; white-space:nowrap;
 }
 .fan button.fan-remove { position:absolute; right:0; top:0; width:44px; height:44px; align-items:flex-start; justify-content:flex-end; padding:6px; }
-.fan-remove text { width:25px; line-height:25px; font-size:18px; border-radius:50%; color:#fff; background:rgba(16,42,69,.72); }
+.fan-cross { display:flex; align-items:center; justify-content:center; width:25px; height:25px; transform:rotate(45deg); }
+.fan-remove .fan-cross { border-radius:50%; background:rgba(16,42,69,.72); }
 .fan-options { margin-top:20px; padding:0 16px; }
 .fan-options button { min-height:53px; justify-content:space-between; gap:10px; }
 .fan-options button:first-child { min-height:71px; }
@@ -109,7 +112,7 @@
 .fan-field > text { flex:none; font-weight:700; margin-right:auto; }
 .fan-field + .fan-field { border-top:1px solid #e5ebf2; }
 .fan-field input { flex:1; min-width:0; width:0; height:44px; padding:0; border:none; background:transparent; font-size:15px; text-align:right; }
-.fan-date { display:flex; align-items:center; justify-content:flex-end; min-height:44px; min-width:44px; }
+.fan-date { display:flex; gap:2px; align-items:center; justify-content:flex-end; min-height:44px; min-width:44px; }
 .fan-placeholder, .fan-field input::placeholder { color:#63798f; }
 .fan-field button.fan-clear { width:44px; font-size:21px; color:#566d87; }
 .fan-switch { display:flex; gap:12px; align-items:center; margin:4px 0 16px; color:#566d87; font-weight:700; }
@@ -117,14 +120,14 @@
 .fan-strip button.fan-pick { position:relative; display:inline-flex; width:80px; height:80px; margin-right:11px; vertical-align:top; border-radius:14px; background:#fff; padding:1px; }
 .fan-strip button.fan-pick--on { border:2px solid #e65b22; padding:3px; }
 .fan-pick .fan-photo { border-radius:10px; }
-.fan-pick .fan-tag { left:50%; bottom:7px; min-width:58px; transform:translateX(-50%); line-height:21px; }
+.fan-pick .fan-tag { min-height:21px; left:50%; bottom:7px; min-width:58px; transform:translateX(-50%); line-height:21px; }
 .fan-permission { margin-bottom:14px; }
 .fan-permission button.fan-consent { gap:10px; min-height:60px; font-size:15px; justify-content:flex-start; text-align:left; }
 .fan-consent .fan-note { margin-left:auto; flex:none; }
-.fan-box { flex:none; border:1px solid #afbdcd; width:22px; height:22px; border-radius:6px; line-height:20px; text-align:center; }
+.fan-box { display:flex; align-items:center; justify-content:center; flex:none; border:1px solid #afbdcd; width:22px; height:22px; border-radius:6px; line-height:20px; text-align:center; }
 .fan-box--checked { background:#e65b22; color:#fff; border-color:#e65b22; }
 .fan-permission > .fan-note { padding:0 0 16px; }
-.fan-event { min-height:52px; padding:14px 16px; }
+.fan-event { display:flex; align-items:center; justify-content:space-between; gap:4px; min-height:52px; padding:14px 16px; }
 .fan-sheet button.fan-choice { min-height:68px; padding:12px 0; text-align:left; justify-content:flex-start; }
 .fan-sheet button.fan-selected { color:#b5410d; }
 

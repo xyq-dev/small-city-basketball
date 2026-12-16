@@ -11,7 +11,12 @@
     "matchTitle": "合成主队 vs 合成客队",
     "matchSubtitle": "合成邀请赛 · 10/24 19:30",
     "files": [
-      { "clientAssetId": "video-1", "name": "合成进球.mp4", "kind": "video", "durationLabel": "00:12" }
+      {
+        "clientAssetId": "video-1",
+        "name": "合成进球.mp4",
+        "kind": "video",
+        "durationLabel": "00:12"
+      }
     ],
     "sheet": "consent",
     "grant": { "promo": false, "commercial": false, "brand": "", "channels": "" },
