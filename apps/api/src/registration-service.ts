@@ -144,14 +144,34 @@ export class RegistrationService extends ApplicationService {
     options: ApiOptions,
     private readonly trade?: SourceTradeHooks,
     private readonly materialGuards: ParticipantMaterialGuards = {},
+    private readonly readMobileCutover = false,
   ) {
     super(pool, options);
+  }
+  // Once WeChat is opened, turning it off must never reopen the pre-consent route.
+  private async mobileOnly(client?: PoolClient) {
+    if (this.options.mobileAuthRegistrationOnly) return true;
+    if (!this.readMobileCutover) return false;
+    const row = (
+      await (client ?? this.pool).query(
+        'SELECT mobile_only FROM wechat_login_settings WHERE singleton' +
+          (client ? ' FOR SHARE' : ''),
+      )
+    ).rows[0];
+    return row?.mobile_only !== false;
+  }
+  async registrationCapabilities() {
+    const base = this.authCapabilities();
+    return {
+      ...base,
+      canRegisterParticipant: base.canRegisterParticipant && !(await this.mobileOnly()),
+    };
   }
   async registerParticipant(
     body: unknown,
     ip: string,
   ): Promise<{ data: SessionData; token: string }> {
-    if (!this.participantRegistrationEnabled || this.options.mobileAuthRegistrationOnly)
+    if (!this.participantRegistrationEnabled || (await this.mobileOnly()))
       throw new ApiError(403, 'REGISTRATION_DISABLED', '当前环境未开放自主注册');
     await this.rateLimit(`register:${hashToken(ip)}`, 20, 3600);
     const input = objectInput(body, ['email', 'password', 'displayName']);
@@ -161,6 +181,8 @@ export class RegistrationService extends ApplicationService {
     const passwordHash = await hashPassword(password);
     try {
       return await this.transaction(async (client) => {
+        if (await this.mobileOnly(client))
+          throw new ApiError(403, 'REGISTRATION_DISABLED', '当前环境未开放自主注册');
         await assertRegistrationAllowed(client);
         const userId = randomUUID();
         const result = await client.query(

@@ -208,13 +208,14 @@ describe('complete expansion migration and least-privilege surface', () => {
   }
   it('matches every checked-in table, function signature and granted update column across the full contiguous sequence', async () => {
     const v = await checkedIn();
-    expect(v.names).toHaveLength(61);
-    expect(v.names.slice(-5)).toEqual([
+    expect(v.names).toHaveLength(62);
+    expect(v.names.slice(-6)).toEqual([
       '057_mobile_auth_v6.sql',
       '058_player_market.sql',
       '059_market_quotes.sql',
       '060_market_packs.sql',
       '061_wechat_app_credentials.sql',
+      '062_wechat_login_console.sql',
     ]);
     expect(assertMigrationManifestSurface(v.manifest, v.sources)).toEqual({
       tables: Object.keys(v.manifest.tables).length,
@@ -326,7 +327,7 @@ describe('complete expansion migration and least-privilege surface', () => {
 
 it('loads the exact runtime manifest including versioned digit-bearing table names before connecting', async () => {
   const v = await readRuntimeExpectations();
-  expect(v.expected.size).toBe(61);
+  expect(v.expected.size).toBe(62);
   expect(v.manifest.tables.software_membership_periods).toEqual({
     privileges: ['SELECT', 'INSERT'],
     updateColumns: ['revoked_at', 'revoke_reason'],

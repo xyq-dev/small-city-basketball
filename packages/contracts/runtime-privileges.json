@@ -1520,6 +1520,24 @@
         "updated_at"
       ]
     },
+    "wechat_login_settings": {
+      "privileges": ["SELECT"],
+      "updateColumns": [
+        "revision",
+        "draft",
+        "published_version",
+        "wechat_login",
+        "auto_register",
+        "mobile_only",
+        "checked_version",
+        "checked_at",
+        "check_status"
+      ]
+    },
+    "wechat_policy_publications": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
     "wechat_app_credentials": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["ciphertext", "nonce", "tag", "updated_at", "version"]

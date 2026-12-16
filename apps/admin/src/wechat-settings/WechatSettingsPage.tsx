@@ -12,9 +12,13 @@ import {
   appIdPattern,
   failureMessage,
   readConfiguration,
+  postCommand,
+  type ConsoleCommand,
   saveConfiguration,
   type WechatConfiguration,
 } from './api';
+import { LoginControls } from './LoginControls';
+import { PolicyPanel } from './PolicyPanel';
 import '../storage-settings/storage-settings.css';
 import './wechat-settings.css';
 
@@ -68,6 +72,39 @@ function CredentialEditor({ client }: { client: ApiClient }) {
     };
   }, [client, reload]);
 
+  function reread() {
+    if (secretField.current) secretField.current.value = '';
+    setConfig(null);
+    setSaved(false);
+    setError('');
+    setReload((n) => n + 1);
+  }
+
+  const current = config?.console && { ...config, console: config.console };
+  const controls = current && {
+    config: current,
+    busy: saving,
+    reread,
+    async send(command: ConsoleCommand) {
+      setSaving(true);
+      setSaved(false);
+      setError('');
+      try {
+        const next = await postCommand(client, current, command);
+        setConfig(next);
+        return next;
+      } catch (cause) {
+        if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
+          setConfig(null);
+          setError(failureMessage(cause, false));
+        }
+        throw cause;
+      } finally {
+        setSaving(false);
+      }
+    },
+  };
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!config?.canSave || saving || !appIdField.current || !secretField.current) return;
@@ -109,7 +146,11 @@ function CredentialEditor({ client }: { client: ApiClient }) {
       <header className="ss-heading">
         <div>
           <h1>微信小程序</h1>
-          <p>管理微信登录使用的小程序凭据。</p>
+          <p>
+            {controls
+              ? '配置小程序凭据、注册协议和微信登录方式。'
+              : '管理微信登录使用的小程序凭据。'}
+          </p>
         </div>
         <span className="ss-scope">
           <ShieldCheck size={16} />
@@ -121,13 +162,7 @@ function CredentialEditor({ client }: { client: ApiClient }) {
           {error ? (
             <>
               <p role="alert">{error}</p>
-              <button
-                className="button button-secondary"
-                onClick={() => {
-                  setError('');
-                  setReload((n) => n + 1);
-                }}
-              >
+              <button className="button button-secondary" onClick={reread}>
                 <RefreshCw size={16} />
                 重新读取配置
               </button>
@@ -137,7 +172,7 @@ function CredentialEditor({ client }: { client: ApiClient }) {
           )}
         </div>
       ) : (
-        <div className="ss-columns">
+        <div className={controls ? 'ss-columns wx-console' : 'ss-columns'}>
           <form
             className="ss-card"
             onSubmit={save}
@@ -155,6 +190,21 @@ function CredentialEditor({ client }: { client: ApiClient }) {
               </span>
             </div>
             <div className="ss-card-body">
+              {controls && config.configured && (
+                <p className="wx-credential-source">
+                  密钥来自{config.source === 'ADMIN' ? '管理后台' : '服务器'}
+                  {config.updatedAt && (
+                    <>
+                      {' '}
+                      · 最近更新{' '}
+                      {new Date(config.updatedAt).toLocaleString('zh-CN', {
+                        hour12: false,
+                        timeZone: 'Asia/Shanghai',
+                      })}
+                    </>
+                  )}
+                </p>
+              )}
               {!config.canSave && (
                 <div className="ss-warning" role="alert">
                   服务器加密配置不可用或当前环境处于恢复隔离状态，请联系运维人员。
@@ -234,43 +284,52 @@ function CredentialEditor({ client }: { client: ApiClient }) {
               </button>
             </div>
           </form>
-          <aside className="ss-card">
-            <div className="ss-card-head">
-              <h2>使用状态</h2>
-            </div>
-            <div className="ss-card-body">
-              <dl>
-                <div>
-                  <dt>密钥来源</dt>
-                  <dd>{{ ADMIN: '管理后台', SERVER: '服务器', NONE: '未配置' }[config.source]}</dd>
-                </div>
-                {config.updatedAt && (
+          {controls ? (
+            <>
+              <LoginControls {...controls} />
+              <PolicyPanel {...controls} />
+            </>
+          ) : (
+            <aside className="ss-card">
+              <div className="ss-card-head">
+                <h2>使用状态</h2>
+              </div>
+              <div className="ss-card-body">
+                <dl>
                   <div>
-                    <dt>最近更新</dt>
+                    <dt>密钥来源</dt>
                     <dd>
-                      {new Date(config.updatedAt).toLocaleString('zh-CN', {
-                        hour12: false,
-                        timeZone: 'Asia/Shanghai',
-                      })}
+                      {{ ADMIN: '管理后台', SERVER: '服务器', NONE: '未配置' }[config.source]}
                     </dd>
                   </div>
-                )}
-                <div>
-                  <dt>注册协议</dt>
-                  <dd>{config.agreementReady ? '已发布' : '未发布'}</dd>
-                </div>
-                <div>
-                  <dt>微信登录</dt>
-                  <dd>{config.wechatLogin ? '已开启' : '未开启'}</dd>
-                </div>
-                <div>
-                  <dt>新用户注册</dt>
-                  <dd>{config.canRegister ? '已开启' : '未开启'}</dd>
-                </div>
-              </dl>
-              <p className="ss-hint">保存密钥不会自动开启微信登录或新用户注册。</p>
-            </div>
-          </aside>
+                  {config.updatedAt && (
+                    <div>
+                      <dt>最近更新</dt>
+                      <dd>
+                        {new Date(config.updatedAt).toLocaleString('zh-CN', {
+                          hour12: false,
+                          timeZone: 'Asia/Shanghai',
+                        })}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>注册协议</dt>
+                    <dd>{config.agreementReady ? '已发布' : '未发布'}</dd>
+                  </div>
+                  <div>
+                    <dt>微信登录</dt>
+                    <dd>{config.wechatLogin ? '已开启' : '未开启'}</dd>
+                  </div>
+                  <div>
+                    <dt>新用户注册</dt>
+                    <dd>{config.canRegister ? '已开启' : '未开启'}</dd>
+                  </div>
+                </dl>
+                <p className="ss-hint">保存密钥不会自动开启微信登录或新用户注册。</p>
+              </div>
+            </aside>
+          )}
         </div>
       )}
     </section>

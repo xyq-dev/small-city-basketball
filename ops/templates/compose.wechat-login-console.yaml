@@ -1,0 +1,6 @@
+# Combine with compose.wechat-credentials.yaml only after the cutover review.
+# Opt in to administration. This does not publish policy or enable sign-in.
+services:
+  api:
+    environment:
+      SCB_WECHAT_LOGIN_CONSOLE_ENABLED: 'true'

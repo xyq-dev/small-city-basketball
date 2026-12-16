@@ -54,6 +54,13 @@ http {
         location = /v1 {
             proxy_pass http://scb_api;
         }
+        location = /v1/platform/wechat-credentials/draft {
+            if ($request_method != POST) { return 405; }
+            client_max_body_size 512k;
+            client_body_timeout 30s;
+            proxy_next_upstream off;
+            proxy_pass http://scb_api;
+        }
         # This image endpoint accepts a bounded JPEG reference and may wait up to
         # 240 seconds for one upstream generation. Keep all other limits intact.
         location = /v1/platform/poster-studio/images {
