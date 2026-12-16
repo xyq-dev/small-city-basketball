@@ -354,6 +354,107 @@ test('credential changes in flight invalidate check, revoked operators cannot co
   expect(await switches(failed, false)).toMatchObject({ wechatLogin: false, canRegister: false });
 });
 
+async function waitForBlockedRequest(pid: number) {
+  await vi.waitFor(
+    async () => {
+      const result = await db.query(
+        'SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND $1 = ANY(pg_blocking_pids(pid))',
+        [pid],
+      );
+      expect(result.rowCount).toBeGreaterThan(0);
+    },
+    { timeout: 10000, interval: 30 },
+  );
+}
+
+test('legacy registration holds the cutover lock through the account write transaction', async () => {
+  const blocker = await db.connect();
+  try {
+    await blocker.query('BEGIN');
+    const pid = (
+      await blocker.query('SELECT pg_backend_pid() AS pid FROM first_run_setup FOR UPDATE')
+    ).rows[0].pid;
+    const registration = call(replica, 'post', '/v1/auth/register-participant', {
+      body: {
+        email: randomUUID() + '@example.test',
+        displayName: '合成注册验证',
+        password: 'Synthetic-' + random(),
+      },
+    });
+    try {
+      await waitForBlockedRequest(pid);
+      await expect(
+        db.query('SELECT singleton FROM wechat_login_settings FOR UPDATE NOWAIT'),
+      ).rejects.toMatchObject({ code: '55P03' });
+    } finally {
+      await blocker.query('ROLLBACK');
+      data(await registration, 201);
+    }
+  } finally {
+    blocker.release(true);
+  }
+});
+
+test('a console write waiting on the mobile guard leaves the actor available for reauthentication', async () => {
+  const current = await read();
+  const blocker = await db.connect();
+  try {
+    await blocker.query('BEGIN');
+    const pid = (
+      await blocker.query('SELECT pg_backend_pid() AS pid FROM wechat_login_settings FOR SHARE')
+    ).rows[0].pid;
+    const write = cmd('draft', current, { policy });
+    try {
+      await waitForBlockedRequest(pid);
+      expect(
+        (await blocker.query('SELECT id FROM users WHERE id=$1 FOR UPDATE NOWAIT', [operatorId]))
+          .rowCount,
+      ).toBe(1);
+    } finally {
+      await blocker.query('ROLLBACK');
+      data(await write);
+    }
+  } finally {
+    blocker.release(true);
+  }
+});
+
+test('explicit notifications can restart after approved cutover, separately from the login switch', async () => {
+  const s = await ready();
+  vi.stubEnv('WECHAT_NOTIFICATIONS_ENABLED', 'true');
+  vi.stubEnv('SCB_NOTIFICATION_DATA_KEY', randomBytes(32).toString('base64'));
+  vi.stubEnv(
+    'WECHAT_NOTIFICATION_TEMPLATES',
+    JSON.stringify({
+      MATCH_STARTING: { id: 'synthetic', fields: { thing1: 'event', time2: 'time' } },
+    }),
+  );
+  const requests = provider.mock.calls.length;
+  try {
+    await expect(start()).rejects.toThrow('approved WeChat configuration');
+    const live = await switches(s, true);
+    const active = await start();
+    try {
+      expect(await caps(active)).toMatchObject({ wechatLogin: true, canRegister: false });
+      expect((await db.query('SELECT key_id FROM notification_configuration')).rowCount).toBe(1);
+      await switches(live, false);
+    } finally {
+      await stop(active);
+    }
+    const paused = await start();
+    try {
+      expect(await caps(paused)).toMatchObject({ wechatLogin: false, canRegister: false });
+      expect(provider.mock.calls.length).toBe(requests);
+    } finally {
+      await stop(paused);
+    }
+  } finally {
+    vi.stubEnv('WECHAT_NOTIFICATIONS_ENABLED', undefined);
+    vi.stubEnv('SCB_NOTIFICATION_DATA_KEY', undefined);
+    vi.stubEnv('WECHAT_NOTIFICATION_TEMPLATES', undefined);
+  }
+});
+
 test('registration cap, offline environment and restore isolation remain authoritative', async () => {
   const restricted = await start(false);
   try {

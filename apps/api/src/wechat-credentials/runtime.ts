@@ -6,6 +6,7 @@ import {
   type WechatConfiguration,
 } from '../wechat-provider.js';
 import type { WechatServiceOptions } from '../wechat-service.js';
+import { settings } from './settings.js';
 import { managedCredential, keyUnavailable } from './store.js';
 
 // Injected providers (including the restore quarantine) must never be replaced.
@@ -18,11 +19,14 @@ export async function runtimeWechat(
     mobileAuth?: MobileAuthOptions;
     wechatCredentialsTransport?: typeof fetch;
   },
+  managedNotifications = false,
 ) {
   const legacy = !input.wechat && process.env.WECHAT_MINI_LOGIN_ENABLED === 'true';
   const mobile = !input.mobileAuth && process.env.MOBILE_AUTH_WECHAT_ENABLED === 'true';
   const managed =
-    legacy || mobile ? await managedCredential(pool, process.env.WECHAT_MINI_APP_ID) : undefined;
+    legacy || mobile || managedNotifications
+      ? await managedCredential(pool, process.env.WECHAT_MINI_APP_ID)
+      : undefined;
   const wechat: WechatServiceOptions = input.wechat ?? {
     configuration: readWechatConfiguration(managed),
   };
@@ -47,6 +51,20 @@ export async function runtimeWechat(
   if (legacy) wechat.exchange = rotating(wechat.configuration);
   if (mobile && mobileAuth.wechatConfiguration)
     mobileAuth.exchange = rotating(mobileAuth.wechatConfiguration);
+  // Notification delivery is independently enabled. Require a published policy
+  // and a completed cutover, and follow rotations even after a login shutdown.
+  // Do not enable the legacy endpoint or provide new payment capabilities.
+  if (managedNotifications) {
+    const state = await settings(pool, 'mobile');
+    if (!state.published || !state.mobile_only || !managed)
+      throw new Error('Managed notifications require an approved WeChat configuration');
+    return {
+      wechat,
+      mobileAuth,
+      notificationProvider: { configuration: managed, exchange: rotating(managed) },
+      resolveSecret: resolve(managed),
+    };
+  }
   const shared = mobileAuth.wechatConfiguration?.enabled
     ? mobile
       ? mobileAuth.wechatConfiguration

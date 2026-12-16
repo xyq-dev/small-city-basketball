@@ -545,7 +545,11 @@ export async function createApi(
           : (input.notifications.startingLeadMinutes ?? input.notificationStartingLeadMinutes),
     });
     const consoleEnabled = loginConsoleEnabled(restored, !!input.mobileAuth || !!input.wechat);
-    const runtime = await runtimeWechat(pool, input);
+    const runtime = await runtimeWechat(
+      pool,
+      input,
+      consoleEnabled && !input.notifications && process.env.WECHAT_NOTIFICATIONS_ENABLED === 'true',
+    );
     const wechat = new WechatService(pool, options, runtime.wechat);
     const mobileAuth = new MobileAuthService(pool, options, runtime.mobileAuth);
     const wechatCredentials = new WechatCredentialsService(
@@ -569,7 +573,7 @@ export async function createApi(
       notifications:
         input.notifications ??
         readNotificationOptions(
-          sharedWechat,
+          runtime.notificationProvider ?? sharedWechat,
           options.notificationStartingLeadMinutes,
           runtime.resolveSecret,
         ),

@@ -174,13 +174,14 @@ export class WechatCredentialsService extends ApplicationService {
       }
     }
     return this.transaction(async (client) => {
+      // The first transaction already authorized the command. Lock in the same
+      // order as mobile reauthentication, then revalidate the actor and versions.
+      await client.query('SELECT revision FROM wechat_login_settings WHERE singleton FOR UPDATE');
+      const row = await credentialRow(client, true);
       const actor = await this.operator(client, cookie);
       if (actor.user.id !== actorId) throw forbidden();
-      // Lock first, then join in a fresh statement so a concurrent publication
-      // committed while waiting is visible under READ COMMITTED.
-      await client.query('SELECT revision FROM wechat_login_settings WHERE singleton FOR UPDATE');
+      // A concurrent publication committed while waiting is now visible.
       const state = await settings(client);
-      const row = await credentialRow(client, true);
       if ((row?.version ?? 0) !== command.expectedVersion) throw changed();
       if (
         kind === 'switches' &&
@@ -240,6 +241,9 @@ export class WechatCredentialsService extends ApplicationService {
       );
     }
     return this.transaction(async (client) => {
+      // Drain mobile guards before locking an operator who might be reauthenticating.
+      if (this.consoleEnabled)
+        await client.query('SELECT revision FROM wechat_login_settings WHERE singleton FOR UPDATE');
       const actor = await this.operator(client, cookie);
       if (actor.user.id !== actorId) throw forbidden();
       const before = await this.view(client);

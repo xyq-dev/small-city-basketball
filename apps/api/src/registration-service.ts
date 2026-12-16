@@ -181,7 +181,7 @@ export class RegistrationService extends ApplicationService {
     const passwordHash = await hashPassword(password);
     try {
       return await this.transaction(async (client) => {
-        if (await this.mobileOnly())
+        if (await this.mobileOnly(client))
           throw new ApiError(403, 'REGISTRATION_DISABLED', '当前环境未开放自主注册');
         await assertRegistrationAllowed(client);
         const userId = randomUUID();
