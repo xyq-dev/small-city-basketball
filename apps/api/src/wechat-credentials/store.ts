@@ -34,17 +34,17 @@ function aad(appId: string, version: number) {
   return Buffer.from(JSON.stringify(['scb-wechat-credentials-v1', appId, version]));
 }
 
-export function seal(appId: string, appSecret: string, version: number) {
+export function seal(appId: string, appSecret: string, version: number, key = configKey()) {
   const nonce = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', configKey(), nonce);
+  const cipher = createCipheriv('aes-256-gcm', key, nonce);
   cipher.setAAD(aad(appId, version));
   const ciphertext = Buffer.concat([cipher.update(appSecret, 'utf8'), cipher.final()]);
   return { nonce, ciphertext, tag: cipher.getAuthTag() };
 }
 
-export function openCredential(row: CredentialRow): WechatConfiguration {
+export function openCredential(row: CredentialRow, key = configKey()): WechatConfiguration {
   try {
-    const decipher = createDecipheriv('aes-256-gcm', configKey(), row.nonce);
+    const decipher = createDecipheriv('aes-256-gcm', key, row.nonce);
     decipher.setAAD(aad(row.app_id, row.version));
     decipher.setAuthTag(row.tag);
     const appSecret = Buffer.concat([decipher.update(row.ciphertext), decipher.final()]).toString(
