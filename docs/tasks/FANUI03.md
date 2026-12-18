@@ -1,6 +1,6 @@
 # FANUI03 · 首页直传、腾讯云 COS 与后台素材库
 
-- 状态：开发完成，等待本次 PR 的检查和合并记录。
+- 状态：已合并 main。PR #86，合并提交 `90053fcfc67b4af58b9fae4dfc397107d209c7cb`（2026-12-18 14:44 Asia/Shanghai）。应用树与检查通过的 `2e1544cab4d3c3bcd99470572fffe304b2b31771` 相同。开发分支已删除。生产未部署。
 - 仓库 `xyq-dev/small-city-basketball`。开发分支 `feat/fan-direct-upload-cos`，从执行时的 `origin/main` `aca521e72680860c62044427cc0b61b353b4d8ea` 拉出。
 - 设计在现有文件，不新建文件：[首页直传](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=320-4654)、[后台素材库](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=320-5181)。节点索引见 [设计说明](../design/FANUI03/README.md)。
 - 依赖 FANMEDIA01 的投稿表和 COS02 的加密存储配置。新增 `064_fan_direct_upload.sql`。不部署，不执行生产迁移，不上传微信体验版。

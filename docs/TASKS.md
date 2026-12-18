@@ -2,7 +2,7 @@
 
 ## FANUI03 · 首页直传与后台素材库
 
-[任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。村民从首页选照片或视频即可上传，系统记录上传完成时间。管理员不用先建赛事。064 未在生产执行。
+[任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。[PR #86](https://github.com/xyq-dev/small-city-basketball/pull/86) 已合并，合并提交 `90053fcfc67b4af58b9fae4dfc397107d209c7cb`。村民从首页选照片或视频即可上传，系统记录上传完成时间。管理员不用先建赛事。064 未在生产执行。
 
 ## PM02 · 球员市场二期
 

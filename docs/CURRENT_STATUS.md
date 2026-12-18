@@ -2,7 +2,7 @@
 
 ## FANUI03 · 首页直传与后台素材库
 
-[任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。首页上传不再要求赛事。原片按接收机构进入腾讯云 COS，后台素材库可预览、审核、下载和放入剪辑包。新增 064，只在隔离库执行。生产未部署，真实 COS 与微信真机未验。合并 SHA 以本次 PR 实际合并提交为准。
+[任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。[PR #86](https://github.com/xyq-dev/small-city-basketball/pull/86) 已于 2026-12-18 14:44 Asia/Shanghai 合并。合并提交 `90053fcfc67b4af58b9fae4dfc397107d209c7cb`，应用内容与通过 GitHub 四项检查的 `2e1544cab4d3c3bcd99470572fffe304b2b31771` 相同。开发分支已删除。首页上传不再要求赛事。原片按接收机构进入腾讯云 COS，后台素材库可预览、审核、下载和放入剪辑包。新增 064，只在隔离库执行。生产未部署，真实 COS 与微信真机未验。
 
 ## PM02 · 球员市场二期
 

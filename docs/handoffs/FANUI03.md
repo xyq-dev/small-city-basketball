@@ -2,6 +2,8 @@
 
 本文件只描述已实现的行为和隔离验证。生产目录、Compose 名称、运行 SHA、桶和接收机构都要在部署前重新核验。
 
+[PR #86](https://github.com/xyq-dev/small-city-basketball/pull/86) 已合并。合并提交 `90053fcfc67b4af58b9fae4dfc397107d209c7cb`。GitHub 检查 run [50237273521](https://github.com/xyq-dev/small-city-basketball/actions/runs/50237273521) 的 admin、api、account-security、production 四项成功，对应提交 `2e1544cab4d3c3bcd99470572fffe304b2b31771`，与合并提交的应用树相同。
+
 ## 功能
 
 村民打开小程序，点首页「上传素材」，选择照片或视频后上传。不必创建赛事，不必填拍摄时间、地点、拍摄人、标题或分类。服务端记录上传完成时间。原片按接收机构写入已配置的腾讯云 COS。管理员在「素材库」查看、预览、审核、下载，并按授权放入剪辑包。
