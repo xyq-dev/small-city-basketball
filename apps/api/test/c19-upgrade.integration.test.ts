@@ -1335,6 +1335,8 @@ const SEEDED_CONFIGURATION: Record<string, number> = {
   // E05's only initial scheduling row has no recipient, grant, source or message.
   notification_start_scan: 1,
   wechat_login_settings: 1,
+  // 064 adds one unconfigured intake row. It does not pick an organization.
+  fan_media_intake: 1,
 };
 // New columns on legacy rows take only neutral defaults: a legacy publication is LIVE, legacy
 // scoring stays team-only without player statistics, no group config, no login name.
