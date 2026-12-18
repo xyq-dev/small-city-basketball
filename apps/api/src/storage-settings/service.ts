@@ -30,6 +30,7 @@ import {
 } from './runtime.js';
 import type { StorageRevisionRow, StorageStoreFactory } from './runtime.js';
 import { STORAGE_CONFIGURATION_LOCK } from './locking.js';
+import { governanceOperator } from '../city-operations-service.js';
 
 type Row = Record<string, any>;
 type Kind = StorageCommandResult['kind'];
@@ -139,15 +140,9 @@ export class StorageSettingsService extends ApplicationService {
   }
   private async context(c: PoolClient, cookie?: string): Promise<Actor> {
     const actor = await this.lockActor(c, cookie);
-    if (
-      !(
-        await c.query(
-          "SELECT user_id FROM platform_operators WHERE user_id=$1 AND status='ACTIVE' FOR SHARE",
-          [actor.user.id],
-        )
-      ).rowCount
-    )
-      throw forbidden();
+    // platform_operators is SELECT-only for scb_runtime. PostgreSQL requires UPDATE
+    // privilege for FOR SHARE, so lock the user row the maintenance path already updates.
+    if (!(await governanceOperator(c, actor.user.id))) throw forbidden();
     return actor;
   }
   private async quarantined(c: PoolClient): Promise<boolean> {
