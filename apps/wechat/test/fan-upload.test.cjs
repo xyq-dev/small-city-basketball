@@ -540,3 +540,204 @@ test('a picker that never calls back unlocks the button', async () => {
   assert.match(h.page.data.message, /没有返回/);
   assert.equal(h.page.data.pickerHelp, true);
 });
+
+test('the main action requests the album only and split choices use dedicated pickers', async () => {
+  const { page, wx } = setup();
+  const seen = [];
+  await page.onLoad();
+  wx.chooseMedia = (o) => {
+    seen.push([o.mediaType.join(), o.sourceType.join()]);
+    o.fail({ errno: 112 });
+  };
+  wx.chooseImage = (o) => {
+    seen.push(['photo', o.sourceType.join()]);
+    o.success({ tempFiles: [{ path: photo.tempFilePath, size: photo.size }] });
+  };
+  wx.chooseVideo = (o) => {
+    seen.push(['video', o.sourceType.join()]);
+    o.success(video);
+  };
+  await page.choose();
+  assert.equal(seen.length, 1);
+  const preview = () =>
+    buildPreview({ root, route, data: page.data, width: 320, height: 720 }).phone;
+  assert.match(preview(), /拍摄或分开选择/);
+  page.showPickerHelp();
+  assert.match(preview(), /从相册选择照片/);
+  await page.chooseAlbumImage();
+  assert.equal(page.data.blockedPicker, '');
+  await page.chooseCameraVideo();
+  assert.deepEqual(seen, [
+    ['image,video', 'album'],
+    ['photo', 'album'],
+    ['video', 'camera'],
+  ]);
+  assert.equal(page.data.files.length, 2);
+  assert.equal(page.data.files[1].durationMs, 18000);
+});
+
+test('112 offers the running contract and an explicit, consent-gated chat picker', async () => {
+  const h = setup({ limit: { ...limit, maxFilesPerBatch: 2 } });
+  const { page, wx } = h;
+  await page.onLoad();
+  const calls = [];
+  wx.chooseMedia = (o) =>
+    o.fail({ errMsg: 'chooseMedia:fail api scope is not declared in the privacy agreement' });
+  wx.openPrivacyContract = (o) => {
+    calls.push('contract');
+    o.success({});
+  };
+  wx.chooseMessageFile = (o) => {
+    calls.push([o.type, o.count]);
+    o.success({
+      tempFiles: [
+        { path: 'wxfile://tmp_1', size: 1024, name: 'private.jpg', type: 'image' },
+        { path: 'wxfile://tmp_2.tmp', size: 2048, name: 'private.MP4', type: 'file' },
+      ],
+    });
+  };
+  await page.choose();
+  assert.deepEqual(calls, []);
+  const view = buildPreview({ root, route, data: page.data, width: 390, height: 844 }).phone;
+  assert.match(view, /从微信聊天选/);
+  assert.match(view, /查看隐私指引/);
+  await page.showPrivacy();
+  assert.deepEqual(calls, ['contract']);
+  wx.getPrivacySetting = (o) => o.success({ needAuthorization: true });
+  wx.requirePrivacyAuthorize = (o) => o.fail({ errno: 104 });
+  await page.chooseChat();
+  assert.deepEqual(calls, ['contract']);
+  wx.requirePrivacyAuthorize = (o) => o.success({});
+  await Promise.all([page.chooseChat(), page.chooseChat()]);
+  assert.deepEqual(calls, ['contract', ['all', 2]]);
+  assert.equal(page.data.files[0].path, 'wxfile://tmp_1');
+  assert.equal(page.data.files[1].kind, 'video');
+  assert.equal(page.data.blockedPicker, '');
+  assert.equal(h.calls.length, 0);
+  await page.submit();
+  assert.equal(page.data.stage, 'done');
+  assert.equal(h.calls.length, 2);
+  assert.match(h.calls[0].filename, /\.jpg$/);
+  assert.match(h.calls[1].filename, /\.mp4$/);
+  assert.doesNotMatch(JSON.stringify(h.calls), /private|wxfile/);
+  assert.equal(h.calls[1].publicEventId, null);
+  assert.equal(h.calls[1].promoConsent, false);
+});
+
+test('chat selection rejects unrelated files, contradictory types and oversized content', () => {
+  const file = { type: 'file', path: '/tmp/blob.tmp', name: 'ok.mp4', size: 2048 };
+  const select = (changes) =>
+    draft.selectedFile(draft.chatFile({ ...file, ...changes }), limit, 'a');
+  assert.throws(() => select({ path: '' }), /请选择/);
+  assert.throws(() => select({ name: 'other.pdf' }), /请选择/);
+  assert.throws(() => select({ name: 'clip.mp4.exe' }), /请选择/);
+  assert.throws(() => select({ path: '/tmp/file.png' }), /请选择/);
+  assert.throws(() => select({ type: 'image' }), /请选择/);
+  assert.throws(() => select({ size: limit.videoMaxBytes + 1 }), /超过/);
+  assert.throws(() => select({ size: 0 }), /无效/);
+  assert.equal(select({ path: '/tmp/shot.jpg', name: 'shot.jpeg' }).kind, 'image');
+});
+
+test('query failure blocks picking and a pending privacy prompt locks the draft', async () => {
+  const { page, wx, calls } = setup();
+  await page.onLoad();
+
+  wx.chooseMedia = (o) => o.success({ tempFiles: [photo] });
+  await page.choose();
+  wx.getPrivacySetting = (o) => o.fail({ errMsg: 'getPrivacySetting:fail' });
+  await page.choose();
+  assert.match(page.data.message, /读取微信隐私设置/);
+  assert.equal(page.data.files.length, 1);
+  let pending;
+  wx.getPrivacySetting = (o) => {
+    pending = o;
+  };
+  const choosing = page.choose();
+  assert.equal(page.data.busy, true);
+  await page.submit();
+  page.remove(tap({ id: page.data.files[0].clientAssetId }));
+  assert.equal(calls.length, 0);
+  assert.equal(page.data.files.length, 1);
+  pending.success({ needAuthorization: false });
+  await choosing;
+  assert.equal(page.data.files.length, 2);
+  assert.equal(page.data.busy, false);
+});
+
+test('chat cancellation, a second missing declaration and stale callbacks do not add files', async () => {
+  const h = setup();
+  const { wx, page } = h;
+  await page.onLoad();
+  wx.chooseMedia = (o) => o.fail({ errno: '112' });
+  await page.choose();
+  wx.chooseMessageFile = (o) => o.fail({ errMsg: 'chooseMessageFile:fail cancel' });
+  await page.chooseChat();
+  assert.equal(page.data.busy, false);
+  assert.equal(page.data.blockedPicker, 'media');
+  wx.chooseMessageFile = (o) => o.fail({ errno: 112 });
+  await page.chooseChat();
+  assert.match(page.data.message, /选中的文件/);
+  assert.equal(page.data.blockedPicker, 'chat');
+  const view = buildPreview({ root, route, data: page.data, width: 430, height: 920 }).phone;
+  assert.doesNotMatch(view, /从微信聊天选/);
+  await page.showPrivacy();
+  assert.match(page.data.message, /右上角/);
+  await page.choose();
+  let pending;
+  wx.chooseMessageFile = (o) => {
+    pending = o;
+  };
+  const choosing = page.chooseChat();
+  await Promise.resolve();
+  h.session(false);
+  pending.success({ tempFiles: [{ type: 'image', path: '/tmp/photo.jpg', size: 1024 }] });
+  await choosing;
+  assert.equal(page.data.files.length, 0);
+  assert.equal(page.data.blockedPicker, '');
+  assert.equal(page.data.busy, false);
+});
+
+test('a chat replacement targets just the failed item and carries no prior grant', async () => {
+  const h = setup({
+    send(file, body, index) {
+      if (index <= 2) throw { code: 'READ_FAILED', message: '失效' };
+    },
+  });
+  const { page, wx } = h;
+  await page.onLoad({ event });
+  await h.choose([photo, video]);
+  page.openConsent();
+  page.toggleConsent(field('promo'));
+  page.saveConsent();
+  wx.chooseMedia = (o) => o.fail({ errno: 112 });
+  await page.choose();
+  await page.submit();
+  assert.equal(page.data.stage, 'partial');
+  assert.equal(page.data.blockedPicker, '');
+  const first = tap({ id: page.data.files[0].clientAssetId });
+  const second = tap({ id: page.data.files[1].clientAssetId });
+  await page.reselect(first);
+  wx.chooseMedia = (o) => o.fail({ errMsg: 'chooseMedia:fail cancel' });
+  await page.reselect(second);
+  assert.equal(page.data.replaceId, '');
+  wx.chooseMedia = (o) => o.fail({ errno: 112 });
+  await page.reselect(second);
+  let count = 0;
+  wx.chooseMessageFile = (o) => {
+    count += o.count;
+    o.success({ tempFiles: [{ path: '/tmp/new.mp4', size: 2048, type: 'video' }] });
+  };
+  await page.chooseChat(first);
+  assert.equal(count, 0);
+  await page.chooseChat(second);
+  assert.equal(count, 1);
+  assert.equal(page.data.files[0].clientAssetId, h.calls[0].clientAssetId);
+  assert.notEqual(page.data.files[1].clientAssetId, h.calls[1].clientAssetId);
+  assert.equal(page.data.files[1].newBatch, true);
+  assert.equal(page.data.replaceId, '');
+  wx.chooseMedia = (o) => o.success({ tempFiles: [photo] });
+  await page.reselect(first);
+  await page.submit();
+  assert.equal(h.calls[3].promoConsent, false);
+  assert.equal(page.data.stage, 'done');
+});

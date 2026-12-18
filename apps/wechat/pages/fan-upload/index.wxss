@@ -75,7 +75,7 @@
   margin-top: 18px;
   text-align: center;
 }
-.fan-split {
+.fan button.fan-split {
   margin: 12px auto 0;
 }
 .fan-help {
