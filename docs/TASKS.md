@@ -2,7 +2,7 @@
 
 ## COS-FIX-01 · 对象存储最小权限读取
 
-[任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [证据](evidence/COS-FIX-01/README.md)。修复后台对象存储在 `scb_runtime` 下读取失败。不改权限清单，不新增迁移。位置设置里的同类查询另行记录，本次未改。
+[任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [证据](evidence/COS-FIX-01/README.md)。[PR #87](https://github.com/xyq-dev/small-city-basketball/pull/87) 已合并，提交 `a82fbecdd21d07d067e0147e21f24636d7e83a90`。不改权限清单，不新增迁移。位置设置里的同类查询另行记录，本次未改。生产未部署。
 
 ## FANUI03 · 首页直传与后台素材库
 

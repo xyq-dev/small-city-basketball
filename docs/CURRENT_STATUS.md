@@ -2,7 +2,7 @@
 
 ## COS-FIX-01 · 对象存储配置在最小权限下可读
 
-[任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [浏览器证据](evidence/COS-FIX-01/README.md)。平台管理员打开对象存储时，`scb_runtime` 对只读的 `platform_operators` 执行 `FOR SHARE` 会得到 SQLSTATE 42501，页面变成通用 500。现改为沿用 `governanceOperator()`，锁用户行，不扩大数据库权限，无新 Migration。真实 COS 与生产页面仍待部署后核验。
+[任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [浏览器证据](evidence/COS-FIX-01/README.md)。[PR #87](https://github.com/xyq-dev/small-city-basketball/pull/87) 已于 2026-12-18 19:29 Asia/Shanghai 合并。合并提交 `a82fbecdd21d07d067e0147e21f24636d7e83a90`，应用内容与通过 GitHub 四项检查的 `b7665927af2645223dfe29fc14b1c137906cf690` 相同。开发分支已删除。对象存储身份检查改为沿用 `governanceOperator()`，不扩大数据库权限，无新 Migration。生产页面、真实 COS 与微信真机仍待部署后核验。
 
 ## FANUI03 · 首页直传与后台素材库
 

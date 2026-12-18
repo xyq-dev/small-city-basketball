@@ -41,6 +41,10 @@ WHERE user_id=$1 AND status='ACTIVE' FOR SHARE
 
 Chromium 打开 `VITE_DATA_MODE=api` 的管理后台，对照隔离 API。截图在 `docs/evidence/COS-FIX-01/`。首次 `GET /v1/platform/storage` 为 200，未配置时能看到表单。保存草稿后密钥不回显。模拟检测成功、失败、启用、重新读取、机构管理员拒绝、缺根密钥提示、素材库接收机构都已看过。截图不含密钥。微信开发者工具和真机未跑。真实 COS 未联调。
 
+## 合并
+
+2026-12-18 19:29 Asia/Shanghai。[PR #87](https://github.com/xyq-dev/small-city-basketball/pull/87) 合并提交为 `a82fbecdd21d07d067e0147e21f24636d7e83a90`。它的应用树与通过 [CI 50279267271](https://github.com/xyq-dev/small-city-basketball/actions/runs/50279267271) 的 `b7665927af2645223dfe29fc14b1c137906cf690` 相同。四项检查 admin、api、account-security、production 均为成功。开发分支已删除。
+
 ## 部署影响
 
 需要重建并更新 API。管理后台源码没有改动，不必只为这次修复替换静态文件。不执行生产 Migration，不改运行角色，不改 `storage_config_key`，不覆盖已保存的 COS 凭据，不改腾讯云 CAM 或桶权限。微信小程序没有改动。
