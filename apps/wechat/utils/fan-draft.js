@@ -12,11 +12,36 @@ function duration(ms) {
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
+// WeChat chat files can have an opaque temporary path. Keep the actual path for
+// reading, but never send the chat filename or conversation metadata to the API.
+function chatFile(row) {
+  const path = typeof row?.path === 'string' ? row.path : '';
+  const suffix = (value) => /\.([^.\\/]+)$/.exec(value || '')?.[1].toLowerCase();
+  const pathExt = suffix(path);
+  const namedExt = suffix(row?.name);
+  const ext = pathExt && pathExt !== 'tmp' ? pathExt : namedExt;
+  const kind = /^(mp4|mov)$/.test(ext) ? 'video' : 'image';
+  const same = (a, b) => a === b || (a === 'jpg' && b === 'jpeg') || (a === 'jpeg' && b === 'jpg');
+  const valid =
+    path &&
+    /^(jpe?g|png|mp4|mov)$/.test(ext) &&
+    (!namedExt || same(namedExt, ext)) &&
+    (row.type === kind || row.type === 'file');
+  return {
+    tempFilePath: path,
+    fileType: valid ? kind : '',
+    chatExtension: valid ? ext : '',
+    size: row?.size,
+  };
+}
+
 function selectedFile(raw, limits, id) {
   const path = raw.tempFilePath || '';
   const kind = raw.fileType;
   const video = kind === 'video';
-  const name = path.split('/').pop().trim();
+  const name = raw.chatExtension
+    ? 'media-' + id.slice(0, 8) + '.' + raw.chatExtension
+    : path.split('/').pop().trim();
   if (
     (!video && kind !== 'image') ||
     !name ||
@@ -135,6 +160,7 @@ module.exports = {
   emptyBatch,
   emptyDetails,
   emptyGrant,
+  chatFile,
   selectedFile,
   summary,
   validateInfo,
