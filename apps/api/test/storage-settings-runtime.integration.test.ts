@@ -75,16 +75,16 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     const role = await admin.query<{ exists: boolean }>(
       "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='scb_runtime') AS exists",
     );
-    if (!role.rows[0]?.exists) {
-      await admin.query(
-        `CREATE ROLE scb_runtime LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`,
-      );
-      createdRole = true;
-    } else {
-      await admin.query(
-        `ALTER ROLE scb_runtime LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE`,
+    if (role.rows[0]?.exists) {
+      throw new Error(
+        'Storage runtime fixture refuses to adopt or alter an existing scb_runtime role',
       );
     }
+    const quotedPassword = `'${runtimePassword.replaceAll("'", "''")}'`;
+    await admin.query(
+      `CREATE ROLE scb_runtime LOGIN PASSWORD ${quotedPassword} NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`,
+    );
+    createdRole = true;
     await admin.query(`CREATE DATABASE "${database}"`);
     const ownerUrl = new URL(base);
     ownerUrl.pathname = `/${database}`;
