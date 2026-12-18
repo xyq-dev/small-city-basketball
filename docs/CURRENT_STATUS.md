@@ -1,5 +1,9 @@
 # 当前状态
 
+## COS-FIX-01 · 对象存储配置在最小权限下可读
+
+[任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [浏览器证据](evidence/COS-FIX-01/README.md)。平台管理员打开对象存储时，`scb_runtime` 对只读的 `platform_operators` 执行 `FOR SHARE` 会得到 SQLSTATE 42501，页面变成通用 500。现改为沿用 `governanceOperator()`，锁用户行，不扩大数据库权限，无新 Migration。真实 COS 与生产页面仍待部署后核验。
+
 ## FANUI03 · 首页直传与后台素材库
 
 [任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。[PR #86](https://github.com/xyq-dev/small-city-basketball/pull/86) 已于 2026-12-18 14:44 Asia/Shanghai 合并。合并提交 `90053fcfc67b4af58b9fae4dfc397107d209c7cb`，应用内容与通过 GitHub 四项检查的 `2e1544cab4d3c3bcd99470572fffe304b2b31771` 相同。开发分支已删除。首页上传不再要求赛事。原片按接收机构进入腾讯云 COS，后台素材库可预览、审核、下载和放入剪辑包。新增 064，只在隔离库执行。生产未部署，真实 COS 与微信真机未验。
