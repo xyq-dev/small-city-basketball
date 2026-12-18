@@ -63,6 +63,14 @@
         <view>视频和照片可以一起选</view>
       </view>
       <button class="fan-primary" bindtap="choose" disabled="{{busy}}">选照片或视频</button>
+      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <view wx:if="{{pickerHelp}}" class="fan-help">
+        <button class="fan-link" bindtap="chooseAlbumImage" disabled="{{busy}}">从相册选择照片</button>
+        <button class="fan-link" bindtap="chooseAlbumVideo" disabled="{{busy}}">从相册选择视频</button>
+        <button class="fan-link" bindtap="chooseCameraImage" disabled="{{busy}}">拍摄照片</button>
+        <button class="fan-link" bindtap="chooseCameraVideo" disabled="{{busy}}">拍摄视频</button>
+      </view>
+      <button wx:else class="fan-link fan-split" bindtap="showPickerHelp" disabled="{{busy}}">分开选择</button>
       <view class="fan-privacy">自动记录上传时间，不用填资料</view>
     </block>
     <block wx:else>
@@ -87,6 +95,12 @@
         <view class="fan-note">{{consentLabel || '仅供审核 · 可选'}}</view>
       </button>
       <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <view wx:if="{{pickerHelp}}" class="fan-help">
+        <button class="fan-link" bindtap="chooseAlbumImage" disabled="{{busy}}">从相册选择照片</button>
+        <button class="fan-link" bindtap="chooseAlbumVideo" disabled="{{busy}}">从相册选择视频</button>
+        <button class="fan-link" bindtap="chooseCameraImage" disabled="{{busy}}">拍摄照片</button>
+        <button class="fan-link" bindtap="chooseCameraVideo" disabled="{{busy}}">拍摄视频</button>
+      </view>
       <button class="fan-primary" bindtap="submit" disabled="{{busy}}">上传 {{files.length}} 份</button>
       <view class="fan-privacy">上传成功后会自动记录时间</view>
     </block>
@@ -158,6 +172,15 @@
       <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
       <button wx:if="{{files.length}}" bindtap="submit" class="fan-primary" disabled="{{busy}}">提交 {{files.length}} 份</button>
       <button wx:else class="fan-primary" bindtap="choose" disabled="{{busy}}" aria-label="选照片或视频。照片每张不超过 {{imageLimit}}，视频每段不超过 {{videoLimit}}">选照片或视频</button>
+      <block wx:if="{{!files.length}}">
+        <view wx:if="{{pickerHelp}}" class="fan-help">
+          <button class="fan-link" bindtap="chooseAlbumImage" disabled="{{busy}}">从相册选择照片</button>
+          <button class="fan-link" bindtap="chooseAlbumVideo" disabled="{{busy}}">从相册选择视频</button>
+          <button class="fan-link" bindtap="chooseCameraImage" disabled="{{busy}}">拍摄照片</button>
+          <button class="fan-link" bindtap="chooseCameraVideo" disabled="{{busy}}">拍摄视频</button>
+        </view>
+        <button wx:else class="fan-link fan-split" bindtap="showPickerHelp" disabled="{{busy}}">分开选择</button>
+      </block>
       <view class="fan-privacy">{{authorized ? '已选择授权用途：' + consentLabel : '只交给主办方审核，不会自动公开'}}</view>
     </block>
   </block>

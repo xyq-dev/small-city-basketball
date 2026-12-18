@@ -73,7 +73,10 @@ function setup(config = {}) {
     async request(url, method = 'GET', body) {
       assert.ok(api.pathAllowed(url, method), url);
       if (url.includes('/schedule')) return { data: list, meta: {} };
-      if (url.includes('/limits')) return { data: config.limit || limit };
+      if (url.includes('/limits')) {
+        if (typeof config.limits === 'function') return config.limits();
+        return { data: config.limit || limit };
+      }
       throw Error('unexpected ' + url);
     },
   };
@@ -355,4 +358,185 @@ test('current template keeps all upload actions and both independent terms acces
   h.page.openConsent();
   assert.match(markup(), /赛事宣传使用授权/);
   assert.match(markup(), /商业广告使用授权/);
+});
+
+test('a direct pick shows the privacy failure on the empty page and stays retryable', async () => {
+  const h = setup();
+  const p = h.page;
+  await p.onLoad();
+  h.wx.chooseMedia = (opts) =>
+    opts.fail({
+      errMsg: 'chooseMedia:fail api scope is not declared in the privacy agreement',
+      errno: 112,
+    });
+  await p.choose();
+  assert.equal(p.data.files.length, 0);
+  assert.equal(p.data.busy, false);
+  assert.equal(p.data.pickerHelp, false);
+  assert.match(p.data.message, /隐私保护指引/);
+  const view = buildPreview({ root, route, data: p.data, width: 390, height: 844 }).phone;
+  assert.match(view, /隐私保护指引/);
+  assert.match(view, /选照片或视频/);
+  h.wx.chooseMedia = (opts) => opts.success({ tempFiles: [photo] });
+  await p.choose();
+  assert.equal(p.data.files.length, 1);
+  assert.equal(p.data.busy, false);
+});
+
+test('cancelling the picker does not reopen it or show an error', async () => {
+  const h = setup();
+  let calls = 0;
+  await h.page.onLoad();
+  h.wx.chooseMedia = (opts) => {
+    calls += 1;
+    opts.fail({ errMsg: 'chooseMedia:fail cancel' });
+  };
+  await h.page.choose();
+  assert.equal(calls, 1);
+  assert.equal(h.page.data.files.length, 0);
+  assert.equal(h.page.data.message, '');
+  assert.equal(h.page.data.busy, false);
+});
+
+test('a session change restores upload limits before the next pick', async () => {
+  const h = setup();
+  const p = h.page;
+  await p.onLoad();
+  h.session(true);
+  await p.onShow();
+  assert.equal(p.data.loginRequired, false);
+  assert.equal(p.limit.imageMaxBytes, limit.imageMaxBytes);
+  await h.choose([photo, video]);
+  assert.equal(p.data.files.length, 2);
+  assert.equal(p.data.files[0].kind, 'image');
+  assert.equal(p.data.files[1].kind, 'video');
+});
+
+test('choosing waits for upload limits and reports a failed limit request', async () => {
+  let release;
+  const waiting = setup({
+    limits: () =>
+      new Promise((resolve) => {
+        release = () => resolve({ data: limit });
+      }),
+  });
+  const started = waiting.page.onLoad();
+  let picks = 0;
+  waiting.wx.chooseMedia = (opts) => {
+    picks += 1;
+    opts.success({ tempFiles: [photo] });
+  };
+  const choosing = waiting.page.choose();
+  await Promise.resolve();
+  assert.equal(picks, 0);
+  release();
+  await started;
+  await choosing;
+  assert.equal(picks, 1);
+  assert.equal(waiting.page.data.files.length, 1);
+  const failed = setup({
+    limits: async () => {
+      throw new Error('读取上传限制失败');
+    },
+  });
+  await failed.page.onLoad();
+  failed.wx.chooseMedia = () => {
+    throw new Error('should not open');
+  };
+  await failed.page.choose();
+  assert.match(failed.page.data.limitError, /读取上传限制失败/);
+  assert.match(failed.page.data.message, /读取上传限制失败/);
+  assert.equal(failed.page.data.files.length, 0);
+  assert.equal(failed.page.data.busy, false);
+});
+
+test('privacy refusal, album denial and a broken picker stay unlocked', async () => {
+  const privacy = setup();
+  await privacy.page.onLoad();
+  privacy.wx.getPrivacySetting = (opts) => opts.success({ needAuthorization: true });
+  privacy.wx.requirePrivacyAuthorize = (opts) =>
+    opts.fail({ errMsg: 'requirePrivacyAuthorize:fail privacy permission is not authorized' });
+  let opened = false;
+  privacy.wx.chooseMedia = () => {
+    opened = true;
+  };
+  await privacy.page.choose();
+  assert.equal(opened, false);
+  assert.match(privacy.page.data.message, /隐私保护指引/);
+  assert.equal(privacy.page.data.busy, false);
+
+  const denied = setup();
+  await denied.page.onLoad();
+  denied.wx.chooseMedia = (opts) => opts.fail({ errMsg: 'chooseMedia:fail auth deny' });
+  await denied.page.choose();
+  assert.match(denied.page.data.message, /相册或相机权限/);
+  assert.equal(denied.page.data.files.length, 0);
+  assert.equal(denied.page.data.busy, false);
+
+  const broken = setup();
+  await broken.page.onLoad();
+  broken.wx.chooseMedia = () => {
+    throw new Error('native picker crashed');
+  };
+  await broken.page.choose();
+  assert.match(broken.page.data.message, /无法打开相册或相机/);
+  assert.equal(broken.page.data.pickerHelp, true);
+  assert.equal(broken.page.data.busy, false);
+  const view = buildPreview({ root, route, data: broken.page.data, width: 390, height: 844 }).phone;
+  assert.match(view, /从相册选择照片/);
+  assert.match(view, /拍摄视频/);
+});
+
+test('repeated taps open the picker once, and separate entries keep photo and video apart', async () => {
+  const h = setup();
+  await h.page.onLoad();
+  let calls = 0;
+  let pending;
+  h.wx.chooseMedia = (opts) => {
+    calls += 1;
+    pending = opts;
+  };
+  const first = h.page.choose();
+  await Promise.resolve();
+  await h.page.choose();
+  assert.equal(calls, 1);
+  assert.equal(h.page.data.busy, true);
+  pending.success({ tempFiles: [photo] });
+  await first;
+  assert.equal(h.page.data.files.length, 1);
+  assert.equal(h.page.data.busy, false);
+
+  h.page.showPickerHelp();
+  let videoOpts;
+  h.wx.chooseMedia = (opts) => {
+    videoOpts = { mediaType: opts.mediaType, sourceType: opts.sourceType };
+    opts.success({ tempFiles: [video] });
+  };
+  await h.page.chooseCameraVideo();
+  assert.equal(videoOpts.mediaType.join(','), 'video');
+  assert.equal(videoOpts.sourceType.join(','), 'camera');
+  assert.equal(h.page.data.files[1].kind, 'video');
+  let imageOpts;
+  h.wx.chooseMedia = (opts) => {
+    imageOpts = { mediaType: opts.mediaType, sourceType: opts.sourceType };
+    opts.success({ tempFiles: [{ ...photo, tempFilePath: '/tmp/second.jpg' }] });
+  };
+  await h.page.chooseAlbumImage();
+  assert.equal(imageOpts.mediaType.join(','), 'image');
+  assert.equal(imageOpts.sourceType.join(','), 'album');
+  assert.equal(h.page.data.files.length, 3);
+});
+
+test('a picker that never calls back unlocks the button', async () => {
+  const h = setup();
+  await h.page.onLoad();
+  h.wx.__fanPickWaitMs = 20;
+  h.wx.chooseMedia = () => {};
+  const pending = h.page.choose();
+  await Promise.resolve();
+  assert.equal(h.page.data.busy, true);
+  await pending;
+  assert.equal(h.page.data.busy, false);
+  assert.match(h.page.data.message, /没有返回/);
+  assert.equal(h.page.data.pickerHelp, true);
 });
