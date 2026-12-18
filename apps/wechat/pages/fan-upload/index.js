@@ -39,22 +39,222 @@ function fresh() {
     stage: 'edit',
     message: '',
     busy: false,
+    pickerHelp: false,
   };
 }
-function pick(count) {
-  return new Promise((resolve, reject) =>
-    wx.chooseMedia({
-      count,
-      mediaType: ['image', 'video'],
-      sourceType: ['album', 'camera'],
-      sizeType: ['original'],
-      success: (r) => resolve(r.tempFiles || []),
-      fail: (e) =>
-        /cancel/i.test(e.errMsg || '')
-          ? resolve([])
-          : reject(new Error('无法读取相册或相机，请检查微信权限后再试。')),
-    }),
-  );
+const PICK_WAIT_MS = 180000;
+function pickWait() {
+  // The isolated page test sets this on its wx double. A real client keeps the three-minute guard.
+  const override = Number(wx.__fanPickWaitMs);
+  return Number.isFinite(override) && override >= 20 && override <= PICK_WAIT_MS
+    ? override
+    : PICK_WAIT_MS;
+}
+
+function trace(fields) {
+  let env = '';
+  try {
+    env = wx.getAccountInfoSync().miniProgram.envVersion || '';
+  } catch {
+    env = '';
+  }
+  if (env !== 'develop' && env !== 'trial') return;
+  const safe = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value == null || typeof value === 'number' || typeof value === 'boolean') safe[key] = value;
+    else
+      safe[key] = String(value)
+        .replace(/[A-Za-z]:\\[^\s]+/g, '[path]')
+        .replace(/\/(?:[^\s/]+\/)+[^\s/]+/g, '/[path]')
+        .slice(0, 160);
+  }
+  console.info('[fan-upload]', safe);
+}
+
+function isCancel(error) {
+  return /cancel/i.test(error?.errMsg || '');
+}
+
+function pickerFailure(error) {
+  if (isCancel(error)) return null;
+  if (error?.timeout) return { message: '选择没有返回，请再试一次。', fallback: true };
+  const msg = String(error?.errMsg || '');
+  const errno = Number(error?.errno);
+  if (errno === 112 || /not declared in the privacy agreement/i.test(msg))
+    return {
+      message:
+        '微信还不能读取你选中的照片或视频。请稍后再试；若仍无反应，打开小程序右上角「…」查看隐私保护指引。',
+      fallback: false,
+    };
+  if (errno === 103 || errno === 104 || /privacy permission is not auth/i.test(msg))
+    return { message: '需要先同意隐私保护指引，才能选择照片或视频。', fallback: false };
+  if (/auth deny|permission denied|system permission|authorize:fail/i.test(msg))
+    return {
+      message: '没有获得相册或相机权限。请在手机系统设置里允许微信访问后再试。',
+      fallback: false,
+    };
+  return {
+    message: '无法打开相册或相机，请再试一次。也可以分开选择照片或视频。',
+    fallback: true,
+  };
+}
+
+function requestApi(name, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    if (typeof wx[name] !== 'function') {
+      reject(Object.assign(new Error('missing ' + name), { missing: true, fallback: true }));
+      return;
+    }
+    let settled = false;
+    const finish = (ok, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (ok) resolve(value);
+      else reject(value);
+    };
+    const timer = setTimeout(() => {
+      trace({ step: 'timeout', api: name });
+      finish(false, Object.assign(new Error('选择没有返回，请再试一次。'), { timeout: true }));
+    }, timeoutMs);
+    try {
+      wx[name]({
+        ...payload,
+        success: (result) => {
+          trace({
+            step: 'success',
+            api: name,
+            count: (result?.tempFiles || result?.tempFilePaths || []).length,
+          });
+          finish(true, result || {});
+        },
+        fail: (error) => {
+          trace({
+            step: 'fail',
+            api: name,
+            errno: error?.errno,
+            errMsg: error?.errMsg || error?.message,
+          });
+          finish(false, error || new Error(name + ' fail'));
+        },
+        complete: () => trace({ step: 'complete', api: name }),
+      });
+    } catch {
+      finish(
+        false,
+        Object.assign(new Error('无法打开相册或相机，请再试一次。'), { fallback: true }),
+      );
+    }
+  });
+}
+
+function filesFrom(apiName, result) {
+  if (apiName === 'chooseImage') {
+    const rows = result.tempFiles || [];
+    const paths = result.tempFilePaths || [];
+    const list = rows.length ? rows : paths.map((tempFilePath) => ({ path: tempFilePath }));
+    return list.map((row, index) => ({
+      fileType: 'image',
+      tempFilePath: row.path || row.tempFilePath || paths[index] || '',
+      size: row.size,
+    }));
+  }
+  if (apiName === 'chooseVideo')
+    return [
+      {
+        fileType: 'video',
+        tempFilePath: result.tempFilePath,
+        size: result.size,
+        duration: result.duration,
+        thumbTempFilePath: result.thumbTempFilePath,
+      },
+    ];
+  return result.tempFiles || [];
+}
+
+async function ensurePrivacy() {
+  if (typeof wx.getPrivacySetting !== 'function') return 'ready';
+  let setting;
+  try {
+    setting = await requestApi('getPrivacySetting', {}, 8000);
+  } catch (error) {
+    trace({ step: 'privacy-query-failed', errMsg: error?.errMsg || error?.message });
+    return 'ready';
+  }
+  trace({ step: 'privacy', needAuthorization: !!setting.needAuthorization });
+  if (!setting.needAuthorization) return 'ready';
+  if (typeof wx.requirePrivacyAuthorize !== 'function') return 'deny';
+  try {
+    await requestApi('requirePrivacyAuthorize', {}, PICK_WAIT_MS);
+    return 'ready';
+  } catch (error) {
+    if (error?.timeout) return 'timeout';
+    if (isCancel(error)) return 'cancel';
+    return 'deny';
+  }
+}
+
+async function chooseFiles(spec) {
+  const mediaType = spec.mediaType;
+  const sourceType = spec.sourceType;
+  const mixed = mediaType.length > 1 || sourceType.length > 1;
+  trace({
+    step: 'invoke',
+    api: 'chooseMedia',
+    mixed,
+    mediaType: mediaType.join(','),
+    sourceType: sourceType.join(','),
+  });
+  if (typeof wx.chooseMedia === 'function') {
+    try {
+      const result = await requestApi(
+        'chooseMedia',
+        {
+          count: spec.count,
+          mediaType,
+          sourceType,
+          sizeType: ['original'],
+        },
+        pickWait(),
+      );
+      return filesFrom('chooseMedia', result);
+    } catch (error) {
+      if (isCancel(error)) return [];
+      const failure = pickerFailure(error) || {
+        message: '无法打开相册或相机，请再试一次。',
+        fallback: true,
+      };
+      if (mixed || !failure.fallback) {
+        const wrapped = new Error(failure.message);
+        wrapped.fallback = failure.fallback;
+        throw wrapped;
+      }
+    }
+  } else if (mixed) {
+    const wrapped = new Error('当前微信不能一次选择照片和视频，请分开选择。');
+    wrapped.fallback = true;
+    throw wrapped;
+  }
+  const single = mediaType[0] === 'video' ? 'chooseVideo' : 'chooseImage';
+  try {
+    const result = await requestApi(
+      single,
+      single === 'chooseImage'
+        ? { count: spec.count, sourceType, sizeType: ['original'] }
+        : { sourceType, compressed: false },
+      pickWait(),
+    );
+    return filesFrom(single, result);
+  } catch (error) {
+    if (isCancel(error)) return [];
+    const failure = pickerFailure(error) || {
+      message: '无法打开相册或相机，请再试一次。',
+      fallback: true,
+    };
+    const wrapped = new Error(failure.message);
+    wrapped.fallback = failure.fallback;
+    throw wrapped;
+  }
 }
 function shanghaiStamp(value) {
   const time = Date.parse(value || '');
@@ -123,6 +323,7 @@ Page({
       this.limit = null;
       this.batchId = null;
       this.previous = null;
+      this.opening = false;
       this.leaveWarning(false);
       this.setData({
         ...fresh(),
@@ -135,12 +336,15 @@ Page({
         limitError: '',
         choiceError: '',
       });
+      if (!api.getClient().hasSession()) return;
+      if (this.directMode) return this.loadDirect();
+      if (this.readyTarget()) return this.loadTarget();
     });
     const eventId = PUBLIC.test(query.event || '') ? query.event : '';
     const matchId = PUBLIC.test(query.match || '') ? query.match : '';
     this.directMode = !eventId;
     if (!eventId) {
-      this.setData({ direct: true, choosing: false, eventId: '', matchId: '' });
+      this.setData({ direct: true, choosing: false, loading: true, eventId: '', matchId: '' });
       return this.loadDirect();
     }
     if (query.match && !matchId) return this.loadChoices();
@@ -148,19 +352,22 @@ Page({
     return this.loadTarget();
   },
   onShow() {
-    if (this.directMode && this.data.stage === 'edit' && !this.data.sheet && !this.limit)
+    if (this.directMode && this.data.stage === 'edit' && !this.data.sheet && !this.limit) {
+      if (this.data.loading && this.limitsReady) return this.limitsReady;
       return this.loadDirect();
+    }
     if (
       this.data.stage === 'edit' &&
       !this.data.sheet &&
-      !this.data.loading &&
       !this.limit &&
       !this.data.limitError &&
       !this.data.choiceError &&
       this.readyTarget() &&
       api.getClient().hasSession()
-    )
-      return this.loadTarget();
+    ) {
+      if (this.data.loading && this.limitsReady) return this.limitsReady;
+      if (!this.data.loading) return this.loadTarget();
+    }
   },
   onUnload() {
     this.closed = true;
@@ -178,7 +385,12 @@ Page({
     if (this.data.direct) return true;
     return !!this.data.eventId && (!this.data.choosing || !!this.data.matchId);
   },
-  async loadDirect() {
+  loadDirect() {
+    const run = this.fetchDirect();
+    this.limitsReady = run;
+    return run;
+  },
+  async fetchDirect() {
     const version = ++this.version;
     const client = api.getClient();
     this.limit = null;
@@ -479,20 +691,109 @@ Page({
     );
   },
   choose() {
-    if (this.editable()) return this.addFiles();
+    return this.chooseSpec();
+  },
+  chooseAlbumImage() {
+    return this.chooseSpec({ mediaType: ['image'], sourceType: ['album'] });
+  },
+  chooseAlbumVideo() {
+    return this.chooseSpec({ mediaType: ['video'], sourceType: ['album'] });
+  },
+  chooseCameraImage() {
+    return this.chooseSpec({ mediaType: ['image'], sourceType: ['camera'] });
+  },
+  chooseCameraVideo() {
+    return this.chooseSpec({ mediaType: ['video'], sourceType: ['camera'] });
+  },
+  showPickerHelp() {
+    if (!this.closed && !this.data.busy) this.setData({ pickerHelp: true });
+  },
+  chooseSpec(spec) {
+    const blocked = this.closed
+      ? 'closed'
+      : this.data.busy
+        ? 'busy'
+        : this.opening
+          ? 'opening'
+          : this.data.sheet
+            ? 'sheet'
+            : this.data.stage !== 'edit'
+              ? 'stage'
+              : '';
+    trace({
+      step: 'tap',
+      blocked,
+      editable: this.editable(),
+      hasLimit: !!this.limit,
+      session: !!api.getClient().hasSession(),
+      loginRequired: !!this.data.loginRequired,
+      loading: !!this.data.loading,
+      mediaType: spec ? spec.mediaType.join(',') : 'image,video',
+      sourceType: spec ? spec.sourceType.join(',') : 'album,camera',
+    });
+    if (blocked) return;
+    this.opening = true;
+    return this.openChooser(spec).finally(() => {
+      this.opening = false;
+    });
+  },
+  async openChooser(spec) {
+    const epoch = this.epoch;
+    if (!api.getClient().hasSession() || this.data.loginRequired) {
+      this.setData({ message: '请先登录后再选择照片或视频。' });
+      return;
+    }
+    if (!this.limit) {
+      if (this.data.loading && this.limitsReady) await this.limitsReady;
+      else if (this.data.direct) await this.loadDirect();
+      else if (this.readyTarget()) await this.loadTarget();
+    }
+    if (this.closed || this.epoch !== epoch) return;
+    if (!this.limit) {
+      this.setData({
+        message:
+          this.data.limitError || this.data.choiceError || '上传限制还没准备好，请稍后重试。',
+      });
+      return;
+    }
+    if (this.data.busy || this.data.sheet || this.data.stage !== 'edit') return;
+    return this.addFiles(undefined, spec);
   },
   reselect(e) {
-    if (this.closed || this.data.stage !== 'partial' || this.data.busy) return;
+    if (this.closed || this.data.stage !== 'partial' || this.data.busy || this.opening) return;
     const entry = this.data.files.find((f) => f.clientAssetId === dataset(e).id && f.needReselect);
-    if (entry) return this.addFiles(entry);
+    if (!entry) return;
+    this.opening = true;
+    return this.addFiles(entry).finally(() => {
+      this.opening = false;
+    });
   },
-  async addFiles(replace) {
+  async addFiles(replace, spec) {
     const epoch = this.epoch;
     const capacity = replace ? 1 : this.data.maxFiles - this.data.files.length;
-    if (capacity <= 0) return;
+    if (capacity <= 0) {
+      this.setData({ message: '本批已选满。' });
+      return;
+    }
+    const privacy = await ensurePrivacy();
+    if (this.closed || this.epoch !== epoch) return;
+    if (privacy === 'cancel') return;
+    if (privacy !== 'ready') {
+      this.setData({
+        message:
+          privacy === 'timeout'
+            ? '隐私确认没有返回，请再试一次。'
+            : '需要先同意隐私保护指引，才能选择照片或视频。',
+      });
+      return;
+    }
     this.setData({ busy: true, message: '' });
     try {
-      const chosen = await pick(Math.min(9, capacity));
+      const chosen = await chooseFiles({
+        count: Math.min(9, capacity),
+        mediaType: spec?.mediaType || ['image', 'video'],
+        sourceType: spec?.sourceType || ['album', 'camera'],
+      });
       if (this.epoch !== epoch || !chosen.length) return;
       const files = this.data.files.slice();
       const errors = [];
@@ -525,7 +826,11 @@ Page({
           : '';
       this.setData({ files, message, summary: draft.summary(this.data.batch, files) });
     } catch (error) {
-      if (epoch === this.epoch) this.setData({ message: ui.message(error) });
+      if (epoch === this.epoch)
+        this.setData({
+          message: ui.message(error),
+          pickerHelp: !!(error.fallback || this.data.pickerHelp),
+        });
     } finally {
       if (epoch === this.epoch) this.setData({ busy: false });
     }

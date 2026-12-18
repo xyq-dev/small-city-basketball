@@ -75,6 +75,16 @@
   margin-top: 18px;
   text-align: center;
 }
+.fan-split {
+  margin: 12px auto 0;
+}
+.fan-help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
 .fan-next {
   display: flex;
   align-items: center;
