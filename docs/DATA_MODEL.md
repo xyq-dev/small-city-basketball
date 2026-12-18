@@ -4,7 +4,6 @@
 
 `057_mobile_auth_v6.sql` 保留原用户 UUID、角色和业务关系；邮箱及密码散列允许同时为空且不得半空，移动专用用户没有虚构邮箱、密码或强制改密标记。微信仍用原身份表和同一 AppID；手机号采用带密钥 HMAC、后四位及不可重归属的验证身份。新增五表：`mobile_auth_configuration`（密钥指纹钉住）、`mobile_phone_identities`、`mobile_auth_challenges`（用途/会话绑定、过期、有限尝试）、`mobile_policy_consents`（版本摘要及不可变收据）、`mobile_reauth_tokens`（凭证版本/会话/用途单次证明）。正式协议正文来自独立审核配置；恢复隔离撤销移动身份与令牌，不将其重新分配。001–056 保持不变；057 只在隔离环境执行。
 
-
 ## MEMBER02：052机构软件会员增量（已编写并隔离执行，生产未执行）
 
 唯一新增表`software_membership_periods`；原比赛、计时、赛事状态和付款/退款账本复用。001—051原文保持，052执行与验收按[任务卡](tasks/MEMBER02.md)区分代码、隔离及生产事实。
@@ -321,6 +320,10 @@ SE首轮比赛数n−nextPow2(n)/2，后轮只能精确同事务凭证追加全�
 ## FANMEDIA01 · 055_fan_media
 
 球迷投稿不写入 `media_files` 或 `match_media`。新增 `fan_media_settings`、`fan_media_batches`、`fan_media_assets`、`fan_media_parts`、`fan_media_consents`、`fan_media_reviews`、`fan_media_packs`、`fan_media_pack_items`、`fan_media_downloads`、`fan_media_withdrawals`。原片只记私有 COS 位置，不保存长期密钥。runtime 对这些表 SELECT/INSERT，UPDATE 仅限清单中的列，没有 DELETE。`fan_media_guard()` 只作触发器，不授予 EXECUTE。同一机构内待审核、需修改、已入库、已采用的 sha256 唯一。审核通过只改为已入库，不自动公开。撤回把授权标为 withdrawn，并挡住新的剪辑包取用；已经下载到外部设备的副本不能由服务器删除。001–054 原文不改。本文件不表示生产已执行 055。
+
+## FANUI03 · 064_fan_direct_upload
+
+055 把 `fan_media_batches`、`fan_media_assets`、`fan_media_consents`、`fan_media_packs` 的 `event_id` 设为必填，列表用赛事内连接，所以没有赛事就看不到投稿。064 不改 001–063。`source` 为 `EVENT` 或 `DIRECT`，历史行默认 `EVENT`。`EVENT` 仍必须有 `event_id`。`DIRECT` 的赛事、比赛和公开赛事标识保持为空，接收机构只来自单行 `fan_media_intake`。已完成状态回填 `uploaded_at=updated_at`。之后 `uploaded_at` 只在 COS 校验通过、进入待审核时写入，拍到的 `captured_at` 仍可为空，审核写入 `reviewed_at`。`assigned_event_id` 只给事后整理，不改 `source` 和原始 `event_id`。复合外键允许空赛事，机构外键和来源、上传时间、整理约束保留。`fan_media_guard()` 继续锁定机构、赛事、投稿人和来源，已写入的上传时间不能再改。runtime 对 `fan_media_intake` 只有 SELECT 和列出的 UPDATE 列。本文件不表示生产已执行 064。
 
 ## ROSTER02 · 056_roster_season
 

@@ -7,12 +7,12 @@
     </view>
     <figma-feedback wx:if="{{loginRequired}}" type="empty" title="登录后查看投稿" body="请先登录，再查看上传中、待审核和已入库的素材。" action-label="去登录" bind:action="login"/>
     <figma-feedback wx:elif="{{error}}" type="error" title="暂时无法读取投稿" body="{{error}}" action-label="重试" bind:action="load"/>
-    <figma-feedback wx:elif="{{!loading && !items.length}}" type="empty" title="还没有投稿" body="从赛事或比赛页上传现场照片和视频。"/>
+    <figma-feedback wx:elif="{{!loading && !items.length}}" type="empty" title="还没有投稿" body="从首页点上传素材，选照片或视频即可。不用先选赛事。"/>
     <view wx:for="{{items}}" wx:key="id" class="figma-section">
       <view class="figma-row">
         <view class="figma-row__copy">
           <view class="figma-row__title">{{item.filename}}</view>
-          <view class="figma-row__subtitle">{{item.eventName}} · {{item.statusLabel}}</view>
+          <view class="figma-row__subtitle">{{item.sourceLabel}} · {{item.uploadedLabel}} · {{item.statusLabel}}</view>
         </view>
         <view class="figma-status">{{item.kindLabel}}</view>
       </view>

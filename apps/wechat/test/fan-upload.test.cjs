@@ -107,10 +107,32 @@ function setup(config = {}) {
     },
   };
 }
-test('one live match is shown by name and a mixed upload needs no input or grants', async () => {
+test('home upload skips the event picker and posts photos and videos directly', async () => {
   const h = setup();
   const p = h.page;
   await p.onLoad();
+  assert.equal(p.data.direct, true);
+  assert.equal(p.data.sheet, '');
+  assert.equal(p.data.eventId, '');
+  await h.choose([photo, video]);
+  assert.equal(p.data.files[1].durationLabel, '00:18');
+  await Promise.all([p.submit(), p.submit()]);
+  assert.equal(h.calls.length, 2);
+  assert.equal(p.data.stage, 'done');
+  for (const body of h.calls) {
+    assert.equal(body.publicEventId, null);
+    assert.equal(body.publicMatchId, null);
+    assert.equal(body.displayName, '现场球迷');
+    assert.equal(body.commercialConsent, false);
+    assert.equal(body.capturedAt, null);
+  }
+  assert.equal(h.calls[0].clientBatchId, h.calls[1].clientBatchId);
+});
+test('one live match is shown by name and a mixed upload needs no input or grants', async () => {
+  const h = setup();
+  const p = h.page;
+  await p.onLoad({ event, match });
+  assert.equal(p.data.direct, false);
   assert.equal(p.data.matchId, match);
   assert.match(p.data.matchTitle, /甲队.*乙队/);
   await h.choose([photo, video]);
@@ -135,7 +157,8 @@ test('one live match is shown by name and a mixed upload needs no input or grant
 });
 test('two live matches require an explicit choice; a mismatched link cannot select a file', async () => {
   const h = setup({ list: [row, { ...row, publicMatchId: 'c'.repeat(43) }] });
-  await h.page.onLoad();
+  await h.page.onLoad({ event });
+  await h.page.changeMatch();
   assert.equal(h.page.data.sheet, 'match');
   assert.equal(h.page.data.matchId, '');
   await h.page.pickMatch(tap({ index: 2 }));

@@ -56,6 +56,25 @@ function pick(count) {
     }),
   );
 }
+function shanghaiStamp(value) {
+  const time = Date.parse(value || '');
+  if (!Number.isFinite(time)) return '';
+  const shifted = new Date(time + 8 * 3600000);
+  const pad = (part) => String(part).padStart(2, '0');
+  return (
+    shifted.getUTCFullYear() +
+    '-' +
+    pad(shifted.getUTCMonth() + 1) +
+    '-' +
+    pad(shifted.getUTCDate()) +
+    ' ' +
+    pad(shifted.getUTCHours()) +
+    ':' +
+    pad(shifted.getUTCMinutes()) +
+    ':' +
+    pad(shifted.getUTCSeconds())
+  );
+}
 function changedGrant(consent) {
   return {
     consent,
@@ -75,6 +94,8 @@ Page({
     limitError: '',
     loginRequired: false,
     choosing: true,
+    direct: false,
+    receiptTime: '',
     eventId: '',
     matchId: '',
     events: [],
@@ -109,6 +130,7 @@ Page({
         matchSubtitle: '',
         sheet: '',
         loading: false,
+        direct: !!this.directMode,
         loginRequired: !api.getClient().hasSession(),
         limitError: '',
         choiceError: '',
@@ -116,11 +138,18 @@ Page({
     });
     const eventId = PUBLIC.test(query.event || '') ? query.event : '';
     const matchId = PUBLIC.test(query.match || '') ? query.match : '';
-    if (!eventId || (query.match && !matchId)) return this.loadChoices();
-    this.setData({ eventId, matchId, eventLabel: '本场赛事', choosing: !!matchId });
+    this.directMode = !eventId;
+    if (!eventId) {
+      this.setData({ direct: true, choosing: false, eventId: '', matchId: '' });
+      return this.loadDirect();
+    }
+    if (query.match && !matchId) return this.loadChoices();
+    this.setData({ direct: false, eventId, matchId, eventLabel: '本场赛事', choosing: !!matchId });
     return this.loadTarget();
   },
   onShow() {
+    if (this.directMode && this.data.stage === 'edit' && !this.data.sheet && !this.limit)
+      return this.loadDirect();
     if (
       this.data.stage === 'edit' &&
       !this.data.sheet &&
@@ -146,7 +175,61 @@ Page({
     else wx.disableAlertBeforeUnload?.();
   },
   readyTarget() {
+    if (this.data.direct) return true;
     return !!this.data.eventId && (!this.data.choosing || !!this.data.matchId);
+  },
+  async loadDirect() {
+    const version = ++this.version;
+    const client = api.getClient();
+    this.limit = null;
+    if (!client.hasSession()) {
+      this.setData({
+        loading: false,
+        loginRequired: true,
+        direct: true,
+        limitError: '',
+        choiceError: '',
+      });
+      return;
+    }
+    this.setData({
+      loading: true,
+      loginRequired: false,
+      direct: true,
+      limitError: '',
+      choiceError: '',
+    });
+    try {
+      const response = await client.request('/v1/fan-media/limits');
+      if (version !== this.version) return;
+      const limit = response.data || response;
+      const maxFiles = limit.maxFilesPerBatch ?? 20;
+      if (
+        ![maxFiles, limit.imageMaxBytes, limit.videoMaxBytes].every(
+          (n) => Number.isSafeInteger(n) && n > 0,
+        )
+      )
+        throw new Error('未能读取当前上传限制');
+      this.limit = limit;
+      this.setData({
+        loading: false,
+        maxFiles,
+        imageLimit: draft.mb(limit.imageMaxBytes),
+        videoLimit: draft.mb(limit.videoMaxBytes),
+        termsPromo: limit.termsPromo || '',
+        termsCommercial: limit.termsCommercial || '',
+        promoDays: limit.promoDays || 0,
+        commercialDays: limit.commercialDays || 0,
+      });
+    } catch (error) {
+      if (version !== this.version) return;
+      const expired = error.code === 'UNAUTHENTICATED';
+      this.setData({
+        loading: false,
+        loginRequired: expired,
+        limitError: expired ? '' : ui.message(error),
+      });
+    }
   },
   mine() {
     if (!this.data.busy) ui.open('fan-submissions');
@@ -155,6 +238,7 @@ Page({
     if (!this.data.busy) wx.reLaunch({ url: '/pages/home/index' });
   },
   login() {
+    if (this.data.direct) return ui.login('/pages/fan-upload/index');
     const { eventId, matchId } = this.data;
     if (!this.readyTarget()) return this.changeMatch();
     ui.login('/pages/fan-upload/index?event=' + eventId + (matchId ? '&match=' + matchId : ''));
@@ -297,6 +381,7 @@ Page({
     if (this.data.loading || this.data.busy) return;
     if (this.data.sheet === 'match' && this.data.eventIndex)
       return this.loadMatches(this.data.eventIndex);
+    if (this.data.direct) return this.loadDirect();
     if (this.readyTarget()) return this.loadTarget();
     return this.loadChoices(!!this.previous);
   },
@@ -573,8 +658,9 @@ Page({
   async submit() {
     const { eventId, matchId, choosing, stage, busy, files } = this.data;
     if (this.closed || busy || !['edit', 'partial'].includes(stage)) return;
-    if (!eventId) return this.setData({ message: '请先选择赛事。' });
-    if (choosing && !matchId) return this.setData({ message: '请先选择比赛。' });
+    if (!this.data.direct && !eventId) return this.setData({ message: '请先选择赛事。' });
+    if (!this.data.direct && choosing && !matchId)
+      return this.setData({ message: '请先选择比赛。' });
     if (this.data.sheet || !files.length) return;
     const client = api.getClient();
     if (!client.hasSession()) return this.login();
@@ -624,6 +710,7 @@ Page({
           patch({
             state: 'done',
             progress: 100,
+            uploadedAt: result.uploadedAt || '',
             statusLabel: { accepted: '已入库', adopted: '已采用' }[result.status] || '待审核',
           });
         } catch (error) {
@@ -642,7 +729,17 @@ Page({
       if (current()) {
         const done = completed() === files.length;
         this.leaveWarning(!done);
-        this.setData({ stage: done ? 'done' : 'partial', busy: false, ...counts() });
+        const stamped = files
+          .map((file) => file.uploadedAt)
+          .filter(Boolean)
+          .sort()
+          .pop();
+        this.setData({
+          stage: done ? 'done' : 'partial',
+          busy: false,
+          receiptTime: done ? shanghaiStamp(stamped) : '',
+          ...counts(),
+        });
       }
     }
   },

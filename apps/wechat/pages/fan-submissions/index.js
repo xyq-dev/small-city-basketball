@@ -9,6 +9,25 @@ const STATUS = {
   rejected: '已拒绝',
   withdrawn: '已撤回',
 };
+function shanghai(value) {
+  const time = Date.parse(value || '');
+  if (!Number.isFinite(time)) return '';
+  const shifted = new Date(time + 8 * 3600000);
+  const pad = (part) => String(part).padStart(2, '0');
+  return (
+    shifted.getUTCFullYear() +
+    '-' +
+    pad(shifted.getUTCMonth() + 1) +
+    '-' +
+    pad(shifted.getUTCDate()) +
+    ' ' +
+    pad(shifted.getUTCHours()) +
+    ':' +
+    pad(shifted.getUTCMinutes()) +
+    ':' +
+    pad(shifted.getUTCSeconds())
+  );
+}
 function consentLabel(consent) {
   if (!consent) return '未授权';
   if (consent.status === 'withdrawn') return '已撤回';
@@ -39,6 +58,8 @@ Page({
         items: rows.map((item) => ({
           ...item,
           statusLabel: STATUS[item.status] || item.status,
+          sourceLabel: item.source === 'DIRECT' || !item.eventName ? '首页直传' : item.eventName,
+          uploadedLabel: shanghai(item.uploadedAt),
           kindLabel: item.kind === 'video' ? '视频' : '照片',
           promoLabel: consentLabel(item.promo),
           commercialLabel: consentLabel(item.commercial),
@@ -58,7 +79,8 @@ Page({
   },
   replace(e) {
     const item = this.data.items.find((row) => row.id === e.currentTarget.dataset.id);
-    if (!item || !item.publicEventId) return;
+    if (!item) return;
+    if (!item.publicEventId) return ui.open('fan-upload');
     ui.open('fan-upload', {
       event: item.publicEventId,
       ...(item.publicMatchId ? { match: item.publicMatchId } : {}),

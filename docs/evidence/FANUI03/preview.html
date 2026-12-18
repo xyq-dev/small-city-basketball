@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>FANUI03 预览</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      body { font-family: "Noto Sans SC", "Source Han Sans SC", sans-serif; }
+      .mini { box-sizing: border-box; height: 100%; padding: 24px 16px; background: #f3f6fa; color: #142b44; }
+      .mini h1 { margin: 0 0 16px; font-size: 28px; }
+      .card { background: #fff; border-radius: 16px; padding: 20px 16px; }
+      .lead { margin: 0 0 8px; font-size: 24px; font-weight: 700; }
+      .note { color: #566d87; font-size: 15px; }
+      button { width: 100%; margin-top: 16px; border: 0; border-radius: 14px; background: #e65b22; color: #fff; font-size: 20px; font-weight: 700; padding: 14px; }
+      button.navy { background: #142b44; }
+      .ok { color: #008b7b; font-size: 28px; font-weight: 700; margin: 0; }
+      .admin { box-sizing: border-box; min-height: 100%; padding: 24px; background: #f4f7fb; color: #142b44; }
+      nav { display: flex; gap: 20px; }
+      nav b { color: #e65b22; }
+      table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 16px; }
+      th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e5ebf2; font-size: 14px; }
+      .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .filters span { background: #fff; border-radius: 8px; padding: 8px 10px; }
+    </style>
+  </head>
+  <body>
+    <main id="root"></main>
+    <script>
+      const view = new URLSearchParams(location.search).get('view') || 'empty';
+      const root = document.querySelector('#root');
+      const mini = (inner) => `<section class="mini"><h1>上传素材</h1>${inner}</section>`;
+      const views = {
+        empty: mini(`<div class="card"><p class="lead">拍到精彩瞬间了？</p><p class="note">视频和照片可以一起选</p></div><button>选照片或视频</button><p class="note">自动记录上传时间，不用填资料</p>`),
+        chosen: mini(`<p class="lead">已选 2 份</p><div class="card"><p>照片 现场.jpg · 1.8 MB</p><p>视频 进球.mp4 · 00:18 · 24 MB</p><p class="note">使用授权 · 仅供审核 · 可选</p></div><button>上传 2 份</button>`),
+        success: mini(`<div class="card"><p class="ok">上传成功</p><p class="note">工作人员已收到原片</p><p>上传时间</p><p class="lead">2026-12-18 20:16:08</p></div><button>查看我的投稿</button><button class="navy">回首页</button>`),
+        admin: `<section class="admin"><nav><span>赛事中心</span><b>素材库</b><span>球队与球员</span></nav><h1>素材库</h1><p class="note">首页直传 · 按上传时间从新到旧 · 北京时间</p><div class="filters"><span>今天</span><span>昨天</span><span>最近7天</span><span>最近30天</span><span>照片</span><span>视频</span><span>待审核</span></div><table><tr><th>原片</th><th>上传时间</th><th>投稿人</th><th>COS</th><th>授权</th><th>审核</th><th>操作</th></tr><tr><td>现场.jpg · 照片 · 1.8 MB</td><td>2026-12-18 20:16:08</td><td>村民甲</td><td>已存入</td><td>仅供审核</td><td>待审核</td><td>预览 审核 下载</td></tr></table></section>`,
+      };
+      root.innerHTML = views[view] || views.empty;
+    </script>
+  </body>
+</html>

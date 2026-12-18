@@ -76,7 +76,7 @@ async function uploadFile(client, file, payload, current, progress) {
     asset.kind !== kind ||
     asset.filename !== name ||
     asset.byteLength !== size ||
-    asset.publicEventId !== payload.publicEventId ||
+    (asset.publicEventId || null) !== (payload.publicEventId || null) ||
     (asset.publicMatchId || null) !== (payload.publicMatchId || null)
   ) {
     fail('RESELECT', '原片或比赛与已有记录不一致，请重新选择');

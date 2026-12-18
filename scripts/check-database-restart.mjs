@@ -223,8 +223,8 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
   await pool.query(
     `INSERT INTO fan_media_assets(
        id,batch_id,org_id,event_id,contributor_id,client_asset_id,kind,category,filename,
-       byte_length,sha256,credit_name,people_clearance,status,bytes_received)
-     VALUES($1,$2,$3,$4,$5,$6,'image','cheer','tip.jpg',128,$7,'现场观众','not_required','accepted',128)`,
+       byte_length,sha256,credit_name,people_clearance,status,bytes_received,uploaded_at)
+     VALUES($1,$2,$3,$4,$5,$6,'image','cheer','tip.jpg',128,$7,'现场观众','not_required','accepted',128,clock_timestamp())`,
     [assetId, batchId, orgId, eventId, userId, randomUUID(), sha],
   );
   await pool.query(

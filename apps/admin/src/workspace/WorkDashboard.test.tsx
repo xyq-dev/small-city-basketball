@@ -235,11 +235,12 @@ describe('UIR01 工作台只读统计与入口边界', () => {
       true,
     );
   });
-  it('七主分组映射保留深链；球队角色和非平台身份不暴露平台配置入口', () => {
+  it('主分组映射保留深链；球队角色和非平台身份不暴露平台配置入口', () => {
     const config = workspace(vi.fn());
     expect(workspaceNavigation(config).map((item) => item.label)).toEqual([
       '工作台',
       '赛事中心',
+      '素材库',
       '球队与球员',
       '同城服务',
       '海报工具',

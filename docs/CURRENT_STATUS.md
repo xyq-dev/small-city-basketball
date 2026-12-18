@@ -1,5 +1,9 @@
 # 当前状态
 
+## FANUI03 · 首页直传与后台素材库
+
+[任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。首页上传不再要求赛事。原片按接收机构进入腾讯云 COS，后台素材库可预览、审核、下载和放入剪辑包。新增 064，只在隔离库执行。生产未部署，真实 COS 与微信真机未验。合并 SHA 以本次 PR 实际合并提交为准。
+
 ## PM02 · 球员市场二期
 
 [任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。[PR #85](https://github.com/xyq-dev/small-city-basketball/pull/85) 已于 2026-12-17 01:46 Asia/Shanghai 合并。合并提交 `cd1ae13465c0398f936aa730f8a06a2ed9fd7636`，应用内容与通过 GitHub 七项检查的 `9731e994954fcca14c77d653761c4be81aece7ad` 相同。开发分支已删除。063 只在隔离库执行。生产未部署，真实支付未开，微信未发布。微信真机未验。
@@ -23,7 +27,6 @@
 ## WXAUTH06 · 微信 / 手机号登录与注册协议 V6
 
 [任务](tasks/WXAUTH06.md) · [Figma 与设计](design/wechat-auth-v6/README.md) · [验收](evidence/WXAUTH06/README.md) · [交接](handoffs/WXAUTH06.md)。新增移动双凭证与版本协议，原后台邮箱认证兼容；正式注册关闭，真实主体、协议及供应商审批、历史账号迁移与独立恢复流程仍待完成。合并以本次 PR 和实际 Git 记录为准；未部署、未生产执行 057。
-
 
 ## WXICON04 · 小程序 V4 原创双色图标与全页视觉统一
 

@@ -281,7 +281,7 @@ test('B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭�
     expect((await page.locator('.topbar').boundingBox())!.height).toBe(72);
     expect((await page.locator('.main-content').boundingBox())!.x).toBe(224);
     await expect(page.getByRole('navigation', { name: '主要导航' }).getByRole('link')).toHaveCount(
-      7,
+      8,
     );
   } else {
     const trigger = page.getByRole('button', { name: '打开导航' });

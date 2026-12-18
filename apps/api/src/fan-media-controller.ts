@@ -19,6 +19,29 @@ import { FanMediaService } from './fan-media-service.js';
 export const SCB_FAN_MEDIA_SERVICE = 'SCB_FAN_MEDIA_SERVICE';
 const envelope = <T>(r: ApiRequest, data: T) => ({ data, meta: { requestId: r.requestId } });
 
+function sendStored(
+  response: Response,
+  file: { filename: string; contentType: string; body?: Uint8Array; redirect?: string },
+  attachment: boolean,
+) {
+  if (file.redirect) {
+    response.status(302);
+    response.setHeader('Location', file.redirect);
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.end();
+    return;
+  }
+  sendFile(
+    response,
+    {
+      filename: file.filename,
+      contentType: file.contentType,
+      body: file.body || new Uint8Array(),
+    },
+    attachment,
+  );
+}
+
 function sendFile(
   response: Response,
   file: { filename: string; contentType: string; body: Uint8Array },
@@ -89,7 +112,7 @@ export class FanMediaController {
     @Res() response: Response,
     @Param('assetId') assetId: string,
   ) {
-    sendFile(response, await this.fan.ownerContent(r.headers.cookie, assetId), false);
+    sendStored(response, await this.fan.ownerContent(r.headers.cookie, assetId), false);
   }
 }
 
@@ -126,6 +149,63 @@ export class FanMediaStaffController {
       await this.fan.resolveWithdrawal(r.headers.cookie, orgId, withdrawalId, raw),
     );
   }
+  @Get('fan-media/library') async library(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Query() query: unknown,
+  ) {
+    return envelope(r, await this.fan.library(r.headers.cookie, orgId, query));
+  }
+  @Get('fan-media/intake') async intake(@Req() r: ApiRequest, @Param('orgId') orgId: string) {
+    return envelope(r, await this.fan.readIntake(r.headers.cookie, orgId));
+  }
+  @Put('fan-media/intake') async saveIntake(@Req() r: ApiRequest, @Body() raw: unknown) {
+    return envelope(r, await this.fan.saveIntake(r.headers.cookie, raw));
+  }
+  @Post('fan-media/packs') @HttpCode(201) async libraryPack(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Body() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.createLibraryPack(r.headers.cookie, orgId, raw));
+  }
+  @Post('fan-media/items/:assetId/review') @HttpCode(200) async libraryReview(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Param('assetId') assetId: string,
+    @Body() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.reviewLibrary(r.headers.cookie, orgId, assetId, raw));
+  }
+  @Get('fan-media/items/:assetId/preview') async libraryPreview(
+    @Req() r: ApiRequest,
+    @Res() response: Response,
+    @Param('orgId') orgId: string,
+    @Param('assetId') assetId: string,
+  ) {
+    sendStored(response, await this.fan.previewLibrary(r.headers.cookie, orgId, assetId), false);
+  }
+  @Get('fan-media/items/:assetId/original') async libraryOriginal(
+    @Req() r: ApiRequest,
+    @Res() response: Response,
+    @Param('orgId') orgId: string,
+    @Param('assetId') assetId: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    sendStored(
+      response,
+      await this.fan.originalLibrary(r.headers.cookie, orgId, assetId, query ?? {}),
+      true,
+    );
+  }
+  @Post('fan-media/items/:assetId/assign') @HttpCode(200) async assign(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Param('assetId') assetId: string,
+    @Body() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.assignLibrary(r.headers.cookie, orgId, assetId, raw));
+  }
   @Get('events/:eventId/fan-media') async list(
     @Req() r: ApiRequest,
     @Param('orgId') orgId: string,
@@ -154,7 +234,7 @@ export class FanMediaStaffController {
       response.status(200).json(envelope(r, { ...result.manifest, message: result.message }));
       return;
     }
-    sendFile(
+    sendStored(
       response,
       { filename: 'fan-edit-pack.zip', contentType: 'application/zip', body: result.archive },
       true,
@@ -176,7 +256,7 @@ export class FanMediaStaffController {
     @Param('eventId') eventId: string,
     @Param('assetId') assetId: string,
   ) {
-    sendFile(response, await this.fan.preview(r.headers.cookie, orgId, eventId, assetId), false);
+    sendStored(response, await this.fan.preview(r.headers.cookie, orgId, eventId, assetId), false);
   }
   @Get('events/:eventId/fan-media/:assetId/original') async original(
     @Req() r: ApiRequest,
@@ -186,7 +266,7 @@ export class FanMediaStaffController {
     @Param('assetId') assetId: string,
     @Query() query: Record<string, unknown>,
   ) {
-    sendFile(
+    sendStored(
       response,
       await this.fan.openOriginal(r.headers.cookie, orgId, eventId, assetId, query ?? {}),
       true,
