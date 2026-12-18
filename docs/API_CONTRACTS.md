@@ -1,16 +1,36 @@
 # API 契约
+
+## FANUI03 · 首页直传与素材库
+
+已登录用户可以不带 `publicEventId` 调用 `GET /v1/fan-media/limits` 和 `POST /v1/fan-media/assets`。来源由服务端决定：没有公开赛事标识就是 `DIRECT`，接收机构只读 `fan_media_intake`。未配置时 409 `INTAKE_UNCONFIGURED`。普通用户不能在请求里指定机构。赛事深链仍走原来的 `EVENT` 路径。
+
+`uploadedAt` 是服务端确认对象校验通过的时间。`capturedAt` 只在请求提供可信拍摄时间时有值。创建任务的时间是 `createdAt`。审核写入审核时间。展示时换算为 Asia/Shanghai。
+
+机构素材库不经过赛事：
+
+| 方法    | 路径                                              | 作用                                                                             |
+| ------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| GET     | `/v1/orgs/:orgId/fan-media/library`               | 当前机构已完成上传。可按 source、kind、status、consent、q、range 或 from/to 筛选 |
+| GET/PUT | `/v1/orgs/:orgId/fan-media/intake`                | 读取或设置接收机构。多机构只能由平台操作员指定                                   |
+| POST    | `/v1/orgs/:orgId/fan-media/items/:assetId/review` | 审核。非管理员 404                                                               |
+| GET     | `.../preview` 与 `.../original`                   | 预览或按授权下载。视频或大于 8MB 且存储能签名时返回 302 短期地址                 |
+| POST    | `.../assign`                                      | 把首页直传事后关联到本机构赛事，不改原始上传记录                                 |
+| POST    | `/v1/orgs/:orgId/fan-media/packs`                 | 按宣传或商业授权建剪辑包，不符合的文件排除                                       |
+
+没有会话 401。跨机构、投稿人审自己的素材、未完成上传，都按不存在处理。商业下载没有有效商业授权时 403。存储不可用 503，不返回成功。
+
 ## WXKEY02 · 协议、连接和开关
 
 沿用 WXKEY01 的 `/v1/platform/wechat-credentials`。管理模式下在 data 增加 console，包含 revision、draft、published、publishedAt、checkedAt、checkStatus、checkFresh、registrationAllowed。无记录时文档、时间和检测状态为 null。draft 是下表的 policy，published 另含服务端核定的 SHA-256 digest。顶层 version 为凭据版本。agreementReady、wechatLogin、canRegister 表示实际能力。管理模式未启用时不返回 console，新增写接口拒绝操作。
 
 下列路径都以此地址为前缀，使用同源 POST 和新鲜的 ACTIVE 平台操作员 Cookie 会话。JSON 须携带 expectedVersion 和 expectedRevision 两个非负整数。成功返回 200 和新快照，revision 加一。版本冲突为 409，操作员需重读后重新确认。提交前重新鉴权，事务内写审计，不保存微信响应、正文到审计或任何明文密钥。
 
-| 路径 | 其他输入 | 结果 |
-| --- | --- | --- |
-| /draft | policy 对象，包含 version、effectiveDate、operatorName、contact、terms、privacy 六个字符串 | 可含空字段，最多 512 KiB，仅平台可见 |
-| /publish | approved 为 true | 校验并发布已保存草稿，清空草稿。版本及摘要保留，禁止复用历史版本。开关不变 |
-| /check | 无 | 只检测 ADMIN 已保存凭据，与保存操作共用每人每 10 分钟 10 次上限。读取 checkStatus 判断 OK、REJECTED 或 UNAVAILABLE。不会开启或停用登录 |
-| /switches | wechatLogin 和 canRegister 两个布尔值 | 注册依赖登录和服务端个人注册上限。开启需已发布协议及当前凭据 30 分钟内的成功检测。关闭无需检测，关登录时同时传两个 false |
+| 路径      | 其他输入                                                                                   | 结果                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| /draft    | policy 对象，包含 version、effectiveDate、operatorName、contact、terms、privacy 六个字符串 | 可含空字段，最多 512 KiB，仅平台可见                                                                                                   |
+| /publish  | approved 为 true                                                                           | 校验并发布已保存草稿，清空草稿。版本及摘要保留，禁止复用历史版本。开关不变                                                             |
+| /check    | 无                                                                                         | 只检测 ADMIN 已保存凭据，与保存操作共用每人每 10 分钟 10 次上限。读取 checkStatus 判断 OK、REJECTED 或 UNAVAILABLE。不会开启或停用登录 |
+| /switches | wechatLogin 和 canRegister 两个布尔值                                                      | 注册依赖登录和服务端个人注册上限。开启需已发布协议及当前凭据 30 分钟内的成功检测。关闭无需检测，关登录时同时传两个 false               |
 
 发布复用移动登录既有校验。版本使用 1–80 位英文字母、数字、点、下划线或短横线。生效日为不晚于北京时间当天的 YYYY-MM-DD，主体 2–200 字、联系方式 3–300 字，两份正文分别 100–60000 字，内容不同且无占位信息。公开 `GET /v1/auth/mobile/capabilities` 只读已发布协议。每个请求读取当前状态，登录换码后重新检查。切换开关同时作废待完成的微信挑战。关闭登录不撤销已签发会话。首次启用后，原 `/v1/auth/register-participant` 入口持续关闭，后台密码登录保留。
 
@@ -26,29 +46,28 @@
 
 前缀 `/v1/auth/mobile`，均使用现有 HTTP envelope 与 Cookie 会话，手机号限定中国大陆 +86。已有管理端邮箱请求合同仍兼容，移动专用会话的 user.email 可为 null。
 
-| 方法 | 返回与权限 |
-|---|---|
-| GET /capabilities | 真实可用的 wechatLogin、phoneLogin、canRegister 与完整批准协议（version、digest、effectiveDate、operatorName、contact、terms、privacy），未批准不开放 |
-| GET /status | 已认证会话的双凭证绑定状态、脱敏手机号与可解绑能力 |
-| POST /challenges | method=WECHAT/PHONE；purpose=LOGIN/BIND/REAUTH；明确 consent；LOGIN 携协议版本、摘要、同意；BIND 需单次重认证令牌；REAUTH 指明 BIND/UNBIND/CLOSE_REQUEST/CLOSE_CANCEL。手机号仅 PHONE 必需，服务器生成且限时挑战 |
-| POST /verify | 单次 challengeId/state/code 完成验证，返回真实 session + Cookie 或绑定状态或单次重认证令牌；失败不创建会话 |
-| POST /unbind | 当前会话、方法和限定用途二次认证；不得移除最后可用凭证，撤销旧会话 |
+| 方法              | 返回与权限                                                                                                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /capabilities | 真实可用的 wechatLogin、phoneLogin、canRegister 与完整批准协议（version、digest、effectiveDate、operatorName、contact、terms、privacy），未批准不开放                                                            |
+| GET /status       | 已认证会话的双凭证绑定状态、脱敏手机号与可解绑能力                                                                                                                                                               |
+| POST /challenges  | method=WECHAT/PHONE；purpose=LOGIN/BIND/REAUTH；明确 consent；LOGIN 携协议版本、摘要、同意；BIND 需单次重认证令牌；REAUTH 指明 BIND/UNBIND/CLOSE_REQUEST/CLOSE_CANCEL。手机号仅 PHONE 必需，服务器生成且限时挑战 |
+| POST /verify      | 单次 challengeId/state/code 完成验证，返回真实 session + Cookie 或绑定状态或单次重认证令牌；失败不创建会话                                                                                                       |
+| POST /unbind      | 当前会话、方法和限定用途二次认证；不得移除最后可用凭证，撤销旧会话                                                                                                                                               |
 
 正式启用双登录前需真实 AppID、审核版政策、短信服务审核和旧账户迁移；新注册必须同步关闭旧公开个人注册和旧微信认证，不受理任何按历史联系人自动归属。无真实供应商调用的合成测试不视为生产验收。
-
 
 ## MEMBER02：机构软件会员（已合入main；生产未更新）
 
 实际源码合同：[membership.d.ts](../packages/contracts/membership.d.ts)。复用原CommerceService、付款/退款账本、幂等与权限，不从会员身份派生平台、机构管理、记分或确认角色。
 
-| 方法与路径 | 身份及最小输入 | 返回/约束 |
-|---|---|---|
-| GET `/v1/orgs/:orgId/software-membership` | 当前机构读取权 | 机构计划、原订单、购买期、原激活分配；跨机构404，无会话401 |
-| GET `/v1/platform/software-membership` | 原有效平台运营身份 | 平台范围；不借机构owner提升平台权限 |
-| POST 机构路径`/orders` | 机构owner；commandId/planId/expectedMembershipVersion | 只依据可售版本与全量资格创建原订单，eventId=null；不收前端金额/额度/有效期 |
-| POST 机构或平台路径`/orders/:orderId/commands` | 原买方/独立平台操作员规则；commandId/type/expectedOrderVersion及操作所需原因/引用 | 复用原收款/独立确认/原单查单/原退款，未知不制造成功 |
-| POST 平台路径`/plans` | 平台运营；commandId/code/name/CNY amountFen/tier/durationDays/reason | PRO或BUSINESS、30或365天，固定服务端额度；不可变版本 |
-| POST 平台路径`/plans/:planId/commands` | 平台运营；原SET_AVAILABILITY及catalog版本CAS | 下架不停止已付款购买期 |
+| 方法与路径                                     | 身份及最小输入                                                                    | 返回/约束                                                                  |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| GET `/v1/orgs/:orgId/software-membership`      | 当前机构读取权                                                                    | 机构计划、原订单、购买期、原激活分配；跨机构404，无会话401                 |
+| GET `/v1/platform/software-membership`         | 原有效平台运营身份                                                                | 平台范围；不借机构owner提升平台权限                                        |
+| POST 机构路径`/orders`                         | 机构owner；commandId/planId/expectedMembershipVersion                             | 只依据可售版本与全量资格创建原订单，eventId=null；不收前端金额/额度/有效期 |
+| POST 机构或平台路径`/orders/:orderId/commands` | 原买方/独立平台操作员规则；commandId/type/expectedOrderVersion及操作所需原因/引用 | 复用原收款/独立确认/原单查单/原退款，未知不制造成功                        |
+| POST 平台路径`/plans`                          | 平台运营；commandId/code/name/CNY amountFen/tier/durationDays/reason              | PRO或BUSINESS、30或365天，固定服务端额度；不可变版本                       |
+| POST 平台路径`/plans/:planId/commands`         | 平台运营；原SET_AVAILABILITY及catalog版本CAS                                      | 下架不停止已付款购买期                                                     |
 
 `serverTime`是DB核对时间；`membershipVersion`为全量准入事实的确定性CAS摘要，不是授权。`purchasablePlanIds`仅为当前服务端允许的版本，写入仍加锁重核。`historyTruncated`分别标plans/orders/periods/allocations；用量/资格不从返回的有限列表推算。会员订单`activated`表示至少一届实际消费，不表示“已付款/已到购买期”。所有金额为整数分，客户端建议模板不会发布正式价格。
 
@@ -59,7 +78,6 @@
 ## MEMBER01：按届权益的只读状态投影（已合入main，非订阅）
 
 原GET `/v1/orgs/:orgId/commerce` 和平台commerce工作空间的每个entitlement新增可选成对 `activationStatus`、`statusCheckedAt`；值READY/EXPIRED/ACTIVATED/REVOKED/REFUND_PENDING/UNAVAILABLE，来自同一查询的原订单/激活/撤销事实及DB clock。相等截止即过期；已激活赛事不因截止过期停用。字段是读快照，不是授权令牌，首次发布仍走原锁定激活guard。旧API缺少两字段时客户端不推断READY；未知/不成对或与READY/EXPIRED/ACTIVATED事实矛盾则拒绝响应。模板草稿无需新端点，发布与采购仍走原不可变套餐/订单。MEMBER01本卡没有新增月年会员API或Migration；后续增量见上方MEMBER02。[规则](design/MEMBERSHIP_SYSTEM.md)、[交接](handoffs/MEMBER01.md)。
-
 
 ## DOC006：六项API增量设计入口（提案，不是已实现合同）
 
@@ -558,7 +576,6 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 
 `/ready`仍只检查结构、Migration及最小权限，尚未初始化不是结构故障。部署操作见[账号安全](operations/account-security.md)及[安装说明](../ops/templates/README.md)。
 
-
 ## TMX01既有排程预演与资源投影增量
 
 2026-11-10；PR52已合入main，精确合并/验收状态见[TMX01](tasks/TMX01.md)。无新增端点或契约结构，无新增Migration。
@@ -569,11 +586,9 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 
 网页采用预演仅修改本地分配，再显式走原allocations/validate/publish。旧本地补缺与服务器预演分开标明，未保存输入不可暗中提交或被服务器旧稿覆盖。真实PG与浏览器结果在任务交接单列。
 
-
 ## YUWANG01 — 机构场地预约只读工作台
 
 `GET /v1/orgs/:orgId/local-services/bookings` 要求有效会话和当前ACTIVE机构的ORG_OWNER或ORG_ADMIN；先服务端授权，再筛本机构COURT预约。响应 `{items: LocalBookingData[], limit: 200}`，按created_at降序、id稳定排序；不新增身份、联系方式或核销凭据字段。与个人 `/v1/local-bookings` 分开。到期状态仅投影、不写库；paymentStatus保持NOT_ENABLED。无新增数据库Migration。
-
 
 ## AUTH01 · 首次强制改密
 

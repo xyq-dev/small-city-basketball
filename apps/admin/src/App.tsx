@@ -108,6 +108,9 @@ const EventGroupKnockoutPage = lazy(() =>
 const FanMediaPage = lazy(() =>
   import('./fan-media/FanMediaPage').then((m) => ({ default: m.FanMediaPage })),
 );
+const FanLibraryPage = lazy(() =>
+  import('./fan-media/FanLibraryPage').then((m) => ({ default: m.FanLibraryPage })),
+);
 const OrgCommercePage = lazy(() =>
   import('./commerce/CommercePages').then((m) => ({ default: m.OrgCommercePage })),
 );
@@ -1872,6 +1875,20 @@ function WorkspaceLayout() {
                       <Suspense fallback={standingsFallback}>
                         <SponsorOperationsPage context={registration} />
                       </Suspense>
+                    )
+                  }
+                />
+                <Route
+                  path="/fan-library"
+                  element={
+                    teamWorkspace ? (
+                      <Navigate to="/my-team" replace />
+                    ) : registration ? (
+                      <Suspense fallback={standingsFallback}>
+                        <FanLibraryPage context={registration} />
+                      </Suspense>
+                    ) : (
+                      <p className="fan-note">请先进入机构工作台。</p>
                     )
                   }
                 />

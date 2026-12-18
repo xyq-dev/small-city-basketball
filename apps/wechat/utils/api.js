@@ -580,8 +580,9 @@ function pathAllowed(path, method = 'GET') {
     return (
       method === 'GET' &&
       queryAllowed(query, ['publicEventId', 'publicMatchId']) &&
-      opaque.test(query.publicEventId || '') &&
-      (!('publicMatchId' in query) || opaque.test(query.publicMatchId))
+      (!('publicEventId' in query) || opaque.test(query.publicEventId)) &&
+      (!('publicMatchId' in query) ||
+        (opaque.test(query.publicEventId || '') && opaque.test(query.publicMatchId)))
     );
   if (matches('/v1/fan-media/assets/' + uuidPattern + '/content'))
     return noQuery && method === 'GET';

@@ -380,7 +380,12 @@
         "status",
         "updated_at",
         "upload_id",
-        "width"
+        "uploaded_at",
+        "width",
+        "assigned_at",
+        "assigned_by",
+        "assigned_event_id",
+        "assigned_match_id"
       ]
     },
     "fan_media_batches": {
@@ -390,6 +395,10 @@
     "fan_media_consents": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["status", "withdrawn_at", "withdrawn_by"]
+    },
+    "fan_media_intake": {
+      "privileges": ["SELECT"],
+      "updateColumns": ["auto_when_single_org", "org_id", "updated_at", "updated_by"]
     },
     "fan_media_downloads": {
       "privileges": ["SELECT", "INSERT"],

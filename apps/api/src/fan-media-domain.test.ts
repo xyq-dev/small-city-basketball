@@ -135,6 +135,36 @@ describe('fan media domain', () => {
     ).toBe(false);
   });
 
+  test('a home upload omits the event and keeps capture time empty', () => {
+    const input = parseFanAssetInput({
+      clientBatchId: '11111111-1111-4111-8111-111111111111',
+      clientAssetId: '22222222-2222-4222-8222-222222222222',
+      filename: '现场.jpg',
+      kind: 'image',
+      byteLength: 128,
+    });
+    expect(input).toMatchObject({
+      source: 'DIRECT',
+      publicEventId: null,
+      publicMatchId: null,
+      displayName: '现场球迷',
+      category: 'other',
+      capturedAt: null,
+      promoConsent: false,
+      commercialConsent: false,
+    });
+    expect(() =>
+      parseFanAssetInput({
+        clientBatchId: '11111111-1111-4111-8111-111111111111',
+        clientAssetId: '33333333-3333-4333-8333-333333333333',
+        filename: '现场.mp4',
+        kind: 'video',
+        byteLength: 128,
+        publicMatchId: 'b'.repeat(43),
+      }),
+    ).toThrow();
+  });
+
   test('memory store seals parts once and can hash the original bytes', async () => {
     const store = new MemoryFanStore();
     const key = store.keyFor(

@@ -378,7 +378,13 @@ test('home and account upload can choose an event and match before submitting', 
       publicId: api.publicId,
     },
   });
-  harness.page.onLoad({});
+  await harness.page.onLoad({});
+  assert.equal(harness.page.data.direct, true);
+  assert.equal(
+    calls.some((item) => item.path.startsWith('/v1/public/directory')),
+    false,
+  );
+  harness.page.setData({ direct: false, choosing: true });
   await harness.page.loadChoices();
   const directoryCalls = calls.filter((item) => item.path.startsWith('/v1/public/directory'));
   const statuses = directoryCalls.map((item) =>

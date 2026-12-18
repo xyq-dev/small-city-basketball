@@ -1,0 +1,411 @@
+import { createHash, randomUUID } from 'node:crypto';
+import request from 'supertest';
+import sharp from 'sharp';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { migrate } from '../src/database/migrate.js';
+import { ApiError } from '../src/errors.js';
+import { MemoryFanStore } from '../src/fan-media-store.js';
+import { hashPassword } from '../src/security.js';
+import { closeHarness, createHarness, type Harness } from './p04-support.js';
+import { PASSWORD, call, data, error, login, type User } from './support.js';
+
+function sha256(body: Buffer) {
+  return createHash('sha256').update(body).digest('hex');
+}
+
+class FlakyHashStore extends MemoryFanStore {
+  failures = 0;
+  blockInitiate = false;
+  override async initiate(key: string, contentType: string) {
+    if (this.blockInitiate)
+      throw new ApiError(503, 'MEDIA_STORAGE_UNAVAILABLE', '素材云存储暂不可用，请稍后重试');
+    return super.initiate(key, contentType);
+  }
+  override async hash(key: string, maxBytes: number) {
+    if (this.failures > 0) {
+      this.failures -= 1;
+      throw new Error('synthetic database write failed after the object was stored');
+    }
+    return super.hash(key, maxBytes);
+  }
+}
+
+async function person(h: Harness, label: string): Promise<User> {
+  const id = randomUUID();
+  const email = `direct-${label}-${randomUUID().slice(0, 8)}@example.test`;
+  await h.api.pool.query(
+    'INSERT INTO users(id,email,display_name,password_hash) VALUES($1,$2,$3,$4)',
+    [id, email, `村民${label}`, await hashPassword(PASSWORD)],
+  );
+  const user = { id, orgId: '', email, cookie: '' };
+  user.cookie = await login(h.api, user);
+  return user;
+}
+
+async function jpeg(red: number) {
+  return sharp({
+    create: { width: 24, height: 16, channels: 3, background: { r: red, g: 40, b: 90 } },
+  })
+    .jpeg()
+    .toBuffer();
+}
+
+async function upload(
+  h: Harness,
+  user: User,
+  filename: string,
+  body: Buffer,
+  kind: 'image' | 'video' = 'image',
+  extra: Record<string, unknown> = {},
+) {
+  const created = data<{ id: string; source: string; eventId: string | null; status: string }>(
+    await call(h.api, 'post', '/v1/fan-media/assets', {
+      cookie: user.cookie,
+      body: {
+        clientBatchId: randomUUID(),
+        clientAssetId: randomUUID(),
+        filename,
+        kind,
+        byteLength: body.length,
+        durationMs: kind === 'video' ? 1000 : null,
+        ...extra,
+      },
+    }),
+    201,
+  );
+  await call(h.api, 'put', `/v1/fan-media/assets/${created.id}/parts/1`, {
+    cookie: user.cookie,
+    headers: { 'Content-Type': 'application/octet-stream', 'x-part-sha256': sha256(body) },
+    body,
+  });
+  return created;
+}
+
+async function binaryGet(h: Harness, url: string, cookie: string) {
+  const response = await request(h.api.app.getHttpServer())
+    .get(url)
+    .set('Cookie', cookie)
+    .buffer(true)
+    .parse((res, callback) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    });
+  if (response.status >= 400 && Buffer.isBuffer(response.body)) {
+    response.body = JSON.parse(response.body.toString('utf8'));
+  }
+  return response;
+}
+
+let h: Harness;
+let villager: User;
+let stranger: User;
+const flaky = new FlakyHashStore();
+
+beforeAll(async () => {
+  h = await createHarness(0, { fanStore: flaky });
+  villager = await person(h, '投稿');
+  stranger = await person(h, '旁观');
+}, 180_000);
+
+afterAll(async () => {
+  if (h) await closeHarness(h);
+});
+
+test('a villager uploads without any event and the library can review the original', async () => {
+  const events = await h.api.pool.query<{ n: string }>(
+    'SELECT count(*)::text AS n FROM events WHERE org_id=$1',
+    [h.owner.orgId],
+  );
+  expect(events.rows[0]?.n).toBe('0');
+  const migration = await h.api.pool.query(
+    `SELECT name FROM schema_migrations WHERE name LIKE '064_%'`,
+  );
+  expect(migration.rows.map((row) => row.name)).toEqual(['064_fan_direct_upload.sql']);
+  expect(await migrate(h.api.pool)).toEqual([]);
+  await h.api.pool.query(
+    'UPDATE fan_media_intake SET org_id=NULL, auto_when_single_org=false WHERE singleton=true',
+  );
+
+  error(await call(h.api, 'get', '/v1/fan-media/limits', { cookie: villager.cookie }), 409);
+  error(
+    await call(h.api, 'put', `/v1/orgs/${h.owner.orgId}/fan-media/intake`, {
+      cookie: h.owner.cookie,
+      body: { orgId: h.owner.orgId },
+    }),
+    403,
+  );
+  await h.api.pool.query(
+    `INSERT INTO platform_operators(user_id,status,maintenance_actor_id,reason)
+     VALUES($1,'ACTIVE',$1,'合成素材接收配置')`,
+    [h.owner.id],
+  );
+  const saved = data<{ orgId: string; autoWhenSingleOrg: boolean }>(
+    await call(h.api, 'put', `/v1/orgs/${h.owner.orgId}/fan-media/intake`, {
+      cookie: h.owner.cookie,
+      body: { orgId: h.owner.orgId, autoWhenSingleOrg: false },
+    }),
+  );
+  expect(saved).toEqual({ orgId: h.owner.orgId, autoWhenSingleOrg: false });
+  const limits = data<{ direct: boolean; eventId: null }>(
+    await call(h.api, 'get', '/v1/fan-media/limits', { cookie: villager.cookie }),
+  );
+  expect(limits.direct).toBe(true);
+  expect(limits.eventId).toBeNull();
+  error(
+    await call(h.api, 'post', '/v1/fan-media/assets', {
+      cookie: villager.cookie,
+      body: {
+        clientBatchId: randomUUID(),
+        clientAssetId: randomUUID(),
+        filename: '太大.jpg',
+        kind: 'image',
+        byteLength: 11 * 1024 * 1024,
+      },
+    }),
+    422,
+  );
+  error(
+    await call(h.api, 'post', '/v1/fan-media/assets', {
+      cookie: villager.cookie,
+      body: {
+        clientBatchId: randomUUID(),
+        clientAssetId: randomUUID(),
+        filename: '坏.jpg',
+        kind: 'image',
+        byteLength: 32,
+      },
+    }).then(async (created) => {
+      const id = data<{ id: string }>(created, 201).id;
+      return call(h.api, 'put', `/v1/fan-media/assets/${id}/parts/1`, {
+        cookie: villager.cookie,
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'x-part-sha256': sha256(Buffer.alloc(32, 1)),
+        },
+        body: Buffer.alloc(32, 1),
+      });
+    }),
+    422,
+  );
+
+  const photoBody = await jpeg(20);
+  const otherBody = await jpeg(180);
+  const photo = await upload(h, villager, '现场.jpg', photoBody, 'image', { promoConsent: true });
+  expect(photo).toMatchObject({ source: 'DIRECT', eventId: null, status: 'uploading' });
+  const again = await call(h.api, 'post', '/v1/fan-media/assets', {
+    cookie: villager.cookie,
+    body: {
+      clientBatchId: randomUUID(),
+      clientAssetId: (
+        await h.api.pool.query<{ client_asset_id: string }>(
+          'SELECT client_asset_id FROM fan_media_assets WHERE id=$1',
+          [photo.id],
+        )
+      ).rows[0]?.client_asset_id,
+      filename: '现场.jpg',
+      kind: 'image',
+      byteLength: photoBody.length,
+    },
+  });
+  expect(data<{ id: string }>(again).id).toBe(photo.id);
+
+  const completed = data<{ status: string; uploadedAt: string; capturedAt: null; sha256: string }>(
+    await call(h.api, 'post', `/v1/fan-media/assets/${photo.id}/complete`, {
+      cookie: villager.cookie,
+    }),
+  );
+  expect(completed.status).toBe('pending_review');
+  expect(completed.capturedAt).toBeNull();
+  expect(completed.sha256).toBe(sha256(photoBody));
+  expect(completed.uploadedAt).toEqual(expect.any(String));
+
+  const sameName = await upload(h, villager, '现场.jpg', otherBody);
+  const second = data<{ id: string; status: string; sha256: string }>(
+    await call(h.api, 'post', `/v1/fan-media/assets/${sameName.id}/complete`, {
+      cookie: villager.cookie,
+    }),
+  );
+  expect(second.status).toBe('pending_review');
+  expect(second.sha256).not.toBe(completed.sha256);
+
+  const pending = await upload(h, villager, '未完成.jpg', await jpeg(9));
+  const library = data<{ items: { id: string; uploadedAt: string; source: string }[] }>(
+    await call(h.api, 'get', `/v1/orgs/${h.owner.orgId}/fan-media/library?source=DIRECT`, {
+      cookie: h.owner.cookie,
+    }),
+  );
+  expect(library.items.some((item) => item.id === pending.id)).toBe(false);
+  expect(library.items.length).toBeGreaterThan(1);
+  const newest = library.items[0]?.uploadedAt ?? '';
+  const older = library.items[1]?.uploadedAt ?? '';
+  expect(newest >= older).toBe(true);
+  expect(library.items.every((item) => item.source === 'DIRECT')).toBe(true);
+
+  const mine = data<{ items: { id: string; uploadedAt: string }[] }>(
+    await call(h.api, 'get', '/v1/fan-media/mine', { cookie: villager.cookie }),
+  );
+  expect(mine.items.some((item) => item.id === photo.id)).toBe(true);
+  error(await call(h.api, 'get', '/v1/fan-media/mine'), 401);
+  error(
+    await call(h.api, 'get', `/v1/orgs/${h.owner.orgId}/fan-media/library`, {
+      cookie: stranger.cookie,
+    }),
+    404,
+  );
+  error(
+    await call(h.api, 'get', `/v1/orgs/${h.otherOwner.orgId}/fan-media/library`, {
+      cookie: h.owner.cookie,
+    }),
+    404,
+  );
+
+  const preview = await binaryGet(
+    h,
+    `/v1/orgs/${h.owner.orgId}/fan-media/items/${photo.id}/preview`,
+    h.owner.cookie,
+  );
+  expect(preview.status).toBe(200);
+  expect(sha256(preview.body)).toBe(sha256(photoBody));
+  error(
+    await binaryGet(
+      h,
+      `/v1/orgs/${h.owner.orgId}/fan-media/items/${photo.id}/preview`,
+      stranger.cookie,
+    ),
+    404,
+  );
+
+  const accepted = data<{ status: string }>(
+    await call(h.api, 'post', `/v1/orgs/${h.owner.orgId}/fan-media/items/${photo.id}/review`, {
+      cookie: h.owner.cookie,
+      body: { command: 'approve', reason: '审核入库' },
+    }),
+  );
+  expect(accepted.status).toBe('accepted');
+  error(
+    await call(h.api, 'post', `/v1/orgs/${h.owner.orgId}/fan-media/items/${photo.id}/review`, {
+      cookie: villager.cookie,
+      body: { command: 'approve', reason: '自己审' },
+    }),
+    404,
+  );
+
+  const original = await binaryGet(
+    h,
+    `/v1/orgs/${h.owner.orgId}/fan-media/items/${photo.id}/original?purpose=promo`,
+    h.owner.cookie,
+  );
+  expect(original.status).toBe(200);
+  expect(sha256(original.body)).toBe(sha256(photoBody));
+  error(
+    await binaryGet(
+      h,
+      `/v1/orgs/${h.owner.orgId}/fan-media/items/${photo.id}/original?purpose=commercial&brand=品牌&channel=短视频`,
+      h.owner.cookie,
+    ),
+    403,
+  );
+
+  const packed = data<{ included: string[]; excluded: { id: string }[] }>(
+    await call(h.api, 'post', `/v1/orgs/${h.owner.orgId}/fan-media/packs`, {
+      cookie: h.owner.cookie,
+      body: { name: '首页直传剪辑包', purpose: 'promo', assetIds: [photo.id, second.id] },
+    }),
+    201,
+  );
+  expect(packed.included).toEqual([photo.id]);
+  expect(packed.excluded.map((item) => item.id)).toEqual([second.id]);
+
+  const stillNone = await h.api.pool.query<{ n: string }>(
+    'SELECT count(*)::text AS n FROM events WHERE org_id=$1',
+    [h.owner.orgId],
+  );
+  expect(stillNone.rows[0]?.n).toBe('0');
+  const stored = await h.api.pool.query<{
+    cos_key: string;
+    uploaded_at: Date;
+    captured_at: Date | null;
+  }>(
+    'SELECT cos_key, uploaded_at, b.captured_at FROM fan_media_assets a JOIN fan_media_batches b ON b.id=a.batch_id WHERE a.id=$1',
+    [photo.id],
+  );
+  expect(stored.rows[0]?.cos_key).toMatch(
+    new RegExp(`/direct/${h.owner.orgId}/\\d{4}/\\d{2}/\\d{2}/${photo.id}$`),
+  );
+  expect(stored.rows[0]?.uploaded_at).toBeInstanceOf(Date);
+  expect(stored.rows[0]?.captured_at).toBeNull();
+
+  await expect(
+    h.api.pool.query(
+      `INSERT INTO fan_media_batches(id,org_id,event_id,contributor_id,client_batch_id,display_name,source,public_event_id)
+       VALUES($1,$2,NULL,$3,$4,'现场球迷','DIRECT','not-an-event')`,
+      [randomUUID(), h.owner.orgId, villager.id, randomUUID()],
+    ),
+  ).rejects.toThrow();
+});
+
+test('a failed checksum does not report success and a later retry can finish', async () => {
+  const body = await jpeg(70);
+  const created = await upload(h, villager, '重试.jpg', body);
+  flaky.failures = 1;
+  const failed = await call(h.api, 'post', `/v1/fan-media/assets/${created.id}/complete`, {
+    cookie: villager.cookie,
+  });
+  expect(failed.status).toBeGreaterThanOrEqual(400);
+  expect(JSON.stringify(failed.body)).not.toContain('pending_review');
+  const hidden = data<{ items: { id: string }[] }>(
+    await call(h.api, 'get', `/v1/orgs/${h.owner.orgId}/fan-media/library`, {
+      cookie: h.owner.cookie,
+    }),
+  );
+  expect(hidden.items.some((item) => item.id === created.id)).toBe(false);
+  const done = data<{ status: string; sha256: string }>(
+    await call(h.api, 'post', `/v1/fan-media/assets/${created.id}/complete`, {
+      cookie: villager.cookie,
+    }),
+  );
+  expect(done).toMatchObject({ status: 'pending_review', sha256: sha256(body) });
+});
+
+test('storage that cannot accept an object does not report a successful upload', async () => {
+  const body = await jpeg(3);
+  const created = data<{ id: string; status: string }>(
+    await call(h.api, 'post', '/v1/fan-media/assets', {
+      cookie: villager.cookie,
+      body: {
+        clientBatchId: randomUUID(),
+        clientAssetId: randomUUID(),
+        filename: '云.jpg',
+        kind: 'image',
+        byteLength: body.length,
+      },
+    }),
+    201,
+  );
+  expect(created.status).toBe('uploading');
+  flaky.blockInitiate = true;
+  try {
+    error(
+      await call(h.api, 'put', `/v1/fan-media/assets/${created.id}/parts/1`, {
+        cookie: villager.cookie,
+        headers: { 'Content-Type': 'application/octet-stream', 'x-part-sha256': sha256(body) },
+        body,
+      }),
+      503,
+    );
+  } finally {
+    flaky.blockInitiate = false;
+  }
+  const row = await h.api.pool.query<{ status: string }>(
+    'SELECT status FROM fan_media_assets WHERE id=$1',
+    [created.id],
+  );
+  expect(row.rows[0]?.status).toBe('uploading');
+  const library = data<{ items: { id: string }[] }>(
+    await call(h.api, 'get', `/v1/orgs/${h.owner.orgId}/fan-media/library`, {
+      cookie: h.owner.cookie,
+    }),
+  );
+  expect(library.items.some((item) => item.id === created.id)).toBe(false);
+});

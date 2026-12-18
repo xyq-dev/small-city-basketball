@@ -1,5 +1,9 @@
 # 任务看板
 
+## FANUI03 · 首页直传与后台素材库
+
+[任务](tasks/FANUI03.md) · [设计](design/FANUI03/README.md) · [验收](evidence/FANUI03/README.md) · [交接](handoffs/FANUI03.md)。村民从首页选照片或视频即可上传，系统记录上传完成时间。管理员不用先建赛事。064 未在生产执行。
+
 ## PM02 · 球员市场二期
 
 [任务](tasks/PM02.md) · [设计与契约](design/PM02/README.md) · [Chromium 对照](evidence/PM02/README.md) · [交接](handoffs/PM02.md)。已合并 main `cd1ae13465c0398f936aa730f8a06a2ed9fd7636`，GitHub 七项检查在 `9731e994954fcca14c77d653761c4be81aece7ad` 通过，开发分支已删除。自由约球与赛事邀请分开。063 只在隔离库执行。未部署、未开真实支付、未发布微信。
@@ -23,7 +27,6 @@
 ## WXAUTH06 · 手机端双登录和协议注册
 
 [任务](tasks/WXAUTH06.md) · [设计](design/wechat-auth-v6/README.md) · [验收](evidence/WXAUTH06/README.md) · [交接](handoffs/WXAUTH06.md)。正式信息确认前保持新注册关闭，不部署；Git 集成仅在验证通过后进行。
-
 
 ## WXICON04 · 小程序 V4 原创双色图标与视觉统一
 

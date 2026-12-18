@@ -110,8 +110,8 @@ function payload(data, file, batchId) {
   return {
     clientBatchId: batchId,
     clientAssetId: file.clientAssetId,
-    publicEventId: data.eventId,
-    publicMatchId: data.matchId || null,
+    publicEventId: data.direct ? null : data.eventId,
+    publicMatchId: data.direct ? null : data.matchId || null,
     displayName,
     creditName: displayName,
     note: batch.place.trim(),

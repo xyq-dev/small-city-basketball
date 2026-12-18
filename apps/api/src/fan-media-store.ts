@@ -12,11 +12,28 @@ import type { EncryptedCredentials, RevisionIdentity } from './storage-settings/
 const unavailable = () =>
   new ApiError(503, 'MEDIA_STORAGE_UNAVAILABLE', '素材云存储暂不可用，请稍后重试');
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const EVENT_KEY = new RegExp(`^${UUID}/${UUID}/${UUID}$`);
+const DIRECT_KEY = new RegExp(
+  `^direct/${UUID}/(?:19|20)\\d{2}/(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\\d|3[01])/${UUID}$`,
+);
+
+export function fanObjectKeyAllowed(prefix: string, key: string) {
+  const rest = key.startsWith(`${prefix}/`) ? key.slice(prefix.length + 1) : '';
+  return EVENT_KEY.test(rest) || DIRECT_KEY.test(rest);
+}
+
+function shanghaiDate(when = new Date()) {
+  const shifted = new Date(when.getTime() + 8 * 3600000);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${shifted.getUTCFullYear()}/${pad(shifted.getUTCMonth() + 1)}/${pad(shifted.getUTCDate())}`;
+}
+
 export interface FanObjectStore {
   readonly bucket: string;
   readonly region: string;
   readonly prefix: string;
-  keyFor(orgId: string, assetId: string): string;
+  keyFor(orgId: string, assetId: string, placement?: 'event' | 'direct'): string;
   initiate(key: string, contentType: string): Promise<string>;
   putPart(key: string, uploadId: string, partNumber: number, body: Buffer): Promise<string>;
   complete(
@@ -28,6 +45,7 @@ export interface FanObjectStore {
   hash(key: string, maxBytes: number): Promise<{ sha256: string; bytes: number }>;
   read(key: string, maxBytes: number): Promise<Buffer>;
   delete(key: string): Promise<void>;
+  signedGet(key: string, seconds: number): Promise<string | null>;
 }
 
 export class MemoryFanStore implements FanObjectStore {
@@ -36,7 +54,9 @@ export class MemoryFanStore implements FanObjectStore {
   readonly prefix = 'fan-memory';
   private readonly objects = new Map<string, Map<number, Buffer>>();
   private readonly sealed = new Map<string, Buffer>();
-  keyFor(orgId: string, assetId: string) {
+  keyFor(orgId: string, assetId: string, placement: 'event' | 'direct' = 'event') {
+    if (placement === 'direct')
+      return `${this.prefix}/direct/${orgId}/${shanghaiDate()}/${assetId}`;
     return `${this.prefix}/${orgId}/${assetId}/${randomUUID()}`;
   }
   async initiate(key: string, _contentType: string) {
@@ -51,6 +71,7 @@ export class MemoryFanStore implements FanObjectStore {
   }
   async complete(key: string, _uploadId: string, parts: { partNumber: number; etag: string }[]) {
     const stored = this.objects.get(key);
+    if (!stored && this.sealed.has(key)) return;
     if (!stored) throw unavailable();
     const ordered = parts
       .slice()
@@ -80,6 +101,9 @@ export class MemoryFanStore implements FanObjectStore {
     this.objects.delete(key);
     this.sealed.delete(key);
   }
+  async signedGet() {
+    return null;
+  }
 }
 
 export const unavailableFanStore: FanObjectStore = {
@@ -88,6 +112,9 @@ export const unavailableFanStore: FanObjectStore = {
   prefix: '',
   keyFor() {
     throw unavailable();
+  },
+  signedGet() {
+    return Promise.reject(unavailable());
   },
   initiate() {
     return Promise.reject(unavailable());
@@ -119,6 +146,7 @@ type FanCos = {
   multipartAbort(params: Record<string, unknown>): Promise<unknown>;
   deleteObject(params: Record<string, unknown>): Promise<{ BucketNotFound?: boolean }>;
   getObject(params: Record<string, unknown>, callback: (error: unknown) => void): void;
+  getObjectUrl(params: Record<string, unknown>): string;
   getBucketVersioning(
     params: Record<string, unknown>,
   ): Promise<{ VersioningConfiguration?: { Status?: string } }>;
@@ -149,18 +177,24 @@ export class TencentFanObjectStore implements FanObjectStore {
       KeepAlive: true,
     }) as unknown as FanCos;
   }
-  keyFor(orgId: string, assetId: string) {
+  keyFor(orgId: string, assetId: string, placement: 'event' | 'direct' = 'event') {
+    if (placement === 'direct')
+      return `${this.prefix}/direct/${orgId}/${shanghaiDate()}/${assetId}`;
     return `${this.prefix}/${orgId}/${assetId}/${randomUUID()}`;
   }
   private params(key: string) {
-    const rest = key.startsWith(`${this.prefix}/`) ? key.slice(this.prefix.length + 1) : '';
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-        rest,
-      )
-    )
-      throw unavailable();
+    if (!fanObjectKeyAllowed(this.prefix, key)) throw unavailable();
     return { Bucket: this.bucket, Region: this.region, Key: key };
+  }
+  async signedGet(key: string, seconds: number) {
+    if (!Number.isInteger(seconds) || seconds < 30 || seconds > 900) throw unavailable();
+    const url = this.client.getObjectUrl({
+      ...this.params(key),
+      Sign: true,
+      Expires: seconds,
+    });
+    if (typeof url !== 'string' || !url.startsWith('https://')) throw unavailable();
+    return url;
   }
   private async unversioned() {
     const result = await this.client.getBucketVersioning({

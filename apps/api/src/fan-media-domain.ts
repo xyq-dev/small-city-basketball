@@ -106,7 +106,8 @@ function channels(value: unknown) {
 export interface FanAssetInput {
   clientBatchId: string;
   clientAssetId: string;
-  publicEventId: string;
+  source: 'DIRECT' | 'EVENT';
+  publicEventId: string | null;
   publicMatchId: string | null;
   displayName: string;
   note: string;
@@ -161,7 +162,8 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
   ]);
   const kind = body.kind === 'image' || body.kind === 'video' ? body.kind : null;
   if (!kind) invalid('请选择照片或视频', { kind: '类型无效' });
-  if (!FAN_CATEGORIES.includes(body.category as FanCategory))
+  const category = body.category === undefined ? 'other' : body.category;
+  if (!FAN_CATEGORIES.includes(category as FanCategory))
     invalid('请选择素材分类', { category: '分类无效' });
   if (!Number.isInteger(body.byteLength)) invalid('文件大小无效', { byteLength: '请重新选择文件' });
   const highlights = Array.isArray(body.highlights) ? body.highlights : [];
@@ -196,20 +198,30 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
       invalid('拍摄时间无效', { capturedAt: '请填写时间' });
     capturedAt = new Date(body.capturedAt).toISOString();
   }
+  const direct =
+    body.publicEventId === undefined || body.publicEventId === null || body.publicEventId === '';
+  const publicEventId = direct ? null : fanPublicId(body.publicEventId, 'publicEventId');
+  const publicMatchId =
+    body.publicMatchId === undefined || body.publicMatchId === null
+      ? null
+      : fanPublicId(body.publicMatchId, 'publicMatchId');
+  if (direct && publicMatchId) invalid('直接上传不用选择比赛', { publicMatchId: '请留空' });
+  const displayName =
+    body.displayName === undefined || body.displayName === ''
+      ? '现场球迷'
+      : words(body.displayName, 'displayName', 1, 40);
   return {
     clientBatchId: fanUuid(body.clientBatchId, 'clientBatchId'),
     clientAssetId: fanUuid(body.clientAssetId, 'clientAssetId'),
-    publicEventId: fanPublicId(body.publicEventId, 'publicEventId'),
-    publicMatchId:
-      body.publicMatchId === undefined || body.publicMatchId === null
-        ? null
-        : fanPublicId(body.publicMatchId, 'publicMatchId'),
-    displayName: words(body.displayName, 'displayName', 1, 40),
+    source: direct ? 'DIRECT' : 'EVENT',
+    publicEventId,
+    publicMatchId,
+    displayName,
     note: body.note === undefined ? '' : words(body.note, 'note', 0, 200),
     capturedAt,
     filename: words(body.filename, 'filename', 1, 120),
     kind,
-    category: body.category as FanCategory,
+    category: category as FanCategory,
     byteLength: body.byteLength as number,
     width: dimension(body.width, 'width'),
     height: dimension(body.height, 'height'),
@@ -225,7 +237,10 @@ export function parseFanAssetInput(raw: unknown): FanAssetInput {
     caption: body.caption === undefined ? '' : words(body.caption, 'caption', 0, 200),
     minorDepicted: flag(body.minorDepicted ?? false, 'minorDepicted'),
     identifiablePeople: flag(body.identifiablePeople ?? false, 'identifiablePeople'),
-    creditName: words(body.creditName ?? body.displayName, 'creditName', 1, 40),
+    creditName:
+      body.creditName === undefined || body.creditName === ''
+        ? displayName
+        : words(body.creditName, 'creditName', 1, 40),
     promoConsent: flag(body.promoConsent ?? false, 'promoConsent'),
     commercialConsent: commercial,
     promoDays: days('promoDays'),
