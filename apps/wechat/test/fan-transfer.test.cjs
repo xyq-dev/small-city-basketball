@@ -243,3 +243,117 @@ test('leaving before or during a read, PUT or completion prevents further work',
   };
   await assert.rejects(f.run(), { code: 'SESSION_CHANGED' });
 });
+
+test('gateway validation failures keep the original upload and only complete after a receipt', async (t) => {
+  const f = fixture(t, 200 * 1024);
+  f.state.put = () => {
+    throw { status: 422, code: 'UPLOAD_HTTP_ERROR' };
+  };
+  await assert.rejects(f.run(), { code: 'UPLOAD_HTTP_ERROR' });
+  assert.deepEqual(f.posts, [root]);
+  f.state.put = (partNumber) => ({ partNumber });
+  assert.equal((await f.run()).status, 'pending_review');
+  assert.deepEqual(f.posts, [root, root, path + '/complete']);
+  assert.deepEqual(f.puts, [1, 1]);
+});
+
+async function partClient() {
+  let pending;
+  const client = require('../utils/api').createClient({
+    request(o) {
+      if (o.method === 'PUT') {
+        pending = o;
+        return;
+      }
+      o.success({
+        statusCode: 200,
+        header: { 'Set-Cookie': 'scb.sid=' + 'x'.repeat(43) + '; Path=/; Secure; HttpOnly' },
+        data: { data: null, meta: { requestId: 'test' } },
+      });
+    },
+  });
+  await client.request('/v1/auth/login', 'POST', {});
+  const bytes = new ArrayBuffer(200 * 1024);
+  const digest = createHash('sha256').update(Buffer.from(bytes)).digest('hex');
+  function send() {
+    const promise = client.uploadOctet(path + '/parts/1', bytes, digest);
+    assert.equal(pending.data, bytes);
+    assert.equal(pending.header['Content-Type'], 'application/octet-stream');
+    assert.equal(pending.header['X-Part-Sha256'], digest);
+    return promise;
+  }
+  return { client, send, respond: (response) => pending.success(response) };
+}
+
+test('binary PUT separates proxy failures from file rejection without echoing raw diagnostics', async () => {
+  const h = await partClient();
+  for (const [statusCode, reason] of [
+    [413, /超过服务限制/],
+    [405, /分段提交/],
+    [502, /连接中断/],
+    [429, /繁忙/],
+    [422, /未成功/],
+    [504, /超时/],
+  ]) {
+    const promise = h.send();
+    h.respond({
+      statusCode,
+      data: '<html>private-marker</html>',
+      header: { 'X-Request-ID': 'not-a-uuid' },
+    });
+    await assert.rejects(promise, (e) => {
+      assert.equal(e.status, statusCode);
+      assert.equal(e.code, 'UPLOAD_HTTP_ERROR');
+      assert.equal(e.requestId, '');
+      assert.match(e.message, reason);
+      assert.ok(e.message.includes(String(statusCode)));
+      assert.doesNotMatch(JSON.stringify(e), /private-marker|not-a-uuid/);
+      return true;
+    });
+    assert.equal(h.client.hasSession(), true);
+  }
+  for (const error of [
+    { code: 'VALIDATION_ERROR', message: 'private-marker' },
+    { code: 'PROXY', message: 'private-marker', requestId: id },
+  ]) {
+    const rejected = h.send();
+    h.respond({ statusCode: 422, data: { error } });
+    await assert.rejects(rejected, {
+      code: 'UPLOAD_HTTP_ERROR',
+      message: '上传未成功，请稍后重试（422）',
+    });
+  }
+  const promise = h.send();
+  h.respond({
+    statusCode: 403,
+    header: { 'X-Request-Id': id },
+    data: { error: { code: 'FAILED', message: '<html>private-marker' } },
+  });
+  await assert.rejects(promise, { requestId: id, code: 'UPLOAD_HTTP_ERROR' });
+});
+
+test('binary PUT accepts JSON text, keeps API errors and protects the session on 401 or late responses', async () => {
+  const h = await partClient();
+  const receipt = { partNumber: 1, bytesReceived: 204800 };
+  const error = { code: 'VALIDATION_ERROR', message: '文件内容与所选类型不符', requestId: id };
+  for (const encode of [(x) => x, JSON.stringify]) {
+    const p = h.send();
+    h.respond({ statusCode: 200, data: encode({ data: receipt }) });
+    assert.deepEqual(await p, receipt);
+    const q = h.send();
+    h.respond({ statusCode: 422, data: encode({ error }) });
+    await assert.rejects(q, { ...error, status: 422 });
+  }
+  const invalid = h.send();
+  h.respond({ data: { data: receipt } });
+  await assert.rejects(invalid, { code: 'INVALID_RESPONSE' });
+  const expired = h.send();
+  h.respond({ statusCode: 401, data: '<html>login</html>' });
+  await assert.rejects(expired, { code: 'UNAUTHENTICATED' });
+  assert.equal(h.client.hasSession(), false);
+  const other = await partClient();
+  const late = other.send();
+  other.client.clearSession();
+  other.respond({ statusCode: 200, data: { data: receipt } });
+  await assert.rejects(late, { code: 'SESSION_CHANGED' });
+});

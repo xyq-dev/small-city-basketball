@@ -605,6 +605,62 @@ function pathAllowed(path, method = 'GET') {
     )
   );
 }
+// Some clients return JSON text for binary PUTs. Never surface a proxy's
+// HTML, plaintext diagnostics or arbitrary response fields in the upload list.
+function partResponse(data) {
+  if (typeof data === 'string' && data.length <= 16384) {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return {};
+    }
+  }
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+function partFailure(status, error, headers) {
+  const key = Object.keys(headers || {}).find((k) => k.toLowerCase() === 'x-request-id');
+  const fromApi = typeof error?.requestId === 'string' && uuidRegex.test(error.requestId);
+  const id = fromApi ? error.requestId : key && headers[key];
+  const requestId = typeof id === 'string' && uuidRegex.test(id) ? id : '';
+  if (
+    fromApi &&
+    [
+      'VALIDATION_ERROR',
+      'UPLOAD_BUSY',
+      'UPLOAD_TIMEOUT',
+      'MEDIA_STORAGE_UNAVAILABLE',
+      'RESOURCE_NOT_FOUND',
+      'FORBIDDEN',
+      'ORIGIN_REJECTED',
+      'FAN_MEDIA_TOO_LARGE',
+    ].includes(error.code) &&
+    typeof error.message === 'string' &&
+    error.message.trim() &&
+    error.message.length <= 160 &&
+    !/[<>\r\n]/.test(error.message)
+  ) {
+    return { status, requestId, code: error.code, message: error.message };
+  }
+  const reason = {
+    403: '上传请求被拒绝，请联系管理员',
+    404: '找不到上传入口，请联系管理员',
+    405: '上传入口不支持分段提交，请联系管理员',
+    408: '上传超时，请重试',
+    413: '上传分段超过服务限制，请联系管理员',
+    429: '当前上传繁忙，请稍后重试',
+    502: '上传服务连接中断，请稍后重试',
+    503: '上传服务暂不可用，请稍后重试',
+    504: '上传超时，请重试',
+  }[status];
+  return {
+    status,
+    requestId,
+    code: 'UPLOAD_HTTP_ERROR',
+    message: (reason || '上传未成功，请稍后重试') + '（' + status + '）',
+  };
+}
+
 function createClient(wxApi) {
   let cookie = '',
     revision = 0,
@@ -1009,19 +1065,19 @@ function createClient(wxApi) {
               reject({ code: 'SESSION_CHANGED', message: '登录身份已变化，请重新读取。' });
               return;
             }
-            const payload = response.data && typeof response.data === 'object' ? response.data : {};
-            if (response.statusCode === 401) {
+            const status = Number(response.statusCode);
+            if (status === 401) {
               invalidate('UNAUTHENTICATED');
               reject({ status: 401, code: 'UNAUTHENTICATED', message: '请先登录后再操作' });
               return;
             }
-            if (response.statusCode < 200 || response.statusCode >= 300) {
-              const error = payload.error || {};
-              reject({
-                status: response.statusCode,
-                code: error.code || 'UPLOAD_FAILED',
-                message: error.message || '这一段没有上传成功，请重试',
-              });
+            if (!Number.isInteger(status) || status < 100 || status > 599) {
+              reject({ code: 'INVALID_RESPONSE', message: '未收到有效的上传回执，请重试' });
+              return;
+            }
+            const payload = partResponse(response.data);
+            if (status < 200 || status >= 300) {
+              reject(partFailure(status, payload.error, response.header));
               return;
             }
             resolve(payload.data || payload);

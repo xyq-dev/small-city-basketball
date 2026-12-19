@@ -91,6 +91,17 @@ http {
             proxy_request_buffering off;
             proxy_pass http://scb_api;
         }
+        # Raw fan-media parts match FAN_PART_BYTES. Keep metadata and /complete small.
+        location ~ "^/v1/fan-media/assets/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/parts/(?:[1-9][0-9]{0,3}|10000)$" {
+            if ($request_method != PUT) { return 405; }
+            client_max_body_size 5m;
+            client_body_timeout 120s;
+            proxy_send_timeout 120s;
+            proxy_read_timeout 120s;
+            proxy_request_buffering off;
+            proxy_next_upstream off;
+            proxy_pass http://scb_api;
+        }
         location /v1/ {
             proxy_pass http://scb_api;
         }

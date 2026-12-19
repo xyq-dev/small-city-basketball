@@ -6,7 +6,7 @@
       <view class="fan-receipt__title">{{direct ? '上传成功' : files.length + ' 份都交好了'}}</view>
       <view class="fan-receipt__tip">{{direct ? '工作人员已收到原片' : '等主办方审核就行'}}</view>
       <view wx:if="{{direct && receiptTime}}" class="fan-title">上传时间 {{receiptTime}}</view>
-      <view wx:else class="fan-title">{{matchTitle || eventLabel}}</view>
+      <view wx:elif="{{!direct}}" class="fan-title">{{matchTitle || eventLabel}}</view>
       <view class="fan-receipt__strip">
         <block wx:for="{{files}}" wx:key="clientAssetId">
           <view wx:if="{{index < 3}}" class="fan-receipt__thumb">
@@ -21,7 +21,7 @@
   </block>
   <block wx:elif="{{stage==='uploading' || stage==='partial'}}">
     <view class="fan-status" role="status" aria-live="polite">
-      <view>{{matchTitle || eventLabel}}</view>
+      <view wx:if="{{!direct}}">{{matchTitle || eventLabel}}</view>
       <view class="fan-title">{{stage==='partial' ? '还有 ' + remaining + ' 份没传好' : (direct ? '正在上传' : '正在上传，请保持页面打开')}}</view>
       <view class="fan-track"><view style="width:{{completed * 100 / files.length}}%"/></view>
       <view>已提交 {{completed}} / {{files.length}} 份</view>
@@ -31,8 +31,9 @@
         <image wx:if="{{item.thumb}}" class="fan-file__thumb" src="{{item.thumb}}" mode="aspectFill"/>
         <figma-icon wx:else mode="uir01" name="replay" size="40"/>
         <view class="fan-grow">
-          <view class="fan-clip">{{item.name}}</view>
-          <view class="fan-note">{{item.sizeLabel}} {{item.durationLabel}}</view>
+          <view wx:if="{{direct}}" class="fan-clip">{{item.kind==='video' ? '视频' : '照片'}} {{index + 1}}</view>
+          <view wx:else class="fan-clip">{{item.name}}</view>
+          <view class="fan-note">{{item.sizeLabel}} {{item.durationMs ? item.durationLabel : ''}}</view>
           <view wx:if="{{item.error}}" class="fan-alert">{{item.error}}</view>
         </view>
         <view wx:if="{{item.needReselect}}">
@@ -45,7 +46,7 @@
       </view>
     </view>
     <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
-    <button wx:if="{{stage==='partial'}}" class="fan-primary" bindtap="submit" disabled="{{busy}}">{{direct ? '重新上传' : '重试这 ' + remaining + ' 份'}}</button>
+    <button wx:if="{{stage==='partial'}}" class="fan-primary" bindtap="submit" disabled="{{busy}}">{{direct ? '重试未完成的上传' : '重试这 ' + remaining + ' 份'}}</button>
   </block>
   <block wx:elif="{{direct}}">
     <view wx:if="{{loading}}" class="fan-card fan-state" role="status">正在准备上传…</view>
@@ -78,8 +79,8 @@
           <image wx:if="{{item.thumb}}" class="fan-file__thumb" src="{{item.thumb}}" mode="aspectFill"/>
           <figma-icon wx:else mode="uir01" name="replay" size="40"/>
           <view class="fan-grow">
-            <view class="fan-clip">{{item.kind==='video' ? '视频' : '照片'}} {{item.name}}</view>
-            <view class="fan-note">{{item.sizeLabel}} {{item.durationLabel}}</view>
+            <view class="fan-clip">{{item.kind==='video' ? '视频' : '照片'}} {{index + 1}}</view>
+            <view class="fan-note">{{item.sizeLabel}} {{item.durationMs ? item.durationLabel : ''}}</view>
           </view>
           <button class="fan-link" data-id="{{item.clientAssetId}}" bindtap="preview">查看</button>
           <button class="fan-link" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}">移除</button>
