@@ -741,3 +741,44 @@ test('a chat replacement targets just the failed item and carries no prior grant
   assert.equal(h.calls[3].promoConsent, false);
   assert.equal(page.data.stage, 'done');
 });
+
+test('direct upload shows a useful retry state without an event prompt or temporary filename', async () => {
+  const h = setup({
+    send(file, body, attempt) {
+      if (attempt === 1)
+        throw { status: 413, message: '上传分段超过服务限制，请联系管理员（413）' };
+    },
+  });
+  const p = h.page;
+  await p.onLoad();
+  await h.choose([
+    {
+      ...video,
+      tempFilePath: '/tmp/tmp_secretclip.mp4',
+      thumbTempFilePath: '',
+      size: 204800,
+      duration: 0,
+    },
+    { ...photo, tempFilePath: '/assets/fan-upload/scene.jpg' },
+  ]);
+  await p.submit();
+  assert.equal(p.data.stage, 'partial');
+  assert.equal(p.data.completed, 1);
+  for (const width of [320, 390, 430]) {
+    const view = buildPreview({ root, route, data: p.data, width, height: 844 }).phone;
+    assert.match(view, /视频 1/);
+    assert.match(view, /照片 2/);
+    assert.match(view, /超过服务限制/);
+    assert.match(view, /重试未完成的上传/);
+    assert.doesNotMatch(view, /请选择|tmp_secretclip/);
+  }
+  await p.submit();
+  assert.equal(p.data.stage, 'done');
+  assert.equal(h.calls.length, 3);
+  assert.equal(h.calls[0].clientAssetId, h.calls[2].clientAssetId);
+  assert.equal(h.calls[0].filename, h.calls[2].filename);
+  assert.doesNotMatch(
+    buildPreview({ root, route, data: p.data, width: 390, height: 844 }).phone,
+    /请选择/,
+  );
+});

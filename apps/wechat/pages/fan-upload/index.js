@@ -1042,6 +1042,9 @@ Page({
           });
         } catch (error) {
           if (!current()) return;
+          if (Number.isInteger(error.status)) {
+            trace({ stage: 'upload', status: error.status, requestId: error.requestId || '' });
+          }
           patch({
             state: 'failed',
             error: ui.message(error),

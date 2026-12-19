@@ -1,0 +1,10 @@
+# Import inside the existing basketball site only. If a lower request_body
+# limit already matches, exclude the exact matcher below from that rule.
+# Do not add a new reverse_proxy or replace authentication or routing.
+@scbFanPart {
+    method PUT
+    path_regexp scbFanPart ^/v1/fan-media/assets/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/parts/([1-9][0-9]{0,3}|10000)$
+}
+request_body @scbFanPart {
+    max_size 5242880
+}

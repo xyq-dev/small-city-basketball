@@ -231,6 +231,40 @@ try {
         })
       ).response.status === 413,
     );
+
+    phase = 'bounded-fan-upload-edge';
+    const fanAsset = `/v1/fan-media/assets/${syntheticId}`;
+    const fanPart = (size) => ({
+      method: 'PUT',
+      headers: {
+        Cookie: sid,
+        Origin: origin,
+        'Content-Type': 'application/octet-stream',
+        'X-Part-Sha256': '0'.repeat(64),
+      },
+      body: Buffer.alloc(size, 1),
+    });
+    // Deliberately incorrect digest: reach the API's raw body validation
+    // through TLS without opening a storage session or writing any rows.
+    for (const [number, size] of [
+      [1, 200 * 1024],
+      [10000, 5 * 1024 * 1024],
+    ]) {
+      const result = await json(fanAsset + '/parts/' + number, fanPart(size));
+      error(result, 422, forbidden);
+      check(typeof result.body.error.details?.fieldErrors?.sha256 === 'string');
+    }
+    for (const suffix of ['/parts/0', '/parts/01', '/parts/10001', '/parts/1/extra']) {
+      check((await request(fanAsset + suffix, fanPart(200 * 1024))).response.status === 413);
+    }
+    check(
+      (await request(fanAsset + '/complete', post(medium, { Cookie: sid }))).response.status ===
+        413,
+    );
+    check(
+      (await request(fanAsset + '/parts/1', post({}, { Cookie: sid }))).response.status === 405,
+    );
+
     const unknown = randomBytes(32).toString('base64url');
     error(await json('/v1/auth/session', { headers: { Cookie: `scb.sid=${unknown}` } }), 401, [
       ...forbidden,

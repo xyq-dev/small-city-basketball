@@ -109,7 +109,9 @@ async function uploadFile(client, file, payload, current, progress) {
     try {
       receipt = await client.uploadOctet(url + '/parts/' + part, bytes.buffer, sha256(bytes));
     } catch (error) {
-      if (error.status === 422) fail('RESELECT', error.message);
+      // An unstructured proxy response says nothing about the source file.
+      if (error.status === 422 && error.code !== 'UPLOAD_HTTP_ERROR')
+        fail('RESELECT', error.message);
       throw error;
     }
     check();
