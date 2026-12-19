@@ -232,6 +232,19 @@ try {
       ).response.status === 413,
     );
 
+    phase = 'bounded-roster-photo-edge';
+    // Reaching the application lookup proves the proxy passed the encoded portrait.
+    // There is no such application, so no profile or registration can be created.
+    const personal = `/v1/me/roster-applications/${syntheticId}/personal`;
+    error(await json(personal, { headers: { Cookie: sid } }), 404);
+    error(await json(personal, post({ imageBase64: 'A'.repeat(2_666_668) }, { Cookie: sid })), 404);
+    for (const path of [personal + '/extra', '/v1/me/roster-personal/forget']) {
+      check((await request(path, post(medium, { Cookie: sid }))).response.status === 413);
+    }
+    check(
+      (await request(personal, post({ padding: 'x'.repeat(3 * 1024 * 1024) }, { Cookie: sid })))
+        .response.status === 413,
+    );
     phase = 'bounded-fan-upload-edge';
     const fanAsset = `/v1/fan-media/assets/${syntheticId}`;
     const fanPart = (size) => ({

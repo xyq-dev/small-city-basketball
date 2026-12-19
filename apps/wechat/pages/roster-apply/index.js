@@ -65,6 +65,9 @@ Page({
     if (this.data.token) return this.resolve();
     return this.loadMine();
   },
+  manageProfile() {
+    ui.open('roster-profile');
+  },
   async loadMine() {
     try {
       const rows = payload(await api.getClient().request('/v1/me/roster-applications', 'GET'));

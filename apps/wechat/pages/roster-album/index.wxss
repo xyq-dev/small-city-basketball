@@ -1,3 +1,29 @@
-.roster-page { background: #fff; color: #111; min-height: 100vh; padding: 24rpx 32rpx 80rpx; }
-.roster-primary { min-height: 44px; background: #b94a16; color: #fff; margin-top: 8px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
-.roster-page image { width: 100%; margin-top: 16rpx; }
+@import "../../styles/roster03.wxss";
+.r-heading { margin-bottom:13px; }
+.r-stage { font-size:12px; background:#ffe8da; border-radius:8px; color:#a84812; padding:6px 8px; flex:none; }
+.r-ready { background:#e7f7f3; color:#087e68; }
+.r-page button.r-paper { display:block; width:100%; margin:0 0 13px; padding:16px 15px 14px; color:#102940; background:white; font-size:16px; font-weight:700; text-align:left; border-radius:17px; }
+.r-paper .r-bar { gap:10px; }
+.r-paper .r-note { font-weight:400; }
+.r-tile { width:37px; height:40px; border-radius:10px; background:#eaf1ff; display:flex; align-items:center; justify-content:center; flex:none; }
+.r-tile.r-orange { background:#fff0e8; }
+.r-preview { margin-top:13px; background:#edf2f8; border:1px solid #e7ecf4; border-radius:11px; padding:8px; }
+.r-document { padding:8px; width:79%; max-width:247px; background:white; color:#141619; font-weight:400; text-align:center; font-size:3px; box-shadow:0 1px 6px rgba(22,55,83,.11); }
+.r-doc-title { font-weight:700; font-size:5px; }
+.r-doc-caption { margin:4px auto; }
+.r-grid { display:grid; grid-template-columns:5fr 9fr 20fr 5fr 12fr 11fr 14fr 6fr 9fr 9fr; border-left:.5px solid #516175; border-top:.5px solid #516175; }
+.r-grid view { line-height:8px; min-width:0; height:8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-right:.5px solid #516175; }
+.r-grid:nth-last-child(2) { border-bottom:.5px solid #516175; }
+.r-portraits { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); text-align:center; gap:10px; }
+.r-preview.r-portraits { padding:11px 12px; min-height:121px; }
+.r-portraits image,.r-missing { width:100%; height:166rpx; max-height:98px; border-radius:6px; display:block; }
+.r-missing { display:flex; background:#dce6f0; color:#536c86; font-weight:400; font-size:11px; }
+.r-caption { font-size:12px; line-height:18px; margin-top:4px; font-weight:700; }
+.r-number { font-size:11px; line-height:17px; color:#61738a; font-weight:400; }
+.r-hd { width:100%; margin:12px auto; }
+@media(max-width:364px){
+  .r-page button.r-paper { padding:13px 10px; font-size:15px; }
+  .r-portraits { gap:6px; }
+  .r-number { font-size:10px; }
+  .r-preview.r-portraits { padding:11px 8px; }
+}

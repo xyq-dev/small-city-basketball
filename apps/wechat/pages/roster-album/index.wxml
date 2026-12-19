@@ -1,12 +1,100 @@
-<scb-header mode="uir01" title="运动员相册" back="{{true}}"/>
-<view class="scb-ui-page roster-page">
-  <view>名单锁定后生成高清页。未授权头像显示“未授权头像”，电话不会印在名册上。★ 表示外援球员。</view>
-  <view wx:if="{{notice}}">{{notice}}</view>
-  <figma-feedback wx:if="{{error}}" type="error" title="相册没有生成" body="{{error}}"/>
-  <view wx:if="{{pageCount}}">共 {{pageCount}} 页，当前第 {{page + 1}} 页。</view>
-  <button class="roster-primary" bindtap="render" disabled="{{busy}}">生成高清名册</button>
-  <button class="roster-primary" bindtap="previous" disabled="{{busy || page<=0}}">上一页</button>
-  <button class="roster-primary" bindtap="next" disabled="{{busy || pageCount < 1 || page + 1 >= pageCount}}">下一页</button>
-  <button class="roster-primary" bindtap="save" disabled="{{busy || !image}}">保存当前页</button>
-  <image wx:if="{{image}}" src="{{image}}" mode="widthFix" bindtap="preview"/>
+<scb-header mode="uir01" title="报名材料" back="{{true}}" disabled="{{busy || !!dialog}}"/>
+<view class="scb-ui-page r-page" aria-hidden="{{!!dialog}}">
+  <view wx:if="{{error && !dialog}}" class="r-error" role="alert">{{error}}<button class="r-link" bindtap="readMaterials">重新读取</button></view>
+  <view wx:if="{{busy && !loaded}}" class="r-center r-muted">正在读取本届材料…</view>
+  <block wx:if="{{loaded}}">
+    <view class="r-bar r-heading"><view class="r-grow"><view class="r-h2">{{team}}</view><view class="r-small r-muted">{{event}} · {{summary}}</view></view><text class="r-stage {{ready?'r-ready':''}}">{{stage}}</text></view>
+    <button class="r-panel r-paper" data-dialog="registration" bindtap="selectDialog">
+      <view class="r-bar">
+        <view class="r-tile"><image class="r-icon" src="/assets/figma/registration.svg" aria-hidden="true"/></view>
+        <view class="r-grow">球队报名表<view class="r-note">Word · A4 横版 · 预留盖章位</view></view><view class="r-row r-note">放大<image class="r-ico" src="/assets/approved-ui/icon-plus-gray.png" aria-hidden="true"/></view>
+      </view>
+      <view class="r-center r-preview">
+        <view class="r-document" aria-hidden="true">
+          <view class="r-doc-title">{{event}} 报名表</view>
+          <view class="r-doc-caption">参赛单位（盖章）　{{team}}　　　　领队　　　教练　　　联络员</view>
+          <view class="r-grid"><view>序号</view><view>姓名</view><view>身份证号码</view><view>年龄</view><view>户籍地</view><view>祖籍地</view><view>现工作或居住地</view><view>号码</view><view>外聘</view><view>备注</view></view>
+          <view wx:for="{{sampleRows}}" wx:key="id" class="r-grid">
+            <view>{{index+1}}</view><view>{{item.name}}{{item.marker}}</view><view>{{item.masked}}</view><view>{{item.age}}</view><view></view><view></view><view></view><view>{{item.jersey}}</view><view>{{item.ready?(item.foreign?'是':'否'):''}}</view><view></view>
+          </view>
+          <view class="r-doc-caption">* 茂名户籍外聘球员　　# 茂名市外户籍外聘球员　　报名表预览已隐藏敏感资料</view>
+        </view>
+      </view>
+    </button>
+    <button class="r-panel r-paper" data-dialog="album" bindtap="selectDialog">
+      <view class="r-bar">
+        <view class="r-tile r-orange"><image class="r-icon" src="/assets/simple/image.svg" aria-hidden="true"/></view>
+        <view class="r-grow">运动员相册<view class="r-note">Word · A4 竖版 · 每行 4 人</view></view><view class="r-row r-note">放大<image class="r-ico" src="/assets/approved-ui/icon-plus-gray.png" aria-hidden="true"/></view>
+      </view>
+      <view class="r-preview r-portraits">
+        <view wx:if="{{!people.length}}" class="r-note r-wide">等待球员确认照片</view>
+        <block wx:for="{{people}}" wx:key="id">
+          <view wx:if="{{index<4}}">
+            <image wx:if="{{item.photo}}" src="{{item.photo}}" mode="aspectFill"/>
+            <view wx:else class="r-center r-missing">{{item.ready?'无预览':'待确认'}}</view>
+            <view class="r-caption">{{item.name}}{{item.marker}}</view>
+            <view wx:if="{{item.ready}}" class="r-number">{{item.jersey}}号 / {{item.shortPosition}}</view>
+          </view>
+        </block>
+      </view>
+    </button>
+    <view class="r-center r-note r-sp"><image class="r-ico" src="/assets/fan-upload/lock.svg" aria-hidden="true"/>{{reason}}</view>
+    <button class="r-link r-sp" bindtap="selectDialog" data-dialog="png">查看高清相册（PNG）</button>
+    <view class="r-foot">
+      <button wx:if="{{ready}}" class="r-action" bindtap="selectDialog" data-dialog="words">生成两份 Word</button>
+      <button wx:elif="{{stage==='已锁定'}}" class="r-action" data-dialog="png" bindtap="selectDialog">查看高清相册</button>
+      <button wx:else class="r-action" data-dialog="blocked" bindtap="selectDialog" disabled="{{busy}}">生成两份 Word</button>
+    </view>
+  </block>
+</view>
+<view class="{{dialog?'r-shade':'scb-ui-page r-page'}}" wx:if="{{dialog || (!loaded && !error && (!busy || pageCount))}}">
+  <view class="{{dialog?'r-sheet':'r-panel r-pad'}}">
+    <view class="r-title" wx:if="{{dialog}}">{{dialog==='blocked'?'制表前核对':dialog==='words'?'生成报名材料':dialog==='png'?'高清相册':dialog==='album'?'运动员相册':'球队报名表'}}<button class="r-close" bindtap="selectDialog" disabled="{{busy}}" aria-label="关闭"><image class="r-icon" src="/assets/fan-upload/close.svg"/></button></view>
+    <view class="r-tip" wx:if="{{notice}}" role="status">{{notice}}</view>
+    <view wx:if="{{error && dialog}}" class="r-error" role="alert">{{error}}</view>
+    <block wx:if="{{dialog==='blocked'}}">
+      <view class="r-box">{{stage}} · {{summary}}</view>
+      <view class="r-muted">{{canExport?'请先在球队报名页收齐资料、核定类别并提交名单，待主办方审核锁定后再生成。':reason}}</view>
+      <button class="r-sub r-sp" bindtap="readMaterials">刷新名单状态</button>
+    </block>
+    <block wx:elif="{{dialog==='words'}}">
+      <view class="r-muted">{{team}} · {{event}}</view>
+      <view class="r-box">报名表含完整身份证号和联系信息，请仅交给本届授权人员。离开页面后将清除临时文件，已转发的文件请另行保管。</view>
+      <button wx:if="{{outcome}}" class="r-action" bindtap="useFile" disabled="{{busy}}">{{outcome==='bundle'?'选择接收人发送 ZIP':'打开 Word 并保存'}}</button>
+      <button wx:else class="r-action" bindtap="generate" data-format="bundle" disabled="{{busy}}">{{busy?'正在生成…':'一键打包两份 Word'}}</button>
+      <view class="r-row r-sp">
+        <button class="r-sub" bindtap="generate" data-format="registration" disabled="{{busy}}">单独生成报名表</button>
+        <button class="r-sub" bindtap="generate" data-format="album" disabled="{{busy}}">单独生成相册</button>
+      </view>
+      <button class="r-link" wx:if="{{outcome && outcome!=='bundle'}}" bindtap="generate" data-format="bundle" disabled="{{busy}}">打包两份 Word</button>
+    </block>
+    <block wx:elif="{{dialog==='png' || !loaded}}">
+      <view class="r-note">名单锁定后可生成高清名册。此版不含联系方式，★ 表示外聘球员。</view>
+      <view wx:if="{{pageCount}}">共 {{pageCount}} 页，当前第 {{page + 1}} 页。</view>
+      <button class="r-action r-sp" wx:if="{{dialog==='png' || pageCount}}" bindtap="render"  disabled="{{busy}}">生成高清名册</button>
+      <image class="r-hd" wx:if="{{image}}" src="{{image}}" mode="widthFix" bindtap="preview"/>
+      <view class="r-row"><button bindtap="previous" disabled="{{busy || page<=0}}">上一页</button><button bindtap="next" disabled="{{busy || pageCount < 1 || page + 1 >= pageCount}}">下一页</button></view>
+      <button class="r-sub" bindtap="save" disabled="{{busy || !image}}">保存当前页</button>
+    </block>
+    <block wx:else>
+      <view class="r-bold">{{team}} · {{event}}</view>
+      <view class="r-note">预览已隐藏敏感资料，未确认的资料暂留空。* 茂名户籍外聘，# 茂名市外户籍外聘。</view>
+      <view wx:if="{{dialog==='album'}}" class="r-portraits r-sp">
+        <view wx:for="{{people}}" wx:key="id">
+          <image wx:if="{{item.photo}}" src="{{item.photo}}" mode="aspectFill"/>
+          <view wx:else class="r-center r-missing">{{item.ready?'无预览':'待确认'}}</view>
+          <view class="r-caption">{{item.name}}{{item.marker}}</view>
+          <view wx:if="{{item.ready}}" class="r-number">{{item.jersey}}号 / {{item.shortPosition}}<view>{{item.height}}cm / {{item.weight}}kg</view></view>
+        </view>
+      </view>
+      <block wx:else>
+        <view wx:for="{{people}}" wx:key="id" class="r-box">
+          <view class="r-bold">{{index+1}}　{{item.ready?item.name+item.marker:'待确认'}}</view>
+          <view wx:if="{{item.ready}}" class="r-small">{{item.masked}} · {{item.age}} 岁<view>{{item.jersey}} 号　{{item.position}}　{{item.foreign?'外聘':'本土'}}</view></view>
+        </view>
+      </block>
+      <view class="r-muted r-pad r-center" wx:if="{{!people.length}}">暂无本届报名资料</view>
+      <button class="r-sub r-sp" bindtap="selectDialog" data-dialog="{{dialog==='album'?'registration':'album'}}">切换表格</button>
+    </block>
+  </view>
 </view>

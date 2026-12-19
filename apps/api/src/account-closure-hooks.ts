@@ -137,6 +137,17 @@ export function createAccountClosureHooks(
       await dependencies.insurance.revoke(c, userId);
       await dependencies.notifications.revoke(c, userId);
       await dependencies.guardians.revoke(c, userId);
+      // Forget only the optional reusable copy. Each confirmed season has
+      // its own consent, data and portrait, independent of this account vault.
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `roster-profile:${userId}`,
+      ]);
+      await c.query(
+        `UPDATE roster_personal_profiles SET payload_ciphertext=NULL,
+         key_id=NULL,consent_at=NULL,version=version+1,updated_at=clock_timestamp()
+         WHERE user_id=$1 AND payload_ciphertext IS NOT NULL`,
+        [userId],
+      );
       // This is a monotonic withdrawal, keyless even after roster freeze. Ciphertext and
       // immutable registration snapshots remain governed by retention/legal_hold.
       await c.query(

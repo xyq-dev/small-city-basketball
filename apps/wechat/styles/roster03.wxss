@@ -1,0 +1,50 @@
+/* Shared native season roster controls */
+.scb-ui-page.r-page,.r-sheet { color:#102940; font-size:14px; line-height:1.5; min-height:0; overflow-wrap:anywhere; }
+.scb-ui-page.r-page { max-width:600px; padding:16px 16px calc(115px + env(safe-area-inset-bottom)); margin:0 auto; }
+.r-row,.r-bar,.r-center,.r-title,.r-page button,.r-sheet button { display:flex; align-items:center; gap:7px; }
+.r-row > view,.r-bar > view,.r-center > view,.r-title > view { min-width:0; }
+.r-grow { flex:1; min-width:0; }
+.r-page button,.r-sheet button { width:auto; min-width:44px; min-height:44px; padding:0; margin:0; line-height:1.45; color:#205888; background:transparent; border-radius:10px; font-size:14px; font-weight:600; }
+.r-page button::after,.r-sheet button::after { border:none; }
+.r-center,.r-page button,.r-sheet button { justify-content:center; }
+.r-bar,.r-title,.r-page button.r-bar,.r-sheet button.r-bar { justify-content:space-between; }
+.r-title { min-height:49px; padding:0 16px; font-weight:700; font-size:16px; }
+.r-bold { font-weight:700; }
+.r-h2 { font-size:18px; font-weight:700; }
+.r-sp { margin-top:13px; }
+.r-muted { color:#61738a; }
+.r-small,.r-page button.r-small,.r-sheet button.r-small { font-size:13px; }
+.r-note { font-size:12px; color:#61738a; line-height:1.6; }
+.r-panel { border-radius:17px; background:#fff; overflow:hidden; box-shadow:0 2px 4px rgba(11,35,64,.02); }
+.r-pad { padding:16px; }
+.r-hero { position:relative; color:#fff; overflow:hidden; background:linear-gradient(115deg,#0f263e,#193d61); }
+.r-hero .r-mark { position:absolute; right:0; bottom:0; width:220px; max-width:100%; height:130px; max-height:100%; pointer-events:none; }
+.r-ico,.r-icon { width:16px; height:16px; flex:none; }
+.r-icon { width:20px; height:20px; }
+.r-ok { color:#087e68; }
+.r-warn { color:#ba4514; }
+.r-tip,.r-error { margin:0 0 12px; padding:11px 14px; background:#e7f7f3; color:#087961; border-radius:12px; line-height:1.6; font-size:13px; }
+.r-error { background:#fff0e8; color:#a03913; }
+.r-page .r-link,.r-sheet .r-link { width:100%; }
+.r-page .r-action,.r-sheet .r-action,.r-page .r-sub,.r-sheet .r-sub { width:100%; border-radius:13px; padding:10px 12px; }
+.r-page .r-action,.r-sheet .r-action { min-height:51px; font-size:16px; font-weight:700; color:white; background:linear-gradient(103deg,#fa6825,#ef5319); }
+.r-page .r-sub,.r-sheet .r-sub { background:#edf3fa; color:#173e62; min-height:46px; }
+.r-page button[disabled],.r-sheet button[disabled] { opacity:.6; }
+.r-page .r-foot { position:fixed; left:0; right:0; bottom:0; z-index:10; max-width:600px; margin:0 auto; border-top:1px solid #e7ebf2; background:white; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.r-shade { display:flex; align-items:flex-end; position:fixed; top:0; bottom:0; left:0; right:0; z-index:30; background:rgba(9,23,48,.44); }
+.r-sheet { background:white; width:100%; max-width:600px; margin:0 auto; padding:0 18px calc(18px + env(safe-area-inset-bottom)); border-radius:22px 22px 0 0; max-height:83vh; overflow-y:auto; }
+.r-sheet>.r-title { position:sticky; top:0; z-index:2; background:white; padding:0; font-size:18px; min-height:58px; }
+.r-sheet .r-close { margin-right:-8px; }
+.r-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:14px auto; }
+.r-fields label,.r-sheet .r-label { color:#52667e; font-size:13px; }
+.r-wide { grid-column:1/-1; }
+.r-sheet .r-control { display:block; width:100%; margin-top:5px; height:45px; line-height:23px; padding:10px; border:1px solid #e1e7ef; border-radius:9px; background:#f5f7fa; color:#102940; font-size:15px; }
+.r-sheet .r-check { display:flex; gap:6px; align-items:flex-start; min-height:44px; margin:13px auto; line-height:1.65; }
+.r-sheet checkbox { flex:none; }
+.r-sheet .r-box { background:#f3f6fa; border-radius:13px; padding:13px; margin:13px auto; }
+.r-sheet .r-row button { flex:1; }
+@media(max-width:364px) {
+  .scb-ui-page.r-page { padding-left:11px; padding-right:11px; }
+  .r-sheet { padding-left:15px; padding-right:15px; }
+  .r-sheet .r-check { margin:11px auto; font-size:13px; }
+}

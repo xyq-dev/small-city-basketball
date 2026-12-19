@@ -228,7 +228,9 @@ export async function assertRuntimeReadiness(
     );
     if (extra.rows[0]?.present !== false) throw new Error();
     const materialKeys = await client.query<{ key_id: string }>(
-      `SELECT DISTINCT key_id FROM (SELECT key_id FROM participant_material_revisions WHERE payload_ciphertext IS NOT NULL UNION ALL SELECT guardian_key_id AS key_id FROM youth_guardian_requests WHERE guardian_payload_ciphertext IS NOT NULL) retained ORDER BY key_id`,
+      `SELECT DISTINCT key_id FROM (SELECT key_id FROM participant_material_revisions WHERE payload_ciphertext IS NOT NULL UNION ALL SELECT guardian_key_id AS key_id FROM youth_guardian_requests WHERE guardian_payload_ciphertext IS NOT NULL
+         UNION ALL SELECT key_id FROM roster_personal_profiles WHERE payload_ciphertext IS NOT NULL
+         UNION ALL SELECT key_id FROM roster_entry_details) retained ORDER BY key_id`,
     );
     const keyId =
       participantDataKey === undefined

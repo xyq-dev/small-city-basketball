@@ -1,3 +1,5 @@
+const roster = require('../../utils/roster03');
+const materials = require('./materials');
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 
@@ -24,7 +26,9 @@ function safeId(value) {
 }
 
 Page({
+  ...materials.methods,
   data: {
+    ...materials.empty,
     orgId: '',
     teamId: '',
     eventId: '',
@@ -37,6 +41,8 @@ Page({
     busy: false,
   },
   onLoad(query) {
+    this._client = api.getClient();
+    roster.bindSession(this, this._client, () => this.resetMaterials());
     this._generation = (this._generation || 0) + 1;
     this._closed = false;
     this.forgetFiles();
@@ -54,6 +60,8 @@ Page({
     });
   },
   onUnload() {
+    roster.release(this);
+    this._output = '';
     this._generation = (this._generation || 0) + 1;
     this._closed = true;
     this.forgetFiles();

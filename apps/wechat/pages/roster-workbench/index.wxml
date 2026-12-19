@@ -1,48 +1,147 @@
-<scb-header mode="uir01" title="本届工作台" back="{{true}}"/>
-<scroll-view class="scb-ui-page roster-page" scroll-y>
-  <view class="roster-lead">球队本届名单与相册。管理邀请不会进入微信群分享。</view>
-  <figma-feedback wx:if="{{error}}" type="error" title="工作台暂时无法读取" body="{{error}}" action-label="重新读取" bind:action="load"/>
-  <figma-feedback wx:if="{{notice}}" type="pending" title="操作结果" body="{{notice}}"/>
-  <view class="roster-field"><text>赛事</text><picker range="{{events}}" range-key="name" value="{{eventIndex}}" bindchange="pickEvent"><view class="roster-control">{{events[eventIndex].name || '选择本届赛事'}}</view></picker></view>
-  <button class="roster-primary" bindtap="load" disabled="{{busy}}">读取本届</button>
+<scb-header mode="uir01" title="球队报名" back="{{true}}" disabled="{{busy || !!panel}}"/>
+<view class="scb-ui-page r-page" aria-hidden="{{!!panel}}">
+  <view wx:if="{{error && !panel}}" class="r-error" role="alert">{{error}}<button class="r-link" bindtap="onShow" disabled="{{busy}}">重新读取</button></view>
+  <view wx:if="{{notice && !panel}}" class="r-tip" role="status">{{notice}}</view>
+  <view wx:if="{{!board && busy}}" class="r-muted r-center">正在读取本届名单…</view>
+  <view wx:if="{{!board && !busy && !error}}" class="r-panel r-pad">还没有可读取的赛事。<button class="r-link" bindtap="onShow">重新读取</button></view>
   <block wx:if="{{board}}">
-    <view class="roster-card"><text>身份 {{board.role==='CAPTAIN'?'领队':board.role==='ORGANIZER'?'主办方':board.role==='COACH'?'教练':board.role==='PLAYER'?'球员':'身份待核对'}}</text><text>外援 {{board.foreignPlayers}} / {{board.maxForeignPlayers === null ? '未设置' : board.maxForeignPlayers}}</text></view>
-    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>可通过人数</text><input class="roster-control" type="number" value="{{maxUses}}" bindinput="input" data-key="maxUses"/></view>
-    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>有效小时</text><input class="roster-control" type="number" value="{{hours}}" bindinput="input" data-key="hours"/></view>
-    <button wx:if="{{board.role!=='PLAYER'}}" class="roster-primary" bindtap="issue" disabled="{{busy}}">生成群邀请</button>
-    <view wx:if="{{sharePath}}" class="roster-card">申请入口只显示一次。发给本队球员后，从这里进入申请页。{{sharePath}}</view>
-    <button wx:if="{{sharePath}}" class="roster-ghost" open-type="share">发给本队球员</button>
-    <button wx:if="{{sharePath}}" class="roster-ghost" bindtap="copyInvite">复制申请入口</button>
-    <view wx:if="{{board.role!=='PLAYER'}}" wx:for="{{board.invites}}" wx:key="id" class="roster-card">
-      <view>邀请 {{item.use_count}} / {{item.max_uses}} 人已通过 · {{item.revoked_at ? '已停用' : '有效'}}</view>
-      <button wx:if="{{!item.revoked_at}}" class="roster-ghost" data-id="{{item.id}}" bindtap="revoke" disabled="{{busy}}">停用邀请</button>
-      <button wx:if="{{!item.revoked_at}}" class="roster-ghost" data-id="{{item.id}}" bindtap="replaceInvite" disabled="{{busy}}">重新生成邀请</button>
+    <view class="r-panel">
+      <view class="r-hero r-board">
+        <image class="r-mark" aria-hidden="true" mode="scaleToFill" src="/assets/roster03/court.svg"/>
+        <view class="r-bar">
+          <view class="r-grow"><view class="r-team-name">{{board.teamName || '本届球队'}}</view>
+            <picker range="{{events}}" range-key="name" value="{{eventIndex}}" disabled="{{busy}}" bindchange="changeEvent"><view class="r-board-event">{{board.eventName || events[eventIndex].name}}<image src="/assets/figma/chevron-down-white.svg" class="r-ico" wx:if="{{events.length>1}}"/></view></picker>
+          </view>
+          <view class="r-count" wx:if="{{board.role!=='PLAYER'}}">{{done}}<text> / {{total}} 人</text></view>
+        </view>
+        <view wx:if="{{total}}" class="r-row r-track"><view wx:for="{{people}}" wx:key="id" class="{{index<done?'r-progress':''}}"></view></view>
+        <view class="r-bar r-progress-meta"><text>{{lock?'名单已锁定':submitted?'等待主办方审核':total?'已确认 '+done+' 人，待确认 '+missing+' 人':'本届名单尚未确认'}}</text><text wx:if="{{deadline}}">{{deadline}}截止</text></view>
+      </view>
+      <view class="r-row r-ops" wx:if="{{board.role!=='PLAYER' && !submitted && !lock}}">
+        <button bindtap="show" data-panel="candidates"><image class="r-icon" src="/assets/figma/team-archive.svg"/>沿用上届名单</button>
+        <view class="r-border"></view>
+        <button bindtap="show" data-panel="invite"><image class="r-icon" src="/assets/figma/join.svg"/>邀请球员</button>
+      </view>
     </view>
-    <block wx:if="{{board.role==='PLAYER'}}">
-      <view wx:for="{{board.applications}}" wx:key="id" class="roster-card">
-        <view>{{item.display_name}} · {{item.status==='PENDING'?'待审核':item.status==='APPROVED'?'已通过':item.status==='REJECTED'?'未通过':item.status==='WITHDRAWN'?'已撤回':item.status==='DRAFT'?'草稿':item.status==='SUBMITTED'?'已提交':item.status==='LOCKED'?'已锁定':item.status==='RETURNED'?'已退回':'状态待核对'}}</view>
-        <view wx:if="{{item.review_reason}}">审核说明：{{item.review_reason}}</view>
-        <button wx:if="{{item.status==='APPROVED'}}" class="roster-primary" data-id="{{item.id}}" bindtap="openOwnProfile">填写本人资料</button>
+    <block wx:if="{{board.role!=='PLAYER'}}">
+      <button class="r-bar r-panel r-settings" bindtap="show" data-panel="fields">
+        <view class="r-row"><image class="r-icon" src="/assets/figma/teams.svg"/>球队资料</view>
+        <view class="r-row r-note">{{sheetReady?'已填齐':'待补齐'}}<text class="r-colors" wx:if="{{fields.dark && fields.light}}">{{fields.dark}} / {{fields.light}}</text><image class="r-ico" src="/assets/fan-upload/chevron.svg"/></view>
+      </button>
+      <view class="r-panel r-sp">
+        <view class="r-title"><view>球员名单　<text class="r-note">{{total}} 人</text></view><button class="r-filter" wx:if="{{missing || onlyWaiting}}" bindtap="filter"><text>{{onlyWaiting?'返回名单':'只看待确认'}}</text></button></view>
+        <block wx:for="{{people}}" wx:key="id">
+          <view class="r-row r-member {{!item.ready?'r-pending':''}}" wx:if="{{onlyWaiting?!item.ready:all||index<4}}">
+            <view class="r-center r-face"><image wx:if="{{item.photo}}" src="{{item.photo}}" mode="aspectFill"/><text wx:else>{{item.initial}}</text></view>
+            <view class="r-grow"><view class="r-row r-bold">{{item.name}}<text wx:if="{{!item.ready}}" class="r-note r-warn">待确认</text><text wx:elif="{{item.foreign}}" class="r-foreign">外聘 {{item.marker}}</text></view>
+              <view class="r-note">{{item.ready?item.jersey+' 号　'+item.position:item.label}}</view>
+            </view>
+            <button wx:if="{{item.received}}" bindtap="show" data-panel="member" data-index="{{index}}" class="r-state"><image wx:if="{{item.ready}}" class="r-ico" src="/assets/fan-upload/ok.svg"/>{{!item.ready?'补资料':item.confirmed?'已确认':'核定类别'}}<image class="r-ico" src="/assets/fan-upload/chevron.svg"/></button>
+            <button wx:elif="{{!lock && !submitted}}" bindtap="show" data-panel="invite" data-index="{{index}}" class="r-remind"><text>提醒确认</text></button>
+          </view>
+        </block>
+        <view class="r-note r-pad" wx:if="{{!total}}">通过入队申请后，球员可提交本人资料。沿用上届名单不会自动报名。</view>
+        <button class="r-link r-small r-divider" wx:if="{{total>4 || onlyWaiting}}" bindtap="expand">{{all?'收起名单':'查看全部 '+total+' 人'}} <image src="/assets/fan-upload/chevron.svg" class="r-ico"/></button>
       </view>
-      <view wx:if="{{!board.applications.length}}">还没有本届申请。请使用领队发给你的申请入口。</view>
-    </block>
-    <block wx:else>
-      <view class="roster-field"><text>拒绝原因</text><input class="roster-control" value="{{rejectReason}}" bindinput="input" data-key="rejectReason" placeholder="拒绝时必填"/></view>
-      <view wx:for="{{board.applications}}" wx:key="id" class="roster-card">
-        <view>{{item.display_name}} · {{item.status==='PENDING'?'待审核':item.status==='APPROVED'?'已通过':item.status==='REJECTED'?'未通过':item.status==='WITHDRAWN'?'已撤回':item.status==='DRAFT'?'草稿':item.status==='SUBMITTED'?'已提交':item.status==='LOCKED'?'已锁定':item.status==='RETURNED'?'已退回':'状态待核对'}}</view>
-        <view wx:if="{{item.review_reason}}">原因：{{item.review_reason}}</view>
-        <button wx:if="{{item.status==='PENDING'}}" class="roster-primary" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="APPROVED" bindtap="review" disabled="{{busy}}">通过</button>
-        <button wx:if="{{item.status==='PENDING'}}" class="roster-ghost" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="REJECTED" bindtap="review" disabled="{{busy}}">拒绝</button>
+      <view class="r-foot">
+        <button wx:if="{{lock}}" class="r-action" bindtap="openAlbum">查看报名材料</button>
+        <button wx:elif="{{pendingCount}}" class="r-action" data-panel="applications" bindtap="show">审核入队申请（{{pendingCount}}）</button>
+        <button wx:elif="{{submitted && board.role==='ORGANIZER'}}" class="r-action" bindtap="openReview">主办方审核</button>
+        <button wx:else class="r-action" data-panel="audit" bindtap="show">{{submitted?'查看审核进度':'核对名单'}}<image class="r-ico" src="/assets/approved-ui/icon-chevron-right-white.png" aria-hidden="true"/></button>
       </view>
-      <button wx:for="{{board.entries}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-kind="REGULAR" bindtap="confirm">核定为本队球员 {{item.player_name}} {{item.jersey_number}}</button>
-      <button wx:for="{{board.entries}}" wx:key="id" class="roster-row" data-id="{{item.id}}" data-kind="FOREIGN" bindtap="confirm">核定外援 {{item.player_name}} {{item.jersey_number}}</button>
+      <view class="r-row r-bottom"><button class="r-small" bindtap="openAlbum">预览报名材料</button><button wx:if="{{board.role==='ORGANIZER'}}" class="r-small" bindtap="openReview">主办方审核</button><button class="r-small" bindtap="load" disabled="{{busy}}">刷新</button></view>
     </block>
-    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>单位</text><input class="roster-control" value="{{unitName}}" bindinput="input" data-key="unitName"/></view>
-    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>领队</text><input class="roster-control" value="{{leaderName}}" bindinput="input" data-key="leaderName"/></view>
-    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>教练</text><input class="roster-control" value="{{coachName}}" bindinput="input" data-key="coachName"/></view>
-    <view wx:if="{{board.role!=='PLAYER'}}" class="roster-field"><text>联络人</text><input class="roster-control" value="{{liaisonName}}" bindinput="input" data-key="liaisonName"/></view>
-    <button wx:if="{{board.role!=='PLAYER'}}" class="roster-ghost" bindtap="submitSheet" disabled="{{busy}}">保存并提交名单</button>
-    <button wx:if="{{board.role!=='PLAYER'}}" class="roster-ghost" bindtap="openAlbum">预览相册</button>
-    <button wx:if="{{board.role==='ORGANIZER'}}" class="roster-ghost" bindtap="openReview">主办方审核</button>
+    <view class="r-note r-center">身份 {{board.role==='CAPTAIN'?'领队':board.role==='ORGANIZER'?'主办方':board.role==='COACH'?'教练':board.role==='PLAYER'?'球员':'身份待核对'}}<text wx:if="{{board.role!=='PLAYER'}}">　外聘 {{board.foreignPlayers}} / {{board.maxForeignPlayers===null?'未设置':board.maxForeignPlayers}}</text></view>
+    <view class="r-panel r-sp r-pad" wx:if="{{board.applications.length}}">
+      <view class="r-bar"><view class="r-bold">本届申请记录</view><button wx:if="{{pendingCount && board.role!=='PLAYER'}}" bindtap="show" data-panel="applications">审核申请</button></view>
+      <view wx:for="{{board.applications}}" wx:key="id" class="r-sp">
+        <view>{{item.display_name}} · {{item.status==='PENDING'?'待审核':item.status==='APPROVED'?'已通过':item.status==='REJECTED'?'未通过':item.status==='WITHDRAWN'?'已撤回':'状态待核对'}}</view>
+        <view wx:if="{{item.review_reason}}" class="r-note">{{item.review_reason}}</view>
+        <button wx:if="{{board.role==='PLAYER' && item.status==='APPROVED'}}" class="r-link" data-id="{{item.id}}" bindtap="openOwnProfile">填写本人资料</button>
+      </view>
+    </view>
   </block>
-</scroll-view>
+</view>
+<view class="r-shade" wx:if="{{panel}}">
+  <view class="r-sheet">
+    <view class="r-title">{{panel==='invite'?'邀请球员':panel==='candidates'?'沿用上届名单':panel==='member'?'核对球员':panel==='applications'?'审核入队申请':panel==='fields'?'球队资料':'核对本届名单'}}<button class="r-close" bindtap="closePanel" disabled="{{busy}}" aria-label="关闭"><image class="r-icon" src="/assets/fan-upload/close.svg"/></button></view>
+    <view class="r-tip" wx:if="{{notice}}" role="status">{{notice}}</view>
+    <view class="r-error" wx:if="{{error}}" role="alert">{{error}}</view>
+    <block wx:if="{{panel==='invite'}}">
+      <view class="r-muted">发给本队球员，提醒他们申请或确认资料。已有申请的球员也可从「我的 → 入队申请」继续填写。</view>
+      <button class="r-link" wx:if="{{selected.applicationId && !selected.received && !lock && !submitted}}" bindtap="withdraw" disabled="{{busy}}">将{{selected.name}}移出本届</button>
+      <view class="r-fields">
+        <label>可通过人数<input class="r-control" value="{{maxUses}}" type="number" data-key="maxUses" bindinput="input"/></label>
+        <label>有效小时<input class="r-control" value="{{hours}}" type="number" data-key="hours" bindinput="input"/></label>
+      </view>
+      <button class="r-action" wx:if="{{!sharePath}}" bindtap="issue" disabled="{{busy}}">生成本届邀请</button>
+      <block wx:else>
+        <button class="r-action" open-type="share" disabled="{{busy}}">发给本队球员</button>
+        <button class="r-link" bindtap="copyInvite">复制申请入口</button>
+      </block>
+      <view class="r-box" wx:for="{{board.invites}}" wx:key="id">
+        <view>邀请 {{item.use_count}} / {{item.max_uses}} 人已通过 · {{item.revoked_at?'已停用':'有效期至 '+item.expires_at}}</view>
+        <view wx:if="{{!item.revoked_at}}" class="r-row"><button bindtap="revoke" data-id="{{item.id}}" disabled="{{busy}}">停用邀请</button><button bindtap="replaceInvite" data-id="{{item.id}}" disabled="{{busy}}">重新生成邀请</button></view>
+      </view>
+    </block>
+    <block wx:elif="{{panel==='candidates'}}">
+      <view class="r-note">仅带入候选名单。每位球员仍须接受本届邀请、通过入队审核并确认资料。未参赛者取消勾选即可移除。</view>
+      <view wx:if="{{!board.previousPlayers.length}}" class="r-box">暂无未申请本届的上届队员。</view>
+      <block wx:else>
+        <checkbox-group bindchange="changeCandidates">
+          <label wx:for="{{board.previousPlayers}}" wx:key="entryId" class="r-check"><checkbox value="{{item.entryId}}" checked="{{item.selected}}" disabled="{{busy}}"/>{{item.displayName}}</label>
+        </checkbox-group>
+        <button class="r-action" bindtap="saveCandidates" disabled="{{busy}}">保存候选名单（{{choice.length}}）</button>
+      </block>
+    </block>
+    <block wx:elif="{{panel==='fields'}}">
+      <view class="r-note">请填写本届参赛单位全称，领队为村（社区）书记，联络员为文体协管员。</view>
+      <view class="r-fields">
+        <label class="r-wide">参赛单位<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.unitName}}" maxlength="80" data-key="fields.unitName" bindinput="input"/></label>
+        <label>领队<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.leaderName}}" maxlength="40" data-key="fields.leaderName" bindinput="input"/></label>
+        <label>联络员<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.liaisonName}}" maxlength="40" data-key="fields.liaisonName" bindinput="input"/></label>
+        <label wx:if="{{!legacy}}">领队电话<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.leaderPhone}}" maxlength="20" data-key="fields.leaderPhone" bindinput="input"/></label>
+        <label>联络电话<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.liaisonPhone}}" maxlength="20" data-key="fields.liaisonPhone" bindinput="input"/></label>
+        <label>教练<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.coachName}}" maxlength="40" data-key="fields.coachName" bindinput="input"/></label>
+        <label>助理教练（选填）<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.assistantName}}" maxlength="40" data-key="fields.assistantName" bindinput="input"/></label>
+        <block wx:if="{{!legacy}}">
+          <label>第一套球衣颜色<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.light}}" maxlength="16" data-key="fields.light" bindinput="input"/></label>
+          <label>第二套球衣颜色<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.dark}}" maxlength="16" data-key="fields.dark" bindinput="input"/></label>
+          <label class="r-wide">报名截止日（选填）<input class="r-control" disabled="{{busy||lock||submitted}}" value="{{fields.deadline}}" maxlength="10" placeholder="YYYY-MM-DD" data-key="fields.deadline" bindinput="input"/></label>
+        </block>
+      </view>
+      <button wx:if="{{!submitted&&!lock}}" class="r-action" bindtap="saveSheet" disabled="{{busy}}">保存球队资料</button>
+    </block>
+    <block wx:elif="{{panel==='member'}}">
+      <view class="r-box">{{selected.name}}{{selected.marker}}　{{selected.jersey}} 号 · {{selected.position}}<view>{{selected.height}} cm / {{selected.weight}} kg</view><view class="r-note">{{selected.confirmed?'已核定':'待核定'}} · {{selected.foreign?'外聘球员':'本土球员'}}</view></view>
+      <view class="r-note">{{selected.legacy?'普通名册，无法生成两份 Word。':'本届外聘球员为 0 至 29 号，本土球员为 30 至 99 号。* 表示茂名户籍外聘，# 表示茂名市外户籍外聘。'}}</view>
+      <block wx:if="{{!lock && !submitted}}">
+        <view class="r-row r-sp"><button class="r-sub" data-id="{{selected.id}}" data-kind="REGULAR" bindtap="confirm" disabled="{{busy}}">核定为本土</button><button class="r-sub" data-id="{{selected.id}}" data-kind="FOREIGN" bindtap="confirm" disabled="{{busy}}">核定为外聘</button></view>
+        <button class="r-link" bindtap="returnMember" disabled="{{busy}}">退回本人修改</button>
+      </block>
+    </block>
+    <block wx:elif="{{panel==='applications'}}">
+      <label>拒绝原因（拒绝时必填）<input class="r-control" value="{{rejectReason}}" maxlength="200" data-key="rejectReason" bindinput="input"/></label>
+      <block wx:for="{{board.applications}}" wx:key="id">
+        <view class="r-box" wx:if="{{item.status==='PENDING'}}">{{item.display_name}}
+          <view class="r-row"><button bindtap="review" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="APPROVED" disabled="{{busy}}">通过</button><button bindtap="review" data-id="{{item.id}}" data-version="{{item.version}}" data-decision="REJECTED" disabled="{{busy}}">拒绝</button></view>
+        </view>
+      </block>
+    </block>
+    <block wx:elif="{{panel==='audit'}}">
+      <view class="r-muted">{{board.teamName}} · {{board.eventName}}</view>
+      <view class="r-box">
+        <view class="r-bar">球队资料<text>{{sheetReady?'已填齐':'待补齐'}}</text></view>
+        <view class="r-bar">确认进度<text>{{done}} / {{total}} 人</text></view>
+        <view class="r-bar">待核定类别<text>{{unverified}} 人</text></view>
+        <view class="r-bar">外聘球员<text>{{board.foreignPlayers}} / {{board.maxForeignPlayers===null?'未设置':board.maxForeignPlayers}}</text></view>
+      </view>
+      <view class="r-error" wx:if="{{duplicate}}">球衣号码重复，请退回相关球员修改。</view>
+      <view class="r-error" wx:if="{{legacy || legacyCount}}">{{legacy?'本队当前使用普通名册，无法生成 Word。':'本队有旧版名册，请先将相关球员退回并补齐资料。'}}</view>
+      <view wx:if="{{!sheetReady || missing || unverified || !done}}" class="r-muted">请补齐球队资料，提醒队员确认，逐一核定类别。不参赛的上届候选人可取消勾选。</view>
+      <view wx:if="{{submitted}}" class="r-muted">名单已提交，等待另一名主办方审核锁定。</view>
+      <button class="r-link" bindtap="openAlbum" disabled="{{busy}}">预览报名材料</button>
+      <button wx:if="{{!submitted}}" class="r-action" bindtap="submitSheet" disabled="{{busy||!sheetReady||!done||missing||unverified||duplicate||pendingCount}}">提交给主办方审核</button>
+    </block>
+  </view>
+</view>

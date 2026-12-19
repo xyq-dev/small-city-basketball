@@ -24,6 +24,39 @@ function fixture() {
 }
 
 describe('bounded request ingestion', () => {
+  it('accepts an encoded roster portrait only on the applicant POST and keeps nearby paths small', async () => {
+    const path = '/v1/me/roster-applications/00000000-0000-4000-8000-000000000001/personal';
+    const app = fixture();
+    const image = { imageBase64: 'A'.repeat(2_666_668) };
+    expect((await request(app).post(path).send(image)).status).toBe(200);
+    expect(
+      (
+        await request(app)
+          .post(path)
+          .send({ imageBase64: 'A'.repeat(3 * 1024 * 1024) })
+      ).status,
+    ).toBe(413);
+    for (const other of [
+      path + '/extra',
+      path.replace('personal', 'review'),
+      path.replace('00000000-', '000000000'),
+      '/v1/me/roster-personal/forget',
+    ])
+      expect(
+        (
+          await request(app)
+            .post(other)
+            .send({ padding: 'A'.repeat(110000) })
+        ).status,
+      ).toBe(413);
+    expect(
+      (
+        await request(app)
+          .put(path)
+          .send({ padding: 'A'.repeat(110000) })
+      ).status,
+    ).toBe(413);
+  });
   it('only poster studio POST accepts the bounded JPEG payload; adjacent routes stay at 100KiB', async () => {
     const app = express();
     app.use(requestBodyMiddleware());

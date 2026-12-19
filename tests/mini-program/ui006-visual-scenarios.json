@@ -3185,7 +3185,7 @@
     "route": "pages/roster-workbench/index",
     "figmaNode": "182:4213",
     "fixture": "roster-workbench.json",
-    "expectText": ["球队本届名单", "读取本届"]
+    "expectText": ["球员名单", "沿用上届名单", "邀请球员", "核对名单", "刷新", "预览报名材料"]
   },
   {
     "name": "roster-apply",
@@ -3199,14 +3199,20 @@
     "route": "pages/roster-profile/index",
     "figmaNode": "182:4224",
     "fixture": "roster-profile.json",
-    "expectText": ["选择或拍摄头像", "保存资料"]
+    "expectText": ["添加照片", "合成球员", "本届参赛信息", "本土球员", "确认资料并提交"]
   },
   {
     "name": "roster-album",
     "route": "pages/roster-album/index",
     "figmaNode": "182:4234",
     "fixture": "roster-album.json",
-    "expectText": ["生成高清名册", "★ 表示外援球员"]
+    "expectText": [
+      "球队报名表",
+      "运动员相册",
+      "草稿 · 缺 1 人",
+      "查看高清相册（PNG）",
+      "生成两份 Word"
+    ]
   },
   {
     "name": "roster-review",

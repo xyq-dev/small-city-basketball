@@ -259,6 +259,11 @@ import {
   TeamMembershipController,
   SCB_TEAM_MEMBERSHIP_SERVICE,
 } from './team-membership-controller.js';
+import { RosterPersonalService } from './roster-personal-service.js';
+import {
+  RosterPersonalController,
+  SCB_ROSTER_PERSONAL_SERVICE,
+} from './roster-personal-controller.js';
 import { RosterService } from './roster-service.js';
 import { RosterController, SCB_ROSTER_SERVICE } from './roster-controller.js';
 import { EventFollowService } from './event-follow-service.js';
@@ -788,6 +793,7 @@ export async function createApi(
         FanMediaStaffController,
         TeamMembershipController,
         RosterController,
+        RosterPersonalController,
         EventFollowController,
         SeasonController,
       ],
@@ -856,6 +862,10 @@ export async function createApi(
         { provide: SCB_FAN_MEDIA_SERVICE, useValue: fanMedia },
         { provide: SCB_TEAM_MEMBERSHIP_SERVICE, useValue: teamMembership },
         { provide: SCB_ROSTER_SERVICE, useValue: roster },
+        {
+          provide: SCB_ROSTER_PERSONAL_SERVICE,
+          useValue: new RosterPersonalService(pool, options),
+        },
         { provide: SCB_EVENT_FOLLOW_SERVICE, useValue: eventFollows },
         { provide: SCB_SEASON_SERVICE, useValue: seasons },
       ],

@@ -216,6 +216,11 @@ describe('E07 real cross-domain closure hooks on PostgreSQL', { concurrent: fals
         [f.entry.id],
       )
     ).rows;
+    await api.pool.query(
+      `INSERT INTO roster_personal_profiles(user_id,key_id,payload_ciphertext,consent_at)
+       SELECT $1,key_id,payload_ciphertext,clock_timestamp() FROM participant_material_revisions WHERE id=$2`,
+      [target.id, material.materialRevisionId],
+    );
     const request = await closure.request(target.cookie, input());
     expect(await closure.processOne(request.id)).toBe('CLOSED');
     expect(
@@ -248,6 +253,14 @@ describe('E07 real cross-domain closure hooks on PostgreSQL', { concurrent: fals
         )
       ).rows[0].payload_ciphertext,
     ).toBe(retained);
+    expect(
+      (
+        await api.pool.query(
+          'SELECT payload_ciphertext,key_id,consent_at FROM roster_personal_profiles WHERE user_id=$1',
+          [target.id],
+        )
+      ).rows,
+    ).toEqual([{ payload_ciphertext: null, key_id: null, consent_at: null }]);
     expect(
       (
         await api.pool.query(

@@ -1,20 +1,119 @@
-<scb-header mode="uir01" title="本人资料" back="{{true}}"/>
-<view class="scb-ui-page roster-page">
-  <view>只有通过审核的本人可以填写。头像按 3:4 裁切，位置信息会在上传时去除。</view>
-  <figma-feedback wx:if="{{error}}" type="error" title="资料没有保存" body="{{error}}"/>
-  <view wx:if="{{notice}}">{{notice}}</view>
-  <input class="roster-control" value="{{playerName}}" bindinput="input" data-key="playerName" placeholder="姓名"/>
-  <input class="roster-control" value="{{jerseyNumber}}" bindinput="input" data-key="jerseyNumber" placeholder="号码，0 和 00 不同"/>
-  <picker range="{{positions}}" value="{{positionIndex}}" bindchange="pickPosition"><view class="roster-control">{{positions[positionIndex]}}</view></picker>
-  <input class="roster-control" type="number" value="{{heightCm}}" bindinput="input" data-key="heightCm" placeholder="身高厘米，可空"/>
-  <input class="roster-control" type="number" value="{{weightKg}}" bindinput="input" data-key="weightKg" placeholder="体重公斤，可空"/>
-  <picker range="{{kinds}}" range-key="label" value="{{kindIndex}}" bindchange="pickKind"><view class="roster-control">{{kinds[kindIndex].label}}</view></picker>
-  <checkbox-group bindchange="toggleConsent">
-    <label class="roster-consent"><checkbox value="album" checked="{{albumConsent}}"/>我同意将所填资料和头像用于本届运动员相册。公开宣传需另行征得同意。</label>
-  </checkbox-group>
-  <button class="roster-ghost" bindtap="choose">选择或拍摄头像</button>
-  <view class="roster-frame"><image wx:if="{{preview}}" src="{{preview}}" mode="aspectFill"/></view>
-  <button class="roster-primary" bindtap="save" disabled="{{busy}}">保存资料</button>
-  <button class="roster-ghost" bindtap="upload" disabled="{{busy || !preview || !entryId || !consentSaved}}">上传裁切后的头像</button>
-  <button class="roster-primary" bindtap="submit" disabled="{{busy || !entryId}}">提交给领队</button>
+<scb-header mode="uir01" title="{{applicationId?'确认报名资料':'球员档案'}}" back="{{true}}" disabled="{{busy || !!sheet}}"/>
+<view class="scb-ui-page r-page" aria-hidden="{{!!sheet}}">
+  <view class="r-error" wx:if="{{error && !sheet}}" role="alert">{{error}}<button wx:if="{{!busy}}" class="r-link" bindtap="read">重新读取</button></view>
+  <view class="r-tip" wx:if="{{notice && !sheet}}" role="status">{{notice}}</view>
+  <view wx:if="{{!loaded && busy}}" class="r-muted r-pad r-center">正在读取本人资料…</view>
+  <view wx:elif="{{loaded && !applicationId}}" class="r-panel r-pad">
+    <view class="r-h2">{{hasProfile?'已保存本人档案':'尚未保存个人档案'}}</view>
+    <view class="r-muted r-sp">{{hasProfile?'入队审核通过后自动带入资料和照片，每次参赛仍需本人确认。清除后，已报名的赛事材料不受影响。':'从领队邀请进入，入队审核通过后填写报名资料。提交时可自愿保存档案，方便下次复用。'}}</view>
+    <button wx:if="{{hasProfile}}" class="r-link" bindtap="forget" disabled="{{busy}}">清除已保存的资料和照片</button>
+  </view>
+  <view wx:elif="{{loaded && legacyOnly}}" class="r-panel r-pad">
+    <view class="r-h2">本届普通名册</view>
+    <view wx:if="{{!readOnly}}" class="r-muted r-sp">制表资料服务暂不可用。请联系管理员，或按本队要求仅提交普通名册。</view>
+    <button wx:if="{{!readOnly}}" class="r-link" data-sheet="legacy" bindtap="openSheet">填写普通名册</button>
+    <button wx:else class="r-link" bindtap="askSubmit">查看报名进度</button>
+  </view>
+  <block wx:elif="{{loaded}}">
+    <view class="r-row r-event"><image class="r-icon" src="/assets/approved-ui/icon-trophy-orange.png" aria-hidden="true"/><view class="r-grow r-bold">{{eventName || '本届赛事'}}</view><text wx:if="{{deadline}}" class="r-note">{{deadline}}截止</text></view>
+    <view class="r-panel r-hero r-row r-player">
+      <image class="r-mark" aria-hidden="true" mode="scaleToFill" src="/assets/roster03/court.svg"/>
+      <button class="r-shot" bindtap="choose" disabled="{{busy || readOnly}}" aria-label="{{preview?'更换照片':'添加近期照片'}}">
+        <image wx:if="{{preview}}" class="r-photo" src="{{preview}}" mode="aspectFill"/>
+        <image wx:else class="r-icon" src="/assets/fan-upload/camera.svg" aria-hidden="true"/>
+        <view wx:if="{{!readOnly}}" class="r-shot-caption">{{preview?'更换照片':'添加照片'}}</view>
+      </button>
+      <view class="r-grow">
+        <view class="r-name">{{playerName || '填写姓名'}}</view>
+        <view class="r-team">{{teamName}}</view>
+        <view class="r-row"><text class="r-tag">{{kinds[kindIndex].label}}</text><text class="r-tag" wx:if="{{age}}">{{age}} 岁</text></view>
+      </view>
+      <view class="r-number"><view>{{jerseyNumber || '—'}}</view><text>球衣号码</text></view>
+    </view>
+    <view class="r-panel r-sp">
+      <view class="r-title">个人资料<button wx:if="{{!readOnly}}" class="r-small" data-sheet="person" bindtap="openSheet">{{identityMasked?'修改':'填写'}}</button></view>
+      <view class="r-info">
+        <view class="r-bar"><text>身份证号码</text>{{identityMasked || '待填写'}}</view>
+        <view class="r-bar"><text>户籍地</text>{{registeredPlace || '待填写'}}</view>
+        <view class="r-bar"><text>祖籍地</text>{{ancestralPlace || '待填写'}}</view>
+        <view class="r-bar"><text>工作单位或现居地</text>{{workplace || '待填写'}}</view>
+      </view>
+    </view>
+    <view class="r-panel r-sp">
+      <view class="r-title">本届参赛信息<button wx:if="{{!readOnly}}" class="r-small" data-sheet="game" bindtap="openSheet">{{jerseyNumber?'修改':'填写'}}</button></view>
+      <view class="r-row r-metrics">
+        <view>{{positionNames[positionIndex]}}<view class="r-note">场上位置</view></view>
+        <view>{{heightCm || '—'}}<text>cm</text><view class="r-note">身高</view></view>
+        <view>{{weightKg || '—'}}<text>kg</text><view class="r-note">体重</view></view>
+      </view>
+    </view>
+    <button class="r-link r-safe" data-sheet="privacy" bindtap="openSheet"><image class="r-ico" src="/assets/fan-upload/shield.svg" aria-hidden="true"/>{{readOnly?'本届已提交，查看档案使用说明':source==='PROFILE'?'已带入本人档案，请核对资料和近期照片':status==='RETURNED'?'已退回，请重新核对资料和照片':'补齐资料后，可自愿保存至本人档案'}}<image class="r-ico" src="/assets/fan-upload/chevron.svg" aria-hidden="true"/></button>
+    <button wx:if="{{legacyAllowed}}" class="r-link" data-sheet="legacy" bindtap="openSheet">继续填写普通名册（无 Word）</button>
+    <view class="r-foot">
+      <button class="r-action {{readOnly?'r-submitted':''}}" bindtap="askSubmit" disabled="{{busy}}">{{busy?'处理中…':readOnly?'已提交，查看报名进度':'确认资料并提交'}}</button>
+    </view>
+  </block>
+</view>
+<view wx:if="{{sheet}}" class="r-shade">
+  <view class="r-sheet">
+    <view class="r-title">{{sheet==='legacy'?'普通名册':sheet==='person'?'核对个人资料':sheet==='game'?'本届参赛信息':sheet==='consent'?'确认本届报名':'个人档案'}}<button class="r-close" bindtap="closeSheet" disabled="{{busy}}" aria-label="关闭"><image class="r-icon" src="/assets/fan-upload/close.svg"/></button></view>
+    <block wx:if="{{sheet==='person'}}">
+      <view class="r-note">仅限本人填写，身份证用于本届资格核对和报名表，年龄按赛事日期计算。</view>
+      <view class="r-fields">
+        <label class="r-wide">姓名<input class="r-control" value="{{playerName}}" data-key="playerName" maxlength="40" bindinput="input" placeholder="填写真实姓名"/></label>
+        <label class="r-wide">身份证号码<input class="r-control" type="idcard" maxlength="18" data-key="identityNumber" bindinput="input" placeholder="{{identityMasked || '18 位身份证号码'}}"/></label>
+        <view class="r-wide r-note" wx:if="{{identityMasked}}">留空则沿用上述证件号码。</view>
+        <label>户籍地<input class="r-control" value="{{registeredPlace}}" data-key="registeredPlace" bindinput="input" maxlength="40" placeholder="市、区县、乡镇"/></label>
+        <view class="r-label">户籍范围<picker range="{{scopes}}" data-key="scopeIndex" value="{{scopeIndex}}" bindchange="input"><view class="r-control">{{scopes[draft.scopeIndex]}}</view></picker></view>
+        <label class="r-wide">祖籍地<input class="r-control" value="{{ancestralPlace}}" data-key="ancestralPlace" bindinput="input" maxlength="40"/></label>
+        <label class="r-wide">工作单位或现居住地<input class="r-control" value="{{workplace}}" data-key="workplace" bindinput="input" maxlength="60"/></label>
+      </view>
+    </block>
+    <block wx:elif="{{sheet==='game'}}">
+      <view class="r-note">本届本土球员为 30 至 99 号，外聘为 0 至 29 号。类别由领队核定。</view>
+      <view class="r-fields">
+        <view class="r-label">球员类别<picker range="{{kinds}}" range-key="label" value="{{kindIndex}}" data-key="kindIndex" bindchange="input"><view class="r-control">{{kinds[draft.kindIndex].label}}</view></picker></view>
+        <label>球衣号码<input class="r-control" value="{{jerseyNumber}}" type="number" maxlength="2" data-key="jerseyNumber" bindinput="input"/></label>
+        <view class="r-wide r-label">场上位置<picker range="{{positionNames}}" value="{{positionIndex}}" data-key="positionIndex" bindchange="input"><view class="r-control">{{positionNames[draft.positionIndex]}}</view></picker></view>
+        <label>身高（cm）<input class="r-control" value="{{heightCm}}" type="number" maxlength="3" data-key="heightCm" bindinput="input"/></label>
+        <label>体重（kg）<input class="r-control" value="{{weightKg}}" type="number" maxlength="3" data-key="weightKg" bindinput="input"/></label>
+        <label class="r-wide">备注（选填）<input class="r-control" value="{{remarks}}" maxlength="30" data-key="remarks" bindinput="input"/></label>
+      </view>
+    </block>
+    <block wx:elif="{{sheet==='consent'}}">
+      <view class="r-muted">{{eventName}} · {{teamName}}</view>
+      <view class="r-box">{{playerName}}　{{jerseyNumber}} 号　{{positionNames[positionIndex]}}</view>
+      <checkbox-group bindchange="toggleConsent">
+        <label class="r-check"><checkbox value="registration" checked="{{registrationConsent}}" disabled="{{busy}}"/>我同意将身份证号、户籍等资料交给本队授权领队和赛事审核人员，用于本届资格核验和报名表。</label>
+        <label class="r-check"><checkbox value="album" checked="{{albumConsent}}" disabled="{{busy}}"/>确认是本人近期照片，同意将照片、姓名、号码、位置、身高和体重用于本届运动员相册。</label>
+        <label class="r-check"><checkbox value="profile" checked="{{saveProfile}}" disabled="{{busy}}"/>保存个人资料和照片到本人档案，方便下次复用（选填）。</label>
+      </checkbox-group>
+      <view class="r-note">长期档案保留至本人清除，未勾选不更新原档案。下届重新确认，公开宣传需另行授权。</view>
+    </block>
+    <block wx:elif="{{sheet==='legacy'}}">
+      <view class="r-note">只提交基础参赛资料，不保存到个人档案，无法生成两份 Word。</view>
+      <view class="r-fields">
+        <label>姓名<input class="r-control" value="{{playerName}}" data-key="playerName" bindinput="inputLegacy" maxlength="40"/></label>
+        <label>球衣号码<input class="r-control" value="{{jerseyNumber}}" data-key="jerseyNumber" bindinput="inputLegacy" maxlength="2" type="number"/></label>
+        <view class="r-label">类别<picker range="{{kinds}}" range-key="label" value="{{kindIndex}}" data-key="kindIndex" bindchange="inputLegacy"><view class="r-control">{{kinds[kindIndex].label}}</view></picker></view>
+        <view class="r-label">位置<picker range="{{positionNames}}" value="{{positionIndex}}" data-key="positionIndex" bindchange="inputLegacy"><view class="r-control">{{positionNames[positionIndex]}}</view></picker></view>
+        <label>身高（cm）<input class="r-control" value="{{heightCm}}" data-key="heightCm" bindinput="inputLegacy" maxlength="3" type="number"/></label>
+        <label>体重（kg）<input class="r-control" value="{{weightKg}}" data-key="weightKg" bindinput="inputLegacy" maxlength="3" type="number"/></label>
+      </view>
+      <checkbox-group bindchange="toggleConsent">
+        <label class="r-check"><checkbox value="album" checked="{{albumConsent}}" disabled="{{busy}}"/>同意将照片用于本届运动员相册（可选）</label>
+      </checkbox-group>
+      <button wx:if="{{albumConsent}}" class="r-link" bindtap="choose" disabled="{{busy}}">{{file?'已选择，点击更换':'添加近期证件照'}}</button>
+      <button class="r-action" bindtap="submitLegacy" disabled="{{busy}}">提交普通名册</button>
+    </block>
+    <block wx:elif="{{sheet==='privacy'}}">
+      <view class="r-box">提交时可自愿保存本人档案，方便下次核对。号码和类别按本届填写，照片仍是近期照才能沿用。</view>
+      <view class="r-muted">证件照不进入公开素材库。清除长期档案不影响已报名赛事的资料。</view>
+      <button wx:if="{{hasProfile}}" class="r-link" bindtap="forget" disabled="{{busy}}">清除个人档案</button>
+    </block>
+    <view class="r-error" wx:if="{{error}}" role="alert">{{error}}</view>
+    <button wx:if="{{sheet==='person'||sheet==='game'}}" class="r-action" bindtap="keepChanges">确认修改</button>
+    <button wx:if="{{sheet==='consent'}}" class="r-action" bindtap="submit" disabled="{{busy}}">{{busy?'正在提交…':'确认提交'}}</button>
+    <button wx:if="{{sheet==='privacy'}}" class="r-sub r-sp" bindtap="closeSheet" disabled="{{busy}}">返回</button>
+  </view>
 </view>

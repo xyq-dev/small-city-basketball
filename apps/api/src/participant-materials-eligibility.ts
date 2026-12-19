@@ -177,7 +177,10 @@ export async function assertParticipantKeyConsistency(
   // A fixed application namespace serializes first writes using different keys across organizations.
   if (lockForWrite) await client.query('SELECT pg_advisory_xact_lock(1127428915,23)');
   const mismatched = await client.query(
-    `SELECT 1 FROM participant_material_revisions WHERE payload_ciphertext IS NOT NULL AND key_id<>$1 LIMIT 1`,
+    `SELECT 1 FROM participant_material_revisions WHERE payload_ciphertext IS NOT NULL AND key_id<>$1
+     UNION ALL SELECT 1 FROM roster_personal_profiles WHERE payload_ciphertext IS NOT NULL AND key_id<>$1
+     UNION ALL SELECT 1 FROM roster_entry_details WHERE key_id<>$1
+     UNION ALL SELECT 1 FROM youth_guardian_requests WHERE guardian_payload_ciphertext IS NOT NULL AND guardian_key_id<>$1 LIMIT 1`,
     [keyId],
   );
   if (mismatched.rowCount)

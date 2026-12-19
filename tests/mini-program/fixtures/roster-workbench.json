@@ -3,14 +3,30 @@
   "route": "pages/roster-workbench/index",
   "syntheticData": true,
   "data": {
-    "events": [{ "id": "00000000-0000-4000-8000-000000000003", "name": "合成本届" }],
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "合成本届"
+      }
+    ],
     "board": {
       "role": "CAPTAIN",
       "foreignPlayers": 0,
       "maxForeignPlayers": 1,
       "applications": [],
       "entries": []
-    }
+    },
+    "people": [
+      {
+        "id": "prior",
+        "name": "合成乙",
+        "initial": "乙",
+        "label": "上届队员，待申请本届",
+        "ready": false
+      }
+    ],
+    "total": 1,
+    "missing": 1
   },
-  "expectText": ["本届工作台", "生成群邀请"]
+  "expectText": ["球员名单", "沿用上届名单", "邀请球员", "核对名单", "刷新", "预览报名材料"]
 }

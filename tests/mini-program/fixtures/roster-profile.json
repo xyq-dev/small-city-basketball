@@ -2,6 +2,15 @@
   "name": "roster-profile",
   "route": "pages/roster-profile/index",
   "syntheticData": true,
-  "data": { "playerName": "合成球员" },
-  "expectText": ["本人资料", "保存资料"]
+  "data": {
+    "playerName": "合成球员",
+    "loaded": true,
+    "applicationId": "00000000-0000-4000-8000-000000000004",
+    "eventName": "合成本届",
+    "teamName": "合成队",
+    "jerseyNumber": "33",
+    "status": "DRAFT",
+    "source": "NEW"
+  },
+  "expectText": ["添加照片", "合成球员", "本届参赛信息", "本土球员", "确认资料并提交"]
 }

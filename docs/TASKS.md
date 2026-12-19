@@ -1,5 +1,9 @@
 # 任务看板
 
+## ROSTER03 · 球员档案与双表报名
+
+[任务](tasks/ROSTER03.md) · [设计与 Figma](design/ROSTER03/README.md) · [验收证据](evidence/ROSTER03/README.md) · [交接](handoffs/ROSTER03.md)。同一账号复用本人资料和近期证件照，按届确认、领队核定、主办方锁定后导出报名表和运动员相册。交付范围到合并，生产变更与体验版上传另行执行。
+
 ## COS-FIX-01 · 对象存储最小权限读取
 
 [任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [证据](evidence/COS-FIX-01/README.md)。[PR #87](https://github.com/xyq-dev/small-city-basketball/pull/87) 已合并，提交 `a82fbecdd21d07d067e0147e21f24636d7e83a90`。不改权限清单，不新增迁移。位置设置里的同类查询另行记录，本次未改。生产未部署。

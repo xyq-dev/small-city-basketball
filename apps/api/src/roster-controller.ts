@@ -167,6 +167,50 @@ export class RosterController {
     );
   }
 
+  @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-entries/:entryId/return')
+  @HttpCode(200)
+  async returnEntry(
+    @Req() request: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('teamId') teamId: string,
+    @Param('eventId') eventId: string,
+    @Param('entryId') id: string,
+  ) {
+    return envelope(
+      request,
+      await this.service.returnEntry(request.headers.cookie, org, teamId, eventId, id),
+    );
+  }
+
+  @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-candidates')
+  @HttpCode(200)
+  async candidates(
+    @Req() request: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('teamId') teamId: string,
+    @Param('eventId') eventId: string,
+    @Body() body: unknown,
+  ) {
+    return envelope(
+      request,
+      await this.service.saveCandidates(request.headers.cookie, org, teamId, eventId, body),
+    );
+  }
+  @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-words')
+  @HttpCode(200)
+  async words(
+    @Req() request: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('teamId') teamId: string,
+    @Param('eventId') eventId: string,
+    @Body() body: unknown,
+  ) {
+    return envelope(
+      request,
+      await this.service.exportWords(request.headers.cookie, org, teamId, eventId, body),
+    );
+  }
+
   @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-album') @HttpCode(200) async album(
     @Req() request: ApiRequest,
     @Param('orgId') org: string,
@@ -204,6 +248,21 @@ export class RosterController {
     return envelope(
       request,
       await this.service.ownApplication(request.headers.cookie, applicationId),
+    );
+  }
+
+  @Post('orgs/:orgId/teams/:teamId/events/:eventId/roster-applications/:applicationId/withdraw')
+  @HttpCode(200)
+  async withdraw(
+    @Req() request: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('teamId') teamId: string,
+    @Param('eventId') eventId: string,
+    @Param('applicationId') applicationId: string,
+  ) {
+    return envelope(
+      request,
+      await this.service.withdraw(request.headers.cookie, org, teamId, eventId, applicationId),
     );
   }
 

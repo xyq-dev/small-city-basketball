@@ -2,6 +2,32 @@
   "name": "roster-album",
   "route": "pages/roster-album/index",
   "syntheticData": true,
-  "data": { "notice": "合成名册预览" },
-  "expectText": ["运动员相册", "★ 表示外援球员"]
+  "data": {
+    "loaded": true,
+    "team": "合成队",
+    "event": "合成本届",
+    "summary": "0 人已确认",
+    "stage": "草稿 · 缺 1 人",
+    "reason": "名单锁定后即可导出，预览已隐藏完整证件号",
+    "people": [
+      {
+        "id": "slot-1",
+        "ready": false
+      }
+    ],
+    "sampleRows": [
+      {
+        "id": "slot-1",
+        "ready": false
+      }
+    ],
+    "canExport": true
+  },
+  "expectText": [
+    "球队报名表",
+    "运动员相册",
+    "草稿 · 缺 1 人",
+    "查看高清相册（PNG）",
+    "生成两份 Word"
+  ]
 }
