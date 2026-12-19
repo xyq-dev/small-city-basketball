@@ -1,0 +1,307 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { unzipSync, strFromU8 } from 'fflate';
+import { Pool } from 'pg';
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createApi } from '../src/app.js';
+import { migrate } from '../src/database/migrate.js';
+import { readRuntimeExpectations } from '../src/readiness.js';
+import {
+  call,
+  createEvent,
+  data,
+  error,
+  ORIGIN,
+  register,
+  testDatabaseUrl,
+  type Api,
+} from './support.js';
+import { grant, participant, team } from './p03-support.js';
+
+function syntheticNumber() {
+  const prefix = '99000019950917001';
+  const sum = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2].reduce(
+    (s, w, i) => s + Number(prefix[i]) * w,
+    0,
+  );
+  return prefix + '10X98765432'[sum % 11];
+}
+
+describe('ROSTER03 · two seasons, independent encrypted profile, restricted Word export', () => {
+  // A dedicated disposable DB avoids sharing another suite's data key or touching existing roles.
+  const db = 'scb_test_word_' + randomUUID().replaceAll('-', '');
+  const role = 'word_' + randomUUID().replaceAll('-', '');
+  const rawKey = randomBytes(32).toString('base64');
+  let admin: Pool,
+    ownerPool: Pool,
+    api: Api,
+    created = false,
+    roleCreated = false;
+  beforeAll(async () => {
+    const base = new URL(testDatabaseUrl());
+    admin = new Pool({ connectionString: base.toString() });
+    await admin.query(`CREATE DATABASE "${db}"`);
+    created = true;
+    base.pathname = '/' + db;
+    ownerPool = new Pool({ connectionString: base.toString() });
+    expect((await migrate(ownerPool)).at(-1)).toBe('065_roster_personal_words.sql');
+    expect(await migrate(ownerPool)).toEqual([]);
+    const password = randomBytes(18).toString('base64url');
+    await admin.query(
+      `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`,
+    );
+    roleCreated = true;
+    const { manifest } = await readRuntimeExpectations();
+    const grants = [`GRANT USAGE ON SCHEMA public TO "${role}"`];
+    for (const [name, rule] of Object.entries(manifest.tables)) {
+      const rights = [...(rule.privileges as string[])];
+      if (rule.updateColumns.length) rights.push(`UPDATE (${rule.updateColumns.join(',')})`);
+      if (rule.selectColumns?.length) rights.push(`SELECT (${rule.selectColumns.join(',')})`);
+      if (rights.length)
+        grants.push(`GRANT ${rights.join(',')} ON TABLE public."${name}" TO "${role}"`);
+    }
+    await ownerPool.query(grants.join(';'));
+    base.username = role;
+    base.password = password;
+    api = await createApi({
+      databaseUrl: base.toString(),
+      participantDataKey: rawKey,
+      appOrigin: ORIGIN,
+    });
+  }, 90000);
+  afterAll(async () => {
+    await api?.app.close();
+    await api?.pool.end();
+    await ownerPool?.end();
+    if (created) await admin.query(`DROP DATABASE "${db}" WITH (FORCE)`);
+    if (roleCreated) await admin.query(`DROP ROLE "${role}"`);
+    await admin?.end();
+  }, 60000);
+
+  test('opt-in, return, re-use without re-upload, lock, revoke, erase and keep the original snapshot', async () => {
+    const owner = await register({ ...api, pool: ownerPool }, 'word-owner'),
+      captain = await participant(api, 'word-captain'),
+      p = await participant(api, 'word-player');
+    const group = await team(api, owner, 'word-team', captain);
+    const send = (path: string, cookie: string, body: object = {}) =>
+      call(api, 'post', path, { cookie, body });
+    const read = (path: string, cookie = p.cookie) => call(api, 'get', path, { cookie });
+    const base = (id: string) => `/v1/orgs/${owner.orgId}/teams/${group.id}/events/${id}`;
+    async function begin(title: string) {
+      const ev = (await createEvent(api, owner, title)).id,
+        path = base(ev);
+      data(
+        await send(`/v1/orgs/${owner.orgId}/events/${ev}/roster-rule`, owner.cookie, {
+          maxForeignPlayers: 2,
+        }),
+      );
+      const { token } = data<{ token: string }>(
+        await send(path + '/roster-invites', captain.cookie, { maxUses: 12, expiresInHours: 24 }),
+        201,
+      );
+      return { path, token };
+    }
+    async function join({ path, token }: { path: string; token: string }) {
+      const { application } = data<{ application: { id: string } }>(
+        await send('/v1/roster-applications', p.cookie, {
+          token,
+          displayName: '球员代号',
+          clientRequestId: randomUUID(),
+        }),
+        201,
+      );
+      const personal = `/v1/me/roster-applications/${application.id}/personal`;
+      error(await read(personal), 404);
+      data(
+        await send(path + '/roster-applications/' + application.id + '/review', captain.cookie, {
+          decision: 'APPROVED',
+          reason: '同队申请',
+          expectedVersion: 1,
+        }),
+      );
+      error(await read(personal, captain.cookie), 404);
+      return personal;
+    }
+    const first = await begin('合成首届'),
+      personal = await join(first);
+    const id = syntheticNumber();
+    const input = {
+      version: 0,
+      profileVersion: 0,
+      identityNumber: id,
+      kind: 'FOREIGN',
+      position: 'SG',
+      playerName: '测试本名',
+      jerseyNumber: '0',
+      heightCm: 183,
+      weightKg: 70,
+      registeredPlace: '合成户籍',
+      ancestralPlace: '合成祖籍',
+      workplace: '合成现居',
+      remarks: '首届备注',
+      hometownScope: 'MAOMING',
+      registrationConsent: true,
+      albumConsent: true,
+      saveProfile: true,
+      imageBase64: (
+        await sharp({ create: { width: 600, height: 700, channels: 3, background: '#aabbcc' } })
+          .png()
+          .toBuffer()
+      ).toString('base64'),
+    };
+    expect((await read(personal)).body.data.source).toBe('NEW');
+    error(await send(personal, p.cookie, { ...input, albumConsent: false }), 422);
+    error(await send(personal, p.cookie, { ...input, jerseyNumber: '30' }), 422);
+    expect((await read('/v1/me/roster-personal')).body.data.hasProfile).toBe(false);
+    const entry = data<{ id: string }>(await send(personal, p.cookie, input));
+    const detail = await read(personal);
+    expect(detail.body.data).toMatchObject({
+      source: 'ENTRY',
+      profileVersion: 1,
+      hasProfile: true,
+    });
+    expect(JSON.stringify(detail.body)).not.toContain(id);
+    const info = await sharp(Buffer.from(detail.body.data.imageBase64, 'base64')).metadata();
+    expect(info.width! * 4).toBe(info.height! * 3);
+    expect(info.exif).toBeUndefined();
+    const board = await read(first.path + '/roster', captain.cookie);
+    expect(board.body.data.entries[0].marker).toBe('*');
+    expect(JSON.stringify(board.body)).not.toContain(id);
+    expect(JSON.stringify(board.body)).not.toContain(input.workplace);
+    const word = first.path + '/roster-words',
+      bundle = { format: 'bundle' };
+    error(await send(word, captain.cookie, bundle), 409);
+    const playerPath = first.path + '/roster-entries/' + entry.id;
+    data(
+      await send(playerPath + '/local-qualification', owner.cookie, {
+        decision: 'APPROVED',
+        basis: '测试核验',
+      }),
+    );
+    data(await send(playerPath + '/return', captain.cookie));
+    error(await send('/v1/me/roster-entries/' + entry.id + '/submit', p.cookie), 409);
+    const returned = (await read(personal)).body.data;
+    const reuse = {
+      ...input,
+      identityNumber: '',
+      imageBase64: '',
+      profileVersion: 1,
+      saveProfile: false,
+    };
+    data(await send(personal, p.cookie, { ...reuse, version: returned.version }));
+    expect(
+      (
+        await ownerPool.query('SELECT status FROM roster_local_qualifications WHERE entry_id=$1', [
+          entry.id,
+        ])
+      ).rows,
+    ).toEqual([{ status: 'REVOKED' }]);
+    error(
+      await send(playerPath + '/kind', captain.cookie, { kind: 'REGULAR', reason: '检查号段' }),
+      422,
+    );
+    data(await send(playerPath + '/kind', captain.cookie, { kind: 'FOREIGN', reason: '已核定' }));
+    const header = {
+      unitName: '合成村民委员会',
+      leaderName: '合成领队',
+      leaderPhone: '00000000001',
+      coachName: '合成教练',
+      assistantName: '助教',
+      liaisonName: '合成联络员',
+      liaisonPhone: '00000000002',
+      jerseyColors: '白色 / 蓝色',
+      deadline: '2027-12-22',
+    };
+    const sheet = first.path + '/roster-sheet';
+    data(await send(sheet, captain.cookie, header));
+    data(await send(sheet + '/submit', captain.cookie));
+    error(await send(playerPath + '/return', captain.cookie), 409);
+    data(await send(sheet + '/lock', owner.cookie));
+    error(await send(word, p.cookie, bundle), 404);
+    error(await send(word, owner.cookie, bundle), 404);
+    const download = async () => {
+      const res = await send(word, captain.cookie, bundle);
+      expect(res.headers['cache-control']).toBe('no-store');
+      const output = data<{ base64: string }>(res);
+      const pack = unzipSync(Buffer.from(output.base64, 'base64'));
+      const signup = unzipSync(pack['球队报名表.docx']!),
+        album = unzipSync(pack['运动员相册.docx']!);
+      const xml = strFromU8(signup['word/document.xml']!),
+        page = strFromU8(album['word/document.xml']!);
+      expect(xml).toContain(id);
+      expect(xml).toContain('首届备注');
+      expect(xml).toContain('12月22日');
+      expect(page).not.toContain(id);
+      expect(page).not.toContain(header.leaderPhone);
+      expect(page).toContain('测试本名*');
+      expect(xml).toContain('测试本名*');
+      expect(Object.keys(album).filter((k) => k.startsWith('word/media/'))).toHaveLength(1);
+      return xml;
+    };
+    const initial = await download();
+    const second = await begin('合成下届');
+    const previous = (await read(second.path + '/roster', captain.cookie)).body.data
+      .previousPlayers;
+    expect(previous).toEqual([{ entryId: entry.id, displayName: '球员代号', selected: false }]);
+    data(await send(second.path + '/roster-candidates', captain.cookie, { entryIds: [entry.id] }));
+    const draft = (await read(second.path + '/roster', captain.cookie)).body.data;
+    expect(draft.entries).toHaveLength(0);
+    expect(draft.previousPlayers[0].selected).toBe(true);
+    const personal2 = await join(second);
+    const next = (await read(personal2)).body.data;
+    expect(next).toMatchObject({
+      source: 'PROFILE',
+      imageBase64: detail.body.data.imageBase64,
+      remarks: '',
+      jerseyNumber: '',
+      profileVersion: 1,
+    });
+    expect(JSON.stringify(next)).not.toContain(id);
+    const entry2 = data<{ id: string }>(
+      await send(personal2, p.cookie, {
+        ...reuse,
+        saveProfile: true,
+        remarks: '本届备注',
+        workplace: '新住址',
+        kind: 'REGULAR',
+        jerseyNumber: '32',
+      }),
+    );
+    const forget = '/v1/me/roster-personal/forget';
+    error(await send(forget, p.cookie, { profileVersion: 1 }), 409);
+    data(await send(forget, p.cookie, { profileVersion: 2 }));
+    expect((await read('/v1/me/roster-personal')).body.data.hasProfile).toBe(false);
+    expect((await read(personal)).body.data.workplace).toBe(input.workplace);
+    expect((await read(personal2)).body.data.workplace).toBe('新住址');
+    expect(await download()).toBe(initial);
+    expect(
+      (
+        await ownerPool.query(
+          'SELECT payload_ciphertext FROM roster_personal_profiles WHERE user_id=$1',
+          [p.id],
+        )
+      ).rows[0].payload_ciphertext,
+    ).toBeNull();
+    const removal = second.path + '/roster-applications/' + personal2.split('/')[4] + '/withdraw';
+    error(await send(removal, captain.cookie), 409);
+    data(await send(second.path + '/roster-entries/' + entry2.id + '/return', captain.cookie));
+    error(await send(removal, p.cookie), 404);
+    data(await send(removal, captain.cookie));
+    error(await read(personal2), 404);
+    expect((await read(second.path + '/roster', captain.cookie)).body.data.entries).toEqual([]);
+    const reapply = await join(second);
+    expect((await read(reapply)).body.data.source).toBe('NEW');
+    data(await send(reapply, p.cookie, { ...input, saveProfile: false, profileVersion: 3 }));
+    expect((await read('/v1/me/roster-personal')).body.data.hasProfile).toBe(false);
+    const later = await participant(api, 'later-manager');
+    await grant(api, owner, group, later);
+    error(await read(first.path + '/roster', later.cookie), 404);
+    error(await send(first.path + '/roster-album', later.cookie), 404);
+    error(await send(word, later.cookie, bundle), 404);
+    await grant(api, owner, group, captain, 'DISABLED');
+    error(await send(word, captain.cookie, bundle), 404);
+    await grant(api, owner, group, captain, 'ACTIVE');
+    error(await read(first.path + '/roster', captain.cookie), 404);
+    error(await send(word, captain.cookie, bundle), 404);
+  }, 90000);
+});

@@ -1,154 +1,461 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
+const roster = require('../../utils/roster03');
 
-function payload(response) {
-  if (
-    !response ||
-    typeof response !== 'object' ||
-    !Object.prototype.hasOwnProperty.call(response, 'data')
-  ) {
-    const error = new Error('服务返回格式无效');
-    error.code = 'INVALID_RESPONSE';
-    throw error;
-  }
-  return response.data;
+const positions = Object.keys(roster.positionLabels);
+const blank = {
+  entryId: '',
+  eventName: '',
+  deadline: '',
+  teamName: '',
+  playerName: '',
+  jerseyNumber: '',
+  kindIndex: 0,
+  positionIndex: 0,
+  heightCm: '',
+  weightKg: '',
+  identityMasked: '',
+  age: '',
+  registeredPlace: '',
+  ancestralPlace: '',
+  workplace: '',
+  scopeIndex: 0,
+  remarks: '',
+  preview: '',
+  file: '',
+  legacyOnly: false,
+  legacyAllowed: false,
+  source: '',
+  status: '',
+  readOnly: false,
+  hasProfile: false,
+  profileVersion: 0,
+  version: 0,
+  registrationConsent: false,
+  albumConsent: false,
+  saveProfile: false,
+  loaded: false,
+  busy: false,
+  error: '',
+  notice: '',
+  sheet: '',
+  draft: {},
+};
+function photoData(filePath) {
+  if (!filePath) return Promise.resolve('');
+  return new Promise((resolve, reject) =>
+    wx.getFileSystemManager().readFile({
+      filePath,
+      encoding: 'base64',
+      success: ({ data }) => {
+        if (!data || typeof data !== 'string') reject(new Error('没有读到图片，请重新选择。'));
+        else if (data.length > 2666668)
+          reject(new Error('照片超过 2 MB，请换一张小一点的证件照。'));
+        else resolve(data);
+      },
+      fail: () => reject(new Error('没有读到图片，请重新选择。')),
+    }),
+  );
 }
-
+function validate(d) {
+  if (
+    !d.playerName.trim() ||
+    !d.identityMasked ||
+    !d.registeredPlace.trim() ||
+    !d.ancestralPlace.trim() ||
+    !d.workplace.trim() ||
+    !d.scopeIndex
+  )
+    return '请先补齐个人资料和户籍范围。';
+  if (
+    !/^(0|[1-9]\d?)$/.test(d.jerseyNumber) ||
+    (d.kindIndex === 0 ? Number(d.jerseyNumber) < 30 : Number(d.jerseyNumber) > 29)
+  )
+    return '本届本土球员请选 30 至 99 号，外聘球员请选 0 至 29 号。';
+  if (
+    !Number.isInteger(Number(d.heightCm)) ||
+    Number(d.heightCm) < 120 ||
+    Number(d.heightCm) > 250 ||
+    !Number.isInteger(Number(d.weightKg)) ||
+    Number(d.weightKg) < 30 ||
+    Number(d.weightKg) > 200
+  )
+    return '请核对身高（120–250 cm）和体重（30–200 kg），填写整数。';
+  if (!d.preview) return '请添加本人的近期一寸大头照。';
+  return '';
+}
 Page({
   data: {
+    ...blank,
     applicationId: '',
-    entryId: '',
-    playerName: '',
-    jerseyNumber: '',
-    positions: ['PG', 'SG', 'SF', 'PF', 'C'],
-    positionIndex: 0,
-    heightCm: '',
-    weightKg: '',
+    positions,
+    positionNames: Object.values(roster.positionLabels),
     kinds: [
-      { value: 'REGULAR', label: '普通球员' },
-      { value: 'FOREIGN', label: '外援球员' },
+      { value: 'REGULAR', label: '本土球员' },
+      { value: 'FOREIGN', label: '外聘球员' },
     ],
-    kindIndex: 0,
-    preview: '',
-    file: '',
-    error: '',
-    notice: '',
-    busy: false,
-    albumConsent: false,
-    consentSaved: false,
+    scopes: ['请选择户籍范围', '茂名市内', '茂名市外'],
   },
   onLoad(query) {
-    this.setData({
-      applicationId: query.applicationId || '',
-      albumConsent: false,
-      consentSaved: false,
+    this._identity = '';
+    this._closed = false;
+    roster.bindSession(this, api.getClient(), () => {
+      this._identity = this._newIdentity = '';
+      this.setData({ ...blank, error: '登录身份已变化，请重新登录并读取当前资料。' });
     });
+    this.setData({ ...blank, applicationId: query.applicationId || '' });
   },
-  async onShow() {
-    if (!this.data.applicationId) return;
+  onUnload() {
+    this._closed = true;
+    this._identity = this._newIdentity = '';
+    roster.release(this);
+  },
+  path() {
+    return '/v1/me/roster-applications/' + this.data.applicationId + '/personal';
+  },
+  onShow() {
+    if (!this.data.loaded && !this.data.busy) return this.read();
+  },
+  async read() {
+    if (this._closed || this.data.busy) return;
+    roster.dispose(this);
+    const revision = this._rosterRevision;
+    this._identity = this._newIdentity = '';
+    const profileOnly = !this.data.applicationId;
+    this.setData({ ...blank, busy: true });
     try {
-      const own = payload(
-        await api.getClient().request('/v1/me/roster-applications/' + this.data.applicationId),
+      const a = roster.payload(
+        await api.getClient().request(profileOnly ? '/v1/me/roster-personal' : this.path()),
       );
-      const consent = own.albumConsent === true;
+      if (revision !== this._rosterRevision) return;
+      const info = {
+        hasProfile: a.hasProfile === true,
+        profileVersion: a.profileVersion || 0,
+        loaded: true,
+      };
+      if (profileOnly) {
+        this.setData(info);
+        return;
+      }
+      if (a.applicationId !== this.data.applicationId)
+        throw new Error('报名资料不匹配，请重新进入。');
+      const preview = a.imageBase64 ? await roster.writeLocal(this, a.imageBase64, 'jpg') : '';
+      if (revision !== this._rosterRevision) return;
       this.setData({
-        albumConsent: consent,
-        consentSaved: consent,
-        entryId: own.entryId || this.data.entryId,
+        ...info,
+        entryId: a.entryId || '',
+        eventName: a.eventName || '',
+        deadline: roster.dateText(a.deadline),
+        teamName: a.teamName || '',
+        legacyAllowed: Boolean(
+          a.legacyAllowed && a.entryId && ['DRAFT', 'RETURNED'].includes(a.status),
+        ),
+        status: a.status,
+        version: a.version,
+        source: a.source,
+        readOnly: ['SUBMITTED', 'LOCKED'].includes(a.status),
+        playerName: a.playerName || '',
+        jerseyNumber: String(a.jerseyNumber ?? ''),
+        positionIndex: Math.max(0, positions.indexOf(a.position)),
+        kindIndex: a.kind === 'FOREIGN' ? 1 : 0,
+        heightCm: a.heightCm || '',
+        weightKg: a.weightKg || '',
+        age: a.age || '',
+        identityMasked: a.identityMasked || '',
+        registeredPlace: a.registeredPlace || '',
+        ancestralPlace: a.ancestralPlace || '',
+        workplace: a.workplace || '',
+        scopeIndex: a.hometownScope === 'MAOMING' ? 1 : a.hometownScope === 'OTHER' ? 2 : 0,
+        remarks: a.remarks || '',
+        preview,
       });
-    } catch (error) {
-      this.setData({ error: ui.message(error) });
+    } catch (e) {
+      if (revision !== this._rosterRevision) return;
+      if (!profileOnly && e?.code === 'PARTICIPANT_DATA_UNAVAILABLE') {
+        try {
+          const own = roster.payload(
+            await api.getClient().request('/v1/me/roster-applications/' + this.data.applicationId),
+          );
+          if (revision !== this._rosterRevision) return;
+          if (own.id === this.data.applicationId && own.status === 'APPROVED') {
+            this.setData({
+              loaded: true,
+              legacyOnly: true,
+              legacyAllowed: true,
+              entryId: own.entryId || '',
+            });
+            return;
+          }
+        } catch (f) {
+          if (revision === this._rosterRevision) this.setData({ error: ui.message(f) });
+          return;
+        }
+      }
+      this.setData({ error: ui.message(e) });
+    } finally {
+      if (revision === this._rosterRevision) this.setData({ busy: false });
     }
   },
-  toggleConsent(e) {
-    const values = (e.detail && e.detail.value) || [];
-    this.setData({ albumConsent: values.indexOf('album') >= 0, consentSaved: false });
+  openSheet(e) {
+    const sheet = e.currentTarget.dataset.sheet;
+    if (this.data.busy || (this.data.readOnly && sheet !== 'privacy')) return;
+    this._newIdentity = '';
+    this.setData({
+      sheet,
+      error: '',
+      draft: {
+        scopeIndex: this.data.scopeIndex,
+        kindIndex: this.data.kindIndex,
+        positionIndex: this.data.positionIndex,
+      },
+      notice: '',
+      registrationConsent: false,
+      albumConsent: false,
+      saveProfile: false,
+    });
+  },
+  closeSheet() {
+    if (!this.data.busy) {
+      this._newIdentity = '';
+      this.setData({ sheet: '', error: '', draft: {} });
+    }
   },
   input(e) {
-    this.setData({ [e.currentTarget.dataset.key]: e.detail.value });
+    const key = e.currentTarget.dataset.key;
+    const value = e.detail.value;
+    if (key === 'identityNumber') {
+      this._newIdentity = String(value).trim().toUpperCase();
+      return;
+    }
+    this.setData({ ['draft.' + key]: key.endsWith('Index') ? Number(value) : value });
   },
-  pickPosition(e) {
-    this.setData({ positionIndex: Number(e.detail.value) || 0 });
-  },
-  pickKind(e) {
-    this.setData({ kindIndex: Number(e.detail.value) || 0 });
+  keepChanges() {
+    const draft = { ...this.data.draft };
+    if (this._newIdentity) {
+      if (!/^\d{17}[\dX]$/.test(this._newIdentity)) {
+        this.setData({ error: '请核对 18 位身份证号码。' });
+        return;
+      }
+      this._identity = this._newIdentity;
+      draft.identityMasked = this._identity.slice(0, 4) + '**********' + this._identity.slice(-4);
+      draft.age = '';
+    }
+    this.setData({ ...draft, notice: '资料已更新，确认提交后保存。' });
+    this.closeSheet();
   },
   choose() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      sourceType: ['album', 'camera'],
-      success: (result) => {
-        const file = result.tempFiles && result.tempFiles[0];
-        if (file)
+    if (this.data.busy || this.data.readOnly) return;
+    if (typeof wx.chooseMedia !== 'function') {
+      this.setData({ error: '请更新微信后选择照片。' });
+      return;
+    }
+    const revision = this._rosterRevision;
+    this.setData({ busy: true, notice: '', error: '' });
+    const fail = (error) => {
+      if (revision !== this._rosterRevision) return;
+      const msg = String(error?.errMsg || '');
+      this.setData({
+        busy: false,
+        error: /cancel/i.test(msg)
+          ? ''
+          : Number(error?.errno) === 112
+            ? '微信尚未允许选择照片，请联系赛事管理员核对小程序隐私指引。'
+            : '未能打开相册或相机，请核对微信权限后重试。',
+      });
+    };
+    try {
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sourceType: ['album', 'camera'],
+        sizeType: ['compressed'],
+        success: (result) => {
+          if (revision !== this._rosterRevision) return;
+          const file = result.tempFiles?.[0];
+          if (!file?.tempFilePath || file.size > 2000000) {
+            this.setData({ busy: false, error: '请选择不超过 2 MB 的近期证件照。' });
+            return;
+          }
           this.setData({
             preview: file.tempFilePath,
             file: file.tempFilePath,
-            notice: '预览框为 3:4，上传时按此比例裁切。',
+            busy: false,
+            notice: '请核对脸部是否完整。将按 3:4 裁切并去除定位信息。',
           });
-      },
+        },
+        fail,
+      });
+    } catch (e) {
+      fail(e);
+    }
+  },
+  askSubmit() {
+    if (this.data.busy || !this.data.loaded) return;
+    if (this.data.readOnly) {
+      ui.open('roster-apply');
+      return;
+    }
+    const error = validate(this.data);
+    this.setData({
+      sheet: error ? '' : 'consent',
+      error,
+      notice: '',
+      registrationConsent: false,
+      albumConsent: false,
+      saveProfile: false,
+    });
+  },
+  toggleConsent(e) {
+    const choices = e.detail.value || [];
+    this.setData({
+      registrationConsent: choices.includes('registration'),
+      albumConsent: choices.includes('album'),
+      saveProfile: choices.includes('profile'),
     });
   },
   body() {
+    const d = this.data;
     return {
-      applicationId: this.data.applicationId,
-      playerName: this.data.playerName,
-      jerseyNumber: this.data.jerseyNumber,
-      position: this.data.positions[this.data.positionIndex],
-      heightCm: this.data.heightCm === '' ? null : Number(this.data.heightCm),
-      weightKg: this.data.weightKg === '' ? null : Number(this.data.weightKg),
-      kind: this.data.kinds[this.data.kindIndex].value,
-      albumConsent: this.data.albumConsent === true,
+      playerName: d.playerName.trim(),
+      jerseyNumber: d.jerseyNumber,
+      position: positions[d.positionIndex],
+      heightCm: d.heightCm === '' ? null : Number(d.heightCm),
+      weightKg: d.weightKg === '' ? null : Number(d.weightKg),
+      kind: d.kinds[d.kindIndex].value,
+      albumConsent: d.albumConsent === true,
     };
   },
-  async save() {
+  async submit() {
+    const d = this.data;
+    if (this._closed || d.readOnly || d.busy || !d.loaded || d.sheet !== 'consent') return;
+    const error = validate(d);
+    if (error || !d.registrationConsent || !d.albumConsent) {
+      this.setData({ error: error || '请分别确认报名资料和相册用途，长期保存可选。' });
+      return;
+    }
+    const revision = this._rosterRevision;
+    const body = {
+      ...this.body(),
+      version: d.version,
+      profileVersion: d.profileVersion,
+      identityNumber: this._identity,
+      registeredPlace: d.registeredPlace.trim(),
+      ancestralPlace: d.ancestralPlace.trim(),
+      workplace: d.workplace.trim(),
+      hometownScope: d.scopeIndex === 1 ? 'MAOMING' : 'OTHER',
+      remarks: d.remarks.trim(),
+      registrationConsent: true,
+      saveProfile: d.saveProfile,
+    };
     this.setData({ busy: true, error: '' });
     try {
-      const saved = payload(
-        await api.getClient().request('/v1/me/roster-profile', 'POST', this.body()),
+      const imageBase64 = await photoData(d.file);
+      if (revision !== this._rosterRevision) return;
+      const result = roster.payload(
+        await api.getClient().request(this.path(), 'POST', { ...body, imageBase64 }, false, 60000),
       );
-      this.setData({
-        busy: false,
-        entryId: saved.id,
-        consentSaved: this.data.albumConsent === true,
-        notice: this.data.albumConsent
-          ? '资料已保存。已同意把头像用于本届相册。'
-          : '资料已保存。未勾选相册授权时，头像不会进入名册。',
-      });
-    } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      if (revision !== this._rosterRevision) return;
+      if (result.status !== 'SUBMITTED') throw new Error('未收到提交确认，请重新读取。');
+      this._identity = '';
+      this.setData({ busy: false });
+      await this.read();
+      if (this.data.loaded && this.data.readOnly)
+        this.setData({
+          notice: result.profileSaved ? '本届报名已提交，个人档案已保存。' : '已提交本届报名。',
+        });
+    } catch (e) {
+      if (revision === this._rosterRevision) this.setData({ busy: false, error: ui.message(e) });
     }
   },
-  upload() {
-    const fs = wx.getFileSystemManager();
-    fs.readFile({
-      filePath: this.data.file,
-      encoding: 'base64',
-      success: async (file) => {
-        this.setData({ busy: true, error: '' });
-        try {
-          await api
-            .getClient()
-            .request('/v1/me/roster-entries/' + this.data.entryId + '/avatar', 'POST', {
-              imageBase64: file.data,
-            });
-          this.setData({ busy: false, notice: '头像已上传。未同意相册使用的头像不会出现在名册。' });
-        } catch (error) {
-          this.setData({ busy: false, error: ui.message(error) });
-        }
-      },
-      fail: () => this.setData({ error: '没有读到所选图片，请重新选择。' }),
-    });
-  },
-  async submit() {
+  async forget() {
+    if (!this.data.hasProfile || this.data.busy || this._closed) return;
+    const revision = this._rosterRevision;
+    if (
+      !(await ui.confirm(
+        '清除个人档案',
+        '删除长期保存的资料与照片，不影响已报名的赛事。本页未提交的修改也将清空。',
+      )) ||
+      revision !== this._rosterRevision ||
+      this.data.busy
+    )
+      return;
     this.setData({ busy: true, error: '' });
     try {
-      await api
-        .getClient()
-        .request('/v1/me/roster-entries/' + this.data.entryId + '/submit', 'POST', {});
-      this.setData({ busy: false, notice: '已提交。领队核定外援后，由另一名主办方审核锁定。' });
-    } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      const response = roster.payload(
+        await api.getClient().request('/v1/me/roster-personal/forget', 'POST', {
+          profileVersion: this.data.profileVersion,
+        }),
+      );
+      if (revision !== this._rosterRevision) return;
+      if (!response.forgotten) throw new Error('清除未完成，请重新读取。');
+      this.setData({ busy: false });
+      await this.read();
+      if (this.data.loaded) this.setData({ notice: '个人档案已清除。已提交的本届材料保留。' });
+    } catch (e) {
+      if (revision === this._rosterRevision) this.setData({ busy: false, error: ui.message(e) });
+    }
+  },
+  // Legacy roster drafts contain basic basketball fields only.
+  inputLegacy(e) {
+    if (this.data.busy || this.data.sheet !== 'legacy') return;
+    const key = e.currentTarget.dataset.key;
+    this.setData({ [key]: key.endsWith('Index') ? Number(e.detail.value) : e.detail.value });
+  },
+  async submitLegacy() {
+    const d = this.data;
+    const revision = this._rosterRevision;
+    if (!d.legacyAllowed || d.sheet !== 'legacy' || d.busy || d.readOnly) return;
+    if (!d.playerName.trim() || !d.jerseyNumber)
+      return this.setData({ error: '请填写姓名和球衣号码。' });
+    if (
+      (await ui.confirm('提交普通名册', '普通名册不包含证件信息，无法生成两份 Word。确认继续？')) &&
+      revision === this._rosterRevision &&
+      this.data.sheet === 'legacy'
+    )
+      return this.save(true);
+  },
+  async save(submit = false) {
+    if (
+      this.data.busy ||
+      this._closed ||
+      this.data.readOnly ||
+      (this.data.loaded && !this.data.legacyAllowed)
+    )
+      return;
+    const revision = this._rosterRevision;
+    this.setData({ busy: true, error: '' });
+    try {
+      const result = roster.payload(
+        await api.getClient().request('/v1/me/roster-profile', 'POST', {
+          applicationId: this.data.applicationId,
+          ...this.body(),
+        }),
+      );
+      if (revision !== this._rosterRevision) return;
+      this.setData({ entryId: result.id, notice: '已保存基础名册草稿。' });
+      if (!submit) return;
+      const url = '/v1/me/roster-entries/' + result.id;
+      if (this.data.albumConsent && this.data.file) {
+        const imageBase64 = await photoData(this.data.file);
+        if (revision !== this._rosterRevision) return;
+        await api.getClient().request(url + '/avatar', 'POST', { imageBase64 }, false, 60000);
+        if (revision !== this._rosterRevision) return;
+      }
+      const response = roster.payload(await api.getClient().request(url + '/submit', 'POST', {}));
+      if (revision !== this._rosterRevision) return;
+      if (response.status !== 'SUBMITTED') throw new Error('请重新读取，确认本届名册状态。');
+      this._identity = this._newIdentity = '';
+      this.setData({
+        ...blank,
+        legacyOnly: true,
+        loaded: true,
+        readOnly: true,
+        notice: '已提交本届普通名册。',
+      });
+    } catch (e) {
+      if (revision === this._rosterRevision) this.setData({ error: ui.message(e) });
+    } finally {
+      if (revision === this._rosterRevision) this.setData({ busy: false });
     }
   },
 });

@@ -1,3 +1,13 @@
+import {
+  checkComplete,
+  editableSheet,
+  previousPlayers,
+  readMembers,
+  previewMember,
+  lockedDocuments,
+  type TeamEvent,
+} from './roster-sheet-details.js';
+import { checkRosterJersey } from './roster-personal-domain.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import sharp from 'sharp';
@@ -139,7 +149,7 @@ export class RosterService extends ApplicationService {
       const ctx = await this.org(client, cookie, org);
       if (!ctx.admin) throw forbidden();
       const entry = await client.query<{ id: string; user_id: string; status: string }>(
-        'SELECT id,user_id,status FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 FOR UPDATE',
+        'SELECT id,user_id,status FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 AND withdrawn_at IS NULL FOR UPDATE',
         [ctx.orgId, resourceId(teamId), resourceId(eventId), resourceId(entryId)],
       );
       const row = entry.rows[0];
@@ -261,16 +271,27 @@ export class RosterService extends ApplicationService {
     });
   }
 
+  // The grant must have been live at the lock and remain uninterrupted.
+  // A new (or reinstated) manager cannot inherit another season's ID numbers
+  // or portraits. Pre-065 ordinary albums keep their existing access model.
+  private async seasonManager(client: PoolClient, ctx: OrgCtx, team: string, event: string) {
+    const grant = await client.query(
+      `SELECT 1 FROM team_access_grants g
+      LEFT JOIN roster_sheets s ON s.org_id=g.org_id AND s.team_id=g.team_id AND s.event_id=$4
+      WHERE g.org_id=$1 AND g.team_id=$2 AND g.user_id=$3 AND g.status='ACTIVE'
+      AND (s.word_leader_ids IS NULL OR (g.user_id=ANY(s.word_leader_ids) AND g.updated_at<=s.locked_at))
+      FOR SHARE OF g`,
+      [ctx.orgId, team, ctx.user.id, event],
+    );
+    return Boolean(grant.rowCount);
+  }
+
   async workbench(cookie: string | undefined, org: string, teamId: string, eventId: string) {
     return this.transaction(async (client) => {
       const ctx = await this.org(client, cookie, org);
       const team = resourceId(teamId);
       const event = resourceId(eventId);
-      const grant = await client.query(
-        "SELECT 1 FROM team_access_grants WHERE org_id=$1 AND team_id=$2 AND user_id=$3 AND status='ACTIVE'",
-        [ctx.orgId, team, ctx.user.id],
-      );
-      const teamManager = Boolean(grant.rowCount);
+      const teamManager = await this.seasonManager(client, ctx, team, event);
       const manager = teamManager || ctx.admin;
       if (!manager) {
         const own = await client.query(
@@ -298,31 +319,209 @@ export class RosterService extends ApplicationService {
          WHERE org_id=$1 AND team_id=$2 AND event_id=$3 ORDER BY created_at DESC`,
         [ctx.orgId, team, event],
       );
-      const entries = await client.query(
-        `SELECT id,user_id,player_name,jersey_number,position,height_cm,weight_kg,kind,kind_confirmed,status,album_consent
-         FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3`,
-        [ctx.orgId, team, event],
-      );
+      const ids: TeamEvent = [ctx.orgId, team, event];
+      const meta = (
+        await client.query(
+          `SELECT t.name AS team,ev.name AS event FROM teams t JOIN events ev ON ev.org_id=t.org_id WHERE t.org_id=$1 AND t.id=$2 AND ev.id=$3`,
+          ids,
+        )
+      ).rows[0];
+      if (!meta) throw notFound();
       const sheet = await client.query(
-        'SELECT unit_name,leader_name,coach_name,assistant_name,liaison_name,liaison_phone,status FROM roster_sheets WHERE org_id=$1 AND team_id=$2 AND event_id=$3',
-        [ctx.orgId, team, event],
+        'SELECT unit_name,leader_name,leader_phone,coach_name,assistant_name,liaison_name,liaison_phone,jersey_colors,deadline::text,status FROM roster_sheets WHERE org_id=$1 AND team_id=$2 AND event_id=$3',
+        ids,
+      );
+      const members = await readMembers(client, ids);
+      const entries = await Promise.all(
+        members.map((row) => previewMember(row, this.options.participantDataKey)),
       );
       const limit = await this.foreignLimit(client, ctx.orgId, event);
-      const foreigners = entries.rows.filter(
+      const foreigners = entries.filter(
         (row) =>
           effectiveKind({ kind: row.kind, kindConfirmed: row.kind_confirmed }) === 'FOREIGN' &&
           row.status !== 'RETURNED',
       ).length;
       return {
         role: ctx.admin ? 'ORGANIZER' : 'CAPTAIN',
-        capabilities: { manageTeam: true, reviewEvent: ctx.admin },
+        capabilities: { manageTeam: true, reviewEvent: ctx.admin, exportWords: teamManager },
+        legacyAllowed: !this.options.participantDataKey || entries.some((row) => !row.has_details),
+        teamName: meta.team,
+        eventName: meta.event,
+        deadline: sheet.rows[0]?.deadline ?? null,
+        previousPlayers:
+          sheet.rows[0]?.status === 'LOCKED' ? [] : await previousPlayers(client, ids),
         maxForeignPlayers: limit,
         foreignPlayers: foreigners,
         applications: pending.rows,
-        entries: entries.rows,
+        entries,
         invites: invites.rows,
         sheet: sheet.rows[0] ?? null,
       };
+    });
+  }
+
+  async saveCandidates(
+    cookie: string | undefined,
+    org: string,
+    teamId: string,
+    eventId: string,
+    body: unknown,
+  ) {
+    const { entryIds } = objectInput(body, ['entryIds']);
+    if (
+      !Array.isArray(entryIds) ||
+      entryIds.length > 60 ||
+      entryIds.some((id) => typeof id !== 'string')
+    )
+      throw rule('CANDIDATES_INVALID', '候选名单无效');
+    const chosen = entryIds.map((id) => resourceId(id));
+    return this.transaction(async (client) => {
+      const ctx = await this.org(client, cookie, org),
+        team = resourceId(teamId),
+        event = resourceId(eventId);
+      if (!(await this.manages(client, ctx, team))) throw notFound();
+      const ids: TeamEvent = [ctx.orgId, team, event];
+      const eligible = await previousPlayers(client, ids);
+      if (!eligible.length && chosen.length) throw notFound();
+      if (!chosen.length && !eligible.length) return { selected: 0 };
+      await client.query(
+        `INSERT INTO roster_sheets(org_id,team_id,event_id,unit_name,leader_name,coach_name,liaison_name,status)
+           VALUES($1,$2,$3,'待填写','待填写','待填写','待填写','DRAFT') ON CONFLICT DO NOTHING`,
+        ids,
+      );
+      await editableSheet(client, ids);
+      const allowed = new Set((await previousPlayers(client, ids)).map((p) => p.entryId));
+      if (chosen.some((id) => !allowed.has(id)) || new Set(chosen).size !== chosen.length)
+        throw conflict('CANDIDATES_CHANGED', '可选名单已变化，请重新载入');
+      await client.query(
+        `UPDATE roster_sheets SET candidate_entry_ids=$4, version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND team_id=$2 AND event_id=$3`,
+        [...ids, chosen],
+      );
+      await this.audit(client, ctx.user.id, ctx.orgId, 'roster.candidates', 'roster_sheet', event, {
+        team,
+        count: chosen.length,
+      });
+      return { selected: chosen.length };
+    });
+  }
+
+  async withdraw(
+    cookie: string | undefined,
+    org: string,
+    teamId: string,
+    eventId: string,
+    applicationId: string,
+  ) {
+    return this.transaction(async (client) => {
+      const ctx = await this.org(client, cookie, org),
+        team = resourceId(teamId),
+        event = resourceId(eventId),
+        id = resourceId(applicationId);
+      if (!(await this.manages(client, ctx, team))) throw notFound();
+      const args = [ctx.orgId, team, event, id];
+      const app = (
+        await client.query(
+          `SELECT applicant_id,status FROM roster_applications
+       WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 FOR UPDATE`,
+          args,
+        )
+      ).rows[0];
+      if (!app || app.status !== 'APPROVED') throw notFound();
+      await editableSheet(client, [ctx.orgId, team, event]);
+      const entry = (
+        await client.query(
+          `SELECT id,status FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND application_id=$4 FOR UPDATE`,
+          args,
+        )
+      ).rows[0];
+      if (entry) {
+        if (!['DRAFT', 'RETURNED'].includes(entry.status))
+          throw conflict('ROSTER_LOCKED', '请先退回球员资料');
+        await client.query(
+          `UPDATE roster_entries SET status='RETURNED',withdrawn_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=$1`,
+          [entry.id],
+        );
+      }
+      await client.query(
+        `UPDATE roster_applications SET status='WITHDRAWN',review_reason=NULL,reviewer_id=NULL,reviewed_at=NULL,version=version+1,updated_at=clock_timestamp() WHERE id=$1`,
+        [id],
+      );
+      await client.query(
+        `UPDATE roster_sheets s SET candidate_entry_ids=array_remove(s.candidate_entry_ids,e.id)
+       FROM roster_entries e WHERE s.org_id=$1 AND s.team_id=$2 AND s.event_id=$3 AND e.org_id=s.org_id AND e.team_id=s.team_id AND e.user_id=$4 AND e.id=ANY(s.candidate_entry_ids)`,
+        [ctx.orgId, team, event, app.applicant_id],
+      );
+      await this.audit(
+        client,
+        ctx.user.id,
+        ctx.orgId,
+        'roster.withdraw',
+        'roster_application',
+        id,
+        { team, event },
+      );
+      return { id, status: 'WITHDRAWN' };
+    });
+  }
+
+  async returnEntry(
+    cookie: string | undefined,
+    org: string,
+    teamId: string,
+    eventId: string,
+    entryId: string,
+  ) {
+    return this.transaction(async (client) => {
+      const ctx = await this.org(client, cookie, org),
+        team = resourceId(teamId),
+        event = resourceId(eventId);
+      if (!(await this.manages(client, ctx, team))) throw notFound();
+      await editableSheet(client, [ctx.orgId, team, event]);
+      const id = resourceId(entryId);
+      const res = await client.query(
+        `UPDATE roster_entries SET status='RETURNED',kind_confirmed=NULL,confirm_reason=NULL,
+       version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 AND status='SUBMITTED' AND withdrawn_at IS NULL`,
+        [ctx.orgId, team, event, id],
+      );
+      if (!res.rowCount) throw notFound();
+      await this.audit(client, ctx.user.id, ctx.orgId, 'roster.entry.return', 'roster_entry', id, {
+        team,
+        event,
+      });
+      return { id, status: 'RETURNED' };
+    });
+  }
+
+  async exportWords(
+    cookie: string | undefined,
+    org: string,
+    teamId: string,
+    eventId: string,
+    body: unknown,
+  ) {
+    const { format } = objectInput(body, ['format']);
+    if (format !== 'bundle' && format !== 'registration' && format !== 'album')
+      throw rule('WORD_FORMAT', '请选择两份打包、报名表或相册');
+    const actorId = await this.transaction(async (c) => (await this.lockActor(c, cookie)).user.id);
+    await this.rateLimit(`roster-word:${actorId}`, 12, 60);
+    return this.transaction(async (client) => {
+      const ctx = await this.org(client, cookie, org),
+        team = resourceId(teamId),
+        event = resourceId(eventId);
+      // Full ID numbers are scoped more tightly than the organizer's review screen.
+      if (!(await this.seasonManager(client, ctx, team, event))) throw notFound();
+      const file = await lockedDocuments(
+        client,
+        [ctx.orgId, team, event],
+        this.options.participantDataKey,
+        format,
+      );
+      await this.audit(client, ctx.user.id, ctx.orgId, 'roster.words', 'roster_sheet', event, {
+        team,
+        format,
+      });
+      return file;
     });
   }
 
@@ -422,6 +621,7 @@ export class RosterService extends ApplicationService {
       if (!row || row.revoked_at || row.expires_at.getTime() <= Date.now()) throw notFound();
       if (!(await this.issuerActive(client, row.org_id, row.team_id, row.created_by)))
         throw notFound();
+      await editableSheet(client, [row.org_id, row.team_id, row.event_id]);
       const open = await client.query(
         "SELECT 1 FROM roster_applications WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND applicant_id=$4 AND status IN ('PENDING','APPROVED')",
         [row.org_id, row.team_id, row.event_id, actor.user.id],
@@ -566,6 +766,7 @@ export class RosterService extends ApplicationService {
           "SELECT id FROM roster_applications WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND status='APPROVED' FOR UPDATE",
           [ctx.orgId, team, event],
         );
+        await editableSheet(client, [ctx.orgId, team, event]);
         const approved = await client.query<{ n: number }>(
           "SELECT count(*)::int AS n FROM roster_applications WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND status='APPROVED'",
           [ctx.orgId, team, event],
@@ -642,10 +843,12 @@ export class RosterService extends ApplicationService {
       );
       const approved = application.rows[0];
       if (!approved || approved.status !== 'APPROVED') throw notFound();
+      await editableSheet(client, [approved.org_id, approved.team_id, approved.event_id]);
       const existing = await client.query<{ id: string; status: string }>(
         'SELECT id,status FROM roster_entries WHERE application_id=$1 FOR UPDATE',
         [applicationId],
       );
+      if (existing.rows[0]) await this.assertLegacyEntry(client, existing.rows[0].id);
       if (existing.rows[0] && !['DRAFT', 'RETURNED'].includes(existing.rows[0].status))
         throw conflict('ROSTER_LOCKED', '当前状态不能修改资料');
       const numbers = await client.query<{ jersey_number: string }>(
@@ -713,6 +916,8 @@ export class RosterService extends ApplicationService {
     return this.transaction(async (client) => {
       const actor = await this.lockActor(client, cookie);
       const entry = await this.ownEntry(client, actor.user.id, entryId);
+      if (!['DRAFT', 'RETURNED'].includes(entry.status))
+        throw conflict('ROSTER_LOCKED', '当前状态不能重新提交');
       if (entry.player_name === '待填写') throw rule('PROFILE_INCOMPLETE', '请先填写本人资料');
       if (entry.kind === 'FOREIGN')
         await this.lockForeignSeats(client, entry.org_id, entry.event_id, entry.team_id);
@@ -770,6 +975,7 @@ export class RosterService extends ApplicationService {
       const ctx = await this.org(client, cookie, org);
       const team = resourceId(teamId);
       if (!(await this.manages(client, ctx, team))) throw notFound();
+      await editableSheet(client, [ctx.orgId, team, resourceId(eventId)]);
       const entry = await client.query<{
         id: string;
         org_id: string;
@@ -777,12 +983,20 @@ export class RosterService extends ApplicationService {
         event_id: string;
         user_id: string;
         status: string;
+        jersey_number: string;
       }>(
-        'SELECT id,org_id,team_id,event_id,user_id,status FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 FOR UPDATE',
+        'SELECT id,org_id,team_id,event_id,user_id,status,jersey_number FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND id=$4 FOR UPDATE',
         [ctx.orgId, team, resourceId(eventId), resourceId(entryId)],
       );
       const row = entry.rows[0];
       if (!row || row.status === 'LOCKED') throw notFound();
+      if (
+        (await client.query('SELECT 1 FROM roster_entry_details WHERE entry_id=$1', [row.id]))
+          .rowCount
+      ) {
+        if (row.status !== 'SUBMITTED') throw conflict('ENTRY_UNCONFIRMED', '请等球员确认后再核定');
+        checkRosterJersey(row.jersey_number, kind);
+      }
       if (kind === 'FOREIGN')
         await this.lockForeignSeats(client, row.org_id, row.event_id, row.team_id);
       const limit = await this.foreignLimit(client, row.org_id, row.event_id);
@@ -834,6 +1048,9 @@ export class RosterService extends ApplicationService {
       'assistantName',
       'liaisonName',
       'liaisonPhone',
+      'leaderPhone',
+      'jerseyColors',
+      'deadline',
     ]);
     const unit = words(input.unitName, 1, 80);
     const leader = words(input.leaderName, 1, 40);
@@ -842,6 +1059,23 @@ export class RosterService extends ApplicationService {
     const assistant = input.assistantName ? words(input.assistantName, 1, 40) : null;
     const phone = input.liaisonPhone ? words(input.liaisonPhone, 6, 20) : null;
     if (phone && !/^[0-9+ -]{6,20}$/.test(phone)) throw rule('PHONE_INVALID', '联络电话无效');
+    const leaderPhone = input.leaderPhone ? words(input.leaderPhone, 6, 20) : null;
+    if (leaderPhone && !/^[0-9+ -]{6,20}$/.test(leaderPhone))
+      throw rule('PHONE_INVALID', '领队电话无效');
+    const colors = input.jerseyColors ? words(input.jerseyColors, 2, 60) : null;
+    if (colors) {
+      const parts = colors.split(/[/／、]/).map((c) => c.trim());
+      if (parts.length !== 2 || !parts[0] || !parts[1] || parts[0] === parts[1])
+        throw rule('TEAM_COLORS', '请填写两套不同球衣颜色');
+    }
+    const deadline = input.deadline ? words(input.deadline, 10, 10) : null;
+    if (
+      deadline &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) ||
+        !Number.isFinite(Date.parse(deadline)) ||
+        new Date(deadline).toISOString().slice(0, 10) !== deadline)
+    )
+      throw rule('DEADLINE_INVALID', '请核对报名截止日期');
     return this.transaction(async (client) => {
       const ctx = await this.org(client, cookie, org);
       const team = resourceId(teamId);
@@ -851,12 +1085,33 @@ export class RosterService extends ApplicationService {
         'SELECT status FROM roster_sheets WHERE org_id=$1 AND team_id=$2 AND event_id=$3 FOR UPDATE',
         [ctx.orgId, team, event],
       );
-      if (sheet.rows[0]?.status === 'LOCKED') throw conflict('ROSTER_LOCKED', '名单已锁定');
+      if (sheet.rows[0] && !['DRAFT', 'RETURNED'].includes(sheet.rows[0].status))
+        throw conflict('ROSTER_LOCKED', '名单已提交或锁定');
+
       await client.query(
-        `INSERT INTO roster_sheets(org_id,team_id,event_id,unit_name,leader_name,coach_name,assistant_name,liaison_name,liaison_phone,status,submitted_by)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10)
-         ON CONFLICT (org_id,team_id,event_id) DO UPDATE SET unit_name=$4,leader_name=$5,coach_name=$6,assistant_name=$7,liaison_name=$8,liaison_phone=$9,status='DRAFT',version=roster_sheets.version+1,updated_at=clock_timestamp()`,
-        [ctx.orgId, team, event, unit, leader, coach, assistant, liaison, phone, ctx.user.id],
+        `INSERT INTO roster_sheets(org_id,team_id,event_id,unit_name,leader_name,coach_name,assistant_name,liaison_name,liaison_phone,status,submitted_by,leader_phone,jersey_colors,deadline)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12,$13)
+         ON CONFLICT (org_id,team_id,event_id) DO UPDATE SET unit_name=$4,leader_name=$5,coach_name=$6,assistant_name=$7,liaison_name=$8,liaison_phone=$9,leader_phone=CASE WHEN $14 THEN $11 ELSE roster_sheets.leader_phone END,
+         jersey_colors=CASE WHEN $15 THEN $12 ELSE roster_sheets.jersey_colors END,
+         deadline=CASE WHEN $16 THEN $13 ELSE roster_sheets.deadline END,status='DRAFT',version=roster_sheets.version+1,updated_at=clock_timestamp()`,
+        [
+          ctx.orgId,
+          team,
+          event,
+          unit,
+          leader,
+          coach,
+          assistant,
+          liaison,
+          phone,
+          ctx.user.id,
+          leaderPhone,
+          colors,
+          deadline,
+          Object.hasOwn(input, 'leaderPhone'),
+          Object.hasOwn(input, 'jerseyColors'),
+          Object.hasOwn(input, 'deadline'),
+        ],
       );
       return { status: 'DRAFT' };
     });
@@ -875,6 +1130,8 @@ export class RosterService extends ApplicationService {
       if (!sheet.rows[0] || sheet.rows[0].unit_name === '待填写')
         throw rule('SHEET_INCOMPLETE', '请先填写领队、教练和联络人');
       if (sheet.rows[0].status === 'LOCKED') throw conflict('ROSTER_LOCKED', '名单已锁定');
+      if (sheet.rows[0].status === 'SUBMITTED') throw conflict('ROSTER_LOCKED', '名单已提交');
+      await checkComplete(client, [ctx.orgId, team, event]);
       await client.query(
         "UPDATE roster_sheets SET status='SUBMITTED',submitted_by=$4,version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND team_id=$2 AND event_id=$3",
         [ctx.orgId, team, event, ctx.user.id],
@@ -930,6 +1187,7 @@ export class RosterService extends ApplicationService {
       const current = sheet.rows[0];
       if (!current || current.status !== 'SUBMITTED') throw notFound();
       if (current.submitted_by === ctx.user.id) throw forbidden();
+      await checkComplete(client, [ctx.orgId, team, event]);
       await this.lockForeignSeats(client, ctx.orgId, event, team);
       const entries = await client.query(
         "SELECT id,kind,kind_confirmed,status,player_name,jersey_number,position,height_cm,weight_kg,album_consent FROM roster_entries WHERE org_id=$1 AND team_id=$2 AND event_id=$3 AND status='SUBMITTED' FOR UPDATE",
@@ -962,7 +1220,12 @@ export class RosterService extends ApplicationService {
         );
       }
       await client.query(
-        "UPDATE roster_sheets SET status='LOCKED',locked_by=$4,locked_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND team_id=$2 AND event_id=$3",
+        `UPDATE roster_sheets s SET status='LOCKED',locked_by=$4,locked_at=clock_timestamp(),version=s.version+1,updated_at=clock_timestamp(),
+        word_leader_ids=CASE WHEN s.leader_phone IS NOT NULL THEN
+          ARRAY(SELECT g.user_id FROM team_access_grants g WHERE g.org_id=s.org_id AND g.team_id=s.team_id AND g.status='ACTIVE') END,
+        word_event_name=ev.name,word_season=CASE WHEN EXTRACT(year FROM ev.start_date)=EXTRACT(year FROM ev.end_date)
+          THEN to_char(ev.start_date,'YYYY年') ELSE to_char(ev.start_date,'YYYY')||'—'||to_char(ev.end_date,'YYYY年') END
+        FROM events ev WHERE s.org_id=$1 AND s.team_id=$2 AND s.event_id=$3 AND ev.org_id=s.org_id AND ev.id=s.event_id`,
         [ctx.orgId, team, event, ctx.user.id],
       );
       await client.query(
@@ -981,7 +1244,7 @@ export class RosterService extends ApplicationService {
       const ctx = await this.org(client, cookie, org);
       const team = resourceId(teamId);
       const event = resourceId(eventId);
-      if (!(await this.manages(client, ctx, team)) && !ctx.admin) throw notFound();
+      if (!ctx.admin && !(await this.seasonManager(client, ctx, team, event))) throw notFound();
       const sheet = await client.query<{
         status: string;
         unit_name: string;
@@ -1111,12 +1374,13 @@ export class RosterService extends ApplicationService {
         png: Buffer;
         org_id: string;
         team_id: string;
+        event_id: string;
         revoked_at: Date | null;
         token_revoked: Date | null;
         expires_at: Date;
         export_revoked: Date | null;
       }>(
-        `SELECT x.png,x.org_id,x.team_id,x.revoked_at AS export_revoked,t.revoked_at AS token_revoked,t.expires_at
+        `SELECT x.png,x.org_id,x.team_id,x.event_id,x.revoked_at AS export_revoked,t.revoked_at AS token_revoked,t.expires_at
          FROM roster_export_tokens t JOIN roster_exports x ON x.id=t.export_id
          WHERE t.token_hash=$1`,
         [hashToken(token)],
@@ -1131,7 +1395,8 @@ export class RosterService extends ApplicationService {
         throw notFound();
       const ctx = await this.org(client, cookie, found.org_id);
       if (ctx.user.id !== actor.user.id) throw notFound();
-      if (!ctx.admin && !(await this.manages(client, ctx, found.team_id))) throw notFound();
+      if (!ctx.admin && !(await this.seasonManager(client, ctx, found.team_id, found.event_id)))
+        throw notFound();
       const pages = unpackAlbum(found.png);
       const selected = pages[page as number];
       if (!selected) throw notFound();
@@ -1152,7 +1417,20 @@ export class RosterService extends ApplicationService {
     return entry;
   }
 
+  private async assertLegacyEntry(client: PoolClient, id: string) {
+    if ((await client.query('SELECT 1 FROM roster_entry_details WHERE entry_id=$1', [id])).rowCount)
+      throw conflict('PERSONAL_CONFIRMATION_REQUIRED', '请在本届报名页重新确认资料和照片');
+  }
+
   private async ownEntry(client: PoolClient, userId: string, entryId: string) {
+    const scope = (
+      await client.query(
+        'SELECT org_id,team_id,event_id FROM roster_entries WHERE id=$1 AND user_id=$2',
+        [resourceId(entryId), userId],
+      )
+    ).rows[0];
+    if (!scope) throw notFound();
+    await editableSheet(client, [scope.org_id, scope.team_id, scope.event_id]);
     const found = await client.query<{
       id: string;
       org_id: string;
@@ -1163,10 +1441,11 @@ export class RosterService extends ApplicationService {
       kind: RosterKind;
       album_consent: boolean;
     }>(
-      'SELECT id,org_id,team_id,event_id,status,player_name,kind,album_consent FROM roster_entries WHERE id=$1 AND user_id=$2 FOR UPDATE',
+      'SELECT id,org_id,team_id,event_id,status,player_name,kind,album_consent FROM roster_entries WHERE id=$1 AND user_id=$2 AND withdrawn_at IS NULL FOR UPDATE',
       [resourceId(entryId), userId],
     );
     if (!found.rows[0]) throw notFound();
+    await this.assertLegacyEntry(client, found.rows[0].id);
     return found.rows[0];
   }
 

@@ -496,12 +496,18 @@ function pathAllowed(path, method = 'GET') {
   if (matches(rosterEvent + '/roster-sheet')) return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-sheet/(submit|return|lock)'))
     return noQuery && method === 'POST';
-  if (matches(rosterEvent + '/roster-applications/' + uuidPattern + '/review'))
+  if (matches(rosterEvent + '/roster-applications/' + uuidPattern + '/(review|withdraw)'))
     return noQuery && method === 'POST';
-  if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/kind'))
+  if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/(kind|return)'))
     return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-entries/' + uuidPattern + '/local-qualification'))
     return noQuery && method === 'POST';
+  if (matches(rosterEvent + '/(roster-candidates|roster-words)'))
+    return noQuery && method === 'POST';
+  if (matches('/v1/me/roster-applications/' + uuidPattern + '/personal'))
+    return noQuery && (method === 'GET' || method === 'POST');
+  if (base === '/v1/me/roster-personal') return noQuery && method === 'GET';
+  if (base === '/v1/me/roster-personal/forget') return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-album')) return noQuery && method === 'POST';
   if (
     [

@@ -2,6 +2,7 @@
 <view class="scb-ui-page roster-page">
   <figma-feedback wx:if="{{error}}" type="error" title="申请没有提交" body="{{error}}" action-label="重试" bind:action="resolve"/>
   <view wx:if="{{!token && mineLoaded}}">
+    <button class="roster-ghost" bindtap="manageProfile" disabled="{{busy}}">管理已保存的球员档案</button>
     <view wx:if="{{!mine.length}}">还没有入队申请。贴上领队发给你的入口后再申请。</view>
     <view wx:for="{{mine}}" wx:key="id" class="roster-card">
       <view>{{item.eventName}} · {{item.teamName}}</view>

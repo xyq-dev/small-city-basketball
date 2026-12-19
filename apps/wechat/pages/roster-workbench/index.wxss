@@ -1,8 +1,36 @@
-.roster-page { background: #fff; color: #111; min-height: 100vh; padding: 24rpx 32rpx 80rpx; box-sizing: border-box; }
-.roster-lead { font-size: 26rpx; line-height: 1.5; margin-bottom: 24rpx; }
-.roster-field { margin: 16rpx 0; }
-.roster-control { min-height: 44px; border: 1px solid #111; padding: 9px 12px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
-.roster-primary, .roster-ghost, .roster-row { min-height: 44px; margin-top: 8px; font-size: 16px; line-height: 24px; box-sizing: border-box; }
-.roster-primary { background: #b94a16; color: #fff; }
-.roster-card { border: 1px solid #111; padding: 20rpx; margin-top: 16rpx; display: flex; flex-direction: column; gap: 8rpx; }
-.roster-row { text-align: left; background: #fff; }
+@import "../../styles/roster03.wxss";
+.r-board { padding:17px; }
+.r-team-name { font-size:20px; font-weight:700; }
+.r-board-event { color:#cae0f6; margin-top:4px; font-size:12px; display:flex; align-items:center; }
+.r-count { color:white; font-size:30px; line-height:1; font-weight:700; font-style:italic; font-family:Arial,sans-serif; }
+.r-count text { font-size:15px; color:#c8d9ea; font-style:normal; }
+.r-track { gap:4px; margin:15px 0 10px; }
+.r-track view { height:6px; flex:1; border-radius:3px; background:rgba(255,255,255,.24); }
+.r-track .r-progress { background:#ff8244; }
+.r-progress-meta { color:#ddebf9; font-size:12px; }
+.r-ops { min-height:57px; gap:0; }
+.r-ops button { flex:1; color:#102940; }
+.r-border { height:20px; border-left:1px solid #e5e9ee; }
+.r-page button.r-settings { padding:0 15px; width:100%; background:white; color:#102940; font-size:15px; min-height:55px; border-radius:17px; margin-top:13px; }
+.r-settings .r-note { font-weight:400; }
+.r-colors { max-width:106px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#173e62; }
+.r-filter text,.r-remind text { font-size:12px; line-height:18px; padding:6px 10px; border-radius:9px; color:#52647c; background:#eef3f9; font-weight:500; }
+.r-remind text { background:white; color:#c44815; border:1px solid #fac2a8; }
+.r-member { padding:8px 14px; min-height:61px; border-top:1px solid #edf0f6; gap:11px; }
+.r-member .r-bold { font-size:15px; }
+.r-pending { background:#fff8f2; }
+.r-page .r-foreign { font-size:11px; color:#b04d19; background:#fff0e6; padding:3px 6px; border-radius:5px; font-weight:400; }
+.r-face { flex:none; width:39px; height:42px; border-radius:9px; background:#e7f0fb; color:#2e5e8b; font-weight:700; overflow:hidden; }
+.r-face image { width:100%; height:100%; }
+.r-page button.r-state { color:#087e68; font-weight:400; font-size:12px; gap:4px; }
+.r-divider { border-top:1px solid #edf0f6; }
+.r-bottom { margin-bottom:12px; justify-content:space-evenly; }
+.r-box .r-bar { min-height:36px; }
+@media(max-width:364px) {
+  .r-board { padding:14px; }
+  .r-team-name { font-size:18px; }
+  .r-ops button { font-size:13px; }
+  .r-member { padding:8px 10px; gap:8px; }
+  .r-face { width:34px; height:38px; }
+  .r-colors { max-width:74px; }
+}

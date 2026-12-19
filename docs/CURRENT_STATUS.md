@@ -1,5 +1,9 @@
 # 当前状态
 
+## ROSTER03 · 球员档案与双表报名
+
+[任务](tasks/ROSTER03.md) · [设计与 Figma](design/ROSTER03/README.md) · [验收证据](evidence/ROSTER03/README.md) · [交接](handoffs/ROSTER03.md)。基线 77387c9a，新增 065，测试只在隔离环境执行。API 需要本人资料专用密钥。合并状态与最终 SHA 以该任务的 GitHub PR 为准。未执行生产迁移、部署或微信上传。
+
 ## COS-FIX-01 · 对象存储配置在最小权限下可读
 
 [任务](tasks/COS-FIX-01.md) · [交接](handoffs/COS-FIX-01.md) · [浏览器证据](evidence/COS-FIX-01/README.md)。[PR #87](https://github.com/xyq-dev/small-city-basketball/pull/87) 已于 2026-12-18 19:29 Asia/Shanghai 合并。合并提交 `a82fbecdd21d07d067e0147e21f24636d7e83a90`，应用内容与通过 GitHub 四项检查的 `b7665927af2645223dfe29fc14b1c137906cf690` 相同。开发分支已删除。对象存储身份检查改为沿用 `governanceOperator()`，不扩大数据库权限，无新 Migration。生产页面、真实 COS 与微信真机仍待部署后核验。

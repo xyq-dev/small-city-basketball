@@ -46,7 +46,11 @@ export function isGovernanceAttachmentRequest(request: Pick<ApiRequest, 'method'
 }
 const rosterAvatarPath = /^\/v1\/me\/roster-entries\/[0-9a-f-]{36}\/avatar$/i;
 export function isRosterAvatarRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
-  return request.method === 'POST' && rosterAvatarPath.test(request.path);
+  return (
+    request.method === 'POST' &&
+    (rosterAvatarPath.test(request.path) ||
+      /^\/v1\/me\/roster-applications\/[0-9a-f-]{36}\/personal$/i.test(request.path))
+  );
 }
 export function isGuardianProofRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return (

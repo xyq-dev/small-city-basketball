@@ -1,5 +1,11 @@
 # 数据模型与状态
 
+## ROSTER03 · 球员档案与双表报名
+
+`065_roster_personal_words.sql` 增量迁移，不复制历史档案。`roster_personal_profiles` 按 user_id 保存选填档案，密文绑定账号与版本，清除和注销会清空密文、密钥标识及授权时间，保留版本防止旧页面覆盖。`roster_entry_details` 按 entry_id 独立密封证件、年龄、户籍/祖籍/住址、籍贯标记与备注。照片复用副本随个人档案加密，当届照片按现有 `roster_avatars` 私有路径独立存放。本届资料、授权及头像在同一事务写入。修改或清除长期档案不会修改当届记录。
+
+`roster_sheets` 增加领队电话、两套球衣颜色、截止日、候选条目及锁定的赛事名、赛季和领队授权快照。名单按 DRAFT → SUBMITTED → LOCKED，审核可退回。`roster_entries.withdrawn_at` 标记已移出的未提交条目。先建立同机构、队、届、球员活动记录部分唯一索引，再去掉原唯一约束，保留旧行及关联。重报使用新申请。球员重新提交时原本土资格须重新核验。未扩大既有平台操作员权限，运行角色仅增加本业务所需的读、插入与指定列更新。
+
 ## WXAUTH06：057 移动登录（新增 Migration，生产未执行）
 
 `057_mobile_auth_v6.sql` 保留原用户 UUID、角色和业务关系；邮箱及密码散列允许同时为空且不得半空，移动专用用户没有虚构邮箱、密码或强制改密标记。微信仍用原身份表和同一 AppID；手机号采用带密钥 HMAC、后四位及不可重归属的验证身份。新增五表：`mobile_auth_configuration`（密钥指纹钉住）、`mobile_phone_identities`、`mobile_auth_challenges`（用途/会话绑定、过期、有限尝试）、`mobile_policy_consents`（版本摘要及不可变收据）、`mobile_reauth_tokens`（凭证版本/会话/用途单次证明）。正式协议正文来自独立审核配置；恢复隔离撤销移动身份与令牌，不将其重新分配。001–056 保持不变；057 只在隔离环境执行。
