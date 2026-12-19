@@ -1,10 +1,10 @@
 @import "../../styles/roster03.wxss";
-.r-board { padding:17px; }
+.r-board { padding:14px 17px; }
 .r-team-name { font-size:20px; font-weight:700; }
-.r-board-event { color:#cae0f6; margin-top:4px; font-size:12px; display:flex; align-items:center; }
+.r-board-event { color:#cae0f6; min-height:44px; font-size:14px; display:flex; align-items:center; }
 .r-count { color:white; font-size:30px; line-height:1; font-weight:700; font-style:italic; font-family:Arial,sans-serif; }
 .r-count text { font-size:15px; color:#c8d9ea; font-style:normal; }
-.r-track { gap:4px; margin:15px 0 10px; }
+.r-track { gap:4px; margin:3px 0 8px; }
 .r-track view { height:6px; flex:1; border-radius:3px; background:rgba(255,255,255,.24); }
 .r-track .r-progress { background:#ff8244; }
 .r-progress-meta { color:#ddebf9; font-size:12px; }

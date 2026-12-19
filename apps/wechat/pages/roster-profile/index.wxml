@@ -17,7 +17,7 @@
   <block wx:elif="{{loaded}}">
     <view class="r-row r-event"><image class="r-icon" src="/assets/approved-ui/icon-trophy-orange.png" aria-hidden="true"/><view class="r-grow r-bold">{{eventName || '本届赛事'}}</view><text wx:if="{{deadline}}" class="r-note">{{deadline}}截止</text></view>
     <view class="r-panel r-hero r-row r-player">
-      <view class="r-mark" aria-hidden="true"></view>
+      <image class="r-mark" aria-hidden="true" mode="scaleToFill" src="/assets/roster03/court.svg"/>
       <button class="r-shot" bindtap="choose" disabled="{{busy || readOnly}}" aria-label="{{preview?'更换照片':'添加近期照片'}}">
         <image wx:if="{{preview}}" class="r-photo" src="{{preview}}" mode="aspectFill"/>
         <image wx:else class="r-icon" src="/assets/fan-upload/camera.svg" aria-hidden="true"/>

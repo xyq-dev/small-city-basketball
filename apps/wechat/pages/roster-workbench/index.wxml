@@ -7,7 +7,7 @@
   <block wx:if="{{board}}">
     <view class="r-panel">
       <view class="r-hero r-board">
-        <view class="r-mark" aria-hidden="true"></view>
+        <image class="r-mark" aria-hidden="true" mode="scaleToFill" src="/assets/roster03/court.svg"/>
         <view class="r-bar">
           <view class="r-grow"><view class="r-team-name">{{board.teamName || '本届球队'}}</view>
             <picker range="{{events}}" range-key="name" value="{{eventIndex}}" disabled="{{busy}}" bindchange="changeEvent"><view class="r-board-event">{{board.eventName || events[eventIndex].name}}<image src="/assets/figma/chevron-down-white.svg" class="r-ico" wx:if="{{events.length>1}}"/></view></picker>
