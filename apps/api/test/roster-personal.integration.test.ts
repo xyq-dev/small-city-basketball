@@ -73,7 +73,9 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
     await api?.app.close();
     await api?.pool.end();
     await ownerPool?.end();
-    if (created) await admin.query(`DROP DATABASE "${db}" WITH (FORCE)`);
+    // Let Postgres drain closing clients. Force-disconnect can race pool.end()
+    // and emit an idle socket error after all business assertions have passed.
+    if (created) await admin.query(`DROP DATABASE "${db}"`);
     if (roleCreated) await admin.query(`DROP ROLE "${role}"`);
     await admin?.end();
   }, 60000);
@@ -143,12 +145,20 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
       registrationConsent: true,
       albumConsent: true,
       saveProfile: true,
+      // Incompressible synthetic RGB keeps the PNG just below 2 MB, so this
+      // exercises the full JSON upload and the larger re-use response.
       imageBase64: (
-        await sharp({ create: { width: 600, height: 700, channels: 3, background: '#aabbcc' } })
+        await sharp(randomBytes(750 * 880 * 3), { raw: { width: 750, height: 880, channels: 3 } })
           .png()
           .toBuffer()
       ).toString('base64'),
     };
+    const bytes = Buffer.from(input.imageBase64, 'base64').length;
+    expect(bytes).toBeGreaterThan(1_970_000);
+    expect(bytes).toBeLessThanOrEqual(2_000_000);
+    const missing = '/v1/me/roster-applications/00000000-0000-4000-8000-000000000019/personal';
+    error(await read(missing, owner.cookie), 404);
+    error(await send(missing, owner.cookie, { imageBase64: 'A'.repeat(2_666_668) }), 404);
     expect((await read(personal)).body.data.source).toBe('NEW');
     error(await send(personal, p.cookie, { ...input, albumConsent: false }), 422);
     error(await send(personal, p.cookie, { ...input, jerseyNumber: '30' }), 422);
