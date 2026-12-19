@@ -376,7 +376,7 @@ test('a direct pick shows the privacy failure on the empty page and stays retrya
   assert.match(p.data.message, /隐私保护指引/);
   const view = buildPreview({ root, route, data: p.data, width: 390, height: 844 }).phone;
   assert.match(view, /隐私保护指引/);
-  assert.match(view, /选照片或视频/);
+  assert.match(view, /从相册选择/);
   h.wx.chooseMedia = (opts) => opts.success({ tempFiles: [photo] });
   await p.choose();
   assert.equal(p.data.files.length, 1);
@@ -767,9 +767,9 @@ test('direct upload shows a useful retry state without an event prompt or tempor
   for (const width of [320, 390, 430]) {
     const view = buildPreview({ root, route, data: p.data, width, height: 844 }).phone;
     assert.match(view, /视频 1/);
-    assert.match(view, /照片 2/);
-    assert.match(view, /超过服务限制/);
-    assert.match(view, /重试未完成的上传/);
+    assert.match(view, /照片 1/);
+    assert.match(view, /上传服务限制了分段大小（413）/);
+    assert.match(view, /查看故障信息/);
     assert.doesNotMatch(view, /请选择|tmp_secretclip/);
   }
   await p.submit();
