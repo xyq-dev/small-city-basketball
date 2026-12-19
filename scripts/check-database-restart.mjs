@@ -263,6 +263,35 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
     [randomUUID(), assetId, consentId, userId, orgId],
   );
 }
+// Pre-encoded solid 3:4 JPEG. The recovery tools need no native image decoder.
+const rosterPortrait =
+  '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCABQADwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCOAqkkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//2Q==';
+async function verifyRosterRecovery(pool, orgId, eventId) {
+  const { openRosterProfile, openRosterDetails } =
+    await import('../apps/api/dist/roster-personal-domain.js');
+  const { rows } = await pool.query(
+    `SELECT e.id,e.application_id,e.org_id,e.team_id,e.event_id,e.user_id,
+    d.payload_ciphertext,p.payload_ciphertext AS profile,p.version,v.bytes
+    FROM roster_entries e JOIN roster_applications a ON a.id=e.application_id
+    JOIN roster_personal_profiles p ON p.user_id=e.user_id
+    JOIN roster_entry_details d ON d.entry_id=e.id
+    JOIN roster_avatars v ON v.entry_id=e.id
+    WHERE e.org_id=$1 AND e.event_id=$2 AND a.display_name='档案恢复样例'`,
+    [orgId, eventId],
+  );
+  assert.equal(rows.length, 1, 'Missing synthetic two-document roster');
+  const row = rows[0];
+  const profile = openRosterProfile(participantDataKey, row.user_id, row.version, row.profile);
+  const details = openRosterDetails(participantDataKey, row);
+  assert.ok(
+    profile.identityNumber === 'SYNTHETIC-ROSTER03' &&
+      profile.identityNumber === details.identityNumber &&
+      details.remarks === '本届恢复样例' &&
+      profile.imageBase64 === rosterPortrait &&
+      row.bytes.equals(Buffer.from(rosterPortrait, 'base64')),
+    'Roster registration or portrait changed during recovery',
+  );
+}
 async function captureRoster(pool, { orgId, eventId, userId }) {
   const team = await pool.query('SELECT id FROM teams WHERE org_id=$1 ORDER BY id LIMIT 1', [
     orgId,
@@ -307,15 +336,17 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
   );
   const freePlayer = await pool.query(
     `SELECT id FROM users u
-     WHERE NOT EXISTS (
+     WHERE u.id<>$4 AND NOT EXISTS (SELECT 1 FROM roster_personal_profiles p WHERE p.user_id=u.id)
+       AND NOT EXISTS (SELECT 1 FROM roster_applications a WHERE a.org_id=$1 AND a.team_id=$2 AND a.event_id=$3 AND a.applicant_id=u.id)
+       AND NOT EXISTS (
        SELECT 1 FROM roster_entries e
        WHERE e.org_id=$1 AND e.team_id=$2 AND e.event_id=$3 AND e.user_id=u.id
      )
      ORDER BY id LIMIT 1`,
-    [orgId, teamId, eventId],
+    [orgId, teamId, eventId, userId],
   );
   const jersey = await pool.query(
-    `SELECT n::text AS jersey FROM generate_series(1,99) n
+    `SELECT n::text AS jersey FROM generate_series(30,99) n
      WHERE NOT EXISTS (
        SELECT 1 FROM roster_entries e
        WHERE e.org_id=$1 AND e.team_id=$2 AND e.event_id=$3
@@ -325,18 +356,19 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
     [orgId, teamId, eventId],
   );
   if (freePlayer.rows[0] && jersey.rows[0]) {
+    const playerId = freePlayer.rows[0].id;
     const applicationId = randomUUID();
     const entryId = randomUUID();
     await pool.query(
       `INSERT INTO roster_applications(
-         id,org_id,team_id,event_id,invite_id,applicant_id,client_request_id,display_name,status)
-       VALUES($1,$2,$3,$4,$5,$6,$7,'合成球员','WITHDRAWN')`,
-      [applicationId, orgId, teamId, eventId, inviteId, freePlayer.rows[0].id, randomUUID()],
+         id,org_id,team_id,event_id,invite_id,applicant_id,client_request_id,display_name,status,reviewer_id,review_reason,reviewed_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,'档案恢复样例','APPROVED',$8,'合成审核',clock_timestamp())`,
+      [applicationId, orgId, teamId, eventId, inviteId, playerId, randomUUID(), userId],
     );
     await pool.query(
       `INSERT INTO roster_entries(
-         id,application_id,org_id,team_id,event_id,user_id,player_name,jersey_number,position,kind,album_consent,status)
-       VALUES($1,$2,$3,$4,$5,$6,'合成球员',$7,'PG','REGULAR',true,'DRAFT')`,
+         id,application_id,org_id,team_id,event_id,user_id,player_name,jersey_number,position,kind,album_consent,status,height_cm,weight_kg)
+       VALUES($1,$2,$3,$4,$5,$6,'合成球员',$7,'PG','REGULAR',true,'SUBMITTED',182,75)`,
       [
         entryId,
         applicationId,
@@ -349,8 +381,52 @@ async function captureRoster(pool, { orgId, eventId, userId }) {
     );
     await pool.query(
       `INSERT INTO roster_avatars(entry_id,content_type,bytes) VALUES($1,'image/jpeg',$2)`,
-      [entryId, Buffer.alloc(64, 7)],
+      [entryId, Buffer.from(rosterPortrait, 'base64')],
     );
+    // Store genuine app envelopes with the ephemeral recovery key. Keep the key,
+    // identity, image and unsealed values out of the snapshot and logs.
+    const { participantKey, participantKeyId } =
+      await import('../apps/api/dist/participant-materials-domain.js');
+    const { sealRosterProfile, sealRosterDetails } =
+      await import('../apps/api/dist/roster-personal-domain.js');
+    const keyId = participantKeyId(participantKey(participantDataKey));
+    const binding = {
+      id: entryId,
+      application_id: applicationId,
+      org_id: orgId,
+      team_id: teamId,
+      event_id: eventId,
+      user_id: playerId,
+    };
+    const fields = {
+      identityNumber: 'SYNTHETIC-ROSTER03',
+      registeredPlace: '合成户籍',
+      ancestralPlace: '合成祖籍',
+      workplace: '合成住处',
+      hometownScope: 'MAOMING',
+    };
+    const profile = sealRosterProfile(participantDataKey, playerId, 1, {
+      ...fields,
+      playerName: '合成球员',
+      imageBase64: rosterPortrait,
+      position: 'PG',
+      heightCm: 182,
+      weightKg: 75,
+    });
+    const details = sealRosterDetails(participantDataKey, binding, {
+      ...fields,
+      age: 26,
+      remarks: '本届恢复样例',
+    });
+    await pool.query(
+      `INSERT INTO roster_personal_profiles(user_id,key_id,payload_ciphertext,consent_at) VALUES($1,$2,$3,clock_timestamp())`,
+      [playerId, keyId, profile],
+    );
+    await pool.query(
+      `INSERT INTO roster_entry_details(entry_id,key_id,payload_ciphertext,consent_at) VALUES($1,$2,$3,clock_timestamp())`,
+      [entryId, keyId, details],
+    );
+    await verifyRosterRecovery(pool, orgId, eventId);
   }
   const version = await pool.query(
     'SELECT coalesce(max(version),0)::int+1 AS next FROM roster_exports WHERE org_id=$1 AND team_id=$2 AND event_id=$3',
@@ -2518,6 +2594,7 @@ try {
       participantDataKey,
     });
     await verifyParticipantQuarantine({ readPool, saved: state.participantMaterials });
+    await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyX08ArchiveQuarantine({ readPool, saved: state.x08, assertPublicMissing });
     await verifyX05RecruitmentQuarantine({ readPool, saved: state.x05, assertPublicMissing });
     await verifyX18GovernanceQuarantine({ readPool, saved: state.x18, assertPublicMissing });
@@ -2737,6 +2814,7 @@ try {
     await verifyX22AccountRecovery({ readPool, saved: state.x22 });
     await verifyCompletedReview(state.x18Review);
     assert.deepEqual(await completionTableCounts(), state.completionTableCounts);
+    await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyX02Adjudication({ readPool, saved: state.x02 });
     await verifyX12Local({ call, state, readPool, saved: state.x12, assertPublicMissing });
     await verifyParticipantMaterials({
