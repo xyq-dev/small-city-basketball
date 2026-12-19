@@ -1,0 +1,231 @@
+/* FANUI04 · 首页直传。由原生导航栏占用实际高度，长列表随页面滚动。 */
+page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.fan.fan-direct {
+  display: flex;
+  flex: 1 0 auto;
+  min-height: 0;
+  flex-direction: column;
+  padding: 10px 16px calc(30px + env(safe-area-inset-bottom));
+  background: #f5f7fa;
+  color: #10283f;
+}
+.up-gap { flex: 1 0 24px; }
+.up-icon, .up-icon-md, .up-icon-sm, .up-tiny, .up-play { flex: none; }
+.up-icon, .up-play { width: 23px; height: 23px; }
+.up-icon-md { width: 20px; height: 20px; }
+.up-icon-sm { width: 16px; height: 16px; }
+.up-tiny { width: 11px; height: 11px; }
+.up-panel, .up-cover {
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 2px 7px rgba(30, 68, 100, .02);
+}
+.up-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 216px;
+  overflow: hidden;
+  color: #fff;
+  background: #123354;
+}
+.up-photo, .up-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.up-overlay {
+  background: linear-gradient(90deg, rgba(4,29,59,.92), rgba(4,34,67,.54) 41%, transparent 73%),
+              linear-gradient(0deg, rgba(6,27,50,.5), transparent 43%);
+}
+.up-copy { position: relative; margin: 0 0 2px 20px; }
+.up-tag, .up-pair, .up-note, .up-tail, .up-folder, .up-flex, .up-section, .up-row,
+.up-state, .up-notice, .up-line, .up-warning, .up-duration, .up-badge {
+  display: flex;
+  align-items: center;
+}
+.up-tag { font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: .8px; }
+.up-stripe {
+  width: 4px;
+  height: 12px;
+  margin-right: 13px;
+  background: #ff7137;
+  box-shadow: 7px 0 #ff7137;
+  transform: skew(-17deg);
+}
+.up-headline { font-size: 27px; font-weight: 800; line-height: 1.36; margin: 14px 0; letter-spacing: .5px; }
+.up-caption { font-size: 13px; color: #eef6ff; line-height: 19px; }
+.up-select { margin-top: 14px; padding: 17px 16px 14px; }
+.fan-direct button.up-action {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px;
+  border-radius: 15px;
+  gap: 9px;
+  font-size: 18px;
+  line-height: 26px;
+  background: #e94e12;
+  box-shadow: 0 5px 12px rgba(215,74,10,.09);
+  color: #fff;
+}
+.up-pair { margin-top: 12px; gap: 10px; }
+.fan-direct button.up-choice {
+  flex: 1;
+  gap: 7px;
+  min-height: 48px;
+  background: #f2f5f9;
+  color: #1b3c57;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.up-note {
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 21px;
+  color: #596c7e;
+}
+.up-explain { margin-top: 13px; }
+.up-terms { margin-bottom: 16px; }
+.fan-direct button.up-history, .fan-direct button.up-consent {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 68px;
+  background: #fff;
+  padding: 8px 16px;
+  border-radius: 17px;
+  gap: 12px;
+  margin-top: 14px;
+}
+.up-folder {
+  width: 37px;
+  height: 37px;
+  justify-content: center;
+  border-radius: 12px;
+  background: #eef4fa;
+}
+.up-tail { gap: 5px; color: #596c7e; font-size: 13px; font-weight: 400; margin-left: auto; }
+.fan-direct button.up-consent { min-height: 60px; border-radius: 14px; font-size: 15px; }
+.up-consent .up-tail { font-size: 14px; }
+.fan-direct button.up-history-link {
+  width: 100%;
+  min-height: 45px;
+  margin-top: 6px;
+  color: #325673;
+  font-size: 15px;
+}
+.up-section { margin: 15px 2px 9px; font-size: 15px; font-weight: 700; gap: 7px; }
+.up-selected { margin: 4px 2px 0; }
+.up-total { font-size: 14px; color: #617589; }
+.fan-direct button.up-add {
+  margin-left: auto;
+  width: auto;
+  color: #1b5789;
+  font-size: 14px;
+  gap: 4px;
+}
+.up-rows { padding: 0 14px; border-radius: 18px; }
+.up-row { min-height: 80px; gap: 13px; }
+.up-row + .up-row, .up-notice + .up-row { border-top: 1px solid #e8edf1; }
+.fan-direct button.up-preview, .fan-direct button.up-tile {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  background: #385068;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+}
+.fan-direct button.up-preview[disabled] { opacity: 1; }
+.up-play { position: relative; filter: drop-shadow(0 1px 3px rgba(0,0,0,.33)); }
+.up-filename { font-size: 16px; font-weight: 700; }
+.up-meta { margin-top: 4px; font-size: 13px; line-height: 18px; color: #596c7e; }
+.up-state { color: #06795e; font-size: 13px; font-weight: 600; gap: 4px; }
+.up-red { color: #b64426; }
+.fan-direct button.up-remove { width: 44px; margin-right: -6px; }
+.up-close { width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: #f3f6f9; box-sizing: border-box; }
+.up-summary { padding: 17px 17px 16px; }
+.up-flex { gap: 12px; }
+.up-warning {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff0e8;
+}
+.up-title { font-size: 21px; line-height: 30px; font-weight: 700; }
+.up-count { margin-top: 5px; font-size: 14px; color: #596c7e; line-height: 20px; }
+.up-strong { font-weight: 600; color: #10283f; }
+.up-track { display: flex; gap: 4px; margin-top: 17px; }
+.up-segment { background: #ffd2bd; height: 6px; border-radius: 8px; flex: 1; }
+.up-green { background: #159975; }
+.up-progress { height: 5px; margin-top: 12px; border-radius: 8px; background: #e6ebf0; overflow: hidden; }
+.up-progress view { background: #f16627; height: 100%; border-radius: 8px; }
+.up-percent { font-size: 20px; color: #be410e; font-weight: 700; }
+.up-failed { border: 1px solid #f2cbbd; }
+.up-notice {
+  gap: 7px;
+  margin-bottom: 13px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #993716;
+  background: #fff3eb;
+}
+.up-receipt { text-align: center; padding: 31px 17px 17px; }
+.up-badge {
+  margin: 0 auto 17px;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  justify-content: center;
+  background: #0a9272;
+  box-shadow: 0 0 0 9px #e3f7ef;
+}
+.up-check { width: 42px; height: 42px; }
+.up-sent { font-size: 25px; font-weight: 700; line-height: 36px; }
+.up-received { font-size: 15px; color: #596c7e; margin: 7px 0 22px; }
+.up-strip { display: flex; justify-content: center; gap: 6px; }
+.fan-direct button.up-tile {
+  width: calc((100% - 12px) / 3);
+  height: 0;
+  min-height: 0;
+  padding-top: calc((100% - 12px) / 3);
+}
+.up-tile .up-play { position: absolute; top: calc(50% - 12px); }
+.up-tile .fan-more { display: flex; align-items: center; justify-content: center; height: 100%; }
+.up-duration {
+  position: absolute;
+  bottom: 6px;
+  right: 5px;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 14px;
+  color: #fff;
+  background: rgba(0,20,41,.75);
+}
+.up-details { margin-top: 18px; border-top: 1px solid #e8edf1; padding-top: 12px; }
+.up-line { justify-content: space-between; min-height: 34px; font-size: 14px; color: #596c7e; }
+.up-line .up-state { font-size: 14px; }
+.up-locked { margin-top: 15px; padding: 13px 0; }
+@media (max-width: 360px) {
+  .fan.fan-direct { padding-right: 12px; padding-left: 12px; }
+  .up-row, .up-flex { gap: 9px; }
+  .up-rows button.up-preview { width: 48px; height: 48px; }
+  .up-meta, .up-note { font-size: 12px; }
+  .up-title { font-size: 19px; }
+  .up-headline { font-size: 24px; }
+  .up-select { padding: 14px; }
+  .fan-direct button.up-choice { font-size: 14px; }
+}

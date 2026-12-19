@@ -1,3 +1,5 @@
+@import "./direct.wxss";
+
 /* FANUI02 · 一页投稿 */
 .fan,
 .fan-sheet {

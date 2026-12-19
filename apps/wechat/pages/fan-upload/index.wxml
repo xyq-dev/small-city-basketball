@@ -1,185 +1,305 @@
-<scb-header mode="uir01" title="上传素材" back="{{true}}" disabled="{{busy || !!sheet}}"/>
-<view class="scb-ui-page fan" aria-hidden="{{!!sheet}}">
-  <block wx:if="{{stage==='done'}}">
-    <view class="fan-card fan-receipt" role="status" aria-live="polite">
-      <view class="fan-check" aria-hidden="true"><view/></view>
-      <view class="fan-receipt__title">{{direct ? '上传成功' : files.length + ' 份都交好了'}}</view>
-      <view class="fan-receipt__tip">{{direct ? '工作人员已收到原片' : '等主办方审核就行'}}</view>
-      <view wx:if="{{direct && receiptTime}}" class="fan-title">上传时间 {{receiptTime}}</view>
-      <view wx:elif="{{!direct}}" class="fan-title">{{matchTitle || eventLabel}}</view>
-      <view class="fan-receipt__strip">
-        <block wx:for="{{files}}" wx:key="clientAssetId">
-          <view wx:if="{{index < 3}}" class="fan-receipt__thumb">
-            <image wx:if="{{item.thumb}}" src="{{item.thumb}}" mode="aspectFill"/>
-            <figma-icon wx:else mode="uir01" name="replay" size="32"/>
-            <view wx:if="{{index===2 && files.length>3}}" class="fan-more">+{{files.length - 3}}</view>
-          </view>
-        </block>
-      </view>
-    </view>
-    <button class="fan-primary" bindtap="goHome">回首页</button>
-  </block>
-  <block wx:elif="{{stage==='uploading' || stage==='partial'}}">
-    <view class="fan-status" role="status" aria-live="polite">
-      <view wx:if="{{!direct}}">{{matchTitle || eventLabel}}</view>
-      <view class="fan-title">{{stage==='partial' ? '还有 ' + remaining + ' 份没传好' : (direct ? '正在上传' : '正在上传，请保持页面打开')}}</view>
-      <view class="fan-track"><view style="width:{{completed * 100 / files.length}}%"/></view>
-      <view>已提交 {{completed}} / {{files.length}} 份</view>
-    </view>
-    <view class="fan-card fan-list">
-      <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-file">
-        <image wx:if="{{item.thumb}}" class="fan-file__thumb" src="{{item.thumb}}" mode="aspectFill"/>
-        <figma-icon wx:else mode="uir01" name="replay" size="40"/>
-        <view class="fan-grow">
-          <view wx:if="{{direct}}" class="fan-clip">{{item.kind==='video' ? '视频' : '照片'}} {{index + 1}}</view>
-          <view wx:else class="fan-clip">{{item.name}}</view>
-          <view class="fan-note">{{item.sizeLabel}} {{item.durationMs ? item.durationLabel : ''}}</view>
-          <view wx:if="{{item.error}}" class="fan-alert">{{item.error}}</view>
-        </view>
-        <view wx:if="{{item.needReselect}}">
-          <button class="fan-link" data-id="{{item.clientAssetId}}" bindtap="reselect" disabled="{{busy}}">重新选</button>
-          <button wx:if="{{blockedPicker==='media' && replaceId===item.clientAssetId}}" class="fan-link" data-id="{{item.clientAssetId}}" bindtap="chooseChat" disabled="{{busy}}">从聊天重选</button>
-        </view>
-        <view wx:elif="{{item.state==='done'}}" class="fan-success">{{item.statusLabel || '待审核'}}</view>
-        <view wx:elif="{{item.state==='failed'}}" class="fan-alert">未提交</view>
-        <view wx:else class="fan-note">{{item.state==='sending' ? (item.progress===100 ? '校验中' : item.progress + '%') : '等待中'}}</view>
-      </view>
-    </view>
-    <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
-    <button wx:if="{{stage==='partial'}}" class="fan-primary" bindtap="submit" disabled="{{busy}}">{{direct ? '重试未完成的上传' : '重试这 ' + remaining + ' 份'}}</button>
-  </block>
-  <block wx:elif="{{direct}}">
-    <view wx:if="{{loading}}" class="fan-card fan-state" role="status">正在准备上传…</view>
-    <view wx:elif="{{loginRequired}}" class="fan-card fan-state">
-      <figma-icon mode="uir01" name="upload" size="64"/>
-      <view class="fan-title">登录后就能上传</view>
-      <view class="fan-note">登录后会回到这里，不用再选赛事。</view>
-      <button class="fan-primary" bindtap="login">去登录</button>
-    </view>
-    <view wx:elif="{{limitError}}" class="fan-card fan-state" role="alert">
-      <view>{{limitError}}</view>
-      <button class="fan-link" bindtap="retryLoad">重新读取</button>
-    </view>
-    <block wx:elif="{{!files.length}}">
-      <view class="fan-card fan-empty">
-        <image class="fan-empty__art" src="/assets/fan-upload/scene.jpg" mode="aspectFit" aria-hidden="true"/>
-        <view class="fan-empty__lead">拍到精彩瞬间了？</view>
-        <view>视频和照片可以一起选</view>
-      </view>
-      <button class="fan-primary" bindtap="choose" disabled="{{busy}}">选照片或视频</button>
-      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
-    </block>
-    <block wx:else>
-      <view class="fan-heading">
-        <view class="fan-title">已选 {{files.length}} 份</view>
-        <button class="fan-link" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}">{{files.length>=maxFiles ? '已选满' : '继续添加'}}</button>
-      </view>
-      <view class="fan-card fan-list">
-        <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-file">
-          <image wx:if="{{item.thumb}}" class="fan-file__thumb" src="{{item.thumb}}" mode="aspectFill"/>
-          <figma-icon wx:else mode="uir01" name="replay" size="40"/>
-          <view class="fan-grow">
-            <view class="fan-clip">{{item.kind==='video' ? '视频' : '照片'}} {{index + 1}}</view>
-            <view class="fan-note">{{item.sizeLabel}} {{item.durationMs ? item.durationLabel : ''}}</view>
-          </view>
-          <button class="fan-link" data-id="{{item.clientAssetId}}" bindtap="preview">查看</button>
-          <button class="fan-link" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}">移除</button>
-        </view>
-      </view>
-      <button class="fan-card fan-options" bindtap="openConsent" disabled="{{busy}}">
-        <text>使用授权</text>
-        <view class="fan-note">{{consentLabel || '仅供审核 · 可选'}}</view>
-      </button>
-      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
-      <button class="fan-primary" bindtap="submit" disabled="{{busy}}">上传 {{files.length}} 份</button>
-      <view class="fan-privacy">上传成功后会自动记录时间</view>
-    </block>
-  </block>
-  <block wx:else>
-    <button class="fan-card fan-match" bindtap="changeMatch" disabled="{{busy || loading}}" aria-label="选择比赛，{{matchTitle || eventLabel}} {{matchSubtitle}}">
-      <figma-icon mode="uir01" name="event" size="42"/>
-      <view class="fan-grow">
-        <view class="fan-title">{{matchTitle || (eventId ? eventLabel : '请选择比赛')}}</view>
-        <view class="fan-note">{{matchSubtitle || '请确认素材属于哪场比赛'}}</view>
-      </view>
-      <view class="fan-link fan-next">{{eventId ? '换一场' : '选择'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
+<template name="upload-row">
+  <view class="up-row">
+    <button class="up-preview" bindtap="preview" disabled="{{busy || item.needReselect}}" data-id="{{item.clientAssetId}}" aria-label="预览{{item.displayLabel}}">
+      <image wx:if="{{item.thumb}}" class="up-photo" src="{{item.thumb}}" mode="aspectFill"/>
+      <image wx:if="{{item.kind==='video'}}" src="/assets/fan-upload/play.svg" class="up-play" aria-hidden="true"/>
+      <image wx:elif="{{!item.thumb}}" src="/assets/fan-upload/album.svg" class="up-play" aria-hidden="true"/>
     </button>
-    <view wx:if="{{message && (!eventId || (choosing && !matchId))}}" class="fan-message" role="alert">{{message}}</view>
-    <view wx:if="{{loading}}" class="fan-card fan-state" role="status">正在读取比赛…</view>
-    <view wx:elif="{{loginRequired && eventId && (!choosing || matchId)}}" class="fan-card fan-state">
-      <figma-icon mode="uir01" name="upload" size="64"/>
-      <view class="fan-title">登录后添加原片</view>
-      <view class="fan-note">登录后会回到这场比赛，方便你查看审核进度。</view>
-      <button class="fan-primary" bindtap="login">去登录</button>
+    <view class="fan-grow">
+      <view class="up-filename">{{item.displayLabel}}</view>
+      <view class="up-meta">{{item.sizeLabel}}{{item.durationMs ? ' · ' + item.durationLabel : ''}}</view>
+      <view wx:if="{{item.state==='sending'}}" class="up-progress"><view style="width:{{item.progress}}%"/></view>
     </view>
-    <view wx:elif="{{limitError || choiceError}}" class="fan-card fan-state" role="alert">
-      <view>{{limitError || choiceError}}</view>
-      <button class="fan-link" bindtap="retryLoad">重新读取</button>
-    </view>
-    <view wx:elif="{{!eventId || (choosing && !matchId)}}" class="fan-card fan-state">
-      <figma-icon mode="uir01" name="calendar" size="64"/>
-      <view class="fan-title">先选你拍的那场比赛</view>
-      <button class="fan-primary" bindtap="changeMatch">选择比赛</button>
-    </view>
-    <block wx:else>
-      <view wx:if="{{!files.length}}" class="fan-card fan-empty">
-        <image class="fan-empty__art" src="/assets/fan-upload/scene.jpg" mode="aspectFit" aria-hidden="true"/>
-        <view class="fan-empty__lead">拍到精彩瞬间了？</view>
-        <view>照片、视频可以一起选</view>
-        <view>也可以直接拍</view>
-      </view>
-      <block wx:else>
-        <view class="fan-heading">
-          <view class="fan-title">已选 {{files.length}} 份</view>
-          <button class="fan-link" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}"><scb-icon wx:if="{{files.length < maxFiles}}" name="plus" size="16"/>{{files.length>=maxFiles ? '已选满' : '再选几份'}}</button>
-        </view>
-        <scroll-view scroll-y class="fan-gallery {{files.length>3 ? 'fan-gallery--multi' : ''}}" enhanced show-scrollbar="{{true}}">
-          <view class="fan-grid">
-            <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-tile">
-              <button class="fan-preview" aria-label="预览第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="preview">
-                <image wx:if="{{item.thumb}}" class="fan-photo" src="{{item.thumb}}" mode="aspectFill"/>
-                <figma-icon wx:else mode="uir01" name="replay" size="34"/>
-                <view class="fan-tag"><scb-icon wx:if="{{item.kind==='video'}}" name="play" tone="white" size="11"/>{{item.kind==='video' ? item.durationLabel : item.sizeLabel}}</view>
-              </button>
-              <button class="fan-remove" aria-label="移除第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}"><view class="fan-cross"><scb-icon name="plus" tone="white" size="18"/></view></button>
-            </view>
-          </view>
-        </scroll-view>
-        <view class="fan-card fan-options">
-          <button bindtap="openInfo" disabled="{{busy}}">
-            <view class="fan-grow">
-              <view>拍摄信息</view>
-              <view class="fan-note fan-clip">{{summary || '拍摄时间、地点、署名和画面说明'}}</view>
-            </view>
-            <view class="fan-link fan-next">{{summary ? '修改' : '选填'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
-          </button>
-          <button bindtap="openConsent" disabled="{{busy}}">
-            <text>使用授权</text>
-            <view class="fan-next {{authorized ? 'fan-link' : 'fan-note'}}">{{consentLabel || '未授权'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
-          </button>
-        </view>
-      </block>
-      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
-      <button wx:if="{{files.length}}" bindtap="submit" class="fan-primary" disabled="{{busy}}">提交 {{files.length}} 份</button>
-      <button wx:else class="fan-primary" bindtap="choose" disabled="{{busy}}" aria-label="选照片或视频。照片每张不超过 {{imageLimit}}，视频每段不超过 {{videoLimit}}">选照片或视频</button>
-      <view class="fan-privacy">{{authorized ? '已选择授权用途：' + consentLabel : '只交给主办方审核，不会自动公开'}}</view>
-    </block>
-  </block>
-  <view wx:if="{{blockedPicker && (stage==='edit' || stage==='partial')}}" class="fan-help">
-    <button wx:if="{{stage==='edit' && blockedPicker==='media' && files.length < maxFiles}}" class="fan-link" bindtap="chooseChat" disabled="{{busy}}">从微信聊天选</button>
+    <button wx:if="{{stage==='edit'}}" class="up-remove" bindtap="remove" disabled="{{busy}}" data-id="{{item.clientAssetId}}" aria-label="移除{{item.displayLabel}}"><image class="up-close" src="/assets/fan-upload/close.svg" aria-hidden="true"/></button>
+    <button wx:elif="{{item.needReselect}}" class="fan-link" bindtap="reselect" data-id="{{item.clientAssetId}}" disabled="{{busy}}">重新选</button>
+    <view wx:elif="{{item.state==='done'}}" class="up-state"><image src="/assets/fan-upload/ok.svg" class="up-icon-sm" aria-hidden="true"/>已上传</view>
+    <view wx:elif="{{item.state==='sending'}}" class="up-percent">{{item.progress>=99 ? '确认中' : item.progress + '%'}}</view>
+    <view wx:elif="{{item.state==='failed' || stage==='partial'}}" class="up-state up-red"><image src="/assets/fan-upload/alert.svg" class="up-icon-sm" aria-hidden="true"/>未上传</view>
+    <view wx:else class="up-meta">等待中</view>
+  </view>
+  <view wx:if="{{item.retryHint}}" class="up-notice" role="alert">
+    <image wx:if="{{item.limitBlocked || item.needReselect}}" class="up-icon-sm" src="/assets/fan-upload/alert.svg" aria-hidden="true"/>
+    <image wx:else class="up-icon-sm" src="/assets/fan-upload/refresh-dark.svg" aria-hidden="true"/>
+    <view class="fan-grow">{{item.retryHint}}</view>
+  </view>
+  <button wx:if="{{item.needReselect && blockedPicker==='media' && replaceId===item.clientAssetId}}" class="fan-link" data-id="{{item.clientAssetId}}" bindtap="chooseChat" disabled="{{busy}}">从聊天重选</button>
+</template>
+<template name="upload-privacy">
+  <view class="up-note"><image class="up-icon-sm" src="/assets/fan-upload/shield.svg" aria-hidden="true"/>{{authorized ? '工作人员将按你选择的授权范围使用' : '仅交给工作人员审核，不会自动公开'}}</view>
+</template>
+<template name="upload-help">
+  <view wx:if="{{blockedPicker}}" class="fan-help">
+    <button wx:if="{{blockedPicker==='media' && stage==='edit' && !full}}" class="fan-link" bindtap="chooseChat" disabled="{{busy}}">从微信聊天选</button>
     <button class="fan-link" bindtap="showPrivacy" disabled="{{busy}}">查看隐私指引</button>
   </view>
-  <block wx:if="{{stage==='edit' && !loading && !loginRequired && !limitError && !choiceError && (direct || (eventId && (!choosing || matchId))) && files.length < maxFiles}}">
+  <block wx:if="{{stage==='edit' && !full}}">
     <view wx:if="{{pickerHelp}}" class="fan-help">
       <button class="fan-link" bindtap="chooseAlbumImage" disabled="{{busy}}">从相册选择照片</button>
       <button class="fan-link" bindtap="chooseAlbumVideo" disabled="{{busy}}">从相册选择视频</button>
       <button class="fan-link" bindtap="chooseCameraImage" disabled="{{busy}}">拍摄照片</button>
       <button class="fan-link" bindtap="chooseCameraVideo" disabled="{{busy}}">拍摄视频</button>
     </view>
-    <button wx:else class="fan-link fan-split" bindtap="showPickerHelp" disabled="{{busy}}">拍摄或分开选择</button>
+    <button wx:elif="{{!direct || blockedPicker}}" class="fan-link fan-split" bindtap="showPickerHelp" disabled="{{busy}}">拍摄或分开选择</button>
   </block>
-  <view wx:if="{{direct && !files.length && stage==='edit' && !loading && !loginRequired && !limitError}}" class="fan-privacy">自动记录上传时间，不用填资料</view>
-  <button wx:if="{{stage!=='uploading'}}" class="fan-link fan-history" bindtap="mine" disabled="{{busy}}">{{direct && stage==='done' ? '查看我的投稿' : '查看我上传的'}}<scb-icon name="chevron-right" tone="gray" size="14"/></button>
+</template>
+
+<scb-header mode="uir01" title="上传素材" back="{{true}}" disabled="{{busy || !!sheet}}"/>
+<view class="scb-ui-page fan {{direct ? 'fan-direct' : ''}}" aria-hidden="{{!!sheet}}">
+  <block wx:if="{{direct}}">
+    <block wx:if="{{stage==='done'}}">
+      <view class="up-panel up-receipt" role="status" aria-live="polite">
+        <view class="up-badge"><image src="/assets/fan-upload/check.svg" class="up-check" aria-hidden="true"/></view>
+        <view class="up-sent">上传成功</view>
+        <view class="up-received">工作人员已收到 {{files.length}} 份素材</view>
+        <view class="up-strip">
+          <block wx:for="{{files}}" wx:key="clientAssetId">
+            <button wx:if="{{index<3}}" class="up-tile" data-id="{{item.clientAssetId}}" bindtap="preview" disabled="{{busy}}" aria-label="预览{{item.displayLabel}}">
+              <image wx:if="{{item.thumb}}" class="up-photo" src="{{item.thumb}}" mode="aspectFill"/>
+              <image wx:else class="up-play" src="/assets/fan-upload/album.svg" aria-hidden="true"/>
+              <view wx:if="{{index===2 && files.length>3}}" class="fan-more">+{{files.length - 3}}</view>
+              <view wx:elif="{{item.kind==='video'}}" class="up-duration"><image class="up-tiny" src="/assets/fan-upload/play.svg" aria-hidden="true"/>{{item.durationMs ? item.durationLabel : '视频'}}</view>
+            </button>
+          </block>
+        </view>
+        <view class="up-details">
+          <view wx:if="{{receiptLabel}}" class="up-line">上传时间<text class="up-strong">{{receiptLabel}}</text></view>
+          <view class="up-line">当前状态<button wx:if="{{receiptStatus==='查看我的上传'}}" class="fan-link" bindtap="mine">查看我的上传</button><text wx:else class="up-state">{{receiptStatus}}</text></view>
+        </view>
+      </view>
+      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <view class="up-locked"><template is="upload-privacy" data="{{authorized:authorized}}"/></view>
+      <view class="up-gap"/>
+      <button class="up-action" bindtap="continueUpload" disabled="{{busy}}"><image class="up-icon" src="/assets/fan-upload/plus.svg" aria-hidden="true"/>继续上传</button>
+      <button class="up-history-link" bindtap="mine" disabled="{{busy}}">查看我的上传</button>
+    </block>
+    <block wx:elif="{{stage==='partial'}}">
+      <view class="up-panel up-summary" role="status" aria-live="polite">
+        <view class="up-flex">
+          <view class="up-warning"><image class="up-icon" src="/assets/fan-upload/warn.svg" aria-hidden="true"/></view>
+          <view>
+            <view class="up-title">还有 {{remaining}} 份没传好</view>
+            <view class="up-count">已上传 <text class="up-strong">{{completed}} / {{files.length}}</text> 份</view>
+          </view>
+        </view>
+        <view class="up-track" aria-hidden="true"><view wx:for="{{files}}" wx:key="clientAssetId" class="up-segment {{index<completed ? 'up-green' : ''}}"/></view>
+      </view>
+      <view class="up-section">{{reselectCount ? (retryCount ? '需要处理' : '需要重选') : '需要重试'}}<text class="up-total">{{remaining}}</text></view>
+      <view class="up-panel up-rows up-failed">
+        <block wx:for="{{files}}" wx:key="clientAssetId">
+          <template wx:if="{{item.state!=='done'}}" is="upload-row" data="{{item:item,stage:stage,busy:busy,blockedPicker:blockedPicker,replaceId:replaceId}}"/>
+        </block>
+      </view>
+      <view wx:if="{{onlyLimitBlocked}}" class="up-note up-explain">上传受限的原片无需重选，请联系工作人员处理。</view>
+      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <template is="upload-help" data="{{blockedPicker:blockedPicker,stage:stage,busy:busy}}"/>
+      <block wx:if="{{completed}}">
+        <view class="up-section">已上传<text class="up-total">{{completed}}</text></view>
+        <view class="up-panel up-rows">
+          <block wx:for="{{files}}" wx:key="clientAssetId">
+            <template wx:if="{{item.state==='done'}}" is="upload-row" data="{{item:item,stage:stage,busy:busy}}"/>
+          </block>
+        </view>
+      </block>
+      <view class="up-gap"/>
+      <button wx:if="{{onlyLimitBlocked}}" class="up-action" bindtap="showUploadIssue" disabled="{{busy}}"><image src="/assets/fan-upload/alert-white.svg" class="up-icon" aria-hidden="true"/>查看故障信息</button>
+      <button wx:elif="{{retryCount}}" class="up-action" bindtap="submit" disabled="{{busy}}"><image src="/assets/fan-upload/refresh.svg" class="up-icon" aria-hidden="true"/>重试这 {{retryCount}} 份</button>
+      <button class="up-history-link" bindtap="mine" disabled="{{busy}}">查看我的上传</button>
+    </block>
+    <block wx:elif="{{stage==='uploading'}}">
+      <view class="up-panel up-summary" role="status" aria-live="polite">
+        <view class="up-title">正在上传，请保持页面打开</view>
+        <view class="up-count">已完成 {{completed}} / {{files.length}} 份</view>
+      </view>
+      <view class="up-section">上传进度</view>
+      <view class="up-panel up-rows">
+        <block wx:for="{{files}}" wx:key="clientAssetId">
+          <template is="upload-row" data="{{item:item,stage:stage,busy:busy}}"/>
+        </block>
+      </view>
+      <view class="up-gap"/>
+      <view class="up-note"><image class="up-icon-sm" src="/assets/fan-upload/lock.svg" aria-hidden="true"/>每份素材单独确认，成功后自动记录时间</view>
+    </block>
+    <view wx:elif="{{loading}}" class="fan-card fan-state" role="status">正在准备上传…</view>
+    <view wx:elif="{{loginRequired}}" class="fan-card fan-state">
+      <figma-icon mode="uir01" name="upload" size="64"/>
+      <view class="fan-title">登录后就能上传</view>
+      <view class="fan-note">登录后会回到这里，不用再选赛事。</view>
+      <button class="up-action" bindtap="login">去登录</button>
+    </view>
+    <view wx:elif="{{limitError}}" class="fan-card fan-state" role="alert">
+      <view>{{limitError}}</view>
+      <button class="fan-link" bindtap="retryLoad">重新读取</button>
+      <button class="up-history-link" bindtap="mine">查看我的上传</button>
+    </view>
+    <block wx:elif="{{!files.length}}">
+      <view class="up-cover">
+        <image class="up-photo" src="/assets/home/hero.jpg" mode="aspectFill" aria-hidden="true"/>
+        <view class="up-overlay"/>
+        <view class="up-copy">
+          <view class="up-tag"><view class="up-stripe"/>球迷投稿</view>
+          <view class="up-headline">分享你的<view>精彩瞬间</view></view>
+          <view class="up-caption">照片和视频可以一起选</view>
+        </view>
+      </view>
+      <view class="up-panel up-select">
+        <button class="up-action" bindtap="choose" disabled="{{busy}}" aria-label="从相册选择，照片每张不超过 {{imageLimit}}，视频每段不超过 {{videoLimit}}"><image class="up-icon" src="/assets/fan-upload/album.svg" aria-hidden="true"/>从相册选择</button>
+        <view class="up-pair">
+          <button class="up-choice" bindtap="chooseCamera" disabled="{{busy}}"><image class="up-icon-md" src="/assets/fan-upload/camera.svg" aria-hidden="true"/>拍照或录像</button>
+          <button wx:if="{{!blockedPicker}}" class="up-choice" bindtap="chooseChatFromHome" disabled="{{busy}}"><image class="up-icon-md" src="/assets/fan-upload/chat.svg" aria-hidden="true"/>从聊天选</button>
+        </view>
+        <view class="up-note up-explain"><image class="up-icon-sm" src="/assets/fan-upload/time.svg" aria-hidden="true"/>上传时间自动记录，无需选赛事</view>
+        <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+        <template is="upload-help" data="{{blockedPicker:blockedPicker,stage:stage,busy:busy,direct:direct,pickerHelp:pickerHelp}}"/>
+      </view>
+      <button class="up-history" bindtap="mine" disabled="{{busy}}">
+        <view class="up-folder"><image class="up-icon" src="/assets/fan-upload/folder.svg" aria-hidden="true"/></view>
+        我的上传<view class="up-tail">查看记录<image class="up-icon-sm" src="/assets/fan-upload/chevron.svg" aria-hidden="true"/></view>
+      </button>
+      <view class="up-gap"/>
+      <template is="upload-privacy" data="{{authorized:authorized}}"/>
+    </block>
+    <block wx:else>
+      <view class="up-section up-selected">
+        已选 {{files.length}} 份
+        <button class="up-add" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}">
+          <image wx:if="{{files.length<maxFiles}}" class="up-icon-md" src="/assets/fan-upload/plus-blue.svg" aria-hidden="true"/>{{files.length>=maxFiles ? '已选满' : '继续添加'}}
+        </button>
+      </view>
+      <view class="up-panel up-rows">
+        <block wx:for="{{files}}" wx:key="clientAssetId">
+          <template is="upload-row" data="{{item:item,stage:stage,busy:busy}}"/>
+        </block>
+      </view>
+      <button class="up-consent" bindtap="openConsent" disabled="{{busy}}">
+        使用授权<view class="up-tail">{{consentLabel || '仅供审核 · 可选'}}<image class="up-icon-sm" src="/assets/fan-upload/chevron.svg" aria-hidden="true"/></view>
+      </button>
+      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <template is="upload-help" data="{{blockedPicker:blockedPicker,stage:stage,busy:busy,direct:direct,pickerHelp:pickerHelp,full:files.length>=maxFiles}}"/>
+      <view class="up-gap"/>
+      <view class="up-terms"><template is="upload-privacy" data="{{authorized:authorized}}"/></view>
+      <button class="up-action" bindtap="submit" disabled="{{busy}}"><image src="/assets/fan-upload/upload.svg" class="up-icon" aria-hidden="true"/>上传 {{files.length}} 份</button>
+    </block>
+  </block>
+  <block wx:else>
+    <block wx:if="{{stage==='done'}}">
+      <view class="fan-card fan-receipt" role="status" aria-live="polite">
+        <view class="fan-check" aria-hidden="true"><view/></view>
+        <view class="fan-receipt__title">{{files.length}} 份都交好了</view>
+        <view class="fan-receipt__tip">等主办方审核就行</view>
+        <view class="fan-title">{{matchTitle || eventLabel}}</view>
+        <view class="fan-receipt__strip">
+          <block wx:for="{{files}}" wx:key="clientAssetId">
+            <view wx:if="{{index < 3}}" class="fan-receipt__thumb">
+              <image wx:if="{{item.thumb}}" src="{{item.thumb}}" mode="aspectFill"/>
+              <figma-icon wx:else mode="uir01" name="replay" size="32"/>
+              <view wx:if="{{index===2 && files.length>3}}" class="fan-more">+{{files.length - 3}}</view>
+            </view>
+          </block>
+        </view>
+      </view>
+      <button class="fan-primary" bindtap="goHome">回首页</button>
+    </block>
+    <block wx:elif="{{stage==='uploading' || stage==='partial'}}">
+      <view class="fan-status" role="status" aria-live="polite">
+        <view>{{matchTitle || eventLabel}}</view>
+        <view class="fan-title">{{stage==='partial' ? '还有 ' + remaining + ' 份没传好' : '正在上传，请保持页面打开'}}</view>
+        <view class="fan-track"><view style="width:{{completed * 100 / files.length}}%"/></view>
+        <view>已提交 {{completed}} / {{files.length}} 份</view>
+      </view>
+      <view class="fan-card fan-list">
+        <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-file">
+          <image wx:if="{{item.thumb}}" class="fan-file__thumb" src="{{item.thumb}}" mode="aspectFill"/>
+          <figma-icon wx:else mode="uir01" name="replay" size="40"/>
+          <view class="fan-grow">
+            <view class="fan-clip">{{item.name}}</view>
+            <view class="fan-note">{{item.sizeLabel}} {{item.durationMs ? item.durationLabel : ''}}</view>
+            <view wx:if="{{item.error}}" class="fan-alert">{{item.error}}</view>
+          </view>
+          <view wx:if="{{item.needReselect}}">
+            <button class="fan-link" data-id="{{item.clientAssetId}}" bindtap="reselect" disabled="{{busy}}">重新选</button>
+            <button wx:if="{{blockedPicker==='media' && replaceId===item.clientAssetId}}" class="fan-link" data-id="{{item.clientAssetId}}" bindtap="chooseChat" disabled="{{busy}}">从聊天重选</button>
+          </view>
+          <view wx:elif="{{item.state==='done'}}" class="fan-success">{{item.statusLabel || '待审核'}}</view>
+          <view wx:elif="{{item.state==='failed'}}" class="fan-alert">未提交</view>
+          <view wx:else class="fan-note">{{item.state==='sending' ? (item.progress===100 ? '校验中' : item.progress + '%') : '等待中'}}</view>
+        </view>
+      </view>
+      <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+      <button wx:if="{{stage==='partial'}}" class="fan-primary" bindtap="submit" disabled="{{busy}}">重试这 {{remaining}} 份</button>
+    </block>
+    <block wx:else>
+      <button class="fan-card fan-match" bindtap="changeMatch" disabled="{{busy || loading}}" aria-label="选择比赛，{{matchTitle || eventLabel}} {{matchSubtitle}}">
+        <figma-icon mode="uir01" name="event" size="42"/>
+        <view class="fan-grow">
+          <view class="fan-title">{{matchTitle || (eventId ? eventLabel : '请选择比赛')}}</view>
+          <view class="fan-note">{{matchSubtitle || '请确认素材属于哪场比赛'}}</view>
+        </view>
+        <view class="fan-link fan-next">{{eventId ? '换一场' : '选择'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
+      </button>
+      <view wx:if="{{message && (!eventId || (choosing && !matchId))}}" class="fan-message" role="alert">{{message}}</view>
+      <view wx:if="{{loading}}" class="fan-card fan-state" role="status">正在读取比赛…</view>
+      <view wx:elif="{{loginRequired && eventId && (!choosing || matchId)}}" class="fan-card fan-state">
+        <figma-icon mode="uir01" name="upload" size="64"/>
+        <view class="fan-title">登录后添加原片</view>
+        <view class="fan-note">登录后会回到这场比赛，方便你查看审核进度。</view>
+        <button class="fan-primary" bindtap="login">去登录</button>
+      </view>
+      <view wx:elif="{{limitError || choiceError}}" class="fan-card fan-state" role="alert">
+        <view>{{limitError || choiceError}}</view>
+        <button class="fan-link" bindtap="retryLoad">重新读取</button>
+      </view>
+      <view wx:elif="{{!eventId || (choosing && !matchId)}}" class="fan-card fan-state">
+        <figma-icon mode="uir01" name="calendar" size="64"/>
+        <view class="fan-title">先选你拍的那场比赛</view>
+        <button class="fan-primary" bindtap="changeMatch">选择比赛</button>
+      </view>
+      <block wx:else>
+        <view wx:if="{{!files.length}}" class="fan-card fan-empty">
+          <image class="fan-empty__art" src="/assets/fan-upload/scene.jpg" mode="aspectFit" aria-hidden="true"/>
+          <view class="fan-empty__lead">拍到精彩瞬间了？</view>
+          <view>照片、视频可以一起选</view>
+          <view>也可以直接拍</view>
+        </view>
+        <block wx:else>
+          <view class="fan-heading">
+            <view class="fan-title">已选 {{files.length}} 份</view>
+            <button class="fan-link" bindtap="choose" disabled="{{busy || files.length>=maxFiles}}"><scb-icon wx:if="{{files.length < maxFiles}}" name="plus" size="16"/>{{files.length>=maxFiles ? '已选满' : '再选几份'}}</button>
+          </view>
+          <scroll-view scroll-y class="fan-gallery {{files.length>3 ? 'fan-gallery--multi' : ''}}" enhanced show-scrollbar="{{true}}">
+            <view class="fan-grid">
+              <view wx:for="{{files}}" wx:key="clientAssetId" class="fan-tile">
+                <button class="fan-preview" aria-label="预览第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="preview">
+                  <image wx:if="{{item.thumb}}" class="fan-photo" src="{{item.thumb}}" mode="aspectFill"/>
+                  <figma-icon wx:else mode="uir01" name="replay" size="34"/>
+                  <view class="fan-tag"><scb-icon wx:if="{{item.kind==='video'}}" name="play" tone="white" size="11"/>{{item.kind==='video' ? item.durationLabel : item.sizeLabel}}</view>
+                </button>
+                <button class="fan-remove" aria-label="移除第 {{index+1}} 份" data-id="{{item.clientAssetId}}" bindtap="remove" disabled="{{busy}}"><view class="fan-cross"><scb-icon name="plus" tone="white" size="18"/></view></button>
+              </view>
+            </view>
+          </scroll-view>
+          <view class="fan-card fan-options">
+            <button bindtap="openInfo" disabled="{{busy}}">
+              <view class="fan-grow">
+                <view>拍摄信息</view>
+                <view class="fan-note fan-clip">{{summary || '拍摄时间、地点、署名和画面说明'}}</view>
+              </view>
+              <view class="fan-link fan-next">{{summary ? '修改' : '选填'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
+            </button>
+            <button bindtap="openConsent" disabled="{{busy}}">
+              <text>使用授权</text>
+              <view class="fan-next {{authorized ? 'fan-link' : 'fan-note'}}">{{consentLabel || '未授权'}}<scb-icon name="chevron-right" tone="gray" size="13"/></view>
+            </button>
+          </view>
+        </block>
+        <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
+        <button wx:if="{{files.length}}" bindtap="submit" class="fan-primary" disabled="{{busy}}">提交 {{files.length}} 份</button>
+        <button wx:else class="fan-primary" bindtap="choose" disabled="{{busy}}" aria-label="选照片或视频。照片每张不超过 {{imageLimit}}，视频每段不超过 {{videoLimit}}">选照片或视频</button>
+        <view class="fan-privacy">{{authorized ? '已选择授权用途：' + consentLabel : '只交给主办方审核，不会自动公开'}}</view>
+      </block>
+    </block>
+    <template wx:if="{{stage==='partial' || (stage==='edit' && !loading && !loginRequired && !limitError && !choiceError && eventId && (!choosing || matchId))}}" is="upload-help" data="{{blockedPicker:blockedPicker,busy:busy,pickerHelp:pickerHelp,full:files.length>=maxFiles,stage:stage,direct:direct}}"/>
+    <button wx:if="{{stage!=='uploading'}}" class="fan-link fan-history" bindtap="mine" disabled="{{busy}}">查看我上传的<scb-icon name="chevron-right" tone="gray" size="14"/></button>
+  </block>
 </view>
 
 <view wx:if="{{sheet}}" class="fan-overlay" role="dialog">

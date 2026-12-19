@@ -36,6 +36,12 @@ function fresh() {
     files: [],
     completed: 0,
     remaining: 0,
+    retryCount: 0,
+    reselectCount: 0,
+    onlyLimitBlocked: false,
+    receiptTime: '',
+    receiptLabel: '',
+    receiptStatus: '',
     stage: 'edit',
     message: '',
     busy: false,
@@ -43,6 +49,53 @@ function fresh() {
     blockedPicker: '',
     replaceId: '',
   };
+}
+function displayFiles(files, direct) {
+  if (!direct) return files;
+  const next = { image: 1, video: 1 };
+  return files.map((file) => ({
+    ...file,
+    displayLabel: (file.kind === 'video' ? '视频 ' : '照片 ') + next[file.kind]++,
+  }));
+}
+function counts(files, partial) {
+  const pending = files.filter((file) => file.state !== 'done');
+  const retryable = partial ? pending.filter((file) => !file.needReselect) : [];
+  // A mixed batch retries ordinary failures first. A 413 requires its own confirmation.
+  const normal = retryable.filter((file) => !file.limitBlocked);
+  const onlyLimitBlocked = retryable.length > 0 && !normal.length;
+  return {
+    completed: files.length - pending.length,
+    remaining: pending.length,
+    retryCount: onlyLimitBlocked ? retryable.length : normal.length,
+    reselectCount: partial ? pending.length - retryable.length : 0,
+    onlyLimitBlocked,
+  };
+}
+function receiptStatus(files) {
+  const label = files[0]?.statusLabel;
+  if (!label || !files.every((file) => file.statusLabel === label)) return '查看我的上传';
+  return label === '待审核' ? '等待审核' : label;
+}
+const LIMIT_HINT = '上传服务限制了分段大小（413）';
+function uploadFailure(error, direct) {
+  const needReselect = ['RESELECT', 'READ_FAILED'].includes(error?.code);
+  if (!direct) return { error: ui.message(error), needReselect };
+  const statusCode = Number.isInteger(error?.status) ? error.status : 0;
+  const limitBlocked = statusCode === 413;
+  const reason = ui.message(error);
+  let retryHint;
+  if (limitBlocked) retryHint = LIMIT_HINT;
+  else if (error?.code === 'NETWORK_ERROR' || reason === '网络中断')
+    retryHint = '网络中断，点下方重试即可';
+  else if (
+    reason.length <= 160 &&
+    /[\u4e00-\u9fff]/.test(reason) &&
+    !/[<>/\\\r\n]|tmp_|wxfile:|https?:|authorization|bearer|token=|\b[0-9a-f]{24,}/i.test(reason)
+  )
+    retryHint = reason;
+  else retryHint = needReselect ? '原片无法使用，请重新选择' : '上传未成功，请稍后重试';
+  return { statusCode, limitBlocked, needReselect, retryHint, error: retryHint };
 }
 const PICK_WAIT_MS = 180000;
 function pickWait() {
@@ -272,7 +325,6 @@ Page({
     loginRequired: false,
     choosing: true,
     direct: false,
-    receiptTime: '',
     eventId: '',
     matchId: '',
     events: [],
@@ -670,6 +722,14 @@ Page({
   choose() {
     return this.chooseSpec({ mediaType: ['image', 'video'], sourceType: ['album'] });
   },
+  chooseCamera() {
+    if (!this.data.direct) return;
+    return this.chooseSpec({ mediaType: ['image', 'video'], sourceType: ['camera'] });
+  },
+  chooseChatFromHome() {
+    if (!this.data.direct) return;
+    return this.chooseSpec({ chat: true });
+  },
   chooseChat(e) {
     if (this.data.blockedPicker !== 'media') return;
     if (this.data.stage === 'partial') {
@@ -794,7 +854,7 @@ Page({
         return;
       }
       const chosen = await chooseFiles({
-        count: Math.min(9, capacity),
+        count: spec?.sourceType?.[0] === 'camera' ? 1 : Math.min(9, capacity),
         chat: !!spec?.chat,
         mediaType: spec?.mediaType || ['image', 'video'],
         sourceType: spec?.sourceType || ['album'],
@@ -802,9 +862,13 @@ Page({
       if (this.epoch !== epoch || !chosen.length) return;
       const files = this.data.files.slice();
       const errors = [];
-      for (const item of chosen) {
+      for (const [index, item] of chosen.entries()) {
         if (this.epoch !== epoch) return;
-        const name = spec?.chat ? '聊天文件' : (item.tempFilePath || '').split('/').pop() || '素材';
+        const name = spec?.chat
+          ? '聊天文件'
+          : this.data.direct
+            ? '素材 ' + (index + 1)
+            : (item.tempFilePath || '').split('/').pop() || '素材';
         if (!replace && files.length >= this.data.maxFiles) {
           errors.push(name + '：本批已选满');
           continue;
@@ -830,10 +894,11 @@ Page({
           ? '新原片将单独投稿，不沿用原来的说明和授权。'
           : '';
       this.setData({
-        files,
+        files: displayFiles(files, this.data.direct),
+        ...(replace ? counts(files, true) : {}),
         message,
         summary: draft.summary(this.data.batch, files),
-        blockedPicker: spec?.chat && errors.length ? 'media' : '',
+        blockedPicker: spec?.chat && errors.length ? this.data.blockedPicker : '',
         pickerHelp: false,
         replaceId: replace && errors.length ? replace.clientAssetId : '',
       });
@@ -841,7 +906,7 @@ Page({
       if (epoch === this.epoch)
         this.setData({
           message: ui.message(error),
-          blockedPicker: error.blockedPicker || (spec?.chat ? 'media' : ''),
+          blockedPicker: error.blockedPicker || (spec?.chat ? this.data.blockedPicker : ''),
           replaceId: replace?.clientAssetId || '',
           pickerHelp: !!error.fallback,
         });
@@ -854,18 +919,33 @@ Page({
     const files = this.data.files.filter((f) => f.clientAssetId !== dataset(e).id);
     this.setData(
       files.length
-        ? { files, message: '', summary: draft.summary(this.data.batch, files) }
+        ? {
+            files: displayFiles(files, this.data.direct),
+            message: '',
+            summary: draft.summary(this.data.batch, files),
+          }
         : fresh(),
     );
   },
   preview(e) {
-    if (!this.editable()) return;
-    const files = this.data.files;
-    const current = files.findIndex((f) => f.clientAssetId === dataset(e).id);
+    const { direct, stage, busy, sheet, loginRequired } = this.data;
+    if (this.closed || busy || sheet || loginRequired || !api.getClient().hasSession()) return;
+    const single = direct && (stage === 'partial' || stage === 'done');
+    if (!single && !this.editable()) return;
+    const id = dataset(e).id;
+    const files = single ? this.data.files.filter((f) => f.clientAssetId === id) : this.data.files;
+    const current = files.findIndex((f) => f.clientAssetId === id);
     if (current < 0) return;
     const epoch = this.epoch;
     const fail = () => {
-      if (epoch === this.epoch) this.setData({ message: '无法预览，请移除后重新选择原片。' });
+      if (
+        epoch === this.epoch &&
+        stage === this.data.stage &&
+        this.data.files.some((f) => f.clientAssetId === id)
+      )
+        this.setData({
+          message: single ? '暂时无法预览本地原片。' : '无法预览，请移除后重新选择原片。',
+        });
     };
     if (wx.previewMedia)
       wx.previewMedia({
@@ -974,7 +1054,50 @@ Page({
       this.setData({ sheetError: ui.message(error) });
     }
   },
-  async submit() {
+  continueUpload() {
+    const { direct, stage, busy, sheet, loginRequired } = this.data;
+    if (!direct || stage !== 'done' || busy || sheet || this.closed || this.opening) return;
+    if (loginRequired || !api.getClient().hasSession()) return this.login();
+    this.epoch++;
+    this.batchId = null;
+    this.setData(fresh());
+  },
+  async showUploadIssue() {
+    const { direct, stage, busy, sheet, onlyLimitBlocked, loginRequired } = this.data;
+    if (
+      !direct ||
+      stage !== 'partial' ||
+      !onlyLimitBlocked ||
+      busy ||
+      sheet ||
+      this.closed ||
+      this.opening
+    )
+      return;
+    if (loginRequired || !api.getClient().hasSession()) return this.login();
+    const epoch = this.epoch;
+    this.setData({ busy: true });
+    let answer;
+    try {
+      answer = await requestApi(
+        'showModal',
+        {
+          title: '上传故障信息',
+          content: LIMIT_HINT + '。请联系工作人员处理，无需重选原片。确认已处理后再重试。',
+          confirmText: '确认重试',
+          cancelText: '返回',
+        },
+        PICK_WAIT_MS,
+      );
+    } catch {
+      if (epoch === this.epoch) this.setData({ message: LIMIT_HINT + '，请联系工作人员处理。' });
+    } finally {
+      if (epoch === this.epoch) this.setData({ busy: false });
+    }
+    if (answer?.confirm === true && epoch === this.epoch && this.data.onlyLimitBlocked)
+      return this.submit(true);
+  },
+  async submit(limitConfirmed) {
     const { eventId, matchId, choosing, stage, busy, files } = this.data;
     if (this.closed || busy || !['edit', 'partial'].includes(stage)) return;
     if (!this.data.direct && !eventId) return this.setData({ message: '请先选择赛事。' });
@@ -983,6 +1106,13 @@ Page({
     if (this.data.sheet || !files.length) return;
     const client = api.getClient();
     if (!client.hasSession()) return this.login();
+    if (
+      this.data.direct &&
+      stage === 'partial' &&
+      this.data.onlyLimitBlocked &&
+      limitConfirmed !== true
+    )
+      return this.showUploadIssue();
     const epoch = this.epoch;
     if (this.data.loading) await this.limitsReady;
     if (
@@ -995,10 +1125,10 @@ Page({
       return;
     if (!this.limit || this.data.busy || this.closed || this.data.sheet) return;
     const current = () => !this.closed && this.epoch === epoch && client.hasSession();
-    const completed = () => files.filter((f) => f.state === 'done').length;
-    const counts = () => ({ completed: completed(), remaining: files.length - completed() });
-    if (!files.some((f) => f.state !== 'done' && !f.needReselect))
-      return this.setData({ message: '请先重新选择无法使用的原片。' });
+    const allowLimited = this.data.onlyLimitBlocked && limitConfirmed === true;
+    const sendable = (f) =>
+      f.state !== 'done' && !f.needReselect && (!f.limitBlocked || allowLimited);
+    if (!files.some(sendable)) return this.setData({ message: '请先重新选择无法使用的原片。' });
     this.setData({
       stage: 'uploading',
       busy: true,
@@ -1006,7 +1136,7 @@ Page({
       blockedPicker: '',
       replaceId: '',
       pickerHelp: false,
-      ...counts(),
+      ...counts(files, false),
     });
     this.leaveWarning(true);
     try {
@@ -1017,12 +1147,19 @@ Page({
       }
       for (const [index, file] of files.entries()) {
         if (!current()) return;
-        if (file.state === 'done' || file.needReselect) continue;
+        if (!sendable(file)) continue;
         const patch = (changes) => {
           Object.assign(file, changes);
-          this.setData({ ['files[' + index + ']']: { ...file }, ...counts() });
+          this.setData({ ['files[' + index + ']']: { ...file }, ...counts(files, false) });
         };
-        patch({ state: 'sending', error: '', progress: 0 });
+        patch({
+          state: 'sending',
+          error: '',
+          progress: 0,
+          statusCode: 0,
+          limitBlocked: false,
+          retryHint: '',
+        });
         try {
           if (file.newBatch && !file.batchId) file.batchId = await ui.uuid();
           if (!current()) return;
@@ -1038,37 +1175,45 @@ Page({
             state: 'done',
             progress: 100,
             uploadedAt: result.uploadedAt || '',
-            statusLabel: { accepted: '已入库', adopted: '已采用' }[result.status] || '待审核',
+            statusLabel:
+              { pending_review: '待审核', accepted: '已入库', adopted: '已采用' }[result.status] ||
+              '',
           });
         } catch (error) {
           if (!current()) return;
-          if (Number.isInteger(error.status)) {
+          if (Number.isInteger(error?.status)) {
             trace({ stage: 'upload', status: error.status, requestId: error.requestId || '' });
           }
-          patch({
-            state: 'failed',
-            error: ui.message(error),
-            needReselect: ['RESELECT', 'READ_FAILED'].includes(error.code),
-          });
-          if (error.code === 'SESSION_CHANGED' || error.code === 'UNAUTHENTICATED') break;
+          patch({ state: 'failed', ...uploadFailure(error, this.data.direct) });
+          if (error?.code === 'SESSION_CHANGED' || error?.code === 'UNAUTHENTICATED') break;
         }
       }
     } catch (error) {
       if (current()) this.setData({ message: ui.message(error) });
     } finally {
       if (current()) {
-        const done = completed() === files.length;
+        const summary = counts(files, true);
+        const done = summary.remaining === 0;
         this.leaveWarning(!done);
-        const stamped = files
-          .map((file) => file.uploadedAt)
-          .filter(Boolean)
-          .sort()
-          .pop();
+        const receiptTime = done
+          ? files
+              .map((file) => shanghaiStamp(file.uploadedAt))
+              .sort()
+              .pop() || ''
+          : '';
         this.setData({
           stage: done ? 'done' : 'partial',
           busy: false,
-          receiptTime: done ? shanghaiStamp(stamped) : '',
-          ...counts(),
+          receiptTime,
+          receiptStatus: done && this.data.direct ? receiptStatus(files) : '',
+          receiptLabel: receiptTime
+            ? Number(receiptTime.slice(5, 7)) +
+              ' 月 ' +
+              Number(receiptTime.slice(8, 10)) +
+              ' 日 ' +
+              receiptTime.slice(11, 16)
+            : '',
+          ...summary,
         });
       }
     }
