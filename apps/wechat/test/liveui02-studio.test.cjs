@@ -413,6 +413,24 @@ test('LIVEUI02 a late score or error cannot replace a newer scoreboard', async (
   assert.equal(h.page.data.score.homeScore, '22');
 });
 
+test('LIVEUI02 the monitor headline follows the observed state even while running is requested', () => {
+  const h = fixture({ desired: 'RUNNING' });
+  for (const [observed, label] of [
+    ['STARTING', '云端连接中'],
+    ['PARTIAL', '部分平台异常'],
+    ['INTERRUPTED', '采集已中断'],
+    ['UNKNOWN', '云端状态待核对'],
+    ['LIVE', '云端推送中'],
+  ]) {
+    h.workspace.sessions[0].observed = observed;
+    h.page.apply(h.workspace);
+    const html = h.render(320);
+    const header = html.slice(html.indexOf('live-monitor-line'), html.indexOf('live-deck'));
+    assert.ok(header.includes(label), observed);
+    assert.equal(header.includes('class="live-dot"'), observed === 'LIVE');
+  }
+});
+
 test('LIVEUI02 monitor overlay is read-only and landscape keeps one capture session', async () => {
   const scoring = scoreboard();
   const h = fixture({ desired: 'RUNNING', scoring });

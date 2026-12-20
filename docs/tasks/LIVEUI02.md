@@ -10,6 +10,8 @@ Codex 云端负责本轮修复与整合。复用 `feat/live-studio-dual-platform
 
 合并前复核 PR 内三条审查意见，补回监播管理者撤销入口、关闭检查页切换前的试镜、保护比分免受旧请求覆盖。复用原有命令，限本页及配套测试，重新跑完整 CI。
 
+追加核对监播标题，云端连接中或部分平台异常时按实际观察状态呈现，禁止仅凭开播请求显示推流成功。
+
 ## 初次实施记录（历史）
 
 2026-12-21，Grok 负责本分支实施。仓库 `xyq-dev/small-city-basketball`，工作目录 `D:\Projects\scb-liveui02-b7186d8b`，分支 `feat/live-studio-dual-platform`，基线 `origin/main` = `b7186d8b3e51531a67c62846405c27f3896e2a70`。

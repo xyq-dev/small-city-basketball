@@ -146,7 +146,7 @@
 
       <block wx:else>
         <view class="live-monitor-line">
-          <view class="live-state"><view class="live-dot"/>推流中<text>{{elapsed}}</text></view>
+          <view class="live-state"><view wx:if="{{session.observed === 'LIVE'}}" class="live-dot"/>{{session.statusText || '状态待核对'}}<text>{{elapsed}}</text></view>
           <text>{{heroTitle}}</text>
           <text>{{pushUrl ? '本机预览 · 比分示意' : '云端监看'}}</text>
         </view>
