@@ -301,6 +301,14 @@ test('LIVEUI02 approver isolation and duplicate start stay blocked', async () =>
   assert.equal(h.posted.length, 0);
 });
 
+test('LIVEUI02 an unresolved monitor operation blocks start, pause and stop commands', async () => {
+  const h = fixture({ desired: 'RUNNING' });
+  h.page.setData({ pending: true, busy: false });
+  for (const type of ['START', 'PAUSE', 'STOP']) await h.page.action(tap(type));
+  assert.equal(h.posted.length, 0);
+  assert.equal(h.page.data.pending, true);
+});
+
 test('LIVEUI02 monitor overlay is read-only and landscape keeps one capture session', async () => {
   const scoring = {
     snapshot: {
