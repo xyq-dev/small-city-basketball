@@ -2,7 +2,12 @@
 <view class="scb-ui-page r-page" aria-hidden="{{!!sheet}}">
   <view class="r-error" wx:if="{{error && !sheet}}" role="alert">{{error}}<button wx:if="{{!busy}}" class="r-link" bindtap="read">重新读取</button></view>
   <view class="r-tip" wx:if="{{notice && !sheet}}" role="status">{{notice}}</view>
-  <view wx:if="{{!loaded && busy}}" class="r-muted r-pad r-center">正在读取本人资料…</view>
+  <view wx:if="{{loginRequired}}" class="r-panel r-pad">
+    <view class="r-h2">{{applicationId?'登录后确认本届报名资料':'登录后管理球员档案'}}</view>
+    <view class="r-muted r-sp">使用本人账号登录，可复用已保存的资料和证件照。每届报名都需本人确认。</view>
+    <button class="r-action r-sp" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{!loaded && busy}}" class="r-muted r-pad r-center">正在读取本人资料…</view>
   <view wx:elif="{{loaded && !applicationId}}" class="r-panel r-pad">
     <view class="r-h2">{{hasProfile?'已保存本人档案':'尚未保存个人档案'}}</view>
     <view class="r-muted r-sp">{{hasProfile?'入队审核通过后自动带入资料和照片，每次参赛仍需本人确认。清除后，已报名的赛事材料不受影响。':'从领队邀请进入，入队审核通过后填写报名资料。提交时可自愿保存档案，方便下次复用。'}}</view>
@@ -113,7 +118,7 @@
     </block>
     <view class="r-error" wx:if="{{error}}" role="alert">{{error}}</view>
     <button wx:if="{{sheet==='person'||sheet==='game'}}" class="r-action" bindtap="keepChanges">确认修改</button>
-    <button wx:if="{{sheet==='consent'}}" class="r-action" bindtap="submit" disabled="{{busy}}">{{busy?'正在提交…':'确认提交'}}</button>
+    <button wx:if="{{sheet==='consent'}}" class="r-action" bindtap="submit" disabled="{{busy || !registrationConsent || !albumConsent}}">{{busy?'正在提交…':'确认提交'}}</button>
     <button wx:if="{{sheet==='privacy'}}" class="r-sub r-sp" bindtap="closeSheet" disabled="{{busy}}">返回</button>
   </view>
 </view>

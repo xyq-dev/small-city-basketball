@@ -1,0 +1,61 @@
+<scb-header mode="uir01" title="球队管理" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-hero">
+      <image class="c-court" src="/assets/roster03/court.svg" mode="scaleToFill" aria-hidden="true"/>
+      <view class="c-line">
+        <view aria-hidden="true" class="c-crest c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+        <view class="c-grow">
+          <view class="c-name">{{club.name}}</view>
+          <view class="c-stat"><text class="c-role">{{club.captain?'队长':'队员'}}</text>{{club.memberCount}} 名成员<text wx:if="{{club.region}}">· {{club.region}}</text></view>
+        </view>
+      </view>
+    </view>
+    <block wx:if="{{club.captain}}">
+      <button class="c-btn c-main" bindtap="invite"><scb-icon name="plus" size="{{19}}" tone="white"/>邀请队员</button>
+      <button wx:if="{{club.pendingCount}}" class="c-line c-warn" bindtap="review">
+        <scb-icon name="bell" size="{{19}}"/>
+        <view class="c-grow">有 {{club.pendingCount}} 人申请加入球队</view>
+        去审核<scb-icon name="chevron-right" tone="orange" size="{{15}}"/>
+      </button>
+    </block>
+    <view class="c-card c-list">
+      <button class="c-line" bindtap="go" data-page="members">
+        <scb-icon name="users" size="{{21}}"/>
+        <view class="c-grow">球队成员</view><text class="c-subtitle">{{club.memberCount}} 人</text>
+        <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+      </button>
+      <block wx:if="{{club.captain}}">
+        <button class="c-line" bindtap="go" data-page="review">
+          <scb-icon name="registration" size="{{21}}"/>
+          <view class="c-grow">入队申请</view><text class="c-subtitle">{{club.pendingCount?club.pendingCount+' 人待审':''}}</text>
+          <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+        </button>
+        <button class="c-line" bindtap="go" data-page="events">
+          <scb-icon name="trophy" size="{{21}}"/>
+          <view class="c-grow">报名参赛与生成表格</view>
+          <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+        </button>
+        <button class="c-line" bindtap="go" data-page="form">
+          <scb-icon name="settings" size="{{21}}"/>
+          <view class="c-grow">球队设置</view>
+          <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+        </button>
+      </block>
+      <button class="c-line" wx:else bindtap="player">
+        <scb-icon name="player" size="{{21}}"/><view class="c-grow">我的球员档案</view><scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+      </button>
+    </view>
+    <button class="c-btn" bindtap="account">返回我的</button>
+  </block>
+</view>

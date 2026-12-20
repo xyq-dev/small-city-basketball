@@ -8,6 +8,8 @@ const empty = {
   ready: false,
   people: [],
   sampleRows: [],
+  previewPage: 1,
+  previewCount: 1,
   loaded: false,
   dialog: '',
   outcome: '',
@@ -39,7 +41,7 @@ function materials(board) {
   for (let i = 0; i < 12; i++) sampleRows.push(people[i] || pending(i));
   const locked = board.sheet?.status === 'LOCKED';
   const canExport = board.capabilities?.exportWords === true;
-  const ready = locked && canExport && done === total && !!done;
+  const ready = roster.canExportWord(board, people);
   return {
     team: board.teamName || '本届球队',
     event: board.eventName || '本届赛事',
@@ -61,6 +63,7 @@ function materials(board) {
     ready,
     people,
     sampleRows,
+    previewCount: Math.max(1, Math.ceil(total / 12)),
     loaded: true,
     canExport,
   };
@@ -116,76 +119,26 @@ module.exports = {
       if (this.data.busy) return;
       this.setData({ dialog: e.currentTarget.dataset.dialog || '', notice: '', error: '' });
     },
+    flipPreview(e) {
+      if (this.data.busy || !['registration', 'album'].includes(this.data.dialog)) return;
+      const next = this.data.previewPage + Number(e.currentTarget.dataset.step);
+      if (Number.isInteger(next) && next >= 1 && next <= this.data.previewCount)
+        this.setData({ previewPage: next });
+    },
+    bundle() {
+      if (this._closed || this.data.busy || !this.data.ready) return;
+      this.setData({ dialog: 'words', error: '' });
+      if (this.data.outcome === 'bundle' && this._output) return;
+      return roster.generateWord(this, this._client, this.prefix(), 'bundle');
+    },
     async generate(e) {
       if (this._closed || !this.data.ready || this.data.busy || this.data.dialog !== 'words')
         return;
       const format = e.currentTarget.dataset.format;
-      if (!['registration', 'album', 'bundle'].includes(format)) return;
-      const rev = this._rosterRevision;
-      const previous = this._output;
-      this._output = '';
-      if (previous) this.unlink(previous);
-      this.setData({ busy: true, outcome: '', notice: '', error: '' });
-      try {
-        const document = roster.payload(
-          await this._client.request(
-            this.prefix() + '/roster-words',
-            'POST',
-            { format },
-            false,
-            60000,
-          ),
-        );
-        if (rev !== this._rosterRevision) return;
-        if (typeof document.base64 !== 'string' || !document.base64.startsWith('UEsDB'))
-          throw new Error('未收到有效的报名材料，请重新生成。');
-        const file = await roster.writeLocal(
-          this,
-          document.base64,
-          format === 'bundle' ? 'zip' : 'docx',
-        );
-        if (!file || rev !== this._rosterRevision) return;
-        this._output = file;
-        this.setData({
-          outcome: format,
-          busy: false,
-          notice:
-            format === 'bundle'
-              ? '两份 Word 已打包，离开此页后清除临时文件。'
-              : 'Word 已生成，请打开后核对保存。',
-        });
-      } catch (err) {
-        if (rev === this._rosterRevision) this.setData({ error: ui.message(err), busy: false });
-      }
+      return roster.generateWord(this, this._client, this.prefix(), format);
     },
     useFile() {
-      if (this._closed || this.data.busy || !this._output || !this.data.outcome || !this.data.ready)
-        return;
-      const rev = this._rosterRevision;
-      const bundle = this.data.outcome === 'bundle';
-      const fail = () => {
-        if (rev === this._rosterRevision)
-          this.setData({
-            error: bundle
-              ? '未发送文件，可以单独生成 Word 后打开保存。'
-              : '未能打开 Word，请确认客户端支持查看文档。',
-          });
-      };
-      this.setData({ error: '' });
-      try {
-        if (bundle) {
-          if (typeof wx.shareFileMessage !== 'function') return fail();
-          wx.shareFileMessage({
-            filePath: this._output,
-            fileName: '球队报名表和运动员相册.zip',
-            fail,
-          });
-        } else {
-          wx.openDocument({ filePath: this._output, fileType: 'docx', showMenu: true, fail });
-        }
-      } catch (_) {
-        fail();
-      }
+      return roster.useWord(this);
     },
   },
 };

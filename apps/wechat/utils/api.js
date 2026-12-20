@@ -58,6 +58,17 @@ function pathAllowed(path, method = 'GET') {
   if (expansionPathAllowed(base, method, query, uuidPattern)) return true;
   if (eventServicePathAllowed(base, method, query, uuidPattern)) return true;
   const matches = (value) => new RegExp('^' + value + '$', 'i').test(base);
+  if (base === '/v1/me/display-profile') return noQuery && (method === 'GET' || method === 'POST');
+  if (base === '/v1/me/clubs' || matches('/v1/clubs/' + uuidPattern))
+    return noQuery && method === 'GET';
+  if (
+    base === '/v1/clubs' ||
+    matches('/v1/clubs/' + uuidPattern + '/(?:settings|link|invite)') ||
+    matches('/v1/clubs/' + uuidPattern + '/members/' + uuidPattern + '/remove') ||
+    matches('/v1/club-invitations/(?:resolve|apply|qrcode)') ||
+    matches('/v1/club-applications/' + uuidPattern + '/(?:review|withdraw)')
+  )
+    return noQuery && method === 'POST';
   const auth = {
     '/v1/auth/capabilities': 'GET',
     '/v1/auth/session': 'GET',

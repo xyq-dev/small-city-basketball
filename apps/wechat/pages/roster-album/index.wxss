@@ -27,3 +27,11 @@
   .r-number { font-size:10px; }
   .r-preview.r-portraits { padding:11px 8px; }
 }
+
+.r-turn { margin-top:8px; }
+.r-roll {
+  display:grid; grid-template-columns:22px 1fr 1.9fr 29px 29px; align-items:center;
+  gap:4px; font-size:12px; padding:7px 5px; border-bottom:1px solid #e6ebf3;
+}
+.r-roll view,.r-roll text { min-width:0; overflow-wrap:anywhere; }
+.r-roll-head { color:#52667e; font-weight:600; background:#f1f6fb; border-radius:8px 8px 0 0; }

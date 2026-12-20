@@ -2,6 +2,7 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const registration = require('../../utils/registration');
 Page({
+  clubEntry: require('../../utils/club-entry').clubEntry,
   data: {
     moreOpen: false,
     teamEntries: [],

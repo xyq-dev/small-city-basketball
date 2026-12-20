@@ -3,6 +3,9 @@ const ui = require('../../utils/ui');
 const roster = require('../../utils/roster03');
 const blank = {
   board: null,
+  ready: false,
+  outcome: '',
+  nextStep: null,
   people: [],
   panel: '',
   notice: '',
@@ -20,6 +23,7 @@ const blank = {
   choice: [],
   legacy: false,
   done: 0,
+  verified: 0,
   total: 0,
   missing: 0,
   unverified: 0,
@@ -66,6 +70,57 @@ function toMember(app) {
     label: '待本人确认资料和照片',
   };
 }
+function nextStep(view) {
+  if (view.lock || view.submitted) return null;
+  if (!view.sheetReady)
+    return {
+      panel: 'fields',
+      title: '核对参赛单位',
+      hint: '填写领队、教练和球队资料',
+      action: '确认球队资料',
+    };
+  if (view.pendingCount)
+    return {
+      panel: 'applications',
+      title: '有 ' + view.pendingCount + ' 份入队申请',
+      hint: '通过后球员可确认本届资料',
+      action: '审核入队申请',
+    };
+  if (!view.total)
+    return {
+      panel: 'invite',
+      title: '邀请球员参加本届比赛',
+      hint: '球员本人确认资料和照片后才可报名',
+      action: '邀请队员填报',
+    };
+  const index = view.people.findIndex((p) => p.received && (!p.confirmed || !p.ready));
+  if (index >= 0) {
+    const p = view.people[index];
+    return {
+      panel: 'member',
+      index,
+      title: p.name + (p.ready ? ' · 待核定类别' : ' · 待补齐资料'),
+      hint: p.ready ? p.jersey + ' 号 · ' + p.position : '退回后由球员本人补齐',
+      action: p.ready ? '核定球员类别' : '核对球员资料',
+    };
+  }
+  if (view.missing) {
+    const waiting = view.people.findIndex((p) => !p.ready);
+    return {
+      panel: 'invite',
+      index: waiting,
+      title: view.people[waiting].name + ' · 待本人确认',
+      hint: '还有 ' + view.missing + ' 人未完成填报',
+      action: '提醒球员补交资料',
+    };
+  }
+  return {
+    panel: 'audit',
+    title: view.duplicate ? '有重复的球衣号码' : '本届资料已齐',
+    hint: view.duplicate ? '退回相关球员修改后，再核对名单' : '核对后提交给主办方审核',
+    action: view.duplicate ? '核对名单' : '核对并提交名单',
+  };
+}
 function boardView(board) {
   const entries = board.entries || [];
   const apps = board.applications || [];
@@ -78,6 +133,8 @@ function boardView(board) {
     const received = ['SUBMITTED', 'LOCKED'].includes(a.status);
     return {
       ...p,
+      masked: a.identity_masked || '',
+      age: a.age || '',
       applicationId:
         apps.find((app) => app.id === a.application_id && app.status === 'APPROVED')?.id || '',
       ready: p.ready || (legacy && received),
@@ -101,10 +158,12 @@ function boardView(board) {
   const done = list.filter((p) => p.ready).length;
   const fields = { ...headerFields(board.sheet || {}), deadline: board.deadline || '' };
   const numbers = list.filter((p) => p.received).map((p) => p.jersey);
-  return {
+  const view = {
+    ready: roster.canExportWord(board, people),
     people,
     total,
     done,
+    verified: list.filter((p) => p.ready && p.confirmed).length,
     missing: total - done,
     waiting: pending.length,
     unverified: list.filter((p) => p.received && !p.confirmed).length,
@@ -119,12 +178,15 @@ function boardView(board) {
     fields,
     choice: previous.filter((p) => p.selected).map((p) => p.entryId),
   };
+  return { ...view, nextStep: nextStep(view) };
 }
 
 Page({
   data: { ...blank, orgId: '', teamId: '', events: [], eventIndex: 0 },
   onLoad(q) {
     this._closed = false;
+    // An omitted event may default once. An explicit, removed or empty choice never may.
+    this._chosen = Object.prototype.hasOwnProperty.call(q, 'eventId') ? q.eventId || '' : null;
     roster.bindSession(this, api.getClient(), () => {
       this.setData({ ...blank, events: [], error: '登录身份已变化，请重新进入球队。' });
     });
@@ -141,27 +203,45 @@ Page({
       return;
     }
     if (this.data.panel) return;
+    roster.dispose(this);
     const revision = this._rosterRevision;
-    const old = this.eventId();
-    this.setData({ busy: true, error: '' });
+    this.setData({ ...blank, busy: true, events: [], eventIndex: 0 });
     try {
-      const list = roster.payload(
-        await api
+      const path =
+        '/v1/orgs/' + this.data.orgId + '/teams/' + this.data.teamId + '/registration-events';
+      const events = new Map();
+      const visited = new Set();
+      let cursor = '';
+      do {
+        const response = await api
           .getClient()
-          .request(
-            '/v1/orgs/' + this.data.orgId + '/teams/' + this.data.teamId + '/registration-events',
-          ),
-      );
-      if (revision !== this._rosterRevision) return;
-      const events = list
-        .filter((a) => a.event?.id)
-        .map((a) => ({ id: a.event.id, name: a.event.name || '赛事' }));
-      const eventIndex = Math.max(
-        0,
-        events.findIndex((e) => e.id === old),
-      );
-      this.setData({ ...blank, events, eventIndex });
-      if (events.length) await this.load();
+          .request(path + (cursor ? '?limit=100&cursor=' + encodeURIComponent(cursor) : ''));
+        if (revision !== this._rosterRevision) return;
+        for (const item of roster.payload(response)) {
+          const event = item.event;
+          if (!event?.id || event.status === 'CANCELLED' || item.entry?.status === 'WITHDRAWN')
+            continue;
+          events.set(event.id, { id: event.id, name: event.name || '赛事' });
+        }
+        if (this._chosen === null ? events.size > 0 : events.has(this._chosen)) break;
+        cursor = response.meta?.nextCursor;
+        if (cursor) {
+          if (
+            typeof cursor !== 'string' ||
+            !/^[A-Za-z0-9_-]{1,2048}$/.test(cursor) ||
+            visited.has(cursor)
+          )
+            throw new Error('赛事列表分页异常，请重新读取。');
+          visited.add(cursor);
+        }
+      } while (cursor);
+      const options = Array.from(events.values());
+      const eventIndex =
+        this._chosen === null ? 0 : options.findIndex((e) => e.id === this._chosen);
+      if (eventIndex < 0) throw new Error('本届赛事已不可用或无权访问，请返回球队重新选择赛事。');
+      if (options.length) this._chosen = options[eventIndex].id;
+      this.setData({ ...blank, events: options, eventIndex });
+      if (options.length) await this.load();
     } catch (e) {
       if (revision === this._rosterRevision)
         this.setData({ ...blank, events: [], error: ui.message(e) });
@@ -176,12 +256,18 @@ Page({
     );
   },
   pickEvent(e) {
+    const value = e.detail.value;
+    if (this._closed || !/^\d+$/.test(String(value))) return false;
+    const eventIndex = Number(value);
+    const selection = this.data.events[eventIndex];
+    if (!selection) return false;
+    this._chosen = selection.id;
     roster.dispose(this);
-    this.setData({ ...blank, eventIndex: Number(e.detail.value) || 0 });
+    this.setData({ ...blank, eventIndex });
+    return true;
   },
   changeEvent(e) {
-    this.pickEvent(e);
-    return this.load();
+    if (this.pickEvent(e)) return this.load();
   },
   input(e) {
     const key = e.currentTarget.dataset.key;
@@ -209,7 +295,16 @@ Page({
     }
   },
   async run(path, body, notice, invitation = false) {
-    if (this.data.busy || this._closed || !this.eventId()) return;
+    if (
+      this.data.busy ||
+      this._closed ||
+      !this.eventId() ||
+      !this.data.board ||
+      this.data.board.role === 'PLAYER' ||
+      this.data.lock ||
+      this.data.submitted
+    )
+      return;
     const revision = this._rosterRevision;
     this.setData({ busy: true, error: '', notice: '' });
     try {
@@ -238,7 +333,7 @@ Page({
     }
   },
   show(e) {
-    if (this.data.busy) return;
+    if (this.data.busy || !this.data.board || this._closed) return;
     const panel = e.currentTarget.dataset.panel;
     const selected = this.data.people[e.currentTarget.dataset.index] || null;
     const board = this.data.board;
@@ -253,13 +348,17 @@ Page({
     });
   },
   closePanel() {
-    if (!this.data.busy)
-      this.setData({
-        panel: '',
-        selected: null,
-        error: '',
-        fields: boardView(this.data.board).fields,
-      });
+    if (this.data.busy || !this.data.board || this._closed) return;
+    if (this.data.panel === 'bundle') {
+      roster.forgetWord(this);
+      this.setData({ notice: '', outcome: '' });
+    }
+    this.setData({
+      panel: '',
+      selected: null,
+      error: '',
+      fields: boardView(this.data.board).fields,
+    });
   },
   issue() {
     this.setData({ sharePath: '', inviteToken: '' });
@@ -439,7 +538,29 @@ Page({
   openOwnProfile(e) {
     ui.open('roster-profile', { applicationId: e.currentTarget.dataset.id });
   },
+  bundle() {
+    if (this._closed || this.data.busy || !this.data.ready || !this.eventId()) return;
+    this.setData({ panel: 'bundle', selected: null });
+    return roster.generateWord(this, api.getClient(), this.path(), 'bundle');
+  },
+  shareBundle() {
+    if (this.data.panel === 'bundle' && this.data.outcome === 'bundle') roster.useWord(this);
+  },
+  openRegistration() {
+    const { orgId, teamId, board, busy, submitted, lock } = this.data;
+    if (
+      this._closed ||
+      busy ||
+      !(submitted || lock) ||
+      !board?.capabilities?.exportWords ||
+      !this.eventId()
+    )
+      return;
+    ui.open('registration-events', { orgId, teamId, eventId: this.eventId() });
+  },
   openAlbum() {
+    if (this._closed || this.data.busy || !this.eventId() || !this.data.board) return;
+    if (this.data.panel) this.closePanel();
     ui.open('roster-album', {
       orgId: this.data.orgId,
       teamId: this.data.teamId,

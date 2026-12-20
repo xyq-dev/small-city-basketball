@@ -72,7 +72,12 @@ const deepMerge = (
 };
 const scenarios: Scenario[] = [
   ...routes.map((route) => ({
-    name: 'initial-' + route.split('/')[1],
+    name:
+      'initial-' +
+      route
+        .slice(6)
+        .replace(/\/index$/, '')
+        .replace('/', '-'),
     route,
     data: {},
     filled: false,
@@ -87,7 +92,9 @@ const scenarios: Scenario[] = [
       ) as Scenario;
       if (
         !/^[a-z0-9-]+$/.test(fixture.name) ||
-        !/^pages\/[a-z0-9-]+\/index$/.test(fixture.route) ||
+        !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+          fixture.route,
+        ) ||
         !fixture.data ||
         typeof fixture.data !== 'object' ||
         Array.isArray(fixture.data)
@@ -552,7 +559,10 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       ),
       watchShortcut: measure('.watch-shortcut'),
       accountGroup: measure('.account-group'),
-      accountCard: measure('.account-personal'),
+      accountCard: measure('.account-personal .account-shortcuts'),
+      teamHero: measure('.entry-hero'),
+      createTeam: measure('.entry-actions [data-action="create"]'),
+      scanTeam: measure('.entry-actions [data-action="scan"]'),
       overlay: measure('.watch-platforms, .account-sheet'),
       overlayCoversNav: !!document
         .elementFromPoint(100, 780)
@@ -734,9 +744,16 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.uir01MenuRow.fontSize).toBe(group === 'account' ? 16 : 14);
       expect(metrics.uir01MenuRow.lineHeight).toBe(group === 'account' ? 24 : 22);
     }
+    if (group === 'teams' || (group === 'account' && scenario.data.user)) {
+      expect(metrics.teamHero?.radius).toBe(20);
+      expect(metrics.createTeam?.height).toBeGreaterThanOrEqual(50);
+      expect(metrics.scanTeam?.height).toBeGreaterThanOrEqual(50);
+      expect(metrics.createTeam?.y).toBeLessThan(500);
+      expect(metrics.scanTeam?.y).toBe(metrics.createTeam?.y);
+    }
     if (group === 'account' && scenario.data.user) {
       expect(metrics.accountCard?.radius).toBe(18);
-      expect(metrics.accountProfile?.height).toBeGreaterThanOrEqual(100);
+      expect(metrics.accountProfile?.height).toBeGreaterThanOrEqual(68);
       expect(metrics.accountName?.fontSize).toBe(width <= 360 ? 20 : 22);
       expect(metrics.accountName?.lineHeight).toBe(32);
       expect(metrics.accountGroup?.radius).toBe(16);

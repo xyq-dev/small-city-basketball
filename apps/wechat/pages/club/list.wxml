@@ -1,0 +1,47 @@
+<scb-header mode="uir01" title="我的球队" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-hero">
+      <image class="c-court" src="/assets/roster03/court.svg" mode="scaleToFill" aria-hidden="true"/>
+      <view class="c-name">球队管理</view>
+      <view class="c-stat">组建自己的球队，邀请球友加入</view>
+      <view class="c-pair">
+        <button class="c-btn c-main" bindtap="create" disabled="{{busy}}"><scb-icon name="plus" size="{{17}}" tone="white"/>创建球队</button>
+        <button class="c-btn c-sub" bindtap="scan" disabled="{{busy}}">扫码入队</button>
+      </view>
+    </view>
+    <view class="c-card c-list" wx:if="{{clubs.length}}">
+      <view wx:for="{{clubs}}" wx:key="id">
+        <button class="c-line" bindtap="team" data-id="{{item.id}}" disabled="{{busy}}">
+          <view aria-hidden="true" class="c-crest c-mini c-{{item.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{item.shortName}}</text></view>
+          <view class="c-grow"><view class="c-title">{{item.name}}</view><view class="c-subtitle">{{item.captain?'队长':'队员'}} · {{item.memberCount}} 人</view></view>
+          <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+        </button>
+        <button class="c-line c-warn" wx:if="{{item.captain && item.pendingCount}}" bindtap="reviewItem" data-id="{{item.id}}" disabled="{{busy}}">
+          <view class="c-grow">{{item.pendingCount}} 人申请加入</view>去审核
+        </button>
+      </view>
+    </view>
+    <view wx:else class="c-card c-subtitle">还没有加入球队。填写队名即可建队，已有球队可扫描队长的队码。</view>
+    <block wx:if="{{applications.length}}">
+      <view class="c-title">我的入队申请</view>
+      <view class="c-card c-list">
+        <view wx:for="{{applications}}" wx:key="id" class="c-line">
+          <view class="c-grow"><view class="c-title">{{item.clubName}}</view><view class="c-subtitle">{{item.label}}</view></view>
+          <button wx:if="{{item.status==='PENDING'}}" class="c-small" bindtap="withdraw" data-id="{{item.id}}" disabled="{{busy}}">撤回申请</button>
+        </view>
+      </view>
+    </block>
+    <button class="c-btn c-sub" bindtap="official" disabled="{{busy}}">查看正式参赛队伍</button>
+  </block>
+</view>

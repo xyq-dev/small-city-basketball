@@ -4,6 +4,7 @@ const roster = require('../../utils/roster03');
 
 const positions = Object.keys(roster.positionLabels);
 const blank = {
+  loginRequired: false,
   entryId: '',
   eventName: '',
   deadline: '',
@@ -99,9 +100,13 @@ Page({
   onLoad(query) {
     this._identity = '';
     this._closed = false;
-    roster.bindSession(this, api.getClient(), () => {
+    const client = api.getClient();
+    roster.bindSession(this, client, () => {
       this._identity = this._newIdentity = '';
-      this.setData({ ...blank, error: '登录身份已变化，请重新登录并读取当前资料。' });
+      this.setData({
+        ...blank,
+        loginRequired: client.hasSession?.() === false,
+      });
     });
     this.setData({ ...blank, applicationId: query.applicationId || '' });
   },
@@ -113,6 +118,10 @@ Page({
   path() {
     return '/v1/me/roster-applications/' + this.data.applicationId + '/personal';
   },
+  login() {
+    const id = this.data.applicationId;
+    ui.login(ui.routes['roster-profile'] + (id ? '?applicationId=' + encodeURIComponent(id) : ''));
+  },
   onShow() {
     if (!this.data.loaded && !this.data.busy) return this.read();
   },
@@ -121,6 +130,10 @@ Page({
     roster.dispose(this);
     const revision = this._rosterRevision;
     this._identity = this._newIdentity = '';
+    if (api.getClient().hasSession?.() === false) {
+      this.setData({ ...blank, loginRequired: true });
+      return;
+    }
     const profileOnly = !this.data.applicationId;
     this.setData({ ...blank, busy: true });
     try {
@@ -171,6 +184,10 @@ Page({
       });
     } catch (e) {
       if (revision !== this._rosterRevision) return;
+      if (e?.status === 401 || e?.code === 'UNAUTHENTICATED') {
+        this.setData({ ...blank, loginRequired: true });
+        return;
+      }
       if (!profileOnly && e?.code === 'PARTICIPANT_DATA_UNAVAILABLE') {
         try {
           const own = roster.payload(

@@ -110,6 +110,10 @@ export async function quarantineRestoredDatabase({ pool, ownership }) {
        WHERE revoked_at IS NULL`,
       [now, systemUserId, '恢复隔离统一撤销'],
     );
+    const clubCodes = await client.query(
+      'UPDATE clubs SET invite_hash=NULL, invite_expires_at=NULL, version=version+1, updated_at=$1::timestamptz WHERE invite_hash IS NOT NULL',
+      [now],
+    );
     const joinCodes = await client.query(
       `UPDATE team_join_codes SET revoked_at=$1::timestamptz,revoked_by=$2 WHERE revoked_at IS NULL`,
       [now, systemUserId],
@@ -484,6 +488,7 @@ export async function quarantineRestoredDatabase({ pool, ownership }) {
       mobileReauthTokensRemoved: mobileReauthTokens.rowCount,
       pendingInvitationsRevoked: invitations.rowCount,
       teamRequestLinksRevoked: requestLinks.rowCount,
+      clubCodesRevoked: clubCodes.rowCount,
       teamJoinCodesRevoked: joinCodes.rowCount,
       pendingMemberClaimsRevoked: memberClaims.rowCount,
       uploadSessionsClosed: uploadSessions.rowCount,

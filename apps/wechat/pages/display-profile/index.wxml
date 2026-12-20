@@ -1,0 +1,30 @@
+<scb-header mode="uir01" title="编辑资料" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page uir01-page profile-editor">
+  <view class="uir01-content">
+    <figma-feedback wx:if="{{loginRequired}}" mode="uir01" title="请登录后编辑资料" type="empty" action-label="微信登录" bind:action="login"/>
+    <figma-skeleton wx:elif="{{loading}}" rows="3" mode="uir01"/>
+    <figma-feedback wx:elif="{{!loaded || conflict}}" mode="uir01" type="error" title="请重新读取" body="{{error}}" action-label="重新读取" bind:action="load"/>
+    <form wx:else bindsubmit="save">
+      <view class="profile-fields">
+        <view class="profile-photo">
+          <button class="profile-choose" disabled="{{busy}}" aria-label="选择微信头像" open-type="chooseAvatar" bindchooseavatar="chooseAvatar">
+            <image wx:if="{{avatar}}" src="{{avatar}}" class="profile-face" mode="aspectFill"/>
+            <view wx:else class="profile-face" aria-hidden="true"><view class="entry-ball"/></view>
+            <view class="profile-camera" aria-hidden="true"><view/></view>
+          </button>
+          <view class="profile-tip">点头像可更换</view>
+          <button wx:if="{{avatar}}" class="profile-clear" bindtap="clearAvatar" disabled="{{busy}}">恢复默认头像</button>
+        </view>
+        <view class="profile-field">
+          <label for="profile-nickname">昵称</label>
+          <text class="profile-tip">选填 · 最多 16 个字</text>
+        </view>
+        <input id="profile-nickname" type="nickname" name="nickname" maxlength="32" value="{{nickname}}" placeholder="留空使用{{fallbackName}}" disabled="{{busy}}" bindinput="input" bindblur="input" bindnicknamereview="nicknameReview"/>
+        <view class="profile-tip profile-note"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>保存后下次登录自动沿用。参赛姓名和证件照单独管理。</view>
+        <view wx:if="{{error}}" class="profile-warning" role="alert">{{error}}</view>
+      </view>
+      <button class="profile-submit" disabled="{{busy}}" loading="{{busy}}" form-type="submit">保存修改</button>
+      <button class="profile-cancel" disabled="{{busy}}" bindtap="back">取消</button>
+    </form>
+  </view>
+</view>

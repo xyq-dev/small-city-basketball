@@ -1,0 +1,53 @@
+<scb-header mode="uir01" title="确认入队" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">请先登录，登录后继续确认入队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <button wx:if="{{expired}}" class="c-btn c-main" bindtap="scan">重新扫码</button>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready && !expired}}">
+    <block wx:if="{{club.role || (application && application.status==='PENDING')}}">
+      <view class="c-card c-stack c-center">
+        <view aria-hidden="true" class="c-crest c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+        <view class="c-name">{{club.name}}</view>
+        <view class="c-status">{{club.role?'已加入球队':'申请已送达，等待队长确认'}}</view>
+        <view class="c-subtitle"><text wx:if="{{application}}">申请人 · {{application.memberName}}　</text>队长 · {{club.captainName}}</view>
+      </view>
+      <button wx:if="{{club.role}}" bindtap="team" class="c-btn c-main">查看球队</button>
+      <block wx:else>
+        <button bindtap="refresh" class="c-btn c-sub" disabled="{{busy}}">刷新进度</button>
+        <button bindtap="withdraw" class="c-btn" disabled="{{busy}}">撤回申请</button>
+      </block>
+      <button bindtap="myTeams" class="c-btn" disabled="{{busy}}">查看我的球队</button>
+    </block>
+    <block wx:else>
+      <view class="c-hero">
+        <image class="c-court" src="/assets/roster03/court.svg" mode="scaleToFill" aria-hidden="true"/>
+        <view class="c-line">
+          <view aria-hidden="true" class="c-crest c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+          <view class="c-grow">
+            <view class="c-name">{{club.name}}</view>
+            <view class="c-stat">队长 · {{club.captainName}}　{{club.memberCount}} 人</view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{application && application.status==='REJECTED'}}" class="c-error">上次申请未通过，请核对队名后重新申请。</view>
+      <view class="c-card c-stack">
+        <view class="c-line">
+          <image class="c-avatar" wx:if="{{avatar}}" src="{{avatar}}" mode="aspectFill" aria-hidden="true"/><scb-icon wx:else name="player" size="{{46}}"/>
+          <view class="c-grow"><view class="c-title">我的队内称呼</view><view class="c-subtitle">入队后队友可见</view></view>
+        </view>
+        <input class="c-input" aria-label="队内称呼" maxlength="16" value="{{memberName}}" placeholder="填写队内称呼" bindinput="input" disabled="{{busy}}"/>
+        <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">仅提交入队申请，不会分享证件号码、住址或报名照片。</view></view>
+      </view>
+      <button bindtap="apply" class="c-btn c-main" disabled="{{busy}}" loading="{{busy}}">申请加入球队</button>
+      <view class="c-center c-subtitle">队长确认后，你就能在「我的球队」看到它</view>
+    </block>
+  </block>
+</view>

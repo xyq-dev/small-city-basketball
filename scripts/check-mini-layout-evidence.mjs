@@ -10,7 +10,16 @@ const { registeredRoutes } = require('../apps/wechat/test/helpers/registered-rou
 const root = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apps/wechat/app.json'), 'utf8'));
 const routes = registeredRoutes(manifest);
-const scenarios = new Map(routes.map((route) => ['initial-' + route.split('/')[1], route]));
+const scenarios = new Map(
+  routes.map((route) => [
+    'initial-' +
+      route
+        .slice(6)
+        .replace(/\/index$/, '')
+        .replace('/', '-'),
+    route,
+  ]),
+);
 assert.equal(scenarios.size, routes.length, 'Duplicate initial native scenario');
 const filledScenarios = new Set();
 const fixtures = path.join(root, 'tests/mini-program/fixtures');

@@ -1,0 +1,15 @@
+.c-crest {
+  position:relative; display:flex; justify-content:center; align-items:center; flex:none; width:74px; height:83px;
+  background:#ff9b4b; color:white; clip-path:polygon(50% 0%,99% 14%,93% 69%,81% 84%,50% 100%,19% 84%,7% 69%,1% 14%);
+}
+.c-crest::before { position:absolute; content:""; top:4%; bottom:4%; left:4%; right:4%; background:linear-gradient(147deg,#234769,#102942 55%,#0d233d); clip-path:inherit; }
+.c-crest::after { position:absolute; content:""; bottom:12%; left:25%; width:50%; height:11%; background:#ff8333; clip-path:polygon(0 0,50% 50%,100% 0,50% 100%); }
+.c-crest.c-green { background:#70e2bd; }
+.c-crest.c-green::before { background:#13574b; }
+.c-crest.c-red { background:#ffc96d; }
+.c-crest.c-red::before { background:#972c28; }
+.c-stars { position:absolute; font-size:9px; letter-spacing:1px; top:10%; color:#ffac56; }
+.c-mono { position:absolute; font-size:16px; line-height:1; letter-spacing:.04em; transform:skewY(-6deg); top:44%; font-weight:900; }
+.c-mini { width:49px; height:55px; }
+.c-mini .c-mono { font-size:12px; }
+.c-mini .c-stars { top:7%; font-size:7px; }

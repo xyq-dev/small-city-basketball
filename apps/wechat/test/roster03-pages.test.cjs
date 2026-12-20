@@ -61,14 +61,21 @@ const board = {
 };
 const tap = (dataset) => ({ currentTarget: { dataset } });
 const change = (key, value) => ({ ...tap({ key }), detail: { value } });
-function setup(name, respond, params = name === 'profile' ? { applicationId } : query) {
+function setup(
+  name,
+  respond,
+  params = name === 'profile' ? { applicationId } : query,
+  options = {},
+) {
   const files = new Map(),
     calls = [];
   let reset;
   const route = 'pages/roster-' + name + '/index';
   const client = {
+    hasSession: options.hasSession,
     async request(url, method = 'GET', body) {
       calls.push({ url, method, body });
+      if (url.includes('/registration-events') && options.events) return options.events(url);
       if (url.endsWith('/registration-events'))
         return { data: [{ event: { id: query.eventId, name: '合成赛' } }] };
       return { data: await respond(url, method, body) };
@@ -384,4 +391,279 @@ test('authorized workbench invitation, personal consents and the existing PNG pa
   assert.match(album.html(), /生成高清名册/);
   assert.match(album.html(), /★ 表示外聘球员/);
   assert.match(album.html(), /保存当前页/);
+});
+
+test('未登录档案无需发起私有读取，登录后返回本人本届资料，退出即清空', async () => {
+  let signedIn = false;
+  const h = setup('profile', () => profile, { applicationId }, { hasSession: () => signedIn });
+  await h.page.onShow();
+  assert.equal(h.calls.length, 0);
+  assert.match(h.html(), /登录后确认本届报名资料/);
+  assert.doesNotMatch(h.html(), /登录身份已变化/);
+  h.page.login();
+  const nav = h.wx.calls.find((c) => c.type === 'navigateTo');
+  assert.equal(
+    decodeURIComponent(nav.url),
+    '/pages/account/index?returnTo=/pages/roster-profile/index?applicationId=' + applicationId,
+  );
+  signedIn = true;
+  await h.page.onShow();
+  assert.equal(h.page.data.playerName, profile.playerName);
+  signedIn = false;
+  h.reset();
+  assert.equal(h.page.data.loginRequired, true);
+  assert.equal(h.page.data.playerName, '');
+  assert.equal(h.files.size, 0);
+});
+
+const season = (id, name = '合成赛事') => ({ event: { id, name, status: 'REGISTRATION_OPEN' } });
+test('工作台按传入赛事跨页精确定位，换届后保留手选，列表移除后不落到第一届', async () => {
+  const second = id(30),
+    first = id(29);
+  let removed = false;
+  const h = setup(
+    'workbench',
+    () => board,
+    { ...query, eventId: second },
+    {
+      events: (url) =>
+        url.includes('cursor=')
+          ? { data: [season(second)], meta: { nextCursor: null } }
+          : {
+              data: removed ? [season(second)] : [season(first)],
+              meta: { nextCursor: removed ? null : 'next_page' },
+            },
+    },
+  );
+  await h.page.onShow();
+  assert.equal(h.page.eventId(), second);
+  assert.equal(
+    h.calls[2].url,
+    '/v1/orgs/' + query.orgId + '/teams/' + query.teamId + '/events/' + second + '/roster',
+  );
+  h.page.openAlbum();
+  assert.match(
+    h.wx.calls.find((c) => c.type === 'navigateTo').url,
+    new RegExp('eventId=' + second + '$'),
+  );
+  await h.page.changeEvent(change('', '0'));
+  await h.page.onShow();
+  assert.equal(h.page.eventId(), first);
+  removed = true;
+  await h.page.onShow();
+  await h.page.onShow();
+  assert.match(h.page.data.error, /本届赛事已不可用/);
+  assert.equal(h.page.eventId(), '');
+  assert.equal(h.page.data.board, null);
+  assert.equal(h.files.size, 0);
+  assert.equal(h.calls.filter((c) => c.url.includes(second + '/roster')).length, 1);
+  await h.page.issue();
+  assert.equal(h.writes().length, 0);
+});
+
+test('空白、取消、撤回、无权赛事和错误分页均不读取其他名单，省略赛事时兼容原入口', async () => {
+  const picked = season(query.eventId);
+  for (const [eventId, item, nextCursor] of [
+    ['', picked, null],
+    [id(66), picked, null],
+    [query.eventId, { event: { ...picked.event, status: 'CANCELLED' } }, null],
+    [query.eventId, { ...picked, entry: { status: 'WITHDRAWN' } }, null],
+    [id(66), picked, 'repeat'],
+  ]) {
+    const h = setup(
+      'workbench',
+      () => board,
+      { ...query, eventId },
+      { events: () => ({ data: [season(id(70)), item], meta: { nextCursor } }) },
+    );
+    await h.page.onShow();
+    assert.equal(h.page.data.board, null);
+    assert.match(h.page.data.error, /不可用|分页异常/);
+    assert.ok(h.calls.every((c) => c.url.includes('registration-events')));
+    assert.equal(h.page.data.busy, false);
+  }
+  const legacy = setup('workbench', () => board, { orgId: query.orgId, teamId: query.teamId });
+  await legacy.page.onShow();
+  assert.equal(legacy.page.eventId(), query.eventId);
+});
+
+test('待办依球队资料、申请、球员核定和名单核对逐步推进，提交后不再显示编辑任务', async () => {
+  const sheet = {
+    status: 'DRAFT',
+    unit_name: '合成',
+    leader_name: '领队',
+    leader_phone: '甲',
+    coach_name: '教练',
+    liaison_name: '联系人',
+    liaison_phone: '乙',
+    jersey_colors: '白 / 蓝',
+  };
+  let snapshot = { ...board, entries: [{ ...member, thumbnail: '' }] };
+  const h = setup('workbench', () => snapshot);
+  for (const [delta, panel] of [
+    [{}, 'fields'],
+    [{ sheet, applications: [{ id: id(7), status: 'PENDING' }] }, 'applications'],
+    [{ applications: [], entries: [] }, 'invite'],
+    [
+      {
+        applications: board.applications,
+        entries: [{ ...member, kind_confirmed: null, thumbnail: '' }],
+      },
+      'member',
+    ],
+    [{ entries: [{ ...member, thumbnail: '' }] }, 'audit'],
+    [{ sheet: { ...sheet, status: 'SUBMITTED' } }, undefined],
+  ]) {
+    snapshot = { ...snapshot, ...delta };
+    await h.page.onShow();
+    assert.equal(h.page.data.nextStep?.panel, panel);
+    if (panel) assert.ok(h.html().includes(h.page.data.nextStep.action));
+  }
+  assert.match(h.html(), /暂停修改/);
+  assert.match(h.html(), /办理或查看本届参赛报名/);
+  assert.doesNotMatch(h.html(), /报名已送达/);
+  h.page.openRegistration();
+  assert.equal(h.writes().length, 0);
+});
+
+test('工作台只能由具备导出权的已锁定完整名单一键生成，显式分享，关闭清理', async () => {
+  const locked = { ...board, entries: [{ ...member, thumbnail: '' }], sheet: { status: 'LOCKED' } };
+  let snapshot = board;
+  const h = setup('workbench', (_, method) =>
+    method === 'POST' ? { base64: syntheticDoc } : snapshot,
+  );
+  let shared;
+  h.wx.shareFileMessage = (o) => {
+    shared = o;
+  };
+  for (const state of [
+    board,
+    { ...locked, capabilities: { manageTeam: true, exportWords: false } },
+    { ...locked, entries: [{ ...member, album_consent: false }] },
+    { ...locked, legacyAllowed: true, entries: [{ ...member, has_details: false }] },
+  ]) {
+    snapshot = state;
+    await h.page.onShow();
+    await h.page.bundle();
+    assert.equal(h.writes().length, 0);
+  }
+  snapshot = locked;
+  await h.page.onShow();
+  assert.match(h.html(), /一键生成两份 Word/);
+  await Promise.all([h.page.bundle(), h.page.bundle()]);
+  assert.equal(h.writes().length, 1);
+  assert.equal(h.writes()[0].body.format, 'bundle');
+  assert.equal(shared, undefined);
+  assert.equal(h.files.size, 1);
+  assert.doesNotMatch(JSON.stringify(h.updates), new RegExp(syntheticDoc));
+  h.page.shareBundle();
+  assert.match(shared.filePath, /\.zip$/);
+  h.page.closePanel();
+  assert.equal(h.files.size, 0);
+  assert.equal(h.page.data.outcome, '');
+});
+
+test('表格按每页 12 人翻页，双表预览同页，生成不自动分享，换账号丢弃迟到文件', async () => {
+  let resolve;
+  const entries = Array.from({ length: 25 }, (_, i) => ({
+    ...member,
+    id: id(i + 30),
+    player_name: '示例' + String(i + 1).padStart(2, '0'),
+    thumbnail: '',
+  }));
+  const h = setup('album', (_, method) =>
+    method === 'POST'
+      ? new Promise((done) => {
+          resolve = done;
+        })
+      : { ...board, entries, sheet: { status: 'LOCKED' } },
+  );
+  const p = h.page;
+  await p.onShow();
+  assert.equal(p.data.previewCount, 3);
+  p.selectDialog(tap({ dialog: 'registration' }));
+  p.flipPreview(tap({ step: 1 }));
+  assert.equal(p.data.previewPage, 2);
+  assert.match(h.html(), /示例13/);
+  assert.doesNotMatch(h.html(), /示例25/);
+  p.selectDialog(tap({ dialog: 'album' }));
+  p.flipPreview(tap({ step: 1 }));
+  p.flipPreview(tap({ step: 1 }));
+  assert.equal(p.data.previewPage, 3);
+  assert.match(h.html(), /示例25/);
+  assert.doesNotMatch(h.html(), /示例13/);
+  const exportResult = p.bundle();
+  assert.equal(h.writes().length, 1);
+  h.reset();
+  resolve({ base64: syntheticDoc });
+  await exportResult;
+  assert.equal(h.files.size, 0);
+  assert.equal(p.data.outcome, '');
+});
+
+test('主办方审核先读本届授权，锁定需二次确认，同一名单不能再次锁定或退回', async () => {
+  const denied = setup('review', () => board);
+  await denied.page.onShow();
+  await denied.page.lock();
+  await denied.page.saveLimit();
+  assert.equal(denied.writes().length, 0);
+  assert.match(denied.page.data.error, /仅本届主办方/);
+  const eventBoard = {
+    ...board,
+    role: 'ORGANIZER',
+    capabilities: { reviewEvent: true, manageTeam: true },
+    sheet: { status: 'SUBMITTED', unit_name: '合成队' },
+    maxForeignPlayers: 2,
+  };
+  const h = setup('review', (_, method) => (method === 'POST' ? { status: 'LOCKED' } : eventBoard));
+  await h.page.onShow();
+  assert.equal(h.page.data.summary.total, 1);
+  assert.equal(h.page.data.limit, '2');
+  assert.match(h.html(), /审核并锁定名单/);
+  assert.ok(!JSON.stringify(h.updates).includes(syntheticPhoto));
+  h.wx.showModal = (o) => o.success({ confirm: false });
+  await h.page.lock();
+  assert.equal(h.writes().length, 0);
+  h.wx.showModal = (o) => o.success({ confirm: true });
+  await Promise.all([h.page.lock(), h.page.lock()]);
+  await h.page.sendBack();
+  assert.equal(h.writes().length, 1);
+  assert.ok(h.writes()[0].url.endsWith('/events/' + query.eventId + '/roster-sheet/lock'));
+  assert.equal(h.page.data.summary.status, 'LOCKED');
+  assert.doesNotMatch(h.html(), /审核并锁定名单/);
+});
+test('主办方退回和限额操作校验输入，确认期间切换账户不能继续发起审核', async () => {
+  const eventBoard = {
+    ...board,
+    role: 'ORGANIZER',
+    capabilities: { reviewEvent: true },
+    sheet: { status: 'SUBMITTED' },
+  };
+  const h = setup('review', (url, method, body) =>
+    method === 'GET'
+      ? eventBoard
+      : url.endsWith('roster-rule')
+        ? { eventId: query.eventId, maxForeignPlayers: body.maxForeignPlayers }
+        : { status: 'RETURNED' },
+  );
+  const p = h.page;
+  await p.onShow();
+  await p.sendBack();
+  await p.saveLimit();
+  assert.equal(h.writes().length, 0);
+  p.input(change('limit', '3'));
+  await p.saveLimit();
+  assert.equal(h.writes()[0].body.maxForeignPlayers, 3);
+  p.input(change('reason', '请核对照片'));
+  await p.sendBack();
+  assert.equal(h.writes()[1].body.reason, '请核对照片');
+  assert.equal(p.data.summary.status, 'RETURNED');
+  await p.onShow();
+  h.wx.showModal = (o) => {
+    h.reset();
+    o.success({ confirm: true });
+  };
+  await p.lock();
+  assert.equal(h.writes().length, 2);
+  assert.equal(p.data.summary, null);
 });

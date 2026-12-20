@@ -488,7 +488,12 @@ function scopedCss(css, selector) {
 
 function buildPreview({ root, route, data = {}, width = 390, height = 844 }) {
   root = path.resolve(root);
-  if (!/^pages\/[a-z0-9-]+\/index$/.test(route)) throw new Error('Invalid preview route');
+  if (
+    !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+      route,
+    )
+  )
+    throw new Error('Invalid preview route');
   if (
     !Number.isInteger(width) ||
     width < 280 ||

@@ -1088,6 +1088,28 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["key_id", "payload_ciphertext", "consent_at", "updated_at"]
     },
+    "clubs": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "name",
+        "region",
+        "tone",
+        "official_org_id",
+        "official_team_id",
+        "invite_hash",
+        "invite_expires_at",
+        "version",
+        "updated_at"
+      ]
+    },
+    "club_applications": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["status", "decided_at"]
+    },
+    "user_display_profiles": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["nickname", "avatar_jpeg", "version", "updated_at"]
+    },
     "roster_personal_profiles": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["version", "key_id", "payload_ciphertext", "consent_at", "updated_at"]

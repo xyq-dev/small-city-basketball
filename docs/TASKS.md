@@ -1,5 +1,9 @@
 # 任务看板
 
+## TEAM01 · 微信登录、自由建队与报名参赛
+
+[任务卡](tasks/TEAM01.md) · [确认稿](design/TEAM01/README.md) · [交接](handoffs/TEAM01.md)。自助建队、扫码入队与正式报名分开。展示资料按账号复用，报名按本届授权和锁定快照处理。新增迁移 066、067，生产与体验版状态另行核验。
+
 ## ROSTER03 · 球员档案与双表报名
 
 [任务](tasks/ROSTER03.md) · [设计与 Figma](design/ROSTER03/README.md) · [验收证据](evidence/ROSTER03/README.md) · [交接](handoffs/ROSTER03.md)。同一账号复用本人资料和近期证件照，按届确认、领队核定、主办方锁定后导出报名表和运动员相册。交付范围到合并，生产变更与体验版上传另行执行。

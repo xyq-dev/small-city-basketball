@@ -132,6 +132,7 @@ function page(name, request, options = {}) {
     },
     require(value) {
       if (value.endsWith('/dock-scroll')) return require('../utils/dock-scroll');
+      if (value === '../../utils/club-entry') return require('../utils/club-entry');
       if (value.endsWith('/api')) return { getClient: () => client };
       if (value.endsWith('/ui')) return ui;
       if (value.endsWith('/registration')) return adapter;
@@ -950,3 +951,42 @@ for (const pageName of ['team', 'entry']) {
     );
   });
 }
+
+test('club registration opens only the selected event across pages and never creates an entry on load', async () => {
+  const row = (n) => ({
+    event: {
+      id: id(n),
+      name: '合成赛事',
+      startDate: '2026-10-24',
+      endDate: '2026-11-02',
+      version: 1,
+      status: 'REGISTRATION_OPEN',
+    },
+    rules: null,
+    entry: null,
+    capabilities: { canCreateEntry: true },
+  });
+  for (const target of [4, 5]) {
+    const context = page('registration-events', (p) =>
+      p.includes('/registration-events')
+        ? p.includes('cursor=next')
+          ? envelope([row(4)], { nextCursor: null })
+          : envelope([row(3)], { nextCursor: 'next' })
+        : envelope(team()),
+    );
+    context.instance.onLoad({ orgId: id(1), teamId: id(2), eventId: id(target) });
+    await context.instance.load();
+    assert.ok(context.instance.path().endsWith('&eventId=' + id(target)));
+    assert.equal(
+      context.calls.some((c) => c[1] === 'POST'),
+      false,
+    );
+    if (target === 4) {
+      assert.equal(context.instance.data.events.length, 1);
+      assert.equal(context.instance.data.events[0].event.id, id(4));
+    } else {
+      assert.equal(context.instance.data.events.length, 0);
+      assert.ok(context.instance.data.error);
+    }
+  }
+});

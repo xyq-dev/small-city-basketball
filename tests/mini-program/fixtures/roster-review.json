@@ -2,6 +2,19 @@
   "name": "roster-review",
   "route": "pages/roster-review/index",
   "syntheticData": true,
-  "data": { "reason": "合成退回" },
+  "data": {
+    "reason": "合成退回",
+    "limit": "2",
+    "summary": {
+      "team": "合成队",
+      "event": "合成本届",
+      "unit": "合成参赛单位",
+      "status": "SUBMITTED",
+      "total": 12,
+      "verified": 12,
+      "complete": 12,
+      "foreign": 1
+    }
+  },
   "expectText": ["主办方审核", "审核并锁定名单"]
 }

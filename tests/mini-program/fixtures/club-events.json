@@ -1,0 +1,51 @@
+{
+  "name": "club-events",
+  "route": "pages/club/events",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "ready": true,
+    "club": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "石鼓镇黄坡队",
+      "region": "高州市石鼓镇",
+      "shortName": "黄坡",
+      "tone": "navy",
+      "captain": true,
+      "role": "CAPTAIN",
+      "memberCount": 2,
+      "pendingCount": 1,
+      "captainName": "合成甲",
+      "official": {
+        "orgId": "00000000-0000-4000-8000-000000000004",
+        "teamId": "00000000-0000-4000-8000-000000000005",
+        "teamName": "石鼓镇黄坡队"
+      },
+      "version": 1
+    },
+    "contexts": [
+      {
+        "orgId": "00000000-0000-4000-8000-000000000004",
+        "organizationName": "合成篮球协会",
+        "teamId": "00000000-0000-4000-8000-000000000005",
+        "teamName": "石鼓镇黄坡队"
+      }
+    ],
+    "linked": {
+      "orgId": "00000000-0000-4000-8000-000000000004",
+      "organizationName": "合成篮球协会",
+      "teamId": "00000000-0000-4000-8000-000000000005",
+      "teamName": "石鼓镇黄坡队"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "name": "合成篮球邀请赛",
+        "status": "报名开放",
+        "canRegister": true,
+        "rosterAvailable": true
+      }
+    ]
+  },
+  "expectText": ["选择赛事", "合成篮球邀请赛", "办理报名", "名单与制表"]
+}

@@ -34,3 +34,15 @@
   .r-face { width:34px; height:38px; }
   .r-colors { max-width:74px; }
 }
+
+.r-page button.r-todo,.r-page button.r-materials {
+  width:100%; margin-top:13px; padding:12px 15px; gap:11px;
+  border-radius:17px; text-align:left; color:#102940; background:#fff;
+}
+.r-page button.r-todo { background:#fff6ed; border:1px solid #ffdec9; }
+.r-page .r-todo .r-note,.r-page .r-materials .r-note { margin-top:2px; font-weight:400; }
+.r-page .r-materials .r-small { color:#205888; }
+.r-todo .r-warn { font-size:13px; }
+.r-received { margin:13px 0 0; }
+.r-member-photo { width:60px; height:80px; flex:none; border-radius:9px; }
+.r-page button.r-state.r-tocheck { color:#b04d19; }

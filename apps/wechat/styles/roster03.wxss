@@ -11,7 +11,7 @@
 .r-title { min-height:49px; padding:0 16px; font-weight:700; font-size:16px; }
 .r-bold { font-weight:700; }
 .r-h2 { font-size:18px; font-weight:700; }
-.r-sp { margin-top:13px; }
+.r-sp,.r-page button.r-action.r-sp,.r-sheet button.r-sp { margin-top:13px; }
 .r-muted { color:#61738a; }
 .r-small,.r-page button.r-small,.r-sheet button.r-small { font-size:13px; }
 .r-note { font-size:12px; color:#61738a; line-height:1.6; }

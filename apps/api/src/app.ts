@@ -254,6 +254,14 @@ import { OverlaySourceController } from './overlay-bootstrap.js';
 // C19 modules (docs/design/C19_CONTRACTS.md); module agents own these files, not this one.
 import { MediaRequestService } from './media-request-service.js';
 import { MediaRequestController, SCB_MEDIA_REQUEST_SERVICE } from './media-request-controller.js';
+import { ClubService } from './club-service.js';
+import { ClubController, SCB_CLUB_SERVICE } from './club-controller.js';
+import { ClubCodes, ClubCodeController, SCB_CLUB_CODES } from './club-qrcode.js';
+import {
+  DisplayProfileController,
+  DisplayProfiles,
+  SCB_DISPLAY_PROFILES,
+} from './display-profile.js';
 import { TeamMembershipService } from './team-membership-service.js';
 import {
   TeamMembershipController,
@@ -697,6 +705,18 @@ export async function createApi(
           ? async () => input.fanStore!
           : createFanStoreResolver(pool),
     );
+    const clubs = new ClubService(pool, options);
+    const clubCodes = new ClubCodes(
+      clubs,
+      async () => {
+        if (restored) return undefined;
+        return consoleEnabled
+          ? (await managedMobile(pool, options, input.wechatCredentialsTransport)).wechatProvider()
+              ?.configuration
+          : sharedWechat.configuration;
+      },
+      input.wechatCredentialsTransport,
+    );
     const teamMembership = new TeamMembershipService(pool, options);
     const roster = new RosterService(pool, options);
     const eventFollows = new EventFollowService(pool, options);
@@ -791,6 +811,9 @@ export async function createApi(
         MediaRequestController,
         FanMediaController,
         FanMediaStaffController,
+        ClubController,
+        ClubCodeController,
+        DisplayProfileController,
         TeamMembershipController,
         RosterController,
         RosterPersonalController,
@@ -860,6 +883,9 @@ export async function createApi(
         { provide: SCB_EVENT_PLAYER_STATISTICS_SERVICE, useValue: playerStatistics },
         { provide: SCB_MEDIA_REQUEST_SERVICE, useValue: mediaRequests },
         { provide: SCB_FAN_MEDIA_SERVICE, useValue: fanMedia },
+        { provide: SCB_CLUB_SERVICE, useValue: clubs },
+        { provide: SCB_CLUB_CODES, useValue: clubCodes },
+        { provide: SCB_DISPLAY_PROFILES, useValue: new DisplayProfiles(pool, options) },
         { provide: SCB_TEAM_MEMBERSHIP_SERVICE, useValue: teamMembership },
         { provide: SCB_ROSTER_SERVICE, useValue: roster },
         {

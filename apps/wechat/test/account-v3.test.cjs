@@ -59,7 +59,11 @@ test('我的 V4 retains ACCOUNT03 one personal shortcut per task and the four re
     assert.doesNotMatch(body, /角色工作台|机构管理|平台服务资料与独立处理/);
     const expanded = render({ ordersOpen: true }, width).body;
     assert.ok(expanded.indexOf('我的入队申请') < expanded.indexOf('选择订单与预约'));
-    assert.ok(expanded.indexOf('选择订单与预约') < expanded.indexOf('我的球队'));
+    assert.ok(expanded.indexOf('我的球队') < expanded.indexOf('创建球队'));
+    assert.ok(expanded.indexOf('扫码入队') < expanded.indexOf('我的入队申请'));
+    assert.ok(expanded.indexOf('球队管理') < expanded.indexOf('我的预约'));
+    assert.ok(expanded.indexOf('我的预约') < expanded.indexOf('选择订单与预约'));
+    assert.ok(expanded.indexOf('选择订单与预约') < expanded.indexOf('赛事入队申请'));
     for (const page of ['local-bookings', 'bookings', 'player-center'])
       assert.match(expanded, new RegExp('data-page="' + page + '"'));
   }

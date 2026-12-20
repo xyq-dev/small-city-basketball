@@ -28,6 +28,7 @@ Page({
     try {
       this._org = registration.id(query.orgId);
       this._team = registration.id(query.teamId);
+      this._event = query.eventId === undefined ? null : registration.id(query.eventId);
     } catch (error) {
       this._routeError = ui.message(error);
       this.setData({ error: this._routeError });
@@ -62,7 +63,13 @@ Page({
     });
   },
   path() {
-    return '/pages/registration-events/index?orgId=' + this._org + '&teamId=' + this._team;
+    return (
+      '/pages/registration-events/index?orgId=' +
+      this._org +
+      '&teamId=' +
+      this._team +
+      (this._event ? '&eventId=' + this._event : '')
+    );
   },
   login() {
     ui.login(this.path());
@@ -91,8 +98,24 @@ Page({
     const token = ui.begin(this),
       repo = registration.createRepository(this._org);
     try {
-      const team = await repo.team(this._team),
-        result = await repo.events(this._team);
+      const team = await repo.team(this._team);
+      if (!ui.live(this, token)) return;
+      let result = await repo.events(this._team);
+      // A club deep link must not offer the wrong event when the target is on another page.
+      if (this._event) {
+        const seen = new Set();
+        while (ui.live(this, token)) {
+          const row = result.items.find((item) => item.event.id === this._event);
+          if (row) {
+            result = { items: [row], nextCursor: null };
+            break;
+          }
+          if (!result.nextCursor || seen.has(result.nextCursor))
+            throw new Error('本届赛事已不可用，请返回球队重新选择。');
+          seen.add(result.nextCursor);
+          result = await repo.events(this._team, result.nextCursor);
+        }
+      }
       if (ui.live(this, token)) {
         const events = view(result.items);
         this.setData({
