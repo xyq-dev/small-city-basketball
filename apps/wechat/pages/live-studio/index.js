@@ -2,6 +2,17 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const stream = require('../../utils/streaming');
 const studio = require('./studio');
+const blankScore = {
+  ready: false,
+  overlay: false,
+  label: '比分待同步',
+  homeName: '',
+  awayName: '',
+  homeScore: '',
+  awayScore: '',
+  periodLabel: '',
+  clockLabel: '',
+};
 const blank = {
   selected: [],
   record: false,
@@ -27,6 +38,24 @@ const blank = {
   capturing: false,
   previewing: false,
   pending: false,
+  checkOpen: false,
+  cameraAuth: null,
+  micAuth: null,
+  landscape: false,
+  cameraPosition: 'back',
+  score: { ...blankScore },
+  checks: {
+    rows: [],
+    readyCount: 0,
+    total: 0,
+    wechatReady: false,
+    douyinReady: false,
+    wechatIds: [],
+    platformReady: 0,
+    platformTotal: 2,
+  },
+  startReasons: [],
+  prepareReadyCount: 0,
 };
 Page({
   data: {
@@ -62,26 +91,48 @@ Page({
     if (typeof wx.createLivePusherContext === 'function') {
       this.setData({ cameraReady: true });
     }
+    this.syncOrientation();
+    this.refreshStudio();
   },
   onShow() {
     this._visible = true;
     this.clearRecordConsent();
+    this.syncOrientation();
     if (this.org && !this.data.loading) this.load();
   },
   onHide() {
     this._visible = false;
     this.clearRecordConsent();
+    this.stopScorePoll();
     this.backgroundPause();
   },
   onUnload() {
     this._visible = false;
     this.clearRecordConsent();
+    this.stopScorePoll();
     this.backgroundPause();
     this._alive = false;
     ui.close(this);
   },
+  onResize(res) {
+    const size = (res && res.size) || res || {};
+    const width = Number(size.windowWidth);
+    const height = Number(size.windowHeight);
+    if (width > 0 && height > 0) this.setData({ landscape: width > height });
+  },
+  syncOrientation() {
+    if (typeof wx.getSystemInfoSync !== 'function') return;
+    try {
+      const info = wx.getSystemInfoSync();
+      this.setData({ landscape: Number(info.windowWidth) > Number(info.windowHeight) });
+    } catch {
+      // Orientation is a layout hint only; capture must not restart on rotation.
+    }
+  },
   onSessionReset() {
     this.clearRecordConsent();
+    this.stopScorePoll();
+    this._scoreWorkbench = null;
     this.stopPhone();
     this._lease = null;
     this._pending = null;
@@ -101,6 +152,7 @@ Page({
     return stream.scope(api.getClient(), this.org, this.match);
   },
   stopPreview() {
+    this._previewRequest = null;
     if (!this.data.previewing) return;
     const preview = this._preview;
     this._preview = null;
@@ -116,8 +168,11 @@ Page({
     if (this._closed) return;
     const session = this.data.session;
     const token = ui.guard(this);
+    this._previewRequest = token;
     const valid = () =>
       session &&
+      this._previewRequest === token &&
+      !this.data.checkOpen &&
       ui.held(this, token) &&
       this._visible &&
       !this.data.busy &&
@@ -133,6 +188,7 @@ Page({
       this.data.capabilities.providerReady;
     if (!valid() || !(await this.authorizeDevice(valid, true)) || this.data.previewing) return;
     this.setData({ previewing: true, error: '' }, () => {
+      if (this._previewRequest !== token) return;
       if (!valid() || !this.data.previewing) return this.stopPreview();
       if (typeof wx.pageScrollTo === 'function')
         wx.pageScrollTo({ selector: '#live-preview', duration: 180 });
@@ -209,6 +265,7 @@ Page({
             : match.status || '',
       },
       ...(invalid ? { notice: '平台授权已变化，请重新选择推送平台。' } : {}),
+      ...(session?.desired === 'RUNNING' ? { checkOpen: false } : {}),
       ...(session?.id !== this.data.session?.id
         ? { expanded: '', moreOpen: false, compact: false }
         : {}),
@@ -222,6 +279,169 @@ Page({
         (this._lease.sessionId !== session.id || this._lease.sourceEpoch !== session.sourceEpoch))
     ) {
       this.stopPhone();
+    }
+    this.refreshStudio();
+  },
+  refreshStudio() {
+    const session = this.data.session;
+    const checks = studio.checkRows({
+      capabilities: this.data.capabilities,
+      channels: this.data.channels,
+      cameraReady: this.data.cameraReady,
+      cameraAuth: this.data.cameraAuth,
+      micAuth: this.data.micAuth,
+      score: this.data.score,
+    });
+    const startReasons = studio.startBlockers({
+      session,
+      capabilities: this.data.capabilities,
+      cameraReady: this.data.cameraReady,
+      pending: this.data.pending,
+      selected: this.data.selected,
+      channels: this.data.channels,
+    });
+    this.setData({
+      checks,
+      startReasons,
+      prepareReadyCount: [
+        this.data.cameraAuth && this.data.micAuth,
+        this.data.capabilities && this.data.capabilities.providerReady,
+        this.data.score && this.data.score.ready,
+      ].filter(Boolean).length,
+    });
+    return checks;
+  },
+  stopScorePoll() {
+    clearInterval(this._scoreTimer);
+    clearInterval(this._scoreTick);
+    this._scoreTimer = null;
+    this._scoreTick = null;
+    this._scoreRequest = null;
+  },
+  startScorePoll() {
+    this.stopScorePoll();
+    if (!this._visible || !this.data.session || this.data.session.desired !== 'RUNNING') return;
+    this._scoreTimer = setInterval(() => {
+      if (this._visible && !this._scoreRequest) void this.loadScore();
+    }, 5000);
+    this._scoreTick = setInterval(() => {
+      const snapshot = this._scoreWorkbench?.snapshot;
+      if (
+        !this._visible ||
+        this.data.session?.desired !== 'RUNNING' ||
+        !this.data.score.ready ||
+        !snapshot?.clock?.running
+      )
+        return;
+      const clockLabel = api.clockText(snapshot, this._scoreReceivedAt);
+      if (clockLabel !== this.data.score.clockLabel)
+        this.setData({ 'score.clockLabel': clockLabel });
+    }, 1000);
+  },
+  async loadScore() {
+    if (!this._alive || !this._visible || !this.org || !this.match) return;
+    const token = ui.guard(this);
+    this._scoreRequest = token;
+    const current = () =>
+      this._scoreRequest === token && this._alive && this._visible && ui.held(this, token);
+    try {
+      const workbench = (
+        await api
+          .getClient()
+          .request('/v1/orgs/' + this.org + '/matches/' + this.match + '/scoring')
+      ).data;
+      if (!current()) return;
+      const receivedAt = Date.now();
+      this._scoreWorkbench = workbench;
+      this._scoreReceivedAt = receivedAt;
+      this.setData({ score: studio.scoreView(workbench, receivedAt) });
+    } catch (error) {
+      if (!current()) return;
+      this.setData({
+        score: {
+          ...blankScore,
+          label: error && error.code === 'MATCH_NOT_PREPARED' ? '比赛尚未准备记分' : '比分待同步',
+        },
+      });
+    } finally {
+      if (this._scoreRequest === token) this._scoreRequest = null;
+    }
+    this.refreshStudio();
+  },
+  openCheck() {
+    if (!this._visible || this.data.busy || this.data.session?.desired === 'RUNNING') return;
+    this.stopPreview();
+    this.setData({ checkOpen: true, channels: this.data.channels.map(studio.channelRow) });
+    this.refreshStudio();
+    void this.inspectPermissions();
+  },
+  closeCheck() {
+    this.setData({ checkOpen: false });
+  },
+  useWechatOnly() {
+    const { checkOpen, session, busy, loading, pending, capabilities, selected } = this.data;
+    if (
+      !this._visible ||
+      !checkOpen ||
+      busy ||
+      loading ||
+      pending ||
+      !capabilities?.canExecute ||
+      !capabilities.providerReady ||
+      (session && session.observed !== 'ENDED')
+    )
+      return;
+    const { wechatIds, douyinReady } = this.refreshStudio();
+    if (douyinReady) return;
+    const retained = wechatIds.filter((id) => selected.includes(id));
+    // Never replace an expired selection with a different account.
+    const candidates = selected.length ? retained : wechatIds;
+    const choice = candidates.length === 1 ? candidates : [];
+    this.setSelectedChannels(choice);
+    this.setData({
+      checkOpen: false,
+      notice: choice.length
+        ? '已仅保留视频号。返回后仍需提交申请，不会自动开播。'
+        : wechatIds.length
+          ? '请手动选择一个视频号账号，再提交申请。'
+          : '暂无有效的视频号账号，请刷新后重新核对。',
+    });
+  },
+  async recheck() {
+    if (!this._visible || !this.data.checkOpen) return;
+    // load() already checks device permissions. Only openCheck may enter this view.
+    await this.load();
+  },
+  showAccessHelp() {
+    if (typeof wx.showModal !== 'function') return;
+    wx.showModal({
+      title: '平台接入要求',
+      content:
+        '云端服务就绪不等于两个平台均已获得授权。服务端外发目前只接受已核验的 RTMPS 443 入口；外部平台若只提供其他协议，须先记录不兼容，不能改写地址或放宽白名单。',
+      showCancel: false,
+    });
+  },
+  async inspectPermissions() {
+    if (typeof wx.getSetting !== 'function') return;
+    const setting = await new Promise((resolve) =>
+      wx.getSetting({ success: resolve, fail: () => resolve({ authSetting: {} }) }),
+    );
+    const auth = (setting && setting.authSetting) || {};
+    this.setData({
+      cameraAuth: auth['scope.camera'] === true,
+      micAuth: auth['scope.record'] === true,
+      deviceDenied: auth['scope.camera'] === false || auth['scope.record'] === false,
+    });
+    this.refreshStudio();
+  },
+  switchPreviewCamera() {
+    if (!this.data.previewing || this.data.busy) return;
+    const next = this.data.cameraPosition === 'front' ? 'back' : 'front';
+    this.setData({ cameraPosition: next });
+    try {
+      this._preview?.switchCamera?.({});
+    } catch {
+      this.setData({ error: '镜头切换失败，试镜未推流。' });
     }
   },
   async load() {
@@ -238,6 +458,11 @@ Page({
       if (!v || !Array.isArray(v.sessions) || !Array.isArray(v.channels) || !v.capabilities)
         throw Error('直播资料无效');
       this.apply(v);
+      await this.loadScore();
+      if (!ui.live(this, token) || !this._visible) return;
+      await this.inspectPermissions();
+      if (!ui.live(this, token) || !this._visible) return;
+      this.startScorePoll();
     } catch (e) {
       if (ui.live(this, token)) {
         this.stopPhone();
@@ -258,14 +483,18 @@ Page({
   },
   selectChannels(e) {
     if (this.data.busy || this.data.pending) return;
+    this.setSelectedChannels(e.detail.value);
+  },
+  setSelectedChannels(selected) {
     this.clearRecordConsent();
     this.setData({
-      selected: e.detail.value,
+      selected,
       channels: this.data.channels.map((channel) => ({
-        ...channel,
-        selected: e.detail.value.includes(channel.id),
+        ...studio.channelRow(channel),
+        selected: selected.includes(channel.id),
       })),
     });
+    this.refreshStudio();
   },
   toggleTarget(e) {
     const id = e.currentTarget.dataset.id;
@@ -333,14 +562,19 @@ Page({
       if (!ok) {
         this.setData({
           deviceDenied: true,
+          cameraAuth: scope === 'scope.camera' ? false : this.data.cameraAuth,
+          micAuth: scope === 'scope.record' ? false : this.data.micAuth,
           error: preview
             ? '试镜需要摄像头权限，未开始本机采集。'
             : '需允许摄像头与麦克风后才能开播，未开始本机采集。',
         });
+        this.refreshStudio();
         return false;
       }
+      this.setData(scope === 'scope.camera' ? { cameraAuth: true } : { micAuth: true });
     }
     this.setData({ deviceDenied: false });
+    this.refreshStudio();
     return true;
   },
   clearRecordConsent() {
@@ -435,6 +669,7 @@ Page({
       s = this.data.session,
       caps = this.data.capabilities;
     if (!s || !caps || !this._visible || this.data.busy || this.data.pending) return;
+    if (type === 'START' && this.data.checkOpen) return;
     if (type === 'START' && !caps.providerReady) {
       this.setData({ error: '正式直播能力尚未就绪，当前不能开始采集。请核对频道与授权条件。' });
       return;
@@ -483,6 +718,7 @@ Page({
       op &&
       op.valid() &&
       this._visible &&
+      (type !== 'START' || !this.data.checkOpen) &&
       !this.data.pending &&
       !this.data.busy &&
       this.data.session?.id === s.id &&

@@ -30,6 +30,8 @@
         </view>
       </view>
 
+      <button wx:if="{{caps.live}}" class="org-match-live-entry" bindtap="openLive" disabled="{{busy}}">直播工作台</button>
+
       <view class="org-match-tabs" role="tablist">
         <button class="org-match-tab {{matchTab === 'score' ? 'is-active' : ''}}" data-tab="score" bindtap="changeMatchTab">比分</button>
         <button class="org-match-tab {{matchTab === 'staff' ? 'is-active' : ''}}" data-tab="staff" bindtap="changeMatchTab">工作人员</button>

@@ -151,6 +151,8 @@
     "cameraReady": true,
     "phoneState": "合成状态：本机采集中；静态占位，未实际采集或推流"
   },
-  "expectDisabled": ["显式开始／恢复本机采集"],
+  "expectDisabled": ["暂停采集", "结束直播"],
+  "expectEnabled": ["核对原操作结果"],
+  "expectAbsentSelectors": ["button[data-type='START']", "button[data-mini-bindtap='create']"],
   "figmaNode": "8:1524"
 }
