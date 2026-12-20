@@ -209,13 +209,14 @@
             <view class="live-help">请保持小程序在前台，切到后台将暂停采集。</view>
           </view>
         </view>
-        <view wx:if="{{moreOpen}}" class="live-box live-more">
+        <view wx:if="{{moreOpen}}" id="live-capture" class="live-box live-more">
           <view class="live-between live-section-title">本场信息<text class="live-sub">{{session.statusText}}</text></view>
           <view class="live-sub">{{heroTitle}} · {{phoneState}}</view>
           <view class="live-between live-item">时长与费用上限<text>{{session.duration}} · {{session.budgetText}}</text></view>
           <view class="live-between live-item">云端录像<text>{{session.recordingApproved ? '已批准' : (session.recordEnabled ? '申请中' : '关闭')}}</text></view>
           <button class="live-btn live-soft" bindtap="media" disabled="{{busy || capturing}}">查看媒体作业</button>
           <button class="live-btn live-soft" bindtap="load" disabled="{{busy || loading}}">刷新云端状态</button>
+          <button wx:if="{{capabilities.canManage}}" class="live-btn live-stop" data-type="REVOKE" bindtap="action" disabled="{{busy || pending}}">撤销直播与录像授权</button>
         </view>
       </block>
     </block>

@@ -131,6 +131,7 @@ Page({
   },
   onSessionReset() {
     this.clearRecordConsent();
+    this.stopScorePoll();
     this.stopPhone();
     this._lease = null;
     this._pending = null;
@@ -150,6 +151,7 @@ Page({
     return stream.scope(api.getClient(), this.org, this.match);
   },
   stopPreview() {
+    this._previewRequest = null;
     if (!this.data.previewing) return;
     const preview = this._preview;
     this._preview = null;
@@ -165,8 +167,11 @@ Page({
     if (this._closed) return;
     const session = this.data.session;
     const token = ui.guard(this);
+    this._previewRequest = token;
     const valid = () =>
       session &&
+      this._previewRequest === token &&
+      !this.data.checkOpen &&
       ui.held(this, token) &&
       this._visible &&
       !this.data.busy &&
@@ -182,6 +187,7 @@ Page({
       this.data.capabilities.providerReady;
     if (!valid() || !(await this.authorizeDevice(valid, true)) || this.data.previewing) return;
     this.setData({ previewing: true, error: '' }, () => {
+      if (this._previewRequest !== token) return;
       if (!valid() || !this.data.previewing) return this.stopPreview();
       if (typeof wx.pageScrollTo === 'function')
         wx.pageScrollTo({ selector: '#live-preview', duration: 180 });
@@ -306,17 +312,21 @@ Page({
   stopScorePoll() {
     clearInterval(this._scoreTimer);
     this._scoreTimer = null;
+    this._scoreRequest = null;
   },
   startScorePoll() {
     this.stopScorePoll();
     if (!this._visible || !this.data.session || this.data.session.desired !== 'RUNNING') return;
     this._scoreTimer = setInterval(() => {
-      if (this._visible) void this.loadScore();
+      if (this._visible && !this._scoreRequest) void this.loadScore();
     }, 5000);
   },
   async loadScore() {
-    if (!this._alive || !this.org || !this.match) return;
+    if (!this._alive || !this._visible || !this.org || !this.match) return;
     const token = ui.guard(this);
+    this._scoreRequest = token;
+    const current = () =>
+      this._scoreRequest === token && this._alive && this._visible && ui.held(this, token);
     try {
       const receivedAt = Date.now();
       const workbench = (
@@ -324,22 +334,25 @@ Page({
           .getClient()
           .request('/v1/orgs/' + this.org + '/matches/' + this.match + '/scoring')
       ).data;
-      if (!ui.held(this, token)) return;
+      if (!current()) return;
       this._scoreWorkbench = workbench;
       this._scoreReceivedAt = receivedAt;
       this.setData({ score: studio.scoreView(workbench, receivedAt) });
     } catch (error) {
-      if (!this._alive) return;
+      if (!current()) return;
       this.setData({
         score: {
           ...blankScore,
           label: error && error.code === 'MATCH_NOT_PREPARED' ? '比赛尚未准备记分' : '比分待同步',
         },
       });
+    } finally {
+      if (this._scoreRequest === token) this._scoreRequest = null;
     }
     this.refreshStudio();
   },
   openCheck() {
+    this.stopPreview();
     this.setData({ checkOpen: true, channels: this.data.channels.map(studio.channelRow) });
     this.refreshStudio();
     void this.inspectPermissions();

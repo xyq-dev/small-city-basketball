@@ -3,6 +3,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { createWx, loadPage } = require('./helpers/native-page.cjs');
 const { buildPreview } = require('./helpers/native-preview.cjs');
+const { matchStatus, clockText } = require('../utils/api.js');
 const studio = require('../pages/live-studio/studio.js');
 const root = path.resolve(__dirname, '..');
 const route = 'pages/live-studio/index';
@@ -94,7 +95,14 @@ function fixture({ desired, workspacePatch, hasSession = true, scoring, modalAns
     root,
     route,
     wx,
-    modules: { [path.join(root, 'utils/api.js')]: { getClient: () => client, uuid: (v) => v } },
+    modules: {
+      [path.join(root, 'utils/api.js')]: {
+        getClient: () => client,
+        uuid: (v) => v,
+        matchStatus,
+        clockText,
+      },
+    },
   });
   const { page } = h;
   Object.assign(page, { _alive: true, _visible: true, org: 'org', match: 'match' });
@@ -309,15 +317,70 @@ test('LIVEUI02 an unresolved monitor operation blocks start, pause and stop comm
   assert.equal(h.page.data.pending, true);
 });
 
-test('LIVEUI02 monitor overlay is read-only and landscape keeps one capture session', async () => {
-  const scoring = {
+test('LIVEUI02 only managers can revoke live rights in the running monitor after confirmation', async () => {
+  const operator = fixture({ desired: 'RUNNING' });
+  operator.page.toggleMore();
+  assert.doesNotMatch(operator.render(), /撤销直播与录像授权/);
+  await operator.page.action(tap('REVOKE'));
+  assert.equal(operator.posted.length, 0);
+  const h = fixture({
+    desired: 'RUNNING',
+    workspacePatch: {
+      capabilities: { providerReady: true, canManage: true, canExecute: false, blockers: [] },
+    },
+    modalAnswers: [false, true],
+  });
+  h.page.toggleMore();
+  assert.match(h.render(), /data-type="REVOKE"[^>]*>撤销直播与录像授权/);
+  h.page.setData({ pending: true });
+  assert.match(h.render(), /data-type="REVOKE"[^>]*disabled/);
+  h.page.setData({ pending: false });
+  await h.page.action(tap('REVOKE'));
+  assert.equal(h.posted.length, 0);
+  await h.page.action(tap('REVOKE'));
+  assert.deepEqual(
+    h.posted.map((body) => body.type),
+    ['REVOKE'],
+  );
+  assert.equal(h.posted[0].sessionId, 'current');
+});
+
+test('LIVEUI02 checks release the native preview before detaching it and cancel late authorization', async () => {
+  const h = fixture({ desired: 'DRAFT' });
+  const calls = [];
+  h.wx.createLivePusherContext = () => ({
+    startPreview: () => calls.push('start'),
+    stopPreview: () => calls.push(h.page.data.checkOpen ? 'detached' : 'stop'),
+  });
+  await h.page.togglePreview();
+  h.page.openCheck();
+  assert.deepEqual(calls, ['start', 'stop']);
+  assert.equal(h.page.data.previewing, false);
+  assert.equal(h.page._preview, null);
+  h.page.closeCheck();
+  let allow;
+  h.wx.authorize = ({ success }) => {
+    allow = success;
+  };
+  const pending = h.page.togglePreview();
+  h.page.openCheck();
+  h.page.closeCheck();
+  allow();
+  await pending;
+  assert.equal(h.page.data.previewing, false);
+  assert.deepEqual(calls, ['start', 'stop']);
+  assert.equal(h.posted.length, 0);
+});
+
+function scoreboard(version = 2, points = 21) {
+  return {
     snapshot: {
-      version: 2,
+      version,
       status: 'LIVE',
       home: { teamName: '主场村队' },
       away: { teamName: '客场村队' },
       totals: {
-        home: { score: 21, fouls: 0, timeouts: 0 },
+        home: { score: points, fouls: 0, timeouts: 0 },
         away: { score: 18, fouls: 0, timeouts: 0 },
       },
       rules: { regulationPeriods: 4 },
@@ -325,8 +388,37 @@ test('LIVEUI02 monitor overlay is read-only and landscape keeps one capture sess
       serverTime: '2026-12-21T12:10:00+08:00',
     },
   };
+}
+
+test('LIVEUI02 a late score or error cannot replace a newer scoreboard', async () => {
+  const h = fixture({ desired: 'RUNNING' });
+  const requests = [];
+  h.client.request = () => new Promise((resolve, reject) => requests.push({ resolve, reject }));
+  const old = h.page.loadScore();
+  const failed = h.page.loadScore();
+  const latest = h.page.loadScore();
+  requests[2].resolve({ data: scoreboard(3, 22) });
+  await latest;
+  assert.equal(h.page.data.score.homeScore, '22');
+  requests[0].resolve({ data: scoreboard(2, 20) });
+  await old;
+  assert.equal(h.page.data.score.homeScore, '22');
+  requests[1].reject(Error('延迟失败'));
+  await failed;
+  assert.equal(h.page.data.score.homeScore, '22');
+  const stopped = h.page.loadScore();
+  h.page.stopScorePoll();
+  requests[3].resolve({ data: scoreboard(4, 23) });
+  await stopped;
+  assert.equal(h.page.data.score.homeScore, '22');
+});
+
+test('LIVEUI02 monitor overlay is read-only and landscape keeps one capture session', async () => {
+  const scoring = scoreboard();
   const h = fixture({ desired: 'RUNNING', scoring });
   await h.page.loadScore();
+  assert.equal(h.page.data.score.homeScore, '21');
+  assert.equal(h.page.data.score.awayScore, '18');
   const html = h.render(844, 390);
   assert.match(html, /主场村队/);
   assert.match(html, /21/);

@@ -659,6 +659,9 @@
 .is-landscape.is-monitor .live-box {
   margin-top: 0;
 }
+.is-landscape.is-monitor .live-more {
+  margin-bottom: calc(52px + env(safe-area-inset-bottom));
+}
 .is-landscape.is-monitor .live-preview live-pusher,
 .is-landscape.is-monitor .live-preview [data-mini-tag='live-pusher'],
 .is-landscape.is-monitor .live-preview .live-no-camera {
