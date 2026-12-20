@@ -1,5 +1,5 @@
-<scb-header title="{{session && session.desired === 'RUNNING' ? '现场监播' : '直播工作台'}}" dark="{{session && session.desired === 'RUNNING'}}" disabled="{{busy}}"/>
-<view class="figma-page live-studio {{session && session.desired === 'RUNNING' ? 'is-monitor' : ''}}">
+<scb-header title="{{checkOpen ? '平台接入检查' : (session && session.desired === 'RUNNING' ? '现场监播' : (session && session.observed !== 'ENDED' ? '开播准备' : '直播工作台'))}}" dark="{{!checkOpen && session && session.desired === 'RUNNING'}}" disabled="{{busy}}"/>
+<view class="figma-page live-studio {{!checkOpen && session && session.desired === 'RUNNING' ? 'is-monitor' : ''}} {{landscape ? 'is-landscape' : ''}} {{compact ? 'is-compact' : ''}}">
   <view class="figma-page__content figma-page__content--actions live-content">
     <figma-skeleton wx:if="{{loading && !capabilities}}" rows="4"/>
     <figma-feedback wx:if="{{error}}" type="error" title="请核对直播状态" body="{{error}}" action-label="重新读取" disabled="{{loading || busy}}" bind:action="load"/>
@@ -8,27 +8,63 @@
     <view wx:if="{{notice && !pending}}" class="live-note">{{notice}}</view>
 
     <block wx:if="{{capabilities}}">
-      <view wx:if="{{!capabilities.providerReady}}" class="live-warn">
+      <view wx:if="{{!capabilities.providerReady && !checkOpen}}" class="live-warn">
         <view class="live-bold">正式直播能力尚未开放</view>
         <view wx:for="{{capabilities.blockers}}" wx:key="*this">{{item}}</view>
         <view>仍可核对已有操作和停流状态。</view>
       </view>
 
-      <view wx:if="{{!session || session.desired !== 'RUNNING'}}" id="live-setup" class="live-match-summary">
-        <image class="live-ground" src="/assets/home/event-court-v4.jpg" mode="aspectFill" aria-hidden="true"/>
-        <view class="live-match-body">
-          <view class="live-between"><text>{{eventSourceText || '本场准备'}}</text><text class="live-badge">{{matchSummary.status || '本场准备'}}</text></view>
-          <view wx:if="{{matchSummary.home && matchSummary.away}}" class="live-duel"><view class="live-jersey live-jersey--home">主</view><text>{{matchSummary.home}}</text><text class="live-vs">VS</text><text>{{matchSummary.away}}</text><view class="live-jersey live-jersey--away">客</view></view>
-          <view wx:else class="live-duel">{{heroTitle || '本场直播'}}</view>
-          <view wx:if="{{matchSummary.location}}" class="live-place">{{matchSummary.location}}</view>
+      <block wx:if="{{checkOpen}}">
+        <view class="live-check-head">
+          <view class="live-bold">本场可用平台</view>
+          <text class="live-count">{{checks.platformReady}} / {{checks.platformTotal}}</text>
         </view>
-      </view>
+        <view class="live-sub">{{heroTitle || '本场直播'}}<text wx:if="{{matchSummary.location}}"> · {{matchSummary.location}}</text></view>
+        <view class="live-box">
+          <view class="live-section-title">手机与云端</view>
+          <view wx:for="{{checks.rows}}" wx:key="key" wx:if="{{item.group === 'phone'}}" class="live-between live-item">
+            <text>{{item.title}}</text>
+            <text class="{{item.ok ? 'live-good' : 'live-wait'}}">{{item.text}}</text>
+          </view>
+        </view>
+        <view wx:for="{{channels}}" wx:key="id" class="live-box live-check-platform">
+          <view class="live-platform">
+            <image wx:if="{{item.platform === 'WECHAT_CHANNELS'}}" class="live-logo" src="/assets/live/wechat-channels.png" aria-hidden="true"/>
+            <image wx:elif="{{item.platform === 'DOUYIN'}}" class="live-logo" src="/assets/live/douyin.png" aria-hidden="true"/>
+            <image wx:else class="live-logo" src="/assets/icon-v4/live.png" aria-hidden="true"/>
+            <view class="live-copy">
+              <view class="live-bold">{{item.platformText}}</view>
+              <view class="live-sub">{{item.label}}</view>
+            </view>
+            <text class="{{item.disabled ? 'live-wait' : 'live-good'}}">{{item.disabled ? '待核对' : '可用'}}</text>
+          </view>
+          <view wx:if="{{item.disabled}}" class="live-warn">{{item.platformText}}授权尚未确认。请管理员确认官方推流权限、地址格式及同播许可后，再勾选。</view>
+        </view>
+        <view wx:if="{{!channels.length}}" class="live-note">暂无当前可用频道，请联系主办方核验账号及同播权限。</view>
+        <view class="live-between live-check-actions">
+          <button class="live-link" bindtap="showAccessHelp">查看接入要求</button>
+          <button class="live-btn live-soft live-recheck" bindtap="recheck" disabled="{{busy || loading}}">重新检查</button>
+        </view>
+        <view class="live-help">本次只选择可用平台，返回后仍需提交审批。</view>
+      </block>
 
-      <block wx:if="{{!session || session.observed === 'ENDED'}}">
-        <view wx:if="{{session}}" class="live-note">系统已停止推送，请逐一确认平台已关播。录像需另行核对。</view>
+      <block wx:elif="{{!session || session.observed === 'ENDED'}}">
+        <view class="live-match-summary">
+          <image class="live-ground" src="/assets/home/event-court-v4.jpg" mode="aspectFill" aria-hidden="true"/>
+          <view class="live-match-body">
+            <view class="live-between"><text>{{eventSourceText || '本场准备'}}</text><text class="live-badge">{{(matchSummary && matchSummary.status) || '本场准备'}}</text></view>
+            <view wx:if="{{matchSummary.home && matchSummary.away}}" class="live-duel">
+              <image class="live-jersey-img" src="/assets/live/jersey-home.svg" aria-hidden="true"/>
+              <text>{{matchSummary.home}}</text><text class="live-vs">VS</text><text>{{matchSummary.away}}</text>
+              <image class="live-jersey-img" src="/assets/live/jersey-away.svg" aria-hidden="true"/>
+            </view>
+            <view wx:else class="live-duel">{{heroTitle || '本场直播'}}</view>
+            <view wx:if="{{matchSummary.location}}" class="live-place">{{matchSummary.location}}</view>
+          </view>
+        </view>
         <view class="figma-section live-box live-preparation-form" id="live-channels">
           <view class="live-between live-section-title">
-            <view class="live-name"><image src="/assets/icon-v4/live.png" aria-hidden="true"/>直播平台</view>
+            <view class="live-name">直播平台</view>
             <text class="live-sub">已选 {{selected.length}} 个平台</text>
           </view>
           <checkbox-group wx:if="{{channels.length}}" bindchange="selectChannels">
@@ -38,63 +74,124 @@
               <image wx:else class="live-logo" src="/assets/icon-v4/live.png" aria-hidden="true"/>
               <view class="live-copy">
                 <view class="live-bold">{{item.platformText || item.label}}</view>
-                <view class="live-sub">{{item.subtitle || item.label}} · {{item.statusText}}</view>
+                <view class="live-sub">{{item.subtitle || item.label}} · {{item.statusText || '待服务端核对'}}</view>
               </view>
-              <checkbox value="{{item.id}}" checked="{{item.selected}}" color="#ce4c14" disabled="{{item.disabled || item.revoked || busy || pending || !capabilities.providerReady || !capabilities.canExecute || (!item.selected && selected.length >= 3)}}"/>
+              <checkbox value="{{item.id}}" checked="{{item.selected}}" color="#c84914" disabled="{{item.disabled || item.revoked || busy || pending || !capabilities.providerReady || !capabilities.canExecute || (!item.selected && selected.length >= 3)}}"/>
             </label>
           </checkbox-group>
           <view wx:else class="live-note">暂无当前可用频道，请联系主办方核验账号及同播权限。</view>
-          <view wx:if="{{channels.length}}" class="live-path">手机单路推流　→　云端分发　→　{{selected.length}} 个平台</view>
         </view>
         <view class="figma-section live-box" id="live-capture">
-          <view class="live-name live-section-title"><image src="/assets/icon-v4/ranking.png" aria-hidden="true"/>直播设置</view>
-          <label class="live-between live-item"><text>时长上限</text><view class="live-value"><input type="number" value="{{minutes}}" data-field="minutes" bindinput="input" disabled="{{busy || pending}}" aria-label="时长上限，分钟"/>分钟</view></label>
+          <view class="live-name live-section-title">本场设置</view>
+          <label class="live-between live-item"><text>直播时长上限</text><view class="live-value"><input type="number" value="{{minutes}}" data-field="minutes" bindinput="input" disabled="{{busy || pending}}" aria-label="时长上限，分钟"/>分钟</view></label>
           <label class="live-between live-item"><text>费用上限</text><view class="live-value">¥<input type="digit" value="{{budgetYuan}}" data-field="budgetYuan" bindinput="input" bindblur="formatAmount" disabled="{{busy || pending}}" aria-label="费用上限，元"/></view></label>
-          <view class="live-between live-item"><text>比分叠加</text><text class="live-good">记分台同步 · 只读</text></view>
+          <view class="live-between live-item"><text>比分叠加</text><text class="{{score.ready ? 'live-good' : 'live-sub'}}">{{score.ready ? '记分台同步' : (score.label || '比分待同步')}}</text></view>
           <label class="live-between live-item live-recording-row">云端录像<switch checked="{{record}}" color="#008b83" disabled="{{busy || pending}}" bindchange="setRecord"/></label>
           <checkbox-group wx:if="{{record}}" bindchange="recordConsentChange">
             <label class="figma-check"><checkbox value="record" checked="{{recordConsent}}" disabled="{{busy || pending}}"/>本次申请包含录制，已核对用途与费用，仍需独立批准。</label>
           </checkbox-group>
         </view>
-        <view class="live-help capability-notice">开播前需另一名赛事负责人批准。</view>
+        <view class="live-warn capability-notice">{{capabilities.providerReady ? '云端服务就绪不等于两个平台均已获得授权。' : '正式直播能力尚未开放，当前不能创建或开始新直播。'}}</view>
+        <button class="live-link live-check-entry" bindtap="openCheck">平台接入检查</button>
+        <view wx:if="{{session || figmaEnableMediaAction}}" class="live-links">
+          <button bindtap="media" disabled="{{busy || capturing || !session}}">查看媒体作业</button>
+        </view>
+        <view class="live-help">提交后，由另一名赛事负责人审批。</view>
+      </block>
+
+      <block wx:elif="{{session.desired !== 'RUNNING'}}">
+        <view class="live-between live-prepare-head">
+          <view class="live-duel live-duel--plain">{{heroTitle || '本场直播'}}</view>
+          <text class="live-badge {{session.approved ? 'is-ok' : ''}}">{{session.approved ? '已批准' : '待批准'}}</text>
+        </view>
+        <view class="live-preview live-preview--light" id="live-preview">
+          <block wx:if="{{previewing}}">
+            <live-pusher id="basketball-source" url="" mode="FHD" device-position="{{cameraPosition}}" orientation="horizontal" aspect="9:16" autopush="{{false}}" muted="{{true}}" enable-mic="{{false}}" enable-camera="{{true}}" auto-focus="{{true}}" bindstatechange="pusherState" binderror="pusherError"/>
+          </block>
+          <view wx:else class="live-no-camera">{{cameraReady ? '本机试镜 · 不推流' : '当前微信不支持实时采集'}}</view>
+          <view class="live-preview-flag">{{previewing ? '本机试镜 · 未推流' : '本机试镜'}}</view>
+          <button class="live-flip" bindtap="switchPreviewCamera" disabled="{{!previewing || busy}}">切换镜头</button>
+        </view>
+        <view class="live-box">
+          <view class="live-between live-section-title"><text>开播检查</text><text class="live-sub">{{prepareReadyCount}} 项已通过</text></view>
+          <view class="live-between live-item"><text>摄像头与麦克风</text><text class="{{cameraAuth && micAuth ? 'live-good' : 'live-wait'}}">{{cameraAuth && micAuth ? '已授权' : deviceDenied ? '未授权' : '待检查'}}</text></view>
+          <view class="live-between live-item"><text>云端推流服务</text><text class="{{capabilities.providerReady ? 'live-good' : 'live-wait'}}">{{capabilities.providerReady ? '已就绪' : '未就绪'}}</text></view>
+          <view class="live-between live-item"><text>记分台</text><text class="{{score.ready ? 'live-good' : 'live-wait'}}">{{score.ready ? '已同步' : (score.label || '比分待同步')}}</text></view>
+        </view>
+        <view class="live-box">
+          <view class="live-between live-section-title"><text>本场推送</text><text class="live-sub">{{session.targets.length}} 个平台</text></view>
+          <view wx:for="{{session.targets}}" wx:key="channelId" class="live-platform">
+            <image wx:if="{{item.platform === 'WECHAT_CHANNELS'}}" class="live-logo" src="/assets/live/wechat-channels.png" aria-hidden="true"/>
+            <image wx:elif="{{item.platform === 'DOUYIN'}}" class="live-logo" src="/assets/live/douyin.png" aria-hidden="true"/>
+            <view class="live-copy">
+              <view class="live-bold">{{item.platformText || item.label}}</view>
+              <view class="live-sub">{{item.label}}</view>
+            </view>
+            <text class="live-good">{{item.viewStateText || item.stateText}}</text>
+          </view>
+          <view class="live-sub">限时 {{session.duration}} · 费用上限 {{session.budgetText}} · {{session.recordingApproved ? '录像已批准' : session.recordEnabled ? '录像申请中' : '录像关闭'}}</view>
+        </view>
+        <view wx:if="{{session.desired==='STOPPED'}}" class="live-warn">已请求结束，尚未确认所有平台停流，不能创建新直播。</view>
+        <view wx:if="{{session.approvedByMe}}" class="live-sub">你是本场批准人，须由另一名有权人员开播。</view>
+        <view wx:for="{{startReasons}}" wx:key="*this" class="live-warn">{{item}}</view>
+        <button wx:if="{{session.approved && !session.approvedByMe && capabilities.canExecute && capabilities.providerReady && cameraReady}}" class="live-btn live-soft" bindtap="togglePreview" disabled="{{busy || pending}}">{{previewing ? '关闭试镜' : '本机试镜 · 不推流'}}</button>
+        <button class="live-link live-check-entry" bindtap="openCheck">平台接入检查</button>
+        <block wx:if="{{capabilities.canManage || session.leaseOwned}}">
+          <label class="figma-field-group">操作依据<input class="figma-field-control" value="{{reason}}" data-field="reason" bindinput="input" placeholder="填写批准、暂停或结束的原因" maxlength="500"/></label>
+          <button wx:if="{{capabilities.canManage && session.desired!=='RUNNING'}}" class="live-btn live-primary" data-type="APPROVE" bindtap="action" disabled="{{busy || pending}}">批准直播与所选录像用途</button>
+          <button wx:if="{{capabilities.canManage}}" class="live-btn live-soft" data-type="REVOKE" bindtap="action" disabled="{{busy || pending}}">撤销直播与录像授权</button>
+        </block>
+        <view class="live-help">请横放手机。开播后在另一台设备核验两端画面。</view>
       </block>
 
       <block wx:else>
-        <view wx:if="{{session.desired === 'RUNNING'}}" class="live-monitor-line">
-          <view class="live-state"><view class="live-dot"/>{{session.statusText || '云端状态待核对'}}<text>{{elapsed}}</text></view>
-          <text>{{pushUrl ? '本机预览' : '云端监看'}}</text>
+        <view class="live-monitor-line">
+          <view class="live-state"><view class="live-dot"/>推流中<text>{{elapsed}}</text></view>
+          <text>{{heroTitle}}</text>
+          <text>{{pushUrl ? '本机预览 · 比分示意' : '云端监看'}}</text>
         </view>
+        <view class="live-note">外站平台状态须单独核验</view>
         <view class="live-deck {{compact ? 'is-compact' : ''}}">
-          <view wx:if="{{session.desired === 'RUNNING' || previewing}}" class="live-preview" id="live-preview">
-            <live-pusher wx:if="{{pushUrl || previewing}}" id="basketball-source" url="{{pushUrl}}" mode="FHD" device-position="back" orientation="horizontal" aspect="9:16" autopush="{{false}}" muted="{{muted || previewing}}" enable-mic="{{!muted && !previewing}}" enable-camera="{{true}}" auto-focus="{{true}}" bindstatechange="pusherState" bindnetstatus="netStatus" binderror="pusherError"/>
-            <view wx:if="{{!pushUrl && !previewing}}" class="live-no-camera">{{session.leaseOwned ? '本机未采集，核对停流后可手动恢复' : '本机没有采集画面，仅展示云端状态'}}</view>
+          <view class="live-preview" id="live-preview">
+            <block wx:if="{{pushUrl}}">
+              <live-pusher id="basketball-source" url="{{pushUrl}}" mode="FHD" device-position="{{cameraPosition}}" orientation="horizontal" aspect="9:16" autopush="{{false}}" muted="{{muted}}" enable-mic="{{!muted}}" enable-camera="{{true}}" auto-focus="{{true}}" bindstatechange="pusherState" bindnetstatus="netStatus" binderror="pusherError"/>
+            </block>
+            <view wx:else class="live-no-camera">{{session.leaseOwned ? '本机未采集，核对停流后可手动恢复' : '本机没有采集画面，仅展示云端状态'}}</view>
+            <view wx:if="{{score.overlay}}" class="live-score-overlay">
+              <view class="live-between"><text>{{score.homeName || matchSummary.home}}</text><text>{{score.homeScore}}</text></view>
+              <view class="live-between"><text>{{score.awayName || matchSummary.away}}</text><text>{{score.awayScore}}</text></view>
+              <view class="live-score-meta">{{score.periodLabel}} {{score.clockLabel}}</view>
+            </view>
+            <view wx:else class="live-score-overlay"><view>{{score.label || '比分待同步'}}</view></view>
             <view class="live-between live-telemetry">
-              <text>{{previewing ? '本机试镜 · 未推流' : (networkText || (capturing ? '等待网络数据' : '本机未采集'))}}</text>
+              <text>{{networkText || (capturing ? '等待网络数据' : '本机未采集')}}</text>
               <text>{{capturing ? (muted ? '已请求静音' : '麦克风开启') : '未采集声音'}}</text>
             </view>
           </view>
           <view class="live-panel">
-            <view class="figma-section live-box live-relays" id="live-channels">
+            <view class="live-box live-relays">
               <view class="live-between live-section-title">
                 <text>平台推送</text>
-                <text class="live-sub" wx:if="{{session.desired==='RUNNING'}}">{{session.connected || 0}} / {{session.targets.length}} 已连接</text>
-                <text class="live-sub" wx:else>{{session.statusText}}</text>
+                <text class="live-sub">{{session.failedCount ? session.failedCount + ' 个平台停推' : '已核验 ' + (session.verifiedCount || 0) + ' / ' + session.targets.length}}</text>
               </view>
               <view class="live-target" wx:for="{{session.targets}}" wx:key="channelId">
-                <button class="live-platform" data-id="{{item.channelId}}" bindtap="toggleTarget" aria-expanded="{{expanded===item.channelId}}">
+                <view class="live-platform" data-id="{{item.channelId}}" bindtap="toggleTarget" aria-expanded="{{expanded===item.channelId}}">
                   <image wx:if="{{item.platform === 'WECHAT_CHANNELS'}}" class="live-logo" src="/assets/live/wechat-channels.png" aria-hidden="true"/>
                   <image wx:elif="{{item.platform === 'DOUYIN'}}" class="live-logo" src="/assets/live/douyin.png" aria-hidden="true"/>
-                  <image wx:else class="live-logo" src="/assets/icon-v4/live.png" aria-hidden="true"/>
                   <view class="live-copy">
                     <view class="live-bold">{{item.platformText || item.label}}</view>
-                    <view class="live-sub">{{item.state === 'CONNECTED' ? item.verifiedText : item.label}}</view>
+                    <view class="live-sub">{{item.verifiedText || item.viewStateText || item.stateText}}</view>
+                    <view class="live-sub">{{item.stateText}}</view>
                   </view>
-                  <view class="live-target-state {{item.state==='CONNECTED' ? 'live-good' : ''}}">{{item.state === 'CONNECTED' ? '已连接' : item.stateText}}<view class="live-chevron"/></view>
-                </button>
+                  <button wx:if="{{item.state==='CONNECTED' && item.publicAccountName && !item.verified}}" class="live-mini" data-type="VERIFY_TARGET" data-id="{{item.channelId}}" catchtap="target" disabled="{{busy || pending || !capabilities.providerReady}}">核验开播</button>
+                  <button wx:elif="{{item.canReconnect || item.state==='STOPPED'}}" class="live-mini" data-type="RECONNECT_TARGET" data-id="{{item.channelId}}" catchtap="target" disabled="{{busy || pending || !capabilities.providerReady}}">重连{{item.platformText || '此平台'}}</button>
+                  <view wx:else class="live-target-state {{item.verified ? 'live-good' : ''}}">{{item.verified ? '直播中' : (item.viewStateText || item.stateText)}}</view>
+                </view>
                 <view wx:if="{{expanded===item.channelId}}" class="live-target-details">
                   <view class="live-sub">{{item.label}} · {{item.stateText}} {{item.observationTime}}</view>
                   <view wx:if="{{item.publicAccountName}}" class="live-sub">公开账号　{{item.publicAccountName}}</view>
-                  <block wx:if="{{session.desired==='RUNNING' && (capabilities.canManage || session.leaseOwned)}}">
+                  <view class="live-sub">画面、声音和比分须用另一台设备核验后，才能开放观赛入口。</view>
+                  <block wx:if="{{capabilities.canManage || session.leaseOwned}}">
                     <button wx:if="{{item.state==='CONNECTED' && item.publicAccountName}}" class="live-btn live-primary" data-type="{{item.verified ? 'HIDE_TARGET' : 'VERIFY_TARGET'}}" data-id="{{item.channelId}}" bindtap="target" disabled="{{busy || pending || (!item.verified && !capabilities.providerReady)}}">{{item.verified ? '撤回观赛入口' : '核验开播并开放入口'}}</button>
                     <view wx:elif="{{item.state==='CONNECTED'}}" class="live-sub">未配置公开账号，暂不展示观赛入口。</view>
                     <button wx:if="{{item.state==='STOPPED'}}" class="live-btn live-soft" data-type="RECONNECT_TARGET" data-id="{{item.channelId}}" bindtap="target" disabled="{{busy || pending || !capabilities.providerReady}}">重新连接此平台</button>
@@ -103,42 +200,33 @@
                 </view>
               </view>
             </view>
-            <view wx:if="{{session.desired==='RUNNING'}}" class="live-tools">
+            <view class="live-tools">
               <button bindtap="toggleMute" disabled="{{!capturing || busy}}"><view class="live-round {{muted ? 'is-muted' : ''}}"><view class="live-mic"/></view>{{muted ? '恢复收音' : '麦克风'}}</button>
               <button bindtap="switchCamera" disabled="{{!capturing || busy || flipping}}"><view class="live-round"><view class="live-cam"><view class="live-lens"/></view></view>切换镜头</button>
-              <button bindtap="toggleLayout"><view class="live-round"><view class="live-wide"/></view>{{compact ? '完整面板' : '精简监播'}}</button>
+              <button bindtap="toggleLayout"><view class="live-round"><view class="live-wide"/></view>{{compact ? '完整面板' : '精简模式'}}</button>
               <button bindtap="toggleMore"><view class="live-round"><view class="live-dots"/></view>更多</button>
             </view>
-            <view class="live-help">{{session.desired==='RUNNING' ? '切到后台会停止采集并申请暂停。' : '请先核对直播平台与录像用途。'}}外站平台状态须单独核验。</view>
+            <view class="live-help">请保持小程序在前台，切到后台将暂停采集。</view>
           </view>
         </view>
-        <view wx:if="{{session.desired==='STOPPED'}}" class="live-warn">已请求结束，尚未确认所有平台停流，不能创建新直播。</view>
-        <view wx:if="{{session.desired!=='RUNNING' || moreOpen}}" class="figma-section live-box live-more" id="live-capture">
-          <view class="live-between live-section-title">{{session.desired==='RUNNING' ? '本场信息' : '开播预检'}}<text class="live-sub">{{session.statusText}}</text></view>
-          <view wx:if="{{session.desired==='RUNNING'}}" class="live-sub">{{heroTitle}} · {{phoneState}}</view>
+        <view wx:if="{{moreOpen}}" class="live-box live-more">
+          <view class="live-between live-section-title">本场信息<text class="live-sub">{{session.statusText}}</text></view>
+          <view class="live-sub">{{heroTitle}} · {{phoneState}}</view>
           <view class="live-between live-item">时长与费用上限<text>{{session.duration}} · {{session.budgetText}}</text></view>
-          <view class="live-between live-item">直播批准<text>{{session.approved ? '已批准' : '待批准'}}</text></view>
           <view class="live-between live-item">云端录像<text>{{session.recordingApproved ? '已批准' : (session.recordEnabled ? '申请中' : '关闭')}}</text></view>
-          <view wx:if="{{session.approvedByMe}}" class="live-sub">你是本场批准人，须由另一名有权人员开播。</view>
-          <view wx:if="{{session.desired==='DRAFT' || session.desired==='PAUSED'}}" class="live-sub">{{cameraReady ? '开始前核对摄像头和麦克风权限，请横放手机。' : '当前微信不支持实时采集。'}}</view>
-          <button wx:if="{{(session.desired==='DRAFT' || session.desired==='PAUSED') && session.approved && !session.approvedByMe && capabilities.canExecute && capabilities.providerReady && cameraReady}}" class="live-btn live-soft" bindtap="togglePreview" disabled="{{busy || pending}}">{{previewing ? '关闭试镜' : '本机试镜 · 不推流'}}</button>
-          <block wx:if="{{session.desired!=='STOPPED' && (capabilities.canManage || session.leaseOwned)}}">
-            <label class="figma-field-group">操作依据<input class="figma-field-control" value="{{reason}}" data-field="reason" bindinput="input" placeholder="填写批准、暂停或结束的原因" maxlength="500"/></label>
-            <button wx:if="{{capabilities.canManage && session.desired!=='RUNNING'}}" class="live-btn live-primary" data-type="APPROVE" bindtap="action" disabled="{{busy || pending}}">批准直播与所选录像用途</button>
-            <button wx:if="{{capabilities.canManage}}" class="live-btn live-soft" data-type="REVOKE" bindtap="action" disabled="{{busy || pending}}">撤销直播与录像授权</button>
-          </block>
+          <button class="live-btn live-soft" bindtap="media" disabled="{{busy || capturing}}">查看媒体作业</button>
+          <button class="live-btn live-soft" bindtap="load" disabled="{{busy || loading}}">刷新云端状态</button>
         </view>
-        <button wx:if="{{pending}}" class="live-btn live-soft" disabled="{{true}}">显式开始／恢复本机采集</button>
       </block>
-      <view wx:if="{{session || figmaEnableMediaAction}}" class="live-links {{moreOpen ? 'is-expanded' : ''}}">
-        <button bindtap="media" disabled="{{busy || capturing || !session}}">查看媒体作业</button>
-        <button bindtap="load" disabled="{{busy || loading}}">刷新云端状态</button>
-      </view>
     </block>
   </view>
+
   <view wx:if="{{capabilities}}" class="figma-fixed-actions live-dock">
-    <block wx:if="{{!session || session.observed==='ENDED'}}">
-      <button class="live-btn live-soft" bindtap="load" disabled="{{busy || loading}}">刷新</button>
+    <block wx:if="{{checkOpen}}">
+      <button wx:if="{{checks.wechatReady && !checks.douyinReady}}" class="live-btn live-primary" bindtap="useWechatOnly">仅选视频号，返回申请</button>
+      <button wx:else class="live-btn live-primary" bindtap="closeCheck">返回申请</button>
+    </block>
+    <block wx:elif="{{!session || session.observed === 'ENDED'}}">
       <button class="live-btn live-primary live-create-actions" bindtap="create" disabled="{{busy || loading || pending || !selected.length || !capabilities.providerReady || !capabilities.canExecute || (record && !recordConsent)}}">{{capabilities.providerReady ? '申请开播' : '创建待批准直播'}}</button>
     </block>
     <block wx:elif="{{session.desired==='RUNNING'}}">
@@ -150,7 +238,7 @@
     </block>
     <block wx:else>
       <button wx:if="{{capabilities.canManage || session.leaseOwned}}" class="live-btn live-stop" data-type="STOP" bindtap="action" disabled="{{busy || pending}}">结束直播</button>
-      <button class="live-btn live-primary" data-type="START" bindtap="action" disabled="{{busy || pending || !session.approved || session.approvedByMe || !cameraReady || !capabilities.canExecute || !capabilities.providerReady || session.observed==='STOPPING' || session.observed==='UNKNOWN'}}">{{session.desired==='PAUSED' ? '恢复本机采集' : '开始直播'}}</button>
+      <button class="live-btn live-primary" data-type="START" bindtap="action" disabled="{{busy || pending || startReasons.length}}">{{session.desired==='PAUSED' ? '恢复本机采集' : '开始直播'}}</button>
     </block>
   </view>
 </view>
