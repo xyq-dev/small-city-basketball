@@ -1,0 +1,5 @@
+@import "./shared.wxss";
+.c-code { padding:16px 0 9px; }
+.c-qr { width:226px; height:226px; max-width:100%; }
+.c-page .c-share { color:white; background:#098b50; }
+.c-code button { margin:0 auto; }

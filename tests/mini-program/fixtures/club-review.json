@@ -1,0 +1,36 @@
+{
+  "name": "club-review",
+  "route": "pages/club/review",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "ready": true,
+    "club": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "石鼓镇黄坡队",
+      "region": "高州市石鼓镇",
+      "shortName": "黄坡",
+      "tone": "navy",
+      "captain": true,
+      "role": "CAPTAIN",
+      "memberCount": 2,
+      "pendingCount": 1,
+      "captainName": "合成甲",
+      "official": null,
+      "version": 1
+    },
+    "pending": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "clubId": "00000000-0000-4000-8000-000000000001",
+        "clubName": "石鼓镇黄坡队",
+        "memberName": "合成丙",
+        "initial": "丙",
+        "created": "12 月 20 日",
+        "createdAt": "2026-12-20T01:00:00.000Z",
+        "status": "PENDING"
+      }
+    ]
+  },
+  "expectText": ["队长审核", "同意入队", "拒绝", "查看球队成员"]
+}

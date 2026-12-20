@@ -1,0 +1,40 @@
+<scb-header mode="uir01" title="邀请队员" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-card c-stack">
+      <view class="c-line">
+        <view aria-hidden="true" class="c-crest c-mini c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+        <view class="c-grow">
+          <view class="c-title">{{club.name}}</view>
+          <view class="c-subtitle">队长 · {{club.captainName}}</view>
+        </view>
+      </view>
+      <view class="c-stack c-center c-code">
+        <image wx:if="{{image}}" class="c-qr" src="{{image}}" mode="aspectFit" binderror="codeFailed" aria-label="球队邀请小程序码"/>
+        <view wx:elif="{{qrLoading || busy}}" class="c-subtitle">正在生成球队邀请…</view>
+        <view wx:elif="{{codeError}}" class="c-subtitle" role="alert">{{codeError}}<button bindtap="qrcode">重试小程序码</button></view>
+        <scb-icon wx:else name="teams" size="{{66}}"/>
+        <view class="c-title">微信扫码，申请入队</view>
+        <view class="c-subtitle" wx:if="{{issued}}">有效期至 {{expires}}</view>
+        <view class="c-subtitle" wx:elif="{{previous}}">已有队码，有效期至 {{previous}}。更换后原队码和邀请卡片立即失效。</view>
+        <view class="c-subtitle" wx:else>生成后可当面扫码，也可以发到微信群。</view>
+      </view>
+    </view>
+    <button wx:if="{{issued}}" class="c-btn c-share" open-type="share">发到微信群</button>
+    <button wx:else class="c-btn c-main" bindtap="issue" disabled="{{busy}}" loading="{{busy}}">{{previous?'更换队码':'生成队码'}}</button>
+    <view class="c-bar">
+      <text class="c-subtitle">队长确认后才能入队</text>
+      <button wx:if="{{issued}}" class="c-small" bindtap="issue" disabled="{{busy || qrLoading}}">更换队码</button>
+    </view>
+  </block>
+</view>

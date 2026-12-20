@@ -25,6 +25,12 @@
         "ready": false
       }
     ],
+    "nextStep": {
+      "panel": "fields",
+      "title": "核对参赛单位",
+      "hint": "填写领队、教练和球队资料",
+      "action": "确认球队资料"
+    },
     "total": 1,
     "missing": 1
   },

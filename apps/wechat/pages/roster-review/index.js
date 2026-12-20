@@ -1,73 +1,160 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
+const roster = require('../../utils/roster03');
 
+const blank = {
+  summary: null,
+  limit: '',
+  reason: '',
+  error: '',
+  notice: '',
+  busy: false,
+};
 Page({
-  data: {
-    orgId: '',
-    teamId: '',
-    eventId: '',
-    limit: '0',
-    reason: '',
-    error: '',
-    notice: '',
-    busy: false,
-  },
+  data: { ...blank, orgId: '', teamId: '', eventId: '' },
   onLoad(query) {
+    this._closed = false;
+    roster.bindSession(this, api.getClient(), () => {
+      this.setData({ ...blank, error: '登录身份已变化，请重新进入本届审核。' });
+    });
     this.setData({
       orgId: query.orgId || '',
       teamId: query.teamId || '',
       eventId: query.eventId || '',
     });
   },
+  onUnload() {
+    this._closed = true;
+    roster.release(this);
+  },
   input(e) {
-    this.setData({ [e.currentTarget.dataset.key]: e.detail.value });
+    const key = e.currentTarget.dataset.key;
+    if (!this.data.busy && ['reason', 'limit'].includes(key))
+      this.setData({ [key]: e.detail.value });
   },
   path(action) {
-    return (
-      '/v1/orgs/' +
-      this.data.orgId +
-      '/teams/' +
-      this.data.teamId +
-      '/events/' +
-      this.data.eventId +
-      action
-    );
+    const { orgId, teamId, eventId } = this.data;
+    return '/v1/orgs/' + orgId + '/teams/' + teamId + '/events/' + eventId + action;
   },
-  async saveLimit() {
-    this.setData({ busy: true, error: '' });
+  async onShow() {
+    if (this._closed || this.data.busy) return;
+    const { orgId, teamId, eventId } = this.data;
+    if (!orgId || !teamId || !eventId) {
+      this.setData({ ...blank, error: '请从本届球队报名工作台进入审核。' });
+      return;
+    }
+    roster.dispose(this);
+    const rev = this._rosterRevision;
+    this.setData({ ...blank, busy: true });
     try {
-      await api
-        .getClient()
-        .request(
-          '/v1/orgs/' + this.data.orgId + '/events/' + this.data.eventId + '/roster-rule',
-          'POST',
-          {
-            maxForeignPlayers: Number(this.data.limit),
-          },
-        );
-      this.setData({ busy: false, notice: '外援上限已保存。未设置时不能把球员按外援提交。' });
+      const board = roster.payload(await api.getClient().request(this.path('/roster')));
+      if (rev !== this._rosterRevision) return;
+      if (board.role !== 'ORGANIZER' || board.capabilities?.reviewEvent !== true) {
+        throw new Error('仅本届主办方可审核名单。');
+      }
+      const submitted = (board.entries || []).filter((e) =>
+        ['SUBMITTED', 'LOCKED'].includes(e.status),
+      );
+      const summary = {
+        team: board.teamName,
+        event: board.eventName,
+        unit: board.sheet?.unit_name || '',
+        status: board.sheet?.status || 'DRAFT',
+        total: submitted.length,
+        verified: submitted.filter((e) => e.kind_confirmed).length,
+        complete: submitted.filter((e) => roster.entryInfo(e).ready).length,
+        foreign: board.foreignPlayers || 0,
+      };
+      this.setData({ summary, limit: String(board.maxForeignPlayers ?? ''), busy: false });
     } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      if (rev === this._rosterRevision) this.setData({ ...blank, error: ui.message(error) });
     }
   },
-  async sendBack() {
-    this.setData({ busy: true, error: '' });
+  preview() {
+    if (this._closed || this.data.busy || !this.data.summary) return;
+    const { orgId, teamId, eventId } = this.data;
+    ui.open('roster-album', { orgId, teamId, eventId });
+  },
+  async decide(action) {
+    const { summary, orgId, eventId, reason, limit } = this.data;
+    if (this._closed || this.data.busy || !summary) return;
+    const eventRule = action === 'limit';
+    if (!eventRule && summary.status !== 'SUBMITTED') return;
+    let request;
+    if (eventRule) {
+      if (!/^(0|[1-9][0-9]?)$/.test(limit) || Number(limit) > 60) {
+        this.setData({ error: '请填写 0 至 60 之间的整数。' });
+        return;
+      }
+      request = {
+        path: '/v1/orgs/' + orgId + '/events/' + eventId + '/roster-rule',
+        body: { maxForeignPlayers: Number(limit) },
+        title: '保存本届外援上限',
+        message: summary.event + '的所有球队都将按每队最多 ' + limit + ' 名外援执行。',
+        notice: '本届外援上限已保存。',
+      };
+    } else if (action === 'return') {
+      if (reason.trim().length < 2) {
+        this.setData({ error: '请填写至少两个字的退回原因。' });
+        return;
+      }
+      request = {
+        path: this.path('/roster-sheet/return'),
+        body: { reason: reason.trim() },
+        title: '退回本届名单',
+        message: summary.event + ' · ' + summary.team + '\n' + reason.trim(),
+        notice: '名单已退回，球员可修改后重新提交。',
+        status: 'RETURNED',
+      };
+    } else if (action === 'lock' && summary.total && summary.verified === summary.total) {
+      request = {
+        path: this.path('/roster-sheet/lock'),
+        body: {},
+        title: '审核并锁定名单',
+        message:
+          summary.event +
+          ' · ' +
+          summary.team +
+          '，共 ' +
+          summary.total +
+          ' 人。锁定后不能替换本届资料和照片。',
+        notice: '本届名单已锁定。',
+        status: 'LOCKED',
+      };
+    } else return;
+    const rev = this._rosterRevision;
+    this.setData({ busy: true, error: '', notice: '' });
     try {
-      await api
-        .getClient()
-        .request(this.path('/roster-sheet/return'), 'POST', { reason: this.data.reason });
-      this.setData({ busy: false, notice: '已退回，球员可以修改后再次提交。' });
+      if (!(await ui.confirm(request.title, request.message)) || rev !== this._rosterRevision)
+        return;
+      const result = roster.payload(
+        await api.getClient().request(request.path, 'POST', request.body),
+      );
+      if (rev !== this._rosterRevision) return;
+      if (
+        eventRule
+          ? result.eventId !== eventId || result.maxForeignPlayers !== Number(limit)
+          : result.status !== request.status
+      )
+        throw new Error('请重新读取本届审核结果。');
+      this.setData({
+        summary: request.status ? { ...summary, status: request.status } : summary,
+        reason: '',
+        notice: request.notice,
+      });
     } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
+      if (rev === this._rosterRevision) this.setData({ error: ui.message(error) });
+    } finally {
+      if (rev === this._rosterRevision) this.setData({ busy: false });
     }
   },
-  async lock() {
-    this.setData({ busy: true, error: '' });
-    try {
-      await api.getClient().request(this.path('/roster-sheet/lock'), 'POST', {});
-      this.setData({ busy: false, notice: '名单已锁定。之后的长期成员变更不会改写这一版。' });
-    } catch (error) {
-      this.setData({ busy: false, error: ui.message(error) });
-    }
+  saveLimit() {
+    return this.decide('limit');
+  },
+  sendBack() {
+    return this.decide('return');
+  },
+  lock() {
+    return this.decide('lock');
   },
 });

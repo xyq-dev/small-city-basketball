@@ -178,7 +178,9 @@ export function prepare({ root = ROOT, out, appId } = {}) {
     selected.map((page) => {
       if (
         !/^[a-z0-9-]+$/.test(page.name) ||
-        !/^pages\/[a-z-]+\/index$/.test(page.route) ||
+        !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+          page.route,
+        ) ||
         !/^[a-z0-9-]+$/.test(page.primaryFixture) ||
         !/^\.[a-z0-9-]+$/.test(page.selector) ||
         typeof page.probe !== 'string' ||
@@ -233,7 +235,12 @@ export function prepare({ root = ROOT, out, appId } = {}) {
   const app = read(path.join(source, 'app.json'));
   const sourceRoutes = registeredRoutes(app);
   for (const route of sourceRoutes) {
-    if (!/^pages\/[a-z-]+\/index$/.test(route)) throw new Error('无效页面路径');
+    if (
+      !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+        route,
+      )
+    )
+      throw new Error('无效页面路径');
     const original = loadPage({ root: source, route });
     const selectedFixture = fixtures.get(route);
     const data = {

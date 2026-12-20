@@ -1,5 +1,9 @@
 # 当前状态
 
+## TEAM01 · 微信登录、自由建队与报名参赛
+
+[任务卡](tasks/TEAM01.md) · [确认稿](design/TEAM01/README.md) · [交接](handoffs/TEAM01.md)。自助建队、扫码入队与正式报名分开。展示资料按账号复用，报名按本届授权和锁定快照处理。新增迁移 066、067，生产与体验版状态另行核验。
+
 ## ROSTER03 · 球员档案与双表报名
 
 [任务](tasks/ROSTER03.md) · [设计与 Figma](design/ROSTER03/README.md) · [验收证据](evidence/ROSTER03/README.md) · [交接](handoffs/ROSTER03.md)。基线 77387c9a，新增 065，测试只在隔离环境执行。API 需要本人资料专用密钥。合并状态与最终 SHA 以该任务的 GitHub PR 为准。未执行生产迁移、部署或微信上传。

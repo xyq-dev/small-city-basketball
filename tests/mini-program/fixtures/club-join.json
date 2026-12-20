@@ -1,0 +1,25 @@
+{
+  "name": "club-join",
+  "route": "pages/club/join",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "ready": true,
+    "club": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "石鼓镇黄坡队",
+      "region": "高州市石鼓镇",
+      "shortName": "黄坡",
+      "tone": "navy",
+      "captain": false,
+      "role": null,
+      "memberCount": 2,
+      "pendingCount": 1,
+      "captainName": "合成甲",
+      "official": null,
+      "version": 1
+    },
+    "memberName": "合成乙"
+  },
+  "expectText": ["我的队内称呼", "申请加入球队"]
+}

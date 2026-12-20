@@ -3,6 +3,11 @@ const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const figmaPreview = require('../../utils/figma-preview');
 const mobile = require('../../utils/mobile-auth');
+const display = require('../../utils/display-profile');
+const club = require('../../utils/club');
+const { clubEntry } = require('../../utils/club-entry');
+const emptyExtras = { profileNickname: '', profileAvatar: '', firstClub: null, clubCount: 0 };
+
 // Display hints only: every management page re-reads its own capabilities from the API.
 function roleView(session) {
   const organizations = events.organizations(session);
@@ -31,6 +36,7 @@ Page({
     busy: false,
     user: null,
     profileInitial: '',
+    ...emptyExtras,
     mobileStatus: null,
     capabilityState: 'loading',
     wechatAvailable: false,
@@ -70,13 +76,23 @@ Page({
     teamCount: 0,
   },
   onLoad(query = {}) {
-    this.returnTo = ui.safeReturn(query.returnTo || '');
+    let target = query.returnTo;
+    if (typeof target === 'string' && /^%2fpages%2f/i.test(target)) {
+      try {
+        target = decodeURIComponent(target);
+      } catch {
+        target = '';
+      }
+    }
+    this.returnTo = ui.safeReturn(target || '');
+    this.setData({ joiningClub: this.returnTo === '/pages/club/join' });
     this.uiPreview = figmaPreview.enabled(query, wx);
     this.setData({ hasReturn: !!this.returnTo, uiPreview: this.uiPreview });
     this.syncChrome();
   },
   onShow() {
     this.closed = false;
+    this.visible = true;
     this.syncChrome();
     this.clearCredentials();
     if (this.uiPreview) {
@@ -90,6 +106,7 @@ Page({
           this.setData({
             user: null,
             profileInitial: '',
+            ...emptyExtras,
             mobileStatus: null,
             securityOpen: false,
             workspaceTab: 'personal',
@@ -148,6 +165,8 @@ Page({
   },
   onHide() {
     this.closed = true;
+    this.visible = false;
+    this.setData({ ...emptyExtras });
     if (this.data.navigationMoreOpen) this.setData({ navigationMoreOpen: false });
     this.seq = (this.seq || 0) + 1;
     this.authEpoch = (this.authEpoch || 0) + 1;
@@ -237,6 +256,7 @@ Page({
       loading: true,
       navigationMoreOpen: false,
       profileInitial: '',
+      ...emptyExtras,
       capabilityState: 'loading',
       loginPhase: '',
       loginNotice: '',
@@ -294,7 +314,7 @@ Page({
       } catch (error) {
         if (error.status === 401 || error.code === 'SESSION_CHANGED') throw error;
       }
-      if (!this.closed && seq === this.seq && client.viewerId() === current.user.id)
+      if (!this.closed && seq === this.seq && client.viewerId() === current.user.id) {
         this.setData({
           user: { ...current.user, displayName },
           profileInitial: Array.from(displayName)[0] || '我',
@@ -308,6 +328,8 @@ Page({
           phoneOpen: false,
           message: '',
         });
+        if (this.visible && !this.returnTo) this.loadExtras(seq, current.user.id, client);
+      }
     } catch (error) {
       if (!this.closed && seq === this.seq)
         this.setData({
@@ -319,6 +341,41 @@ Page({
     } finally {
       if (!this.closed && seq === this.seq) this.setData({ loading: false });
     }
+  },
+  clubEntry,
+  loadExtras(seq, viewer, client) {
+    const revision = client.sessionRevision();
+    const valid = () =>
+      !this.closed &&
+      this.seq === seq &&
+      this.data.user?.id === viewer &&
+      client.viewerId() === viewer &&
+      client.sessionRevision() === revision;
+    // A profile or club-list outage must not delay login or the invitation return.
+    display
+      .profile()
+      .then(({ nickname, avatar }) => {
+        if (!valid()) return;
+        const name = nickname || this.data.user.displayName;
+        this.setData({
+          profileNickname: nickname || '',
+          profileAvatar: avatar || '',
+          profileInitial: Array.from(name)[0] || '我',
+        });
+      })
+      .catch(() => {});
+    club
+      .list()
+      .then(({ clubs }) => {
+        if (!valid()) return;
+        const firstClub =
+          clubs.find((c) => c.role === 'CAPTAIN' && c.pendingCount > 0) || clubs[0] || null;
+        this.setData({
+          clubCount: clubs.length,
+          firstClub: firstClub && { ...firstClub, shortName: club.initials(firstClub.name) },
+        });
+      })
+      .catch(() => {});
   },
   retryMobile() {
     if (this.data.busy || this.data.loading || this.commandBusy || this.uiPreview) return;
@@ -577,6 +634,7 @@ Page({
           this.setData({
             user: null,
             profileInitial: '',
+            ...emptyExtras,
             mobileStatus: null,
             securityOpen: false,
             message: '已解除绑定并退出登录。',
@@ -661,6 +719,7 @@ Page({
         this.setData({
           user: null,
           profileInitial: '',
+          ...emptyExtras,
           mobileStatus: null,
           securityOpen: false,
           message: '已退出登录。',

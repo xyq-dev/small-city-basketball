@@ -1,0 +1,13 @@
+{
+  "name": "club-form",
+  "route": "pages/club/form",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "ready": true,
+    "name": "合成石鼓镇黄坡队",
+    "shortName": "黄坡",
+    "length": 8
+  },
+  "expectText": ["球队名称", "地区和队徽", "立即创建", "扫码入队"]
+}

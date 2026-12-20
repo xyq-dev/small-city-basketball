@@ -32,6 +32,7 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
   const db = 'scb_test_word_' + randomUUID().replaceAll('-', '');
   const role = 'word_' + randomUUID().replaceAll('-', '');
   const rawKey = randomBytes(32).toString('base64');
+  let owner: Awaited<ReturnType<typeof register>>;
   let admin: Pool,
     ownerPool: Pool,
     api: Api,
@@ -44,7 +45,11 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
     created = true;
     base.pathname = '/' + db;
     ownerPool = new Pool({ connectionString: base.toString() });
-    expect((await migrate(ownerPool)).at(-1)).toBe('065_roster_personal_words.sql');
+    expect((await migrate(ownerPool)).slice(-3)).toEqual([
+      '065_roster_personal_words.sql',
+      '066_clubs.sql',
+      '067_display_profiles.sql',
+    ]);
     expect(await migrate(ownerPool)).toEqual([]);
     const password = randomBytes(18).toString('base64url');
     await admin.query(
@@ -68,6 +73,7 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
       participantDataKey: rawKey,
       appOrigin: ORIGIN,
     });
+    owner = await register({ ...api, pool: ownerPool }, 'word-owner');
   }, 90000);
   afterAll(async () => {
     await api?.app.close();
@@ -80,9 +86,70 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
     await admin?.end();
   }, 60000);
 
+  test('runtime can manage its own display identity and club without altering personal or official records', async () => {
+    const player = await participant(api, 'display'),
+      other = await participant(api, 'outsider');
+    const path = '/v1/me/display-profile';
+    const read = (cookie?: string) => call(api, 'get', path, { cookie });
+    const post = (url: string, body: object, cookie = player.cookie) =>
+      call(api, 'post', url, { cookie, body });
+    const save = (body: object) => post(path, body);
+    error(await read(), 401);
+    const empty = { version: 0, nickname: null, avatar: null };
+    expect(data(await read(player.cookie))).toEqual(empty);
+    const avatar =
+      'data:image/png;base64,' +
+      (
+        await sharp({ create: { width: 70, height: 60, channels: 3, background: '#ffaacc' } })
+          .png()
+          .toBuffer()
+      ).toString('base64');
+    error(await save({ ...empty, userId: other.id }), 422);
+    error(await save({ ...empty, nickname: 'a'.repeat(17) }), 422);
+    error(await save({ ...empty, avatar: 'data:image/png;base64,' + 'a'.repeat(370000) }), 413);
+    const saved = data<{ avatar: string }>(
+      await save({ nickname: '黄坡队长', version: 0, avatar }),
+    );
+    expect(saved.avatar).toMatch(/^data:image\/jpeg;base64,/);
+    expect(data(await read(player.cookie))).toEqual(saved);
+    expect(data(await read(other.cookie))).toEqual(empty);
+    error(await save(empty), 409);
+    expect(data(await save({ version: 1, nickname: '队长' }))).toEqual({
+      ...saved,
+      version: 2,
+      nickname: '队长',
+    });
+    const club = data<{ id: string }>(
+      await post('/v1/clubs', { name: '石鼓镇黄坡队', clientRequestId: randomUUID() }),
+      201,
+    );
+    expect(club).toMatchObject({ captainName: '队长', role: 'CAPTAIN', official: null });
+    const invite = data<{ token: string }>(
+      await post('/v1/clubs/' + club.id + '/invite', { version: 1 }),
+    );
+    const qr = '/v1/club-invitations/qrcode',
+      request = { token: invite.token, envVersion: 'trial' };
+    error(await post(qr, request, other.cookie), 403);
+    error(await post(qr, request), 503);
+    const result = await post(
+      '/v1/club-invitations/apply',
+      { token: invite.token, memberName: '测试队员', clientRequestId: randomUUID() },
+      other.cookie,
+    );
+    const applied = data<{ id: string }>(result);
+    data(await post('/v1/club-applications/' + applied.id + '/review', { decision: 'APPROVE' }));
+    expect(data(await save({ ...empty, version: 2 }))).toEqual({ ...empty, version: 3 });
+    expect(
+      (
+        await ownerPool.query('SELECT 1 FROM roster_personal_profiles WHERE user_id=$1', [
+          player.id,
+        ])
+      ).rowCount,
+    ).toBe(0);
+  });
+
   test('opt-in, return, re-use without re-upload, lock, revoke, erase and keep the original snapshot', async () => {
-    const owner = await register({ ...api, pool: ownerPool }, 'word-owner'),
-      captain = await participant(api, 'word-captain'),
+    const captain = await participant(api, 'word-captain'),
       p = await participant(api, 'word-player');
     const group = await team(api, owner, 'word-team', captain);
     const send = (path: string, cookie: string, body: object = {}) =>

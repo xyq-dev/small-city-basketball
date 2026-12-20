@@ -39,9 +39,10 @@
       </view>
     </button>
     <view class="r-center r-note r-sp"><image class="r-ico" src="/assets/fan-upload/lock.svg" aria-hidden="true"/>{{reason}}</view>
+    <button wx:if="{{ready}}" class="r-link r-sp" bindtap="selectDialog" data-dialog="words" disabled="{{busy}}">单独生成报名表或相册</button>
     <button class="r-link r-sp" bindtap="selectDialog" data-dialog="png">查看高清相册（PNG）</button>
     <view class="r-foot">
-      <button wx:if="{{ready}}" class="r-action" bindtap="selectDialog" data-dialog="words">生成两份 Word</button>
+      <button wx:if="{{ready}}" class="r-action" bindtap="bundle" disabled="{{busy}}">{{outcome==='bundle'?'打开报名文件':'一键生成两份 Word'}}</button>
       <button wx:elif="{{stage==='已锁定'}}" class="r-action" data-dialog="png" bindtap="selectDialog">查看高清相册</button>
       <button wx:else class="r-action" data-dialog="blocked" bindtap="selectDialog" disabled="{{busy}}">生成两份 Word</button>
     </view>
@@ -79,8 +80,13 @@
     <block wx:else>
       <view class="r-bold">{{team}} · {{event}}</view>
       <view class="r-note">预览已隐藏敏感资料，未确认的资料暂留空。* 茂名户籍外聘，# 茂名市外户籍外聘。</view>
+      <view class="r-bar r-turn" wx:if="{{people.length}}">
+        <button class="r-small" bindtap="flipPreview" data-step="-1" disabled="{{previewPage<=1}}">上一页</button>
+        <text class="r-note">第 {{previewPage}} / {{previewCount}} 页 · 每页 12 人</text>
+        <button class="r-small" bindtap="flipPreview" data-step="1" disabled="{{previewPage>=previewCount}}">下一页</button>
+      </view>
       <view wx:if="{{dialog==='album'}}" class="r-portraits r-sp">
-        <view wx:for="{{people}}" wx:key="id">
+        <view wx:for="{{people}}" wx:key="id" wx:if="{{index >= (previewPage-1)*12 && index < previewPage*12}}">
           <image wx:if="{{item.photo}}" src="{{item.photo}}" mode="aspectFill"/>
           <view wx:else class="r-center r-missing">{{item.ready?'无预览':'待确认'}}</view>
           <view class="r-caption">{{item.name}}{{item.marker}}</view>
@@ -88,13 +94,19 @@
         </view>
       </view>
       <block wx:else>
-        <view wx:for="{{people}}" wx:key="id" class="r-box">
-          <view class="r-bold">{{index+1}}　{{item.ready?item.name+item.marker:'待确认'}}</view>
-          <view wx:if="{{item.ready}}" class="r-small">{{item.masked}} · {{item.age}} 岁<view>{{item.jersey}} 号　{{item.position}}　{{item.foreign?'外聘':'本土'}}</view></view>
+        <view class="r-roll r-roll-head" wx:if="{{people.length}}"><text>序</text><text>姓名</text><text>证件号 / 年龄</text><text>号码</text><text>类别</text></view>
+        <view wx:for="{{people}}" wx:key="id" wx:if="{{index >= (previewPage-1)*12 && index < previewPage*12}}" class="r-roll">
+          <text>{{index+1}}</text>
+          <text class="r-bold">{{item.ready?item.name+item.marker:'待确认'}}</text>
+          <view wx:if="{{item.ready}}">{{item.masked}}<view class="r-note">{{item.age}} 岁 · {{item.shortPosition}}</view></view>
+          <text wx:else>—</text>
+          <text>{{item.jersey}}</text>
+          <text>{{item.ready?(item.foreign?'外聘':'本土'):''}}</text>
         </view>
       </block>
       <view class="r-muted r-pad r-center" wx:if="{{!people.length}}">暂无本届报名资料</view>
-      <button class="r-sub r-sp" bindtap="selectDialog" data-dialog="{{dialog==='album'?'registration':'album'}}">切换表格</button>
+      <button class="r-sub r-sp" bindtap="selectDialog" data-dialog="{{dialog==='album'?'registration':'album'}}">{{dialog==='album'?'切换到球队报名表':'切换到运动员相册'}}</button>
+      <button wx:if="{{ready}}" class="r-action r-sp" bindtap="bundle" disabled="{{busy}}">一键生成两份 Word</button>
     </block>
   </view>
 </view>

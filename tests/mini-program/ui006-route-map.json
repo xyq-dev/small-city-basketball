@@ -354,5 +354,41 @@
   {
     "route": "pages/appearance-review/index",
     "figmaNode": "299:6654"
+  },
+  {
+    "route": "pages/club/list",
+    "figmaNode": "369:8494"
+  },
+  {
+    "route": "pages/club/form",
+    "figmaNode": "366:8263"
+  },
+  {
+    "route": "pages/club/detail",
+    "figmaNode": "366:8427"
+  },
+  {
+    "route": "pages/club/invite",
+    "figmaNode": "366:8527"
+  },
+  {
+    "route": "pages/club/join",
+    "figmaNode": "366:8579"
+  },
+  {
+    "route": "pages/club/review",
+    "figmaNode": "366:8670"
+  },
+  {
+    "route": "pages/club/members",
+    "figmaNode": "366:8719"
+  },
+  {
+    "route": "pages/club/events",
+    "figmaNode": "366:8805"
+  },
+  {
+    "route": "pages/display-profile/index",
+    "figmaNode": "366:8174"
   }
 ]

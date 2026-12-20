@@ -90,10 +90,13 @@ for (const key of [
   'roster-workbench',
   'roster-apply',
   'roster-profile',
+  'display-profile',
   'roster-album',
   'roster-review',
 ])
   routes[key] = '/pages/' + key + '/index';
+for (const key of ['list', 'form', 'detail', 'invite', 'join', 'review', 'members', 'events'])
+  routes['club-' + key] = '/pages/club/' + key;
 const positionNames = { PG: '控球后卫', SG: '得分后卫', SF: '小前锋', PF: '大前锋', C: '中锋' };
 const scopeNames = {
   SINGLE: '单场预约',
@@ -162,6 +165,13 @@ function safeReturn(value) {
   const parts = value.split('?');
   if (parts.length > 2 || !Object.values(routes).includes(parts[0])) return '';
   if (parts[0] === routes.account) return '';
+  if (parts[0] === routes['display-profile'] || parts[0].startsWith('/pages/club/')) {
+    if (parts.length === 1) return value;
+    if ([routes['display-profile'], routes['club-list'], routes['club-join']].includes(parts[0]))
+      return '';
+    if (!/^id=[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(parts[1]))
+      return '';
+  }
   return value;
 }
 function open(key, query = {}) {

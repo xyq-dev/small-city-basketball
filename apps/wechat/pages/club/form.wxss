@@ -1,0 +1,11 @@
+@import "./shared.wxss";
+.c-label { font-size:14px; font-weight:600; margin-bottom:8px; }
+.c-field { position:relative; }
+.c-field .c-input { padding-right:47px; }
+.c-field button { position:absolute; top:3px; right:3px; color:#60748b; font-size:20px; }
+.c-page .c-toggle { border-top:1px solid #e4eaf2; border-radius:0; padding-top:10px; }
+.c-page .c-choice { min-width:72px; padding:7px; border:2px solid transparent; }
+.c-page .c-picked { background:#fff0e6; border-color:#e4581b; }
+.c-hero .c-crest { width:65px; height:73px; }
+.c-hero .c-name { font-size:20px; margin-bottom:15px; }
+.c-field button text { display:flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; border:1px solid #60748b; font-size:14px; line-height:1; }

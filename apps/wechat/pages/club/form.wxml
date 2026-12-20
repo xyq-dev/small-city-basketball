@@ -1,0 +1,49 @@
+<scb-header mode="uir01" title="{{editing ? '球队设置' : '创建球队'}}" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-hero">
+      <image class="c-court" src="/assets/roster03/court.svg" mode="scaleToFill" aria-hidden="true"/>
+      <view class="c-line">
+        <view aria-hidden="true" class="c-crest c-{{tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{shortName}}</text></view>
+        <view class="c-grow">
+          <view class="c-name">{{name || '你的球队'}}</view>
+          <view class="c-stat">队徽按队名生成，随时可换</view>
+        </view>
+      </view>
+    </view>
+    <view class="c-card c-stack">
+      <view>
+        <view class="c-bar c-label"><text>球队名称</text><text class="c-subtitle">{{length}} / 20</text></view>
+        <view class="c-field">
+          <input class="c-input" maxlength="20" placeholder="例如 石鼓镇黄坡队" value="{{name}}" aria-label="球队名称" bindinput="nameInput" disabled="{{busy}}"/>
+          <button wx:if="{{name}}" bindtap="clear" disabled="{{busy}}" aria-label="清空队名"><text>×</text></button>
+        </view>
+      </view>
+      <button class="c-line c-toggle" bindtap="toggle" aria-expanded="{{expanded}}">
+        <view class="c-grow">地区和队徽</view><text class="c-subtitle">选填</text>
+        <scb-icon name="{{expanded?'chevron-up':'chevron-down'}}" tone="gray" size="{{16}}"/>
+      </button>
+      <block wx:if="{{expanded}}">
+        <input class="c-input" maxlength="24" placeholder="例如 高州市石鼓镇" value="{{region}}" aria-label="球队地区" bindinput="regionInput" disabled="{{busy}}"/>
+        <view class="c-center">
+          <button class="c-choice {{tone==='navy'?'c-picked':''}}" bindtap="pick" data-tone="navy" aria-label="深蓝队徽" disabled="{{busy}}"><view aria-hidden="true" class="c-crest c-mini c-navy"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{shortName}}</text></view></button>
+          <button class="c-choice {{tone==='green'?'c-picked':''}}" bindtap="pick" data-tone="green" aria-label="青绿队徽" disabled="{{busy}}"><view aria-hidden="true" class="c-crest c-mini c-green"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{shortName}}</text></view></button>
+          <button class="c-choice {{tone==='red'?'c-picked':''}}" bindtap="pick" data-tone="red" aria-label="砖红队徽" disabled="{{busy}}"><view aria-hidden="true" class="c-crest c-mini c-red"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{shortName}}</text></view></button>
+        </view>
+      </block>
+    </view>
+    <block wx:if="{{!editing}}"><view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">创建后你就是队长，可以直接邀请队员。正式参赛时再提交报名资料。</view></view></block>
+    <button class="c-btn c-main" bindtap="save" disabled="{{busy}}" loading="{{busy}}">{{editing?'保存设置':'立即创建'}}</button>
+    <button wx:if="{{!editing}}" class="c-btn" bindtap="scan" disabled="{{busy}}">已有球队？扫码入队</button>
+  </block>
+</view>

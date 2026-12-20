@@ -3267,5 +3267,59 @@
     "name": "pm02-appearance-review",
     "fixture": "pm02-appearance-review.json",
     "expectText": ["只评价已确认完成的出场"]
+  },
+  {
+    "route": "pages/club/list",
+    "figmaNode": "369:8494",
+    "name": "club-list",
+    "fixture": "club-list.json"
+  },
+  {
+    "route": "pages/club/form",
+    "figmaNode": "366:8263",
+    "name": "club-form",
+    "fixture": "club-form.json"
+  },
+  {
+    "route": "pages/club/detail",
+    "figmaNode": "366:8427",
+    "name": "club-detail",
+    "fixture": "club-detail.json"
+  },
+  {
+    "route": "pages/club/invite",
+    "figmaNode": "366:8527",
+    "name": "club-invite",
+    "fixture": "club-invite.json"
+  },
+  {
+    "route": "pages/club/join",
+    "figmaNode": "366:8579",
+    "name": "club-join",
+    "fixture": "club-join.json"
+  },
+  {
+    "route": "pages/club/review",
+    "figmaNode": "366:8670",
+    "name": "club-review",
+    "fixture": "club-review.json"
+  },
+  {
+    "route": "pages/club/members",
+    "figmaNode": "366:8719",
+    "name": "club-members",
+    "fixture": "club-members.json"
+  },
+  {
+    "route": "pages/club/events",
+    "figmaNode": "366:8805",
+    "name": "club-events",
+    "fixture": "club-events.json"
+  },
+  {
+    "route": "pages/display-profile/index",
+    "figmaNode": "366:8174",
+    "name": "display-profile",
+    "fixture": "display-profile.json"
   }
 ]

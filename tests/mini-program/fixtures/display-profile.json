@@ -1,0 +1,7 @@
+{
+  "name": "display-profile",
+  "route": "pages/display-profile/index",
+  "syntheticData": true,
+  "data": { "nickname": "合成球员", "loaded": true, "fallbackName": "篮球爱好者" },
+  "expectText": ["点头像可更换", "昵称", "保存修改", "取消"]
+}

@@ -40,6 +40,11 @@
   },
   "requiredPrivateInfos": ["getLocation"],
   "subpackages": [
+    {
+      "root": "pages/club",
+      "pages": ["list", "form", "detail", "invite", "join", "review", "members", "events"]
+    },
+    { "root": "pages/display-profile", "pages": ["index"] },
     { "root": "pages/market", "pages": ["index"] },
     { "root": "pages/market-board", "pages": ["index"] },
     { "root": "pages/market-progress", "pages": ["index"] },

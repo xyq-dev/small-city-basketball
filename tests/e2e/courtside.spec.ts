@@ -128,14 +128,23 @@ for (const width of [320, 390, 430]) {
                   : { contentHeight: 674 },
       });
       await page.setContent(view.phone);
-      // WXICON04 removes decorative duplicate leads from the four primary tabs.
-      // The participant-only views retain their actual subpage titles.
-      const subpage = key === 'local' || key === 'teams';
-      const title = page.locator(subpage ? '.court-title' : '.figma-header__uir01-title');
+      // TEAM01 replaces the redundant team title with first-screen actions.
+      const title = page.locator(key === 'local' ? '.court-title' : '.figma-header__uir01-title');
       await expect(title).toBeVisible();
-      await expect(title).toHaveText(['小城市篮球', '赛事日历', '同城服务', '我的球队', '我的'][i]);
+      await expect(title).toHaveText(['小城市篮球', '赛事日历', '同城服务', '球队', '我的'][i]);
+      if (key === 'teams') {
+        const actions = page.locator('.entry-actions button');
+        await expect(actions).toHaveText(['创建球队', '扫码入队']);
+        for (const button of await actions.all()) {
+          await expect(button).toBeVisible();
+          await expect(button).toBeInViewport({ ratio: 1 });
+          expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        }
+        await expect(page.locator('.court-title')).toHaveCount(0);
+      }
       if (key === 'account') {
-        await expect(page.locator('.mobile-brand__logo')).toBeVisible();
+        await expect(page.locator('.mobile-lead .entry-heading')).toHaveText('小城市篮球');
+        await expect(page.locator('.mobile-lead .entry-ball')).toBeVisible();
         await expect(page.locator('.mobile-welcome')).toHaveText('欢迎来到主场');
         await expect(page.locator('.mobile-welcome')).toBeVisible();
         await expect(page.locator('.mobile-auth-action')).toHaveText([

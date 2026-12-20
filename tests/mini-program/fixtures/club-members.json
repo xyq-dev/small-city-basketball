@@ -1,0 +1,42 @@
+{
+  "name": "club-members",
+  "route": "pages/club/members",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "ready": true,
+    "club": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "石鼓镇黄坡队",
+      "region": "高州市石鼓镇",
+      "shortName": "黄坡",
+      "tone": "navy",
+      "captain": true,
+      "role": "CAPTAIN",
+      "memberCount": 2,
+      "pendingCount": 1,
+      "captainName": "合成甲",
+      "official": null,
+      "version": 1
+    },
+    "members": [
+      {
+        "memberName": "合成甲",
+        "role": "CAPTAIN",
+        "isSelf": true,
+        "initial": "甲",
+        "index": 0,
+        "membershipId": null
+      },
+      {
+        "memberName": "合成乙",
+        "role": "MEMBER",
+        "isSelf": false,
+        "initial": "乙",
+        "index": 1,
+        "membershipId": "00000000-0000-4000-8000-000000000002"
+      }
+    ]
+  },
+  "expectText": ["全部成员", "邀请队员", "移出", "去报名参赛"]
+}

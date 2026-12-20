@@ -1,11 +1,35 @@
-<scb-header mode="uir01" title="主办方审核" back="{{true}}"/>
-<view class="scb-ui-page roster-page">
-  <view>锁定人必须是另一名主办方。提交名单的人不能审核自己提交的版本。</view>
-  <figma-feedback wx:if="{{error}}" type="error" title="审核没有完成" body="{{error}}"/>
-  <view wx:if="{{notice}}">{{notice}}</view>
-  <input class="roster-control" type="number" value="{{limit}}" bindinput="input" data-key="limit" placeholder="本届每队外援上限，0 为禁止"/>
-  <button class="roster-primary" bindtap="saveLimit" disabled="{{busy}}">保存外援上限</button>
-  <input class="roster-control" value="{{reason}}" bindinput="input" data-key="reason" placeholder="退回原因"/>
-  <button class="roster-primary" bindtap="sendBack" disabled="{{busy}}">退回修改</button>
-  <button class="roster-primary" bindtap="lock" disabled="{{busy}}">审核并锁定名单</button>
+<scb-header mode="uir01" title="主办方审核" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page r-page">
+  <view wx:if="{{error}}" class="r-error" role="alert">{{error}}<button class="r-link" bindtap="onShow" disabled="{{busy}}">重新读取</button></view>
+  <view wx:if="{{notice}}" class="r-tip" role="status">{{notice}}</view>
+  <view wx:if="{{!summary && busy}}" class="r-muted r-center">正在读取本届名单…</view>
+  <block wx:if="{{summary}}">
+    <view class="r-hero r-panel r-pad">
+      <image class="r-mark" src="/assets/roster03/court.svg" aria-hidden="true"/>
+      <view class="r-h2">{{summary.team}}</view>
+      <view>{{summary.event}}</view>
+      <view class="r-sp">{{summary.status==='LOCKED'?'名单已锁定':summary.status==='SUBMITTED'?'待主办方审核':summary.status==='RETURNED'?'已退回修改':'等待球队提交'}}</view>
+    </view>
+    <view class="r-panel r-pad r-sp">
+      <view class="r-h2">核验本届名单</view>
+      <view class="r-bar r-sp">参赛单位<text>{{summary.unit || '待填写'}}</text></view>
+      <view class="r-bar r-sp">本届名单<text>{{summary.total}} 人 · 外聘 {{summary.foreign}} 人</text></view>
+      <view class="r-bar r-sp">已核定类别<text>{{summary.verified}} / {{summary.total}} 人</text></view>
+      <view class="r-bar r-sp">制表资料和照片授权<text>{{summary.complete}} / {{summary.total}} 人</text></view>
+      <button class="r-link" bindtap="preview" disabled="{{busy}}">预览本届报名材料</button>
+    </view>
+    <block wx:if="{{summary.status==='SUBMITTED'}}">
+      <view class="r-sp r-note">提交人不能审核本人提交的名单。锁定后，本届资料与照片将固定。</view>
+      <button class="r-action r-sp" bindtap="lock" disabled="{{busy || !summary.total || summary.verified!==summary.total}}">审核并锁定名单</button>
+      <view class="r-panel r-pad r-sp">
+        <label class="r-bold">退回原因<input class="r-review-input" value="{{reason}}" bindinput="input" data-key="reason" disabled="{{busy}}" maxlength="200" placeholder="填写需要补正的内容"/></label>
+        <button class="r-sub" bindtap="sendBack" disabled="{{busy}}">退回球队修改</button>
+      </view>
+    </block>
+    <view class="r-panel r-pad r-sp">
+      <label class="r-bold">本届每队外援上限<input class="r-review-input" type="number" value="{{limit}}" bindinput="input" data-key="limit" disabled="{{busy}}" maxlength="2" placeholder="未设置，0 表示禁止外援"/></label>
+      <view class="r-note">适用于本届所有球队，请按赛事规程设置。</view>
+      <button class="r-link" bindtap="saveLimit" disabled="{{busy}}">保存外援上限</button>
+    </view>
+  </block>
 </view>

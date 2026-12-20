@@ -1,0 +1,56 @@
+/* Shared team entry and default player avatar. All illustration layers are decorative. */
+.entry-ball {
+  pointer-events:none; position:relative; flex:none; display:block; width:56px; height:56px; overflow:hidden;
+  border-radius:50%; background:radial-gradient(ellipse at 32% 6%,#ffd098 0%,#ff8e43 24%,#ee5d1e 57%,#7e220f 91%);
+  box-shadow:inset -4px -6px 9px rgba(101,26,19,.4),0 4px 9px rgba(6,18,36,.15);
+}
+.entry-ball::before {
+  content:'';position:absolute;top:0;left:0;right:0;bottom:0;
+  background:radial-gradient(rgba(73,32,13,.45) .55px,transparent .95px) 0 0/3px 3px,radial-gradient(rgba(73,32,13,.4) .55px,transparent .95px) 1.5px 1.5px/3px 3px;
+}
+.entry-ball::after {
+  content:''; position:absolute; top:0; left:0; right:0; bottom:0; transform:rotate(26deg);
+  background:radial-gradient(ellipse 60% 62% at -11% 50%,transparent 94%,#291d20 95%,#291d20 98%,transparent 99%),
+    radial-gradient(ellipse 70% 65% at 50% -23%,transparent 94%,#291d20 95%,#291d20 98%,transparent 99%),
+    radial-gradient(ellipse 56% 40% at 122% 50%,transparent 95%,#291d20 96%,#291d20 99%,transparent 100%),
+    radial-gradient(ellipse 46% 46% at -19% 51%,transparent 93%,#291d20 94%,#291d20 98%,transparent 99%);
+}
+.entry-hero {
+  width:100%;position:relative;overflow:hidden;color:#fff;border-radius:20px;
+  background:radial-gradient(ellipse 96px 90px at 95% 23%,transparent 81%,rgba(186,219,246,.22) 82%,transparent 84%),radial-gradient(ellipse 137px 135px at 95% 23%,transparent 85%,rgba(186,219,246,.17) 86%,transparent 87%),linear-gradient(144deg,transparent 54%,rgba(168,214,255,.09) 54%,rgba(168,214,255,.08) 62%,transparent 62%),linear-gradient(115deg,#102942 16%,#143857 72%,#194467);
+  box-shadow:0 5px 12px rgba(10,34,52,.08);
+}
+.entry-hero .entry-ball { position:absolute;width:136px;height:136px;top:4px;right:0;box-shadow:inset -5px -10px 14px rgba(101,26,19,.4),0 9px 20px rgba(6,18,36,.38); }
+.entry-overlay {
+  position:relative; padding:13px 17px 16px;
+  background:linear-gradient(90deg,#102942 2%,rgba(16,41,66,.73) 34%,transparent 76%),linear-gradient(0deg,#0d2541 10%,rgba(13,37,65,.53) 31%,transparent 57%);
+}
+.uir01-page .entry-overlay .entry-heading { background:transparent; display:flex;min-height:44px; align-items:center; justify-content:flex-start; padding:0;gap:4px;color:#fff;font-size:21px;font-weight:700;line-height:28px; }
+.entry-hero .entry-note { color:#d1e0ef; font-size:13px;line-height:20px; }
+.entry-actions { display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:11px;margin-top:24px; }
+.uir01-page .entry-actions button, .uir01-page .profile-submit {
+  display:flex; align-items:center; justify-content:center; gap:7px; min-width:0;width:100%;min-height:50px;padding:8px;
+  background:linear-gradient(112deg,#f36c24,#df4c13); color:white; font-size:16px;line-height:22px;font-weight:700;border-radius:13px;
+}
+.uir01-page .entry-actions .entry-scan { background:#f7fbff; color:#142f4d; }
+.entry-actions button[disabled], .profile-submit[disabled] { opacity:.6; }
+.entry-scan-icon {
+  flex:none;width:18px;height:18px;color:#142f4d;
+  background:linear-gradient(currentColor,currentColor) 0 0/6px 2px,linear-gradient(currentColor,currentColor) 0 0/2px 6px,
+    linear-gradient(currentColor,currentColor) 100% 0/6px 2px,linear-gradient(currentColor,currentColor) 100% 0/2px 6px,
+    linear-gradient(currentColor,currentColor) 0 100%/6px 2px,linear-gradient(currentColor,currentColor) 0 100%/2px 6px,
+    linear-gradient(currentColor,currentColor) 100% 100%/6px 2px,linear-gradient(currentColor,currentColor) 100% 100%/2px 6px,
+    linear-gradient(currentColor,currentColor) 50% 50%/14px 2px;
+  background-repeat:no-repeat;
+}
+.uir01-page .entry-summary { width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:12px 16px;border-radius:16px;background:#fff;color:#102942;text-align:left;line-height:23px;font-size:16px; }
+.entry-summary .entry-team { flex:1;min-width:0; }
+.entry-team-name { font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.entry-role { color:#60748b;font-size:13px;line-height:21px;font-weight:400; }
+.entry-pending { font-size:12px;color:#b74410;background:#fff0e6;padding:2px 7px;border-radius:7px; }
+@media(max-width:360px) {
+  .entry-overlay { padding-left:13px;padding-right:13px; }
+  .entry-actions { gap:8px; }
+  .uir01-page .entry-actions button { font-size:15px;padding:6px 3px; }
+  .entry-hero .entry-ball { width:114px;height:114px; }
+}

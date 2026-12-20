@@ -1,5 +1,20 @@
 # API 契约
 
+## TEAM01 · 微信登录、自由建队与报名参赛
+
+均位于 /v1 下并沿用现有会话和写请求保护。邀请码只放入 API 请求体，禁止写入日志。接口不接受客户端指定当前用户。
+
+| 路径 | 约定 |
+| --- | --- |
+| GET、POST /me/display-profile | nickname、avatar、version。初始版本 0。昵称可清空，avatar 省略即保留，null 清空，输入为至多 256 KiB 的 JPEG 或 PNG 数据 URI，输出为处理后的 JPEG。并发旧版本返回 409。 |
+| GET /me/clubs、GET /clubs/:id | 本人球队及申请进度、可见球队详情。队长才可读取待审和管理标识。 |
+| POST /clubs、POST /clubs/:id/settings | 建队必填 name 和 clientRequestId，region、tone 选填。编辑带 version。 |
+| POST /clubs/:id/invite、POST /club-invitations/qrcode | 队长凭版本发出 7 天邀请，更换立即废止旧码。凭 token、envVersion 获取本小程序固定入队页的小程序码。微信不可用时返回 503，保留邀请卡片。 |
+| POST /club-invitations/resolve、apply | token 预览，申请另需 memberName、clientRequestId。 |
+| POST /club-applications/:id/withdraw、review | 本人撤回，队长决定 APPROVE 或 REJECT。 |
+| POST /clubs/:id/members/:membershipId/remove | 队长移除本队成员。 |
+| POST /clubs/:id/link | 队长提供 orgId、teamId 和 version，服务端核验现有正式管理授权。不会新建授权、报名或复制档案。 |
+
 ## ROSTER03 · 球员档案与双表报名
 
 认证沿用既有会话和写操作保护。请求、响应使用既有封装。禁止携带令牌、证件或文件到查询串。详见[页面及数据流](design/ROSTER03/README.md)。

@@ -137,6 +137,18 @@ export function createAccountClosureHooks(
       await dependencies.insurance.revoke(c, userId);
       await dependencies.notifications.revoke(c, userId);
       await dependencies.guardians.revoke(c, userId);
+      await c.query(
+        'UPDATE user_display_profiles SET nickname=NULL, avatar_jpeg=NULL, version=version+1, updated_at=clock_timestamp() WHERE user_id=$1',
+        [userId],
+      );
+      await c.query(
+        'UPDATE clubs SET invite_hash=NULL, invite_expires_at=NULL, version=version+1, updated_at=clock_timestamp() WHERE owner_id=$1 AND invite_hash IS NOT NULL',
+        [userId],
+      );
+      await c.query(
+        "UPDATE club_applications SET status='WITHDRAWN', decided_at=clock_timestamp() WHERE status='PENDING' AND (user_id=$1 OR club_id IN (SELECT id FROM clubs WHERE owner_id=$1))",
+        [userId],
+      );
       // Forget only the optional reusable copy. Each confirmed season has
       // its own consent, data and portrait, independent of this account vault.
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [

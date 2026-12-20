@@ -54,6 +54,9 @@ describe('offline restore quarantine command contract', () => {
     ])
       expect(lock).toContain('"' + table + '"');
     expect(lock).toContain('IN EXCLUSIVE MODE NOWAIT');
+    expect(
+      f.sqls.some((s) => s.startsWith('UPDATE clubs SET invite_hash=NULL, invite_expires_at=NULL')),
+    ).toBe(true);
     const updates = f.sqls.filter((sql) => sql.startsWith('UPDATE ')).join('\n');
     for (const table of [
       'account_action_tokens',

@@ -1,0 +1,6 @@
+@import "./shared.wxss";
+.c-hero .c-pair { margin-top:24px; }
+.c-hero .c-sub { color:#142f4d; background:#f7fbff; }
+.c-list > view { border-bottom:1px solid #e4eaf2; }
+.c-list > view:last-child,.c-list .c-line { border-bottom:none; }
+.c-list .c-line.c-warn { padding:10px; font-size:13px; margin-bottom:8px; border-radius:10px; }

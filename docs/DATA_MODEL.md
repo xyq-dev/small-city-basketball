@@ -1,5 +1,11 @@
 # 数据模型与状态
 
+## TEAM01 · 微信登录、自由建队与报名参赛
+
+066_clubs.sql 新增 clubs、club_applications。创建者是队长，队名不作唯一键。邀请只存摘要和到期时间。申请 PENDING 可转 APPROVED、REJECTED、WITHDRAWN，已批准可转 REMOVED。部分唯一索引保证同一用户在一队仅有一份待审或有效成员记录。正式参赛队通过机构和球队组合外键引用，访问时复核权限。隔离恢复撤销邀请。
+
+067_display_profiles.sql 新增 user_display_profiles，按账号存可清除的昵称、转码头像及乐观版本。禁止修改归属，注销清空展示资料、作废队码并撤回未决申请。两条迁移均只追加表和索引，运行角色限 SELECT、INSERT 及列级 UPDATE，不授 DELETE。
+
 ## ROSTER03 · 球员档案与双表报名
 
 `065_roster_personal_words.sql` 增量迁移，不复制历史档案。`roster_personal_profiles` 按 user_id 保存选填档案，密文绑定账号与版本，清除和注销会清空密文、密钥标识及授权时间，保留版本防止旧页面覆盖。`roster_entry_details` 按 entry_id 独立密封证件、年龄、户籍/祖籍/住址、籍贯标记与备注。照片复用副本随个人档案加密，当届照片按现有 `roster_avatars` 私有路径独立存放。本届资料、授权及头像在同一事务写入。修改或清除长期档案不会修改当届记录。

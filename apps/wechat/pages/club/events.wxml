@@ -1,0 +1,62 @@
+<scb-header mode="uir01" title="报名参赛与生成表格" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-line">
+      <view aria-hidden="true" class="c-crest c-mini c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+      <view class="c-grow">
+        <view class="c-title">{{club.name}}</view>
+        <view class="c-subtitle">球队报名</view>
+      </view>
+    </view>
+    <view class="c-card c-stack" wx:if="{{!contexts.length}}">
+      <view class="c-title">还没有获授权的参赛队伍</view>
+      <view class="c-subtitle">请联系赛事主办方，开通对应队伍的报名权限。获得授权后，回到此处关联。</view>
+      <button class="c-btn c-main" bindtap="official">查看正式参赛队伍</button>
+      <button class="c-btn" bindtap="refresh">重新读取</button>
+    </view>
+    <block wx:else>
+      <view class="c-bar" wx:if="{{linked}}">
+        <view class="c-grow"><view class="c-title">{{linked.teamName}}</view><view class="c-subtitle">{{linked.organizationName}} · 已关联参赛队伍</view></view>
+        <button class="c-small" bindtap="choose" disabled="{{busy}}">{{selecting?'取消':'更换队伍'}}</button>
+      </view>
+      <block wx:if="{{selecting}}">
+        <view class="c-title">选择已获授权的参赛队伍</view>
+        <view class="c-card c-list">
+          <button class="c-line" wx:for="{{contexts}}" wx:key="teamId" bindtap="associate" data-id="{{item.teamId}}" disabled="{{busy || (linked && linked.teamId===item.teamId)}}">
+            <view class="c-grow"><view class="c-title">{{item.teamName}}</view><view class="c-subtitle">{{item.organizationName}}</view></view>
+            <text class="c-small">{{linked && linked.teamId===item.teamId?'已关联':'关联'}}</text>
+          </button>
+        </view>
+        <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">关联后可选择赛事，球队成员不会自动进入正式名单。</view></view>
+      </block>
+      <block wx:elif="{{linked}}">
+        <view class="c-title">选择赛事</view>
+        <block wx:if="{{items.length}}">
+          <view class="c-card c-stack" wx:for="{{items}}" wx:key="id">
+            <view class="c-line">
+              <scb-icon name="trophy" size="{{26}}"/>
+              <view class="c-grow"><view class="c-title">{{item.name}}</view><view class="c-subtitle">{{item.status}} · {{item.progress || '尚未报名'}}</view></view>
+            </view>
+            <view class="c-pair">
+              <button class="c-btn c-main" bindtap="registration" data-id="{{item.id}}" disabled="{{busy || !item.canRegister}}">{{item.progress?'查看报名':item.canRegister?'办理报名':'暂不可报'}}</button>
+              <button class="c-btn c-sub" bindtap="open" data-id="{{item.id}}" disabled="{{busy || !item.rosterAvailable}}">名单与制表</button>
+            </view>
+          </view>
+        </block>
+        <view wx:else class="c-card c-subtitle">暂时没有可报名的赛事，请联系主办方确认开放时间。</view>
+        <button class="c-btn" wx:if="{{nextCursor}}" bindtap="more" disabled="{{busy}}">查看更多赛事</button>
+        <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">参赛要单独提交报名。名单锁定后，领队可以生成报名表和运动员相册。</view></view>
+      </block>
+    </block>
+  </block>
+</view>

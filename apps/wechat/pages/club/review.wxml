@@ -1,0 +1,39 @@
+<scb-header mode="uir01" title="入队申请" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-line">
+      <view aria-hidden="true" class="c-crest c-mini c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+      <view class="c-grow">
+        <view class="c-title">{{club.name}}</view>
+        <view class="c-subtitle">队长审核</view>
+      </view>
+    </view>
+    <view wx:for="{{pending}}" wx:key="id" class="c-card c-stack">
+      <view class="c-line">
+        <view class="c-avatar c-center">{{item.initial}}</view>
+        <view class="c-grow"><view class="c-title">{{item.memberName}}</view><view class="c-subtitle">{{item.created}} 申请加入</view></view>
+        <text class="c-tag">待审核</text>
+      </view>
+      <view class="c-pair">
+        <button class="c-btn c-main" bindtap="decide" data-id="{{item.id}}" data-decision="APPROVE" disabled="{{busy}}">同意入队</button>
+        <button class="c-btn c-sub" bindtap="decide" data-id="{{item.id}}" data-decision="REJECT" disabled="{{busy}}">拒绝</button>
+      </view>
+    </view>
+    <block wx:if="{{!pending.length}}">
+      <view class="c-card c-stack"><view class="c-title">暂无入队申请</view><view class="c-subtitle">发一张队码到微信群，邀请队员扫码申请。</view></view>
+      <button class="c-btn c-main" bindtap="invite"><scb-icon name="plus" size="{{19}}" tone="white"/>邀请队员</button>
+    </block>
+    <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">通过后成为球队成员。每届赛事名单由队长另外确认。</view></view>
+    <button class="c-btn c-sub" bindtap="members" disabled="{{busy}}">查看球队成员</button>
+  </block>
+</view>

@@ -1,0 +1,45 @@
+<scb-header mode="uir01" title="球队成员" back="{{true}}" disabled="{{busy}}"/>
+<view class="scb-ui-page c-page">
+  <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
+  <view wx:elif="{{loginRequired}}" class="c-card c-stack">
+    <view class="c-title">登录后即可管理球队。</view>
+    <button class="c-btn c-main" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{error}}" class="c-error" role="alert">
+    {{error}}
+    <button wx:if="{{!expired}}" bindtap="refresh" disabled="{{busy}}">重新读取</button>
+  </view>
+  <view wx:if="{{notice}}" class="c-status" role="status">{{notice}}</view>
+  <block wx:if="{{ready}}">
+    <view class="c-hero">
+      <image class="c-court" src="/assets/roster03/court.svg" mode="scaleToFill" aria-hidden="true"/>
+      <view class="c-line">
+        <view aria-hidden="true" class="c-crest c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
+        <view class="c-grow">
+          <view class="c-name">{{club.name}}</view>
+          <view class="c-stat"><text class="c-role">{{club.captain?'队长':'队员'}}</text>{{club.memberCount}} 名成员<text wx:if="{{club.region}}">· {{club.region}}</text></view>
+        </view>
+      </view>
+    </view>
+    <view class="c-bar">
+      <view class="c-title">全部成员 · {{club.memberCount}}</view>
+      <button class="c-small" wx:if="{{club.captain}}" bindtap="review" disabled="{{busy}}">{{club.pendingCount?club.pendingCount+' 人待审核':'入队申请'}}</button>
+    </view>
+    <view class="c-card c-list">
+      <view wx:for="{{members}}" wx:key="index" class="c-line">
+        <view class="c-avatar c-center">{{item.initial}}</view>
+        <view class="c-grow">
+          <view class="c-title">{{item.memberName}}<text wx:if="{{item.isSelf}}">（我）</text></view>
+          <view class="c-subtitle">{{item.role==='CAPTAIN'?'队长':'队员'}}</view>
+        </view>
+        <text class="c-tag" wx:if="{{item.role==='CAPTAIN'}}">队长</text>
+        <button class="c-small" wx:elif="{{club.captain && !item.isSelf && item.membershipId}}" bindtap="remove" disabled="{{busy}}" data-id="{{item.membershipId}}">移出</button>
+      </view>
+    </view>
+    <block wx:if="{{club.captain}}">
+      <button class="c-btn c-main" bindtap="invite"><scb-icon name="plus" size="{{19}}" tone="white"/>邀请队员</button>
+      <button class="c-btn c-sub" bindtap="events" disabled="{{busy}}">去报名参赛</button>
+    </block>
+    <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">队员仅能查看队内公开资料。操作不会改动已经锁定的赛事名单。</view></view>
+  </block>
+</view>
