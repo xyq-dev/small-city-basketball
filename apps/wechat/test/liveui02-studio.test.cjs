@@ -390,6 +390,60 @@ function scoreboard(version = 2, points = 21) {
   };
 }
 
+test('LIVEUI02 running clock advances between score polls without additional requests', async () => {
+  const scoring = scoreboard();
+  Object.assign(scoring.snapshot.clock, {
+    running: true,
+    remainingMs: 60000,
+    anchorServerTime: scoring.snapshot.serverTime,
+  });
+  const h = fixture({ desired: 'RUNNING', scoring });
+  await h.page.loadScore();
+  assert.equal(h.page.data.score.clockLabel, '1:00');
+  h.page.startScorePoll();
+  let reads = 0;
+  h.client.request = async () => {
+    reads++;
+    return { data: scoring };
+  };
+  const tick = h.intervals.get(h.page._scoreTick);
+  assert.equal(typeof tick, 'function');
+  h.page._scoreReceivedAt = Date.now() - 2000;
+  tick();
+  assert.equal(h.page.data.score.clockLabel, '0:58');
+  assert.equal(reads, 0);
+  scoring.snapshot.clock.running = false;
+  scoring.snapshot.clock.remainingMs = 47000;
+  await h.page.loadScore();
+  tick();
+  assert.equal(h.page.data.score.clockLabel, '0:47');
+  h.page.stopScorePoll();
+  assert.equal(h.intervals.size, 0);
+});
+
+test('LIVEUI02 leaving a pending recheck cannot hide a new capture session', async () => {
+  const h = fixture({ desired: 'DRAFT' });
+  h.page.openCheck();
+  let finish;
+  h.page.loadScore = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const check = h.page.recheck();
+  await h.flush();
+  h.page.closeCheck();
+  h.page.apply({ ...h.workspace, sessions: [sessionOf('RUNNING')] });
+  h.page.setData({ pushUrl: 'synthetic-preview' });
+  finish();
+  await check;
+  assert.equal(h.page.data.checkOpen, false);
+  assert.match(h.render(), /id="basketball-source"/);
+  h.page.openCheck();
+  assert.equal(h.page.data.checkOpen, false);
+  h.page.stopScorePoll();
+  assert.equal(h.posted.length, 0);
+});
+
 test('LIVEUI02 a late score or error cannot replace a newer scoreboard', async () => {
   const h = fixture({ desired: 'RUNNING' });
   const requests = [];

@@ -12,6 +12,8 @@ Codex 云端负责本轮修复与整合。复用 `feat/live-studio-dual-platform
 
 追加核对监播标题，云端连接中或部分平台异常时按实际观察状态呈现，禁止仅凭开播请求显示推流成功。
 
+接入检查只刷新数据，离开后不得覆盖监播。比分沿用五秒轮询，比赛计时按服务端时间锚点逐秒显示。
+
 ## 初次实施记录（历史）
 
 2026-12-21，Grok 负责本分支实施。仓库 `xyq-dev/small-city-basketball`，工作目录 `D:\Projects\scb-liveui02-b7186d8b`，分支 `feat/live-studio-dual-platform`，基线 `origin/main` = `b7186d8b3e51531a67c62846405c27f3896e2a70`。

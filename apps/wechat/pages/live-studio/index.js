@@ -132,6 +132,7 @@ Page({
   onSessionReset() {
     this.clearRecordConsent();
     this.stopScorePoll();
+    this._scoreWorkbench = null;
     this.stopPhone();
     this._lease = null;
     this._pending = null;
@@ -264,6 +265,7 @@ Page({
             : match.status || '',
       },
       ...(invalid ? { notice: '平台授权已变化，请重新选择推送平台。' } : {}),
+      ...(session?.desired === 'RUNNING' ? { checkOpen: false } : {}),
       ...(session?.id !== this.data.session?.id
         ? { expanded: '', moreOpen: false, compact: false }
         : {}),
@@ -311,7 +313,9 @@ Page({
   },
   stopScorePoll() {
     clearInterval(this._scoreTimer);
+    clearInterval(this._scoreTick);
     this._scoreTimer = null;
+    this._scoreTick = null;
     this._scoreRequest = null;
   },
   startScorePoll() {
@@ -320,6 +324,19 @@ Page({
     this._scoreTimer = setInterval(() => {
       if (this._visible && !this._scoreRequest) void this.loadScore();
     }, 5000);
+    this._scoreTick = setInterval(() => {
+      const snapshot = this._scoreWorkbench?.snapshot;
+      if (
+        !this._visible ||
+        this.data.session?.desired !== 'RUNNING' ||
+        !this.data.score.ready ||
+        !snapshot?.clock?.running
+      )
+        return;
+      const clockLabel = api.clockText(snapshot, this._scoreReceivedAt);
+      if (clockLabel !== this.data.score.clockLabel)
+        this.setData({ 'score.clockLabel': clockLabel });
+    }, 1000);
   },
   async loadScore() {
     if (!this._alive || !this._visible || !this.org || !this.match) return;
@@ -328,13 +345,13 @@ Page({
     const current = () =>
       this._scoreRequest === token && this._alive && this._visible && ui.held(this, token);
     try {
-      const receivedAt = Date.now();
       const workbench = (
         await api
           .getClient()
           .request('/v1/orgs/' + this.org + '/matches/' + this.match + '/scoring')
       ).data;
       if (!current()) return;
+      const receivedAt = Date.now();
       this._scoreWorkbench = workbench;
       this._scoreReceivedAt = receivedAt;
       this.setData({ score: studio.scoreView(workbench, receivedAt) });
@@ -352,6 +369,7 @@ Page({
     this.refreshStudio();
   },
   openCheck() {
+    if (!this._visible || this.data.busy || this.data.session?.desired === 'RUNNING') return;
     this.stopPreview();
     this.setData({ checkOpen: true, channels: this.data.channels.map(studio.channelRow) });
     this.refreshStudio();
@@ -390,9 +408,9 @@ Page({
     });
   },
   async recheck() {
-    await this.inspectPermissions();
+    if (!this._visible || !this.data.checkOpen) return;
+    // load() already checks device permissions. Only openCheck may enter this view.
     await this.load();
-    this.setData({ checkOpen: true });
   },
   showAccessHelp() {
     if (typeof wx.showModal !== 'function') return;
@@ -441,7 +459,9 @@ Page({
         throw Error('直播资料无效');
       this.apply(v);
       await this.loadScore();
+      if (!ui.live(this, token) || !this._visible) return;
       await this.inspectPermissions();
+      if (!ui.live(this, token) || !this._visible) return;
       this.startScorePoll();
     } catch (e) {
       if (ui.live(this, token)) {
@@ -649,6 +669,7 @@ Page({
       s = this.data.session,
       caps = this.data.capabilities;
     if (!s || !caps || !this._visible || this.data.busy || this.data.pending) return;
+    if (type === 'START' && this.data.checkOpen) return;
     if (type === 'START' && !caps.providerReady) {
       this.setData({ error: '正式直播能力尚未就绪，当前不能开始采集。请核对频道与授权条件。' });
       return;
@@ -697,6 +718,7 @@ Page({
       op &&
       op.valid() &&
       this._visible &&
+      (type !== 'START' || !this.data.checkOpen) &&
       !this.data.pending &&
       !this.data.busy &&
       this.data.session?.id === s.id &&
