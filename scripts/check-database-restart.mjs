@@ -266,6 +266,62 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
 // Pre-encoded solid 3:4 JPEG. The recovery tools need no native image decoder.
 const rosterPortrait =
   '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCABQADwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCOAqkkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//2Q==';
+// Exercise the real, isolated API with two separate synthetic accounts. Never
+// write the invitation token or the avatar to the recovery state file.
+async function captureClubRecovery(captain, member) {
+  const post = async (cookie, route, body) =>
+    (await call(route, { method: 'POST', cookie, body })).data;
+  const profile = await post(captain, '/v1/me/display-profile', {
+    nickname: '合成队长',
+    avatar: 'data:image/jpeg;base64,' + rosterPortrait,
+    version: 0,
+  });
+  assert.match(profile.avatar, /^data:image\/jpeg;base64,/);
+  const club = await post(captain, '/v1/clubs', {
+    name: '合成恢复队',
+    clientRequestId: randomUUID(),
+  });
+  const invite = await post(captain, '/v1/clubs/' + club.id + '/invite', { version: club.version });
+  const application = await post(member, '/v1/club-invitations/apply', {
+    token: invite.token,
+    memberName: '合成队员',
+    clientRequestId: randomUUID(),
+  });
+  const approved = await post(captain, '/v1/club-applications/' + application.id + '/review', {
+    decision: 'APPROVE',
+  });
+  assert.equal(approved.status, 'APPROVED');
+  const saved = {
+    clubId: club.id,
+    applicationId: application.id,
+    avatarDigest: createHash('sha256')
+      .update(Buffer.from(profile.avatar.split(',')[1], 'base64'))
+      .digest('hex'),
+  };
+  await verifyClubRecovery(saved);
+  return saved;
+}
+async function verifyClubRecovery(saved, quarantined = false) {
+  const { rows } = await readPool.query(
+    `SELECT c.name, a.status, a.member_name, p.nickname, p.avatar_jpeg,
+            c.invite_hash IS NOT NULL AS has_code, c.invite_expires_at IS NOT NULL AS has_expiry
+     FROM clubs c JOIN club_applications a ON a.club_id=c.id AND a.user_id<>c.owner_id
+     JOIN user_display_profiles p ON p.user_id=c.owner_id
+     WHERE c.id=$1 AND a.id=$2`,
+    [saved.clubId, saved.applicationId],
+  );
+  assert.equal(rows.length, 1, 'Missing club, member or display profile');
+  const { avatar_jpeg, ...facts } = rows[0];
+  assert.deepEqual(facts, {
+    name: '合成恢复队',
+    status: 'APPROVED',
+    member_name: '合成队员',
+    nickname: '合成队长',
+    has_code: !quarantined,
+    has_expiry: !quarantined,
+  });
+  assert.equal(createHash('sha256').update(avatar_jpeg).digest('hex'), saved.avatarDigest);
+}
 async function verifyRosterRecovery(pool, orgId, eventId) {
   const { openRosterProfile, openRosterDetails } =
     await import('../apps/api/dist/roster-personal-domain.js');
@@ -2564,6 +2620,7 @@ try {
         appOrigin: origin,
         requireRuntimeRole: !!remoteUrl,
       }),
+      club: await captureClubRecovery(cookie, frozenRegistration.leaderCookie),
       completionTableCounts: await (async () => {
         await captureLocationConfiguration(instance.pool, registration.data.user.id);
         await captureFanMedia(instance.pool, {
@@ -2594,6 +2651,7 @@ try {
       participantDataKey,
     });
     await verifyParticipantQuarantine({ readPool, saved: state.participantMaterials });
+    await verifyClubRecovery(state.club, true);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyX08ArchiveQuarantine({ readPool, saved: state.x08, assertPublicMissing });
     await verifyX05RecruitmentQuarantine({ readPool, saved: state.x05, assertPublicMissing });
@@ -2814,6 +2872,7 @@ try {
     await verifyX22AccountRecovery({ readPool, saved: state.x22 });
     await verifyCompletedReview(state.x18Review);
     assert.deepEqual(await completionTableCounts(), state.completionTableCounts);
+    await verifyClubRecovery(state.club);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyX02Adjudication({ readPool, saved: state.x02 });
     await verifyX12Local({ call, state, readPool, saved: state.x12, assertPublicMissing });
