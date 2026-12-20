@@ -249,6 +249,9 @@
   font-size: 14px;
   font-weight: 500;
 }
+.live-check-list .live-item {
+  min-height: 32px;
+}
 .live-value {
   gap: 2px;
   font-weight: 700;

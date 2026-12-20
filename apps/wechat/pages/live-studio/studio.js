@@ -32,24 +32,22 @@ const targetStates = {
   UNKNOWN: '状态未知',
 };
 
-function expired(channel) {
-  return (
-    channel && channel.verifiedUntil != null && !(Date.parse(channel.verifiedUntil) > Date.now())
-  );
+function verified(channel) {
+  return !channel.revoked && Date.parse(channel.verifiedUntil) > Date.now();
 }
 
 function channelRow(channel) {
-  const stale = expired(channel);
+  const valid = verified(channel);
   return {
     ...channel,
     platformText: labels[channel.platform] || channel.platform,
-    disabled: !!channel.revoked || stale,
+    disabled: !valid,
     statusText: channel.revoked
       ? '授权已撤销'
-      : stale
-        ? '授权已过期'
-        : channel.verifiedUntil
-          ? '已核验'
+      : valid
+        ? '已核验'
+        : Number.isFinite(Date.parse(channel.verifiedUntil))
+          ? '授权已过期'
           : '待服务端核对',
   };
 }
@@ -161,16 +159,23 @@ function scoreView(workbench, receivedAt, now = Date.now()) {
 
 function checkRows({ capabilities, channels, cameraReady, cameraAuth, micAuth, score }) {
   const list = channels || [];
-  const usable = list.filter((c) => !c.disabled);
+  const usable = list.filter((c) => !c.disabled && verified(c));
   const wechat = usable.filter((c) => c.platform === 'WECHAT_CHANNELS');
   const douyin = usable.filter((c) => c.platform === 'DOUYIN');
   const rows = [
     {
+      key: 'client',
+      group: 'phone',
+      title: '本机采集接口',
+      ok: !!cameraReady,
+      text: cameraReady ? '支持' : '当前微信不支持实时采集',
+    },
+    {
       key: 'pusher',
       group: 'phone',
       title: '小程序推流权限',
-      ok: !!cameraReady,
-      text: cameraReady ? '已开通' : '当前微信不支持实时采集',
+      ok: false,
+      text: '待核对',
     },
     {
       key: 'devices',
@@ -201,10 +206,10 @@ function checkRows({ capabilities, channels, cameraReady, cameraAuth, micAuth, s
     {
       key: 'wechat',
       group: 'platform',
-      title: '微信视频号推流权限',
+      title: '微信视频号账号',
       ok: wechat.length > 0,
       text: wechat.length
-        ? '可用'
+        ? '已核验'
         : list.some((c) => c.platform === 'WECHAT_CHANNELS')
           ? '待核对'
           : '未配置',
@@ -212,10 +217,10 @@ function checkRows({ capabilities, channels, cameraReady, cameraAuth, micAuth, s
     {
       key: 'douyin',
       group: 'platform',
-      title: '抖音第三方推流权限',
+      title: '抖音账号',
       ok: douyin.length > 0,
       text: douyin.length
-        ? '可用'
+        ? '已核验'
         : list.some((c) => c.platform === 'DOUYIN')
           ? '待核对'
           : '未配置',
@@ -224,8 +229,8 @@ function checkRows({ capabilities, channels, cameraReady, cameraAuth, micAuth, s
       key: 'simulcast',
       group: 'platform',
       title: '双平台同播许可',
-      ok: wechat.length > 0 && douyin.length > 0,
-      text: wechat.length && douyin.length ? '两端账号均有效' : '仅部分平台可用',
+      ok: false,
+      text: wechat.length && douyin.length ? '待核对' : '账号未齐',
     },
     {
       key: 'expiry',
@@ -238,8 +243,8 @@ function checkRows({ capabilities, channels, cameraReady, cameraAuth, micAuth, s
       key: 'protocol',
       group: 'platform',
       title: '推流协议兼容性',
-      ok: !!(capabilities && capabilities.providerReady),
-      text: '服务端仅接受已核验 RTMPS 入口',
+      ok: false,
+      text: '待核对 RTMPS 入口',
     },
   ];
   return {

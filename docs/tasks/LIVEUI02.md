@@ -1,5 +1,13 @@
 # LIVEUI02 · 双平台直播工作台 V1
 
+## 2026-12-21 云端复审
+
+Codex 云端负责本轮修复与整合。复用 `feat/live-studio-dual-platform`，接手提交 `8b43a5be`，起点 `origin/main` 为 `b7186d8b`。仅修正小程序推流权限、同播许可的展示依据和仅选视频号行为，补充回归测试与交接证据。
+
+用户授权验证后提交、普通推送、创建 PR，CI 通过后合并 main 并删除本次分支。禁止部署、上传、真实推流和操作生产数据。分支送审状态为 REVIEW，验证与接手基线见[本轮交接](../handoffs/LIVEUI02.md)。最终合并提交和 CI 以[该分支的 PR](https://github.com/xyq-dev/small-city-basketball/pulls?q=is%3Apr+head%3Afeat%2Flive-studio-dual-platform) 为准。
+
+## 初次实施记录（历史）
+
 2026-12-21，Grok 负责本分支实施。仓库 `xyq-dev/small-city-basketball`，工作目录 `D:\Projects\scb-liveui02-b7186d8b`，分支 `feat/live-studio-dual-platform`，基线 `origin/main` = `b7186d8b3e51531a67c62846405c27f3896e2a70`。
 
 用户授权本地开发、独立分支、允许范围内改代码、隔离测试和 UI 截图。禁止 commit、push、PR、合并、pack、上传体验版、部署、Migration、生产数据和正式推流。

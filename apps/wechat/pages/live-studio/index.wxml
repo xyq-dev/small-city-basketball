@@ -16,13 +16,13 @@
 
       <block wx:if="{{checkOpen}}">
         <view class="live-check-head">
-          <view class="live-bold">本场可用平台</view>
+          <view class="live-bold">平台账号核验</view>
           <text class="live-count">{{checks.platformReady}} / {{checks.platformTotal}}</text>
         </view>
         <view class="live-sub">{{heroTitle || '本场直播'}}<text wx:if="{{matchSummary.location}}"> · {{matchSummary.location}}</text></view>
-        <view class="live-box">
-          <view class="live-section-title">手机与云端</view>
-          <view wx:for="{{checks.rows}}" wx:key="key" wx:if="{{item.group === 'phone'}}" class="live-between live-item">
+        <view class="live-box live-check-list">
+          <view class="live-section-title">手机、云端与同播</view>
+          <view wx:for="{{checks.rows}}" wx:key="key" wx:if="{{item.group === 'phone' || item.key === 'simulcast'}}" class="live-between live-item">
             <text>{{item.title}}</text>
             <text class="{{item.ok ? 'live-good' : 'live-wait'}}">{{item.text}}</text>
           </view>
@@ -36,7 +36,7 @@
               <view class="live-bold">{{item.platformText}}</view>
               <view class="live-sub">{{item.label}}</view>
             </view>
-            <text class="{{item.disabled ? 'live-wait' : 'live-good'}}">{{item.disabled ? '待核对' : '可用'}}</text>
+            <text class="{{item.disabled ? 'live-wait' : 'live-good'}}">{{item.statusText}}</text>
           </view>
           <view wx:if="{{item.disabled}}" class="live-warn">{{item.platformText}}授权尚未确认。请管理员确认官方推流权限、地址格式及同播许可后，再勾选。</view>
         </view>
@@ -45,7 +45,7 @@
           <button class="live-link" bindtap="showAccessHelp">查看接入要求</button>
           <button class="live-btn live-soft live-recheck" bindtap="recheck" disabled="{{busy || loading}}">重新检查</button>
         </view>
-        <view class="live-help">本次只选择可用平台，返回后仍需提交审批。</view>
+        <view class="live-help">开播前请管理员核对推流权限及同播许可。</view>
       </block>
 
       <block wx:elif="{{!session || session.observed === 'ENDED'}}">
@@ -223,8 +223,8 @@
 
   <view wx:if="{{capabilities}}" class="figma-fixed-actions live-dock">
     <block wx:if="{{checkOpen}}">
-      <button wx:if="{{checks.wechatReady && !checks.douyinReady}}" class="live-btn live-primary" bindtap="useWechatOnly">仅选视频号，返回申请</button>
-      <button wx:else class="live-btn live-primary" bindtap="closeCheck">返回申请</button>
+      <button wx:if="{{(!session || session.observed === 'ENDED') && capabilities.canExecute && capabilities.providerReady && checks.wechatReady && !checks.douyinReady}}" disabled="{{busy || loading || pending}}" class="live-btn live-primary" bindtap="useWechatOnly">仅选视频号，返回申请</button>
+      <button wx:else class="live-btn live-primary" bindtap="closeCheck">{{session && session.observed !== 'ENDED' ? '返回工作台' : '返回申请'}}</button>
     </block>
     <block wx:elif="{{!session || session.observed === 'ENDED'}}">
       <button class="live-btn live-primary live-create-actions" bindtap="create" disabled="{{busy || loading || pending || !selected.length || !capabilities.providerReady || !capabilities.canExecute || (record && !recordConsent)}}">{{capabilities.providerReady ? '申请开播' : '创建待批准直播'}}</button>

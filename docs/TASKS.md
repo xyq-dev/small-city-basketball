@@ -1,5 +1,9 @@
 # 任务看板
 
+## LIVEUI02 · 双平台直播工作台
+
+[任务卡](tasks/LIVEUI02.md) · [交接与验证](handoffs/LIVEUI02.md) · [对应 PR](https://github.com/xyq-dev/small-city-basketball/pulls?q=is%3Apr+head%3Afeat%2Flive-studio-dual-platform)。小程序从比赛详情进入直播工作台。平台账号核验与小程序推流权限、同播许可分开显示。多视频号无唯一选择时须手选，保持既有独立审批。未执行生产部署和真实推流。
+
 ## TEAM01 · 微信登录、自由建队与报名参赛
 
 [任务卡](tasks/TEAM01.md) · [确认稿](design/TEAM01/README.md) · [交接](handoffs/TEAM01.md)。自助建队、扫码入队与正式报名分开。展示资料按账号复用，报名按本届授权和锁定快照处理。新增迁移 066、067，生产与体验版状态另行核验。

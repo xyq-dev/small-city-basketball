@@ -1,6 +1,16 @@
 # LIVEUI02 交接记录
 
-## 上下文
+## 云端复审 · 2026-12-21
+
+- Codex 云端负责修复与整合。在 `/workspace/scratch/0f901f73dd89/scb` 核对 `xyq-dev/small-city-basketball`，分支 `feat/live-studio-dual-platform`，接手时工作区干净，HEAD 与远端均为 `8b43a5be2d46ad522bd8d5274be534a1703364d9`，main 为 `b7186d8b`。
+- 现有接口只提供频道核验期限、撤销状态及云端就绪等信息，不能推断小程序推流权限或双平台同播许可。复审范围还包括多视频号的单账号选择。
+- 分支复审完成，用户授权本轮验证后提交、普通推送、PR、CI 通过后合并并删除该分支。最终 CI 与合并 SHA 见[对应 PR](https://github.com/xyq-dev/small-city-basketball/pulls?q=is%3Apr+head%3Afeat%2Flive-studio-dual-platform)。未部署、未推流，不涉及 Migration。
+- 修正接入检查，客户端接口、设备授权、云端状态与账号核验分别显示。推流权限和同播许可保留人工核对。缺少有效期、过期、撤销的账号均不可选。仅选视频号时保留唯一已选项，无原选择且只有一个有效视频号才自动选中，其余情况提示手选。不会代为提交或开播。
+- 修改限于小程序 live-studio、对应测试及交接资料。按 LiveChannelData 契约补齐旧录像测试夹具的核验时间，未改录制和开播命令、审批策略或服务端。
+- 云端 Linux / Node 24 先复现再修复。直播相关 54 项通过，`npm run test:wechat` 1945 通过、5 项 Windows 或 PowerShell 检查因环境跳过、0 失败。类型、全仓格式及 Git 空白检查均通过。
+- 用合成数据对照 LIVEUI02 第 06 屏，在 320、390、430 宽度预览检查页，回看多账号返回申请的空选择状态，未发现横向溢出。压缩只读状态行以容纳新增核对项。[390 宽检查页](liveui02-evidence/06-check-390.png) 为浏览器兼容预览。未做微信原生截图或真机试镜。
+
+## 初次实施上下文（以下均为历史记录）
 
 - 更新时刻：2026-12-21 01:18 Asia/Shanghai
 - 负责人：Grok / 本会话

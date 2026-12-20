@@ -181,6 +181,96 @@ test('LIVEUI02 camera or microphone refusal blocks start and does not send START
   assert.match(mic.page.data.error, /麦克风|摄像头/);
 });
 
+test('LIVEUI02 client support and valid accounts never certify publishing or simulcast rights', () => {
+  const h = fixture();
+  h.page.openCheck();
+  const row = (key) => h.page.data.checks.rows.find((item) => item.key === key);
+  assert.equal(h.page.data.checks.platformReady, 2);
+  for (const key of ['pusher', 'simulcast', 'protocol']) {
+    assert.equal(row(key).ok, false);
+    assert.match(row(key).text, /待核对/);
+  }
+  const html = h.render();
+  assert.match(html, /小程序推流权限/);
+  assert.match(html, /双平台同播许可/);
+  assert.doesNotMatch(html, /已开通|同播许可已通过/);
+  h.page.setData({ cameraReady: false });
+  h.page.refreshStudio();
+  assert.match(h.render(), /当前微信不支持实时采集/);
+  assert.equal(row('pusher').ok, false);
+});
+
+test('LIVEUI02 multiple WeChat accounts require a unique selection and never expand the audience', () => {
+  const [video] = channels();
+  const accounts = [video, { ...video, id: 'second', label: '第二个视频号' }];
+  for (const selected of [[], ['video', 'second'], ['second']]) {
+    const h = fixture({ workspacePatch: { channels: accounts } });
+    h.page.selectChannels({ detail: { value: selected } });
+    h.page.setRecord({ detail: { value: true } });
+    h.page.recordConsentChange({ detail: { value: ['record'] } });
+    h.page.openCheck();
+    h.page.useWechatOnly();
+    const expected = selected.length === 1 ? ['second'] : [];
+    assert.deepEqual(h.page.data.selected, expected);
+    assert.deepEqual(
+      h.page.data.channels.filter((c) => c.selected).map((c) => c.id),
+      expected,
+    );
+    assert.equal(h.page.data.checkOpen, false);
+    if (!expected.length) {
+      assert.match(h.page.data.notice, /选择一个视频号/);
+      assert.equal(h.page.data.recordConsent, false);
+    }
+    assert.equal(h.posted.length, 0);
+  }
+});
+
+test('LIVEUI02 the shortcut rechecks eligibility and cannot change an existing application', () => {
+  const [video] = channels();
+  const accounts = [
+    video,
+    { ...video, id: 'missing', verifiedUntil: null },
+    { ...video, id: 'invalid', verifiedUntil: 'invalid' },
+    { ...video, id: 'revoked', revoked: true },
+  ];
+  const h = fixture({ workspacePatch: { channels: accounts } });
+  h.page.openCheck();
+  assert.deepEqual(h.page.data.checks.wechatIds, ['video']);
+  h.page.data.channels[0].verifiedUntil = '2000-01-01T00:00:00Z';
+  h.page.useWechatOnly();
+  assert.deepEqual(h.page.data.selected, []);
+  assert.equal(h.page.data.checks.wechatReady, false);
+  assert.equal(h.page.data.channels[0].disabled, true);
+  assert.equal(h.posted.length, 0);
+  for (const desired of ['DRAFT', 'RUNNING']) {
+    const existing = fixture({ desired, workspacePatch: { channels: [video] } });
+    existing.page.openCheck();
+    assert.doesNotMatch(existing.render(), /仅选视频号/);
+    existing.page.useWechatOnly();
+    assert.deepEqual(existing.page.data.selected, []);
+  }
+});
+
+test('LIVEUI02 hidden, locked and stale shortcuts do not modify the selected accounts', () => {
+  const [video] = channels();
+  for (const lock of [{ busy: true }, { pending: true }, { loading: true }, { checkOpen: false }]) {
+    const h = fixture({ workspacePatch: { channels: [video] } });
+    h.page.openCheck();
+    h.page.setData(lock);
+    h.page.useWechatOnly();
+    assert.deepEqual(h.page.data.selected, []);
+    assert.equal(h.posted.length, 0);
+  }
+  const h = fixture({ workspacePatch: { channels: [video, { ...video, id: 'other' }] } });
+  h.page.selectChannels({ detail: { value: ['video'] } });
+  h.page.openCheck();
+  h.page.data.channels[0].revoked = true;
+  h.page.useWechatOnly();
+  assert.deepEqual(h.page.data.selected, []);
+  assert.match(h.page.data.notice, /手动选择/);
+  assert.equal(h.posted.length, 0);
+});
+
 test('LIVEUI02 expired platform authorization clears the selection and check page can keep WeChat only', async () => {
   const h = fixture();
   h.page.selectChannels({ detail: { value: ['video', 'douyin'] } });
@@ -189,7 +279,7 @@ test('LIVEUI02 expired platform authorization clears the selection and check pag
   assert.deepEqual(h.page.data.selected, []);
   h.page.openCheck();
   const html = h.render();
-  assert.match(html, /本场可用平台/);
+  assert.match(html, /平台账号核验/);
   assert.match(html, /待核对|授权已过期/);
   h.page.useWechatOnly();
   assert.equal(h.page.data.checkOpen, false);

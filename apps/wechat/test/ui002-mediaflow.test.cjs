@@ -20,7 +20,15 @@ function live() {
   const workspace = {
     match: { id: id(2), eventId: id(4), status: 'SCHEDULED' },
     sessions: [],
-    channels: [{ id: id(5), label: '合成已核验频道', platform: 'BILIBILI', revoked: false }],
+    channels: [
+      {
+        id: id(5),
+        label: '合成已核验频道',
+        platform: 'BILIBILI',
+        revoked: false,
+        verifiedUntil: '2099-12-31T00:00:00Z',
+      },
+    ],
     capabilities: { providerReady: true, canManage: true, canExecute: true, blockers: [] },
   };
   const client = {

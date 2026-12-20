@@ -340,7 +340,7 @@ Page({
     this.refreshStudio();
   },
   openCheck() {
-    this.setData({ checkOpen: true });
+    this.setData({ checkOpen: true, channels: this.data.channels.map(studio.channelRow) });
     this.refreshStudio();
     void this.inspectPermissions();
   },
@@ -348,15 +348,32 @@ Page({
     this.setData({ checkOpen: false });
   },
   useWechatOnly() {
-    const ids = (this.data.checks && this.data.checks.wechatIds) || [];
+    const { checkOpen, session, busy, loading, pending, capabilities, selected } = this.data;
+    if (
+      !this._visible ||
+      !checkOpen ||
+      busy ||
+      loading ||
+      pending ||
+      !capabilities?.canExecute ||
+      !capabilities.providerReady ||
+      (session && session.observed !== 'ENDED')
+    )
+      return;
+    const { wechatIds, douyinReady } = this.refreshStudio();
+    if (douyinReady) return;
+    const retained = wechatIds.filter((id) => selected.includes(id));
+    // Never replace an expired selection with a different account.
+    const candidates = selected.length ? retained : wechatIds;
+    const choice = candidates.length === 1 ? candidates : [];
+    this.setSelectedChannels(choice);
     this.setData({
       checkOpen: false,
-      selected: ids,
-      channels: this.data.channels.map((channel) => ({
-        ...channel,
-        selected: ids.includes(channel.id),
-      })),
-      notice: '已仅保留视频号。返回后仍需提交申请，不会自动开播。',
+      notice: choice.length
+        ? '已仅保留视频号。返回后仍需提交申请，不会自动开播。'
+        : wechatIds.length
+          ? '请手动选择一个视频号账号，再提交申请。'
+          : '暂无有效的视频号账号，请刷新后重新核对。',
     });
   },
   async recheck() {
@@ -433,14 +450,18 @@ Page({
   },
   selectChannels(e) {
     if (this.data.busy || this.data.pending) return;
+    this.setSelectedChannels(e.detail.value);
+  },
+  setSelectedChannels(selected) {
     this.clearRecordConsent();
     this.setData({
-      selected: e.detail.value,
+      selected,
       channels: this.data.channels.map((channel) => ({
-        ...channel,
-        selected: e.detail.value.includes(channel.id),
+        ...studio.channelRow(channel),
+        selected: selected.includes(channel.id),
       })),
     });
+    this.refreshStudio();
   },
   toggleTarget(e) {
     const id = e.currentTarget.dataset.id;
