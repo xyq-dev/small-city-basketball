@@ -105,6 +105,7 @@ function fixture() {
   Object.assign(service, {
     options: { participantDataKey: randomBytes(32).toString('base64') },
     audit,
+    ensureFreshSession: vi.fn(),
     transaction: (run: (c: typeof db) => unknown) => run(db),
     lockActor: async () => ({ user: { id: user } }),
   });
@@ -124,6 +125,8 @@ describe('ROSTER04 private player intake', () => {
       { club: { ...club, kind: '' } },
       { club: { ...club, jerseyNumber: '30' } },
       { club: { ...club, membershipId: 'x' } },
+      { club: { ...club, showInTeam: 'true' } },
+      { showInTeam: true },
       { club: { ...club, teamId: randomUUID() } },
     ])
       expect(() => validateCardCommand({ ...form, ...patch })).toThrow();

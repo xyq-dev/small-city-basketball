@@ -34,7 +34,7 @@
           <view class="member-photo">
             <image wx:if="{{item.avatar}}" class="c-avatar" src="{{item.avatar}}" mode="aspectFill" data-index="{{index}}" binderror="avatarError" aria-hidden="true"/>
             <view wx:else class="c-avatar c-initials c-badge-{{item.badge.tone}}" aria-hidden="true">{{item.badge.label}}</view>
-            <button wx:if="{{item.isSelf && !managing}}" class="member-edit" bindtap="chooseSharing" data-index="{{index}}" aria-label="更换我的队内头像" disabled="{{busy}}">
+            <button wx:if="{{item.isSelf && !managing && profileSharing.enabled}}" class="member-edit" bindtap="chooseSharing" data-index="{{index}}" aria-label="管理本队的档案展示" disabled="{{busy}}">
               <image src="/assets/ui002/account-camera.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
           </view>
@@ -44,13 +44,9 @@
             <button class="c-small" wx:if="{{item.role==='MEMBER' && !item.isSelf && item.membershipId}}" bindtap="remove" disabled="{{busy}}" data-id="{{item.membershipId}}" aria-label="移出{{item.memberName}}">移出</button>
           </view>
         </view>
-        <view wx:if="{{item.isSelf && preview}}" class="c-line member-options">
-          <view wx:if="{{avatarSharing.enabled}}" class="c-avatar c-initials c-badge-{{item.badge.tone}}" aria-hidden="true">{{item.badge.label}}</view>
-          <image wx:elif="{{preview.avatar}}" class="c-avatar" mode="aspectFill" src="{{preview.avatar}}" binderror="previewError" aria-hidden="true"/>
-          <button wx:if="{{avatarSharing.enabled}}" class="c-grow" disabled="{{busy}}" bindtap="saveSharing">用姓名头像</button>
-          <button wx:elif="{{preview.avatar}}" class="c-grow" disabled="{{busy}}" bindtap="saveSharing">本队用此头像</button>
-          <button wx:else class="c-grow" disabled="{{busy}}" bindtap="editProfile">去设置个人头像</button>
-          <button class="c-small" disabled="{{busy}}" bindtap="cancelSharing">取消</button>
+        <view wx:if="{{item.isSelf && !managing && (!profileSharing.enabled || optionsOpen)}}" class="c-line member-options">
+          <view class="c-grow c-subtitle">{{profileSharing.enabled?'不再展示档案姓名和照片':profileSharing.hasProfile?'档案姓名和照片仅本队可见':'填写姓名和照片后可在本队展示'}}</view>
+          <button class="c-small" disabled="{{busy}}" data-index="{{index}}" bindtap="saveSharing">{{profileSharing.enabled?'收回展示':profileSharing.hasProfile?'使用球员档案':'填写球员档案'}}</button>
         </view>
       </block>
     </view>

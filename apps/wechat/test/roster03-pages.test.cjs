@@ -706,13 +706,17 @@ test('ROSTER04 先建档后报名，多支球队的球衣和类型独立，保�
   p.setData({ jerseyNumber: '0' });
   p.askSubmit();
   assert.match(h.html(), /确认保存档案/);
+  assert.match(h.html(), /保存并在本队展示/);
+  assert.match(h.html(), /仅保存，不在本队展示/);
   assert.doesNotMatch(h.html(), /交给本队授权领队/);
   await p.submit();
   assert.equal(h.writes().length, 0);
   p.toggleConsent(change('', ['profile']));
-  await Promise.all([p.submit(), p.submit()]);
+  const shareEvent = { currentTarget: { dataset: { scope: 'team' } } };
+  await Promise.all([p.submit(shareEvent), p.submit(shareEvent)]);
   assert.equal(h.writes().length, 1);
   const body = h.writes()[0].body;
+  assert.equal(body.club.showInTeam, true);
   assert.equal(body.club.membershipId, id(9));
   assert.equal(body.club.clubId, id(8));
   assert.equal(body.club.jerseyNumber, '0');
@@ -866,6 +870,7 @@ test('ROSTER04 首次入队填报不携带昵称、旧号码、相册或报名�
   assert.equal(h.writes().length, 1);
   const body = h.writes()[0].body;
   assert.equal(body.playerName, '新球员');
+  assert.equal(body.club.showInTeam, false);
   assert.equal(body.heightCm, 182);
   assert.equal(body.weightKg, 82);
   assert.equal(body.position, 'SF');

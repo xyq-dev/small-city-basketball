@@ -60,7 +60,10 @@ function pathAllowed(path, method = 'GET') {
   if (eventServicePathAllowed(base, method, query, uuidPattern)) return true;
   const matches = (value) => new RegExp('^' + value + '$', 'i').test(base);
   if (base === '/v1/me/display-profile') return noQuery && (method === 'GET' || method === 'POST');
-  if (base === '/v1/me/clubs' || matches('/v1/clubs/' + uuidPattern + '(?:/members)?'))
+  if (
+    base === '/v1/me/clubs' ||
+    matches('/v1/clubs/' + uuidPattern + '(?:/members|/roster-members)?')
+  )
     return noQuery && method === 'GET';
   if (
     base === '/v1/clubs' ||
@@ -518,6 +521,7 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'POST';
   if (matches('/v1/me/roster-applications/' + uuidPattern + '/personal'))
     return noQuery && (method === 'GET' || method === 'POST');
+  if (base === '/v1/me/roster-personal/team-display') return noQuery && method === 'POST';
   if (base === '/v1/me/roster-personal/card') return noQuery && ['GET', 'POST'].includes(method);
   if (base === '/v1/me/roster-personal') return noQuery && method === 'GET';
   if (base === '/v1/me/roster-personal/forget') return noQuery && method === 'POST';
@@ -680,6 +684,31 @@ function partFailure(status, error, headers) {
   };
 }
 
+// Some native failures have no HTTP response. Retain only an explicit
+// status or a coarse transport reason. Never pass errMsg, URLs or headers on.
+function uploadTransportFailure(error) {
+  const reason = String(error?.errMsg || '');
+  const status =
+    Number(error?.statusCode) ||
+    Number(/\b(?:http(?:\/\d(?:\.\d)?)?|status\s*code)\s*[:=]?\s*([45]\d\d)\b/i.exec(reason)?.[1]);
+  if (Number.isInteger(status) && status >= 400 && status <= 599)
+    return partFailure(status, null, error?.header);
+  if (/domain list|not.*legal domain|不在.*合法域名/i.test(reason))
+    return { code: 'UPLOAD_DOMAIN', message: '微信未允许访问上传域名，请联系管理员' };
+  if (/certificate|ssl|tls|证书/i.test(reason))
+    return { code: 'UPLOAD_TLS', message: '无法建立安全连接，请联系管理员' };
+  if (
+    /not connected to (the )?internet|network (?:is )?(?:offline|unavailable)|网络不可用/i.test(
+      reason,
+    )
+  )
+    return { code: 'UPLOAD_OFFLINE', message: '网络不可用，请联网后重试续传' };
+  if (/abort|cancel|取消/i.test(reason))
+    return { code: 'UPLOAD_CANCELLED', message: '上传已中止，可重试续传' };
+  if (/timed?\s*out|超时/i.test(reason)) return { code: 'UPLOAD_TIMEOUT', message: '请求超时' };
+  return { code: 'NETWORK_ERROR', message: '未收到上传回执' };
+}
+
 function createClient(wxApi) {
   const store = sessionStore(wxApi, API_ORIGIN);
   let pending = !!store?.pending;
@@ -709,6 +738,12 @@ function createClient(wxApi) {
     actor = null;
     revision++;
     notify(reason);
+  }
+  function uploadFailure(error) {
+    const failure = uploadTransportFailure(error);
+    if (failure.status !== 401) return failure;
+    invalidate('UNAUTHENTICATED');
+    return { code: 'UNAUTHENTICATED', status: 401, message: '请先登录后再操作' };
   }
   const changed = () => ({ code: 'SESSION_CHANGED', message: '登录身份已变化，请重新读取。' });
   async function restore() {
@@ -969,7 +1004,14 @@ function createClient(wxApi) {
           }
           resolve(payload);
         },
-        fail() {
+        fail(error) {
+          if (
+            path === '/v1/fan-media/assets' ||
+            (path.startsWith('/v1/fan-media/assets/') && path.endsWith('/complete'))
+          ) {
+            if (started !== revision || startedRequest !== requestEpoch) return reject(changed());
+            return reject(uploadFailure(error));
+          }
           if (anonymousSmsLogin && started === revision && startedRequest === requestEpoch)
             invalidate('INVALID_RESPONSE');
           reject({
@@ -1205,8 +1247,9 @@ function createClient(wxApi) {
             }
             resolve(payload.data || payload);
           },
-          fail() {
-            reject({ code: 'NETWORK_ERROR', message: '网络中断，已保留已上传分段，请重试' });
+          fail(error) {
+            if (started !== revision) return reject(changed());
+            reject(uploadFailure(error));
           },
         }),
       );

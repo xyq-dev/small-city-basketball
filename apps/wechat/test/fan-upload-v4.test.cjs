@@ -131,8 +131,8 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   page.toggleConsent({ currentTarget: { dataset: { field: 'promo' } } });
   page.saveConsent();
   state.part = (n) => {
-    if (n === 1) throw { code: 'NETWORK_ERROR' };
-    if (n === 2) throw { status: 422, code: 'VALIDATION_ERROR', message: '原片无效，请重新选择' };
+    if (n <= 2) throw { code: 'NETWORK_ERROR' };
+    if (n === 3) throw { status: 422, code: 'VALIDATION_ERROR', message: '原片无效，请重新选择' };
     return { partNumber: 1 };
   };
   await page.submit();
@@ -141,7 +141,7 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   assert.equal(page.data.remaining, 2);
   assert.equal(page.data.retryCount, 1);
   assert.equal(page.data.onlyLimitBlocked, false);
-  assert.equal(page.data.files[0].retryHint, '网络中断，点下方重试即可');
+  assert.equal(page.data.files[0].retryHint, '第 1 段未收到回执，请重试续传');
   assert.equal(page.data.files[1].needReselect, true);
   assert.equal(page.data.reselectCount, 1);
   assert.equal(page.data.files[1].retryHint, '原片无效，请重新选择');
@@ -159,18 +159,19 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   assert.equal(page.data.completed, 2);
   assert.equal(page.data.retryCount, 0);
   assert.equal(page.data.onlyLimitBlocked, false);
-  assert.equal(attempts[0].clientAssetId, attempts[3].clientAssetId);
+  assert.equal(attempts[0].clientAssetId, attempts[4].clientAssetId);
   wx.chooseMedia = (o) => o.success({ tempFiles: [video] });
   await page.reselect(tap(page.data.files[1]));
   assert.deepEqual(labels(), ['视频 1', '视频 2', '视频 3']);
   assert.equal(page.data.retryCount, 1);
   await page.submit();
   assert.equal(page.data.stage, 'done');
-  assert.equal(attempts.length, 5);
-  assert.notEqual(attempts[1].clientAssetId, attempts[4].clientAssetId);
-  assert.notEqual(attempts[1].clientBatchId, attempts[4].clientBatchId);
-  assert.equal(attempts[1].promoConsent, true);
-  assert.equal(attempts[4].promoConsent, false);
+  assert.equal(attempts.length, 6);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.notEqual(attempts[2].clientAssetId, attempts[5].clientAssetId);
+  assert.notEqual(attempts[2].clientBatchId, attempts[5].clientBatchId);
+  assert.equal(attempts[2].promoConsent, true);
+  assert.equal(attempts[5].promoConsent, false);
   assert.equal(page.data.receiptTime, '2027-01-01 00:04:03');
   assert.equal(page.data.receiptLabel, '1 月 1 日 00:04');
   assert.equal(page.data.receiptStatus, '等待审核');
@@ -187,8 +188,8 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   state.stamp = '';
   await choose(photo);
   await page.submit();
-  assert.equal(attempts[5].promoConsent, false);
-  assert.notEqual(attempts[0].clientBatchId, attempts[5].clientBatchId);
+  assert.equal(attempts[6].promoConsent, false);
+  assert.notEqual(attempts[0].clientBatchId, attempts[6].clientBatchId);
   assert.equal(page.data.receiptLabel, '');
 });
 
@@ -197,7 +198,7 @@ test('FANUI04 mixed network and 413 errors never retry a blocked part without co
   await choose(video, photo);
   state.part = (n) => {
     if (n === 1) throw limit;
-    if (n === 2) throw { code: 'NETWORK_ERROR' };
+    if (n === 2 || n === 3) throw { code: 'NETWORK_ERROR' };
     return { partNumber: 1 };
   };
   await page.submit();
@@ -207,19 +208,19 @@ test('FANUI04 mixed network and 413 errors never retry a blocked part without co
   await page.showUploadIssue();
   assert.equal(wx.calls.length, 0);
   await page.submit();
-  assert.equal(attempts.length, 3);
-  assert.equal(attempts[2].clientAssetId, attempts[1].clientAssetId);
+  assert.equal(attempts.length, 4);
+  assert.equal(attempts[3].clientAssetId, attempts[1].clientAssetId);
   assert.equal(page.data.remaining, 1);
   assert.equal(page.data.retryCount, 1);
   assert.equal(page.data.onlyLimitBlocked, true);
   await page.submit();
   assert.equal(wx.calls.at(-1).type, 'showModal');
-  assert.equal(attempts.length, 3);
+  assert.equal(attempts.length, 4);
   state.status = 'accepted';
   wx.showModal = (o) => o.success({ confirm: true });
   await page.showUploadIssue();
-  assert.equal(attempts.length, 4);
-  assert.equal(attempts[3].clientAssetId, attempts[0].clientAssetId);
+  assert.equal(attempts.length, 5);
+  assert.equal(attempts[4].clientAssetId, attempts[0].clientAssetId);
   assert.equal(page.data.stage, 'done');
   assert.equal(page.data.receiptStatus, '查看我的上传');
   page.mine();

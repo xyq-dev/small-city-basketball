@@ -42,12 +42,12 @@ const application = {
   createdAt: '2026-12-20T00:00:00Z',
 };
 const clubPath = '/v1/clubs/' + captain.id;
-const membersPath = clubPath + '/members';
-const avatarPath = clubPath + '/member-avatar';
+const membersPath = clubPath + '/roster-members';
+const sharePath = '/v1/me/roster-personal/team-display';
 const directory = {
   club: captain,
   members: detail.members,
-  avatarSharing: { enabled: false, revision: 0, membershipId: null },
+  profileSharing: { enabled: false, profileVersion: 1, membershipId: captain.id, hasProfile: true },
 };
 const applyPath = '/v1/club-invitations/apply';
 const resolvePath = '/v1/club-invitations/resolve';
@@ -110,141 +110,73 @@ test('club: one field creates a club, double taps coalesce and a retry reuses th
   assert.equal(a.data.clientRequestId, b.data.clientRequestId);
   assert.equal(nav(h), '/pages/club/detail?id=' + captain.id + '&created=1');
 });
-const profilePath = '/v1/me/display-profile';
-const profile = { version: 7, nickname: '合成乙', avatar: 'data:image/jpeg;base64,/9j/AA==' };
+const noWechatProfile = (h) =>
+  assert.ok(
+    !h.wx.calls.some(
+      (c) =>
+        c.type === 'request' && /display-profile|member-avatar|roster-personal\/card/.test(c.url),
+    ),
+  );
 for (const key of ['form', 'join']) {
-  const creating = key === 'form';
-  const path = creating ? '/v1/clubs' : applyPath;
-  const submit = (p) => (creating ? p.save() : p.apply());
-  async function open(responses = {}) {
+  test('club: ' + key + ' never looks up or opts in with a WeChat photo or name', async () => {
+    const create = key === 'form';
+    const path = create ? '/v1/clubs' : applyPath;
     const h = harness(key, {
-      [profilePath]: ok(profile),
       [resolvePath]: ok(resolved),
-      [path]: ok(creating ? captain : application),
-      ...responses,
+      [path]: ok(create ? captain : application),
     });
-    const p = await show(h, creating ? {} : { scene });
-    if (creating) p.nameInput(input(captain.name));
-    return h;
-  }
-
-  test(
-    'club: ' + key + ' submits only the visible avatar version with the original action',
-    async () => {
-      const h = await open();
-      const p = h.page;
-      assert.equal(p.data.avatar, profile.avatar);
-      await submit(p);
+    const p = await show(h, create ? {} : { scene });
+    if (create) p.nameInput(input(captain.name));
+    else {
+      assert.equal(p.data.memberName, '');
+      await p.apply();
       assert.equal(posted(h, path).length, 0);
-      p.photoLoaded();
-      await Promise.all([submit(p), submit(p)]);
-      const requests = posted(h, path);
-      assert.equal(requests.length, 1);
-      assert.equal(requests[0].data.avatarProfileVersion, 7);
-      assert.ok(!JSON.stringify(requests[0].data).includes('data:image'));
-      assert.equal(posted(h, avatarPath).length, 0);
-      assert.equal(
-        h.wx.calls.some((c) => c.type === 'showModal'),
-        false,
-      );
-    },
-  );
-
-  test(
-    'club: ' + key + ' remembers opting out across refresh, without sending any photo',
-    async () => {
-      const h = await open();
-      const p = h.page;
-      p.changeAvatar();
-      p.onHide();
-      await p.onShow();
-      assert.equal(p.data.nameOnly, true);
-      if (!creating) {
-        p.input(input('小树'));
-        assert.equal(p.data.badge.label, '小树');
-      }
-      await submit(p);
-      assert.ok(!('avatarProfileVersion' in posted(h, path)[0].data));
-    },
-  );
-
-  test('club: ' + key + ' falls back to a name when the photo cannot render', async () => {
-    const h = await open();
-    h.page.photoFailed();
-    await submit(h.page);
-    assert.ok(!('avatarProfileVersion' in posted(h, path)[0].data));
-  });
-
-  test('club: ' + key + ' can switch to a name after the profile changes', async () => {
-    const h = await open({ [path]: error(409, 'AVATAR_PROFILE_CHANGED', '请重新读取') });
-    const p = h.page;
-    p.photoLoaded();
-    await submit(p);
-    p.changeAvatar();
-    await submit(p);
-    const [a, b] = posted(h, path);
-    assert.equal(a.data.clientRequestId, b.data.clientRequestId);
-    assert.equal(a.data.avatarProfileVersion, 7);
-    assert.ok(!('avatarProfileVersion' in b.data));
+      p.input(input('入队称呼'));
+      assert.equal(p.data.badge.label, '称呼');
+    }
+    const submit = () => (create ? p.save() : p.apply());
+    await Promise.all([submit(), submit()]);
+    const calls = posted(h, path);
+    assert.equal(calls.length, 1);
+    assert.ok(!('avatarProfileVersion' in calls[0].data));
+    if (!create) assert.equal(calls[0].data.memberName, '入队称呼');
+    noWechatProfile(h);
   });
 }
 
-test('club: lost create response does not create a second team when switching avatars', async () => {
-  const h = harness('form', {
-    [profilePath]: ok(profile),
-    '/v1/clubs': () => error(504, 'TIMEOUT', '请求超时'),
-  });
-  const p = await show(h);
-  p.nameInput(input(captain.name));
-  p.photoLoaded();
-  await p.save();
-  p.changeAvatar();
-  await p.save();
-  const [first, second] = posted(h, '/v1/clubs');
-  assert.equal(first.data.clientRequestId, second.data.clientRequestId);
-  assert.ok(!('avatarProfileVersion' in second.data));
-});
-
-test('club: withdrawing from the pending page restores the avatar choice for reapplication', async () => {
+test('club: withdrawing and applying again keeps only the admission alias', async () => {
   const h = harness(
     'join',
     {
       [resolvePath]: ok({ ...resolved, application }),
-      [profilePath]: ok(profile),
       [applicationPath + '/withdraw']: ok({ ...application, status: 'WITHDRAWN' }),
       [applyPath]: ok(application),
     },
     [true],
   );
   const p = await show(h, { scene });
-  assert.equal(p.data.avatar, '');
-  await p.withdraw();
-  assert.equal(p.data.avatar, profile.avatar);
-  p.photoLoaded();
   await p.apply();
-  assert.equal(posted(h, applyPath)[0].data.avatarProfileVersion, 7);
-  assert.equal(p.data.avatar, '');
+  assert.equal(posted(h, applyPath).length, 0);
+  await p.withdraw();
+  assert.equal(p.data.memberName, application.memberName);
+  await p.apply();
+  assert.equal(posted(h, applyPath).length, 1);
+  noWechatProfile(h);
 });
-
-test('club: a new application after removal can choose a photo, pending applications do not load it', async () => {
-  for (const status of ['REMOVED', 'REJECTED', 'WITHDRAWN', 'PENDING']) {
+for (const status of ['REMOVED', 'REJECTED', 'WITHDRAWN', 'PENDING']) {
+  test('club: ' + status + ' has no inherited photo or consent', async () => {
     const h = harness('join', {
       [resolvePath]: ok({ ...resolved, application: { ...application, status } }),
-      [profilePath]: ok(profile),
       [applyPath]: ok(application),
     });
     const p = await show(h, { scene });
-    p.photoLoaded();
     await p.apply();
-    if (status === 'PENDING') {
-      assert.equal(
-        h.wx.calls.some((c) => c.url?.endsWith(profilePath)),
-        false,
-      );
-      assert.equal(posted(h, applyPath).length, 0);
-    } else assert.equal(posted(h, applyPath)[0].data.avatarProfileVersion, 7);
-  }
-});
+    const calls = posted(h, applyPath);
+    assert.equal(calls.length, status === 'PENDING' ? 0 : 1);
+    if (calls.length) assert.ok(!('avatarProfileVersion' in calls[0].data));
+    noWechatProfile(h);
+  });
+}
 
 test('club: editing uses version control and never creates a second club', async () => {
   const h = harness('form', {
@@ -387,7 +319,8 @@ test('club: invitation survives login once in memory, never as a return path or 
   second.onLoad({});
   await second.onShow();
   assert.equal(second.data.ready, true);
-  assert.equal(second.data.memberName, '合成乙');
+  assert.equal(second.data.memberName, '');
+  noWechatProfile(h);
   assert.equal(posted(h, resolvePath)[0].data.token, scene);
   assert.equal(JSON.stringify(second.data).includes(scene), false);
   assert.equal(h.requireLocal('utils/ui.js').safeReturn('/pages/club/join?scene=' + scene), '');
@@ -635,124 +568,110 @@ test('ROSTER04 球队成员从入队成功页、列表或详情进入指定球�
   }
 });
 
-test('club: only the confirmed display avatar is shared and can be withdrawn without another profile read', async () => {
-  let share = directory.avatarSharing;
-  const avatar = 'data:image/jpeg;base64,/9j/AA==';
+const picture = 'data:image/jpeg;base64,/9j/AA==';
+test('club: one tap shares the exact admission and roster version, a second explicit choice hides both fields', async () => {
+  let share = directory.profileSharing;
   const h = harness('members', {
     [membersPath]: () =>
       ok({
         ...directory,
-        avatarSharing: share,
-        members: [{ ...directory.members[0], avatar: share.enabled ? avatar : null }],
+        profileSharing: share,
+        members: [
+          {
+            ...directory.members[0],
+            memberName: share.enabled ? '档案姓名' : '球队队长',
+            avatar: share.enabled ? picture : null,
+          },
+        ],
       }),
-    '/v1/me/display-profile': ok({ version: 3, nickname: '队长', avatar }),
-    [avatarPath]: (opts) => {
-      share = { ...share, enabled: opts.data.visible, revision: share.revision + 1 };
+    [sharePath]: (opts) => {
+      share = { ...share, enabled: opts.data.visible, profileVersion: share.profileVersion + 1 };
       return ok(share);
     },
   });
   const p = await show(h, query);
+  assert.equal(posted(h, sharePath).length, 0);
+  const action = () => p.saveSharing(tap({ index: 0 }));
+  await Promise.all([action(), action()]);
+  assert.equal(p.data.members[0].avatar, picture);
+  assert.equal(p.data.members[0].memberName, '档案姓名');
+  await action();
+  assert.equal(posted(h, sharePath).length, 1);
+  p.chooseSharing(tap({ index: 0 }));
+  await action();
   assert.equal(p.data.members[0].avatar, '');
-  await p.saveSharing();
-  await p.chooseSharing(tap({ index: 0 }));
-  assert.equal(p.data.preview.avatar, avatar);
-  p.cancelSharing();
-  await p.saveSharing();
-  assert.equal(posted(h, avatarPath).length, 0);
-  await p.chooseSharing(tap({ index: 0 }));
-  await Promise.all([p.saveSharing(), p.saveSharing()]);
-  assert.equal(p.data.members[0].avatar, avatar);
-  assert.equal(p.data.preview, null);
-  await p.chooseSharing(tap({ index: 0 }));
-  assert.equal(posted(h, avatarPath).length, 1);
-  await p.saveSharing();
-  assert.equal(p.data.members[0].avatar, '');
+  assert.equal(p.data.members[0].memberName, '球队队长');
   assert.deepEqual(
-    posted(h, avatarPath).map((c) => ({ ...c.data })),
+    posted(h, sharePath).map((c) => ({ ...c.data })),
     [
-      { visible: true, expectedRevision: 0, profileVersion: 3, membershipId: null },
-      { visible: false, expectedRevision: 1, profileVersion: null, membershipId: null },
+      { visible: true, clubId: captain.id, membershipId: captain.id, profileVersion: 1 },
+      { visible: false, clubId: captain.id, membershipId: captain.id, profileVersion: 2 },
     ],
   );
-  assert.equal(
-    h.wx.calls.filter((c) => c.type === 'request' && c.url.endsWith('/v1/me/display-profile'))
-      .length,
-    2,
-  );
-  assert.equal(
-    h.wx.calls.some((c) => c.type === 'request' && c.url.includes('roster-personal')),
-    false,
-  );
+  noWechatProfile(h);
 });
-test('club: a teammate can only share for their current membership and invalid images use the placeholder', async () => {
-  const avatar = 'data:image/jpeg;base64,/9j/AA==';
+test('club: a teammate may only share their own current admission and cannot mistake conflicts for success', async () => {
   const h = harness('members', {
     [membersPath]: ok({
+      ...directory,
       club: { ...captain, role: 'MEMBER', memberCount: 2 },
       members: [
-        { ...directory.members[0], isSelf: false, avatar },
+        { ...directory.members[0], isSelf: false, avatar: picture },
         {
-          memberName: '合成乙',
-          isSelf: true,
           role: 'MEMBER',
-          avatar: 'https://example.invalid/photo',
+          memberName: '入队代号',
+          isSelf: true,
+          avatar: 'https://example.invalid/private',
         },
       ],
-      avatarSharing: { enabled: false, revision: 4, membershipId: application.id },
+      profileSharing: { ...directory.profileSharing, membershipId: application.id },
     }),
-    '/v1/me/display-profile': ok({ version: 2, nickname: null, avatar }),
-    [avatarPath]: error(409, 'CLUB_AVATAR_CHANGED', '请重新读取'),
+    [sharePath]: error(409, 'VERSION_CONFLICT', '请重新读取'),
   });
   const p = await show(h, query);
-  assert.equal(p.data.members[0].avatar, avatar);
+  assert.equal(p.data.members[0].avatar, picture);
   assert.equal(p.data.members[1].avatar, '');
   p.avatarError(tap({ index: 0 }));
   assert.equal(p.data.members[0].avatar, '');
-  p.manage();
-  assert.equal(p.data.managing, false);
-  await p.chooseSharing(tap({ index: 0 }));
-  assert.equal(p.data.preview, null);
-  await p.chooseSharing(tap({ index: 1 }));
-  await p.saveSharing();
-  assert.deepEqual(
-    { ...posted(h, avatarPath)[0].data },
-    { visible: true, membershipId: application.id, profileVersion: 2, expectedRevision: 4 },
-  );
-  assert.equal(p.data.avatarSharing.enabled, false);
+  await p.saveSharing(tap({ index: 0 }));
+  assert.equal(posted(h, sharePath).length, 0);
+  await p.saveSharing(tap({ index: 1 }));
+  assert.equal(posted(h, sharePath)[0].data.membershipId, application.id);
+  assert.equal(p.data.profileSharing.enabled, false);
   assert.match(p.data.error, /重新读取/);
 });
-test('club: missing avatar leads to the profile editor, no automatic consent', async () => {
+test('club: without a roster card go to the selected club profile and do not share', async () => {
   const h = harness('members', {
-    [membersPath]: ok(directory),
-    '/v1/me/display-profile': ok({ version: 0, avatar: null, nickname: null }),
-  });
-  const p = await show(h, query);
-  await p.chooseSharing(tap({ index: 0 }));
-  await p.saveSharing();
-  p.editProfile();
-  assert.equal(nav(h), '/pages/display-profile/index');
-  assert.equal(posted(h, avatarPath).length, 0);
-});
-test('club: session reset removes preview, consent and images', async () => {
-  let active = session;
-  const h = harness('members', {
-    [membersPath]: ok(directory),
-    '/v1/auth/session': () => ok(active),
-    '/v1/me/display-profile': ok({
-      version: 1,
-      nickname: null,
-      avatar: 'data:image/jpeg;base64,/9j/AA==',
+    [membersPath]: ok({
+      ...directory,
+      profileSharing: { ...directory.profileSharing, profileVersion: 0, hasProfile: false },
     }),
   });
   const p = await show(h, query);
-  await p.chooseSharing(tap({ index: 0 }));
-  assert.ok(p.data.preview.avatar);
+  await p.saveSharing(tap({ index: 0 }));
+  assert.equal(nav(h), '/pages/roster-profile/index?clubId=' + captain.id);
+  assert.equal(posted(h, sharePath).length, 0);
+  noWechatProfile(h);
+});
+test('club: session reset removes consent, controls and images', async () => {
+  let active = session;
+  const h = harness('members', {
+    [membersPath]: ok({
+      ...directory,
+      profileSharing: { ...directory.profileSharing, enabled: true },
+      members: [{ ...directory.members[0], avatar: picture }],
+    }),
+    '/v1/auth/session': () => ok(active),
+  });
+  const p = await show(h, query);
+  p.chooseSharing(tap({ index: 0 }));
+  assert.equal(p.data.optionsOpen, true);
   active = { ...session, user: { id: id(9) } };
   await h.requireLocal('utils/api.js').getClient().request('/v1/auth/session');
-  assert.equal(p.data.preview, null);
+  assert.equal(p.data.profileSharing, null);
   assert.equal(p.data.members.length, 0);
-  await p.saveSharing();
-  assert.equal(posted(h, avatarPath).length, 0);
+  await p.saveSharing(tap({ index: 0 }));
+  assert.equal(posted(h, sharePath).length, 0);
 });
 test('club: a large roster stays below the per-update bridge limit', async () => {
   const avatar = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(10920);
@@ -789,6 +708,17 @@ test('club: members render photo, name and one role on each row, removal only in
       height: 710,
     }).phone;
   const html = page(false);
+  const sharing = (patch) =>
+    buildPreview({
+      root,
+      route: fixture.route,
+      data: { ...fixture.data, ...patch },
+      width: 320,
+      height: 710,
+    }).phone;
+  assert.match(sharing({ profileSharing: directory.profileSharing }), /使用球员档案/);
+  assert.match(sharing({ optionsOpen: true }), /收回展示/);
+  assert.ok(!html.includes('本队用此头像'));
   const rows = html.split('class="c-line member-row"').slice(1);
   assert.equal(rows.length, 2);
   for (const [i, row] of rows.entries()) {

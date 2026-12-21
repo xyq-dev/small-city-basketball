@@ -5,8 +5,7 @@ const avatar = require('./avatar');
 let pending;
 Page(
   page('join', {
-    ...avatar.actions,
-    data: { ...avatar.empty, memberName: '', application: null, expired: false },
+    data: { badge: avatar.badge(''), memberName: '', application: null, expired: false },
     init(q) {
       const prev = pending;
       pending = null;
@@ -25,17 +24,10 @@ Page(
           (item.application === null ||
             (club.validApplication(item.application) && item.application.clubId === item.id)),
       );
-      const canApply = !item.role && item.application?.status !== 'PENDING';
-      const profile = canApply ? await avatar.readProfile() : null;
-      const shown = profile?.nickname || '';
-      const memberName =
-        item.application?.memberName ||
-        (!shown.includes('@') && shown !== '篮球爱好者'
-          ? Array.from(shown).slice(0, 16).join('')
-          : '');
+      const memberName = item.application?.memberName || '';
       return {
         club: tag(item),
-        ...avatar.choice(profile, memberName, this.data.nameOnly),
+        badge: avatar.badge(memberName),
         memberName,
         application: item.application,
         expired: false,
@@ -45,7 +37,6 @@ Page(
       this.setData({ memberName: e.detail.value, badge: avatar.badge(e.detail.value) });
     },
     apply() {
-      if (this.data.avatar && !this.data.nameOnly && !this.data.photoReady) return;
       const memberName = this.data.memberName.trim();
       if (
         !this.canAct() ||
@@ -56,7 +47,6 @@ Page(
         return;
       if (!memberName || Array.from(memberName).length > 16)
         return this.setData({ error: '请填写 1–16 个字的队内称呼' });
-      const choice = avatar.fields(this.data);
       return this.write(
         async (current) => {
           const clientRequestId = await this.command(memberName);
@@ -64,7 +54,6 @@ Page(
           const result = await post('/v1/club-invitations/apply', {
             token: this._ticket,
             memberName,
-            ...choice,
             clientRequestId,
           });
           check(club.validApplication(result) && result.clubId === this.data.club.id);
@@ -73,7 +62,7 @@ Page(
         function (result) {
           this._action = null;
           if (result.status === 'APPROVED') return this.refresh();
-          this.setData({ application: result, avatar: '', avatarVersion: 0, photoReady: false });
+          this.setData({ application: result });
         },
       );
     },
@@ -93,11 +82,7 @@ Page(
             club.validApplication(result) && result.status === 'WITHDRAWN' && result.id === a.id,
           );
           if (!current()) return;
-          const profile = await avatar.readProfile();
-          return {
-            application: result,
-            ...avatar.choice(profile, result.memberName, this.data.nameOnly),
-          };
+          return { application: result, badge: avatar.badge(result.memberName) };
         },
         function (state) {
           this._action = null;

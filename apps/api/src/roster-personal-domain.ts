@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { ClubAdmission } from './roster-club-display.js';
 import { ApiError } from './errors.js';
 import { invalid, objectInput, resourceId, text } from './validation.js';
 import { ageOn, identityBirthDate } from './youth-guardians-domain.js';
@@ -41,6 +42,7 @@ export type RosterPersonalData = Address & {
   weightKg: number;
   imageBase64: string;
   clubChoices?: ClubChoice[];
+  teamShares?: ClubAdmission[];
 };
 export interface RosterBinding {
   id: string;
@@ -138,8 +140,12 @@ export function validateCardCommand(body: unknown) {
   if (b.profileConsent !== true)
     throw new ApiError(422, 'ROSTER_CONSENT_REQUIRED', '请确认保存本人资料和证件照');
   let club: ClubChoice | undefined;
+  let showInTeam: boolean | undefined;
   if (b.club !== undefined) {
-    const v = objectInput(b.club, ['clubId', 'membershipId', 'kind', 'jerseyNumber']);
+    const v = objectInput(b.club, ['clubId', 'membershipId', 'kind', 'jerseyNumber', 'showInTeam']);
+    if (v.showInTeam !== undefined && typeof v.showInTeam !== 'boolean')
+      invalid('请确认是否在本队展示姓名和照片');
+    showInTeam = v.showInTeam;
     if (typeof v.clubId !== 'string' || typeof v.membershipId !== 'string')
       invalid('请重新选择球队');
     club = {
@@ -148,7 +154,7 @@ export function validateCardCommand(body: unknown) {
       ...uniform(v),
     };
   }
-  return { ...validatePerson(b), club };
+  return { ...validatePerson(b), club, showInTeam };
 }
 
 export function validatePersonalCommand(body: unknown) {
@@ -239,6 +245,7 @@ type RosterEnvelope = ParticipantPrivatePayload & {
     heightCm: number;
     weightKg: number;
     clubChoices?: ClubChoice[];
+    teamShares?: ClubAdmission[];
     version: number;
   };
   registration?: { age: number; remarks: string };
@@ -362,6 +369,7 @@ export function sealRosterProfile(
     position: data.position,
     heightCm: data.heightCm,
     weightKg: data.weightKg,
+    ...(data.teamShares?.length ? { teamShares: data.teamShares } : {}),
     ...(data.clubChoices?.length ? { clubChoices: data.clubChoices } : {}),
     version,
   };
@@ -391,6 +399,7 @@ export function openRosterProfile(
     position: p.player.position,
     heightCm: p.player.heightCm,
     weightKg: p.player.weightKg,
+    ...(p.player.teamShares?.length ? { teamShares: p.player.teamShares } : {}),
     ...(p.player.clubChoices?.length ? { clubChoices: p.player.clubChoices } : {}),
     imageBase64: p.portrait.base64,
   };

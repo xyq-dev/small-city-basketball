@@ -11,6 +11,7 @@ import {
   settingsInput,
 } from './club-domain.js';
 import { ApiError, notFound } from './errors.js';
+import { openClubDisplay } from './roster-club-display.js';
 import { hashToken } from './security.js';
 import { ApplicationService } from './service.js';
 import type { Actor } from './service.js';
@@ -197,6 +198,79 @@ export class ClubService extends ApplicationService {
           enabled: !!self.thumbnail,
           revision: self.avatar_revision,
           membershipId: self.membership_id,
+        },
+      };
+    });
+  }
+
+  // This projection is separate from the old display-profile endpoint. Never use
+  // avatar_profile_version or a WeChat nickname as evidence of roster consent.
+  async rosterMembers(cookie: Cookie, id: string) {
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await c.query('SELECT id FROM clubs WHERE id=$1 FOR SHARE', [resourceId(id)]);
+      const club = await this.one(c, actor.user.id, id);
+      const captain = club.role === 'CAPTAIN';
+      const { rows } = await c.query<{
+        admission: string;
+        user_id: string;
+        alias: string | null;
+        is_self: boolean;
+        profile_version: number;
+        available: boolean;
+        display: string | null;
+        protected: boolean;
+      }>(
+        `
+        WITH members AS (
+          SELECT c.id AS admission,c.owner_id AS user_id,NULL::text AS alias,NULL::timestamptz AS decided_at
+          FROM clubs c WHERE c.id=$1
+          UNION ALL
+          SELECT a.id,a.user_id,a.member_name,a.decided_at
+          FROM club_applications a WHERE a.club_id=$1 AND a.status='APPROVED'
+        )
+        SELECT m.admission,m.user_id,m.alias,m.user_id=$2 AS is_self,COALESCE(p.version,0) AS profile_version,
+          p.payload_ciphertext IS NOT NULL AS available,p.club_displays->>m.admission::text AS display,
+          EXISTS(SELECT 1 FROM youth_guardian_preconsents y JOIN youth_event_policies yp
+            ON yp.org_id=y.org_id AND yp.event_id=y.event_id AND yp.enabled WHERE y.subject_user_id=m.user_id)
+          OR EXISTS(SELECT 1 FROM participant_materials pm JOIN youth_event_policies yp
+            ON yp.org_id=pm.org_id AND yp.event_id=pm.event_id AND yp.enabled WHERE pm.user_id=m.user_id) AS protected
+        FROM members m JOIN users u ON u.id=m.user_id AND u.status='ACTIVE'
+        LEFT JOIN roster_personal_profiles p ON p.user_id=m.user_id
+        ORDER BY m.decided_at NULLS FIRST,m.admission`,
+        [club.id, actor.user.id],
+      );
+      const self = rows.find((m) => m.is_self);
+      if (!self || rows[0]?.admission !== club.id) throw notFound();
+      const members = rows.map((m) => {
+        const leader = m.admission === club.id;
+        const display =
+          m.display && m.available && !m.protected
+            ? openClubDisplay(
+                this.options.participantDataKey,
+                m.user_id,
+                m.profile_version,
+                { clubId: club.id, membershipId: m.admission },
+                m.display,
+              )
+            : null;
+        return {
+          memberName: display?.memberName ?? m.alias ?? '球队队长',
+          avatar: display?.avatar ?? null,
+          role: leader ? 'CAPTAIN' : 'MEMBER',
+          isSelf: m.is_self,
+          membershipId: captain && !leader ? m.admission : null,
+        };
+      });
+      await this.ensureFreshSession(c, actor);
+      return {
+        club: { ...club, captainName: members[0]!.memberName, memberCount: members.length },
+        members,
+        profileSharing: {
+          enabled: !!self.display,
+          membershipId: self.admission,
+          profileVersion: self.profile_version,
+          hasProfile: self.available && !self.protected,
         },
       };
     });

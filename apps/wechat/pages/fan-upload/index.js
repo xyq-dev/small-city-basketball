@@ -86,8 +86,6 @@ function uploadFailure(error, direct) {
   const reason = ui.message(error);
   let retryHint;
   if (limitBlocked) retryHint = LIMIT_HINT;
-  else if (error?.code === 'NETWORK_ERROR' || reason === '网络中断')
-    retryHint = '网络中断，点下方重试即可';
   else if (
     reason.length <= 160 &&
     /[\u4e00-\u9fff]/.test(reason) &&
@@ -1181,9 +1179,18 @@ Page({
           });
         } catch (error) {
           if (!current()) return;
-          if (Number.isInteger(error?.status)) {
-            trace({ stage: 'upload', status: error.status, requestId: error.requestId || '' });
-          }
+          trace({
+            stage: error?.stage || 'upload',
+            part: error?.part,
+            total: error?.total,
+            status: Number.isInteger(error?.status) ? error.status : 0,
+            code: /^(?:UPLOAD_(?:DOMAIN|TLS|TIMEOUT|OFFLINE|CANCELLED)|NETWORK_ERROR)$/.test(
+              error?.code,
+            )
+              ? error.code
+              : '',
+            requestId: /^[\da-f-]{36}$/i.test(error?.requestId) ? error.requestId : '',
+          });
           patch({ state: 'failed', ...uploadFailure(error, this.data.direct) });
           if (error?.code === 'SESSION_CHANGED' || error?.code === 'UNAUTHENTICATED') break;
         }

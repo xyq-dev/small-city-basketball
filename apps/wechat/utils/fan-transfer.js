@@ -45,6 +45,34 @@ function confirmed(asset, id) {
 // Each attempt uses the original clientAssetId to recover authoritative part
 // numbers, including when a previous PUT or /complete lost its response.
 async function uploadFile(client, file, payload, current, progress) {
+  const attempt = {};
+  for (let retry = 0; ; retry++) {
+    try {
+      return await sendFile(client, file, payload, current, progress, attempt);
+    } catch (error) {
+      if (!current()) fail('SESSION_CHANGED', '已离开页面或登录身份已变化');
+      const { stage, part, total } = attempt;
+      const transient =
+        (!error?.status && ['UPLOAD_TIMEOUT', 'NETWORK_ERROR'].includes(error?.code)) ||
+        [408, 502, 504].includes(error?.status);
+      if (transient && !retry) {
+        // At most one automatic reconciliation per file; a second failure
+        // waits for user action. Never re-send a PUT or /complete blindly.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        continue;
+      }
+      if (!transient || error.status)
+        throw { ...error, message: error?.message, stage, part, total };
+      const where =
+        stage === 'part' ? '第 ' + part + ' 段' : stage === 'complete' ? '最终确认' : '准备上传';
+      const reason = error.code === 'UPLOAD_TIMEOUT' ? '超时' : '未收到回执';
+      const action = stage === 'part' ? '请重试续传' : '请重试核对';
+      throw { code: error.code, stage, part, total, message: where + reason + '，' + action };
+    }
+  }
+}
+
+async function sendFile(client, file, payload, current, progress, attempt) {
   function check() {
     if (!current()) fail('SESSION_CHANGED', '已离开页面或登录身份已变化');
   }
@@ -63,15 +91,17 @@ async function uploadFile(client, file, payload, current, progress) {
   }
 
   let asset;
+  Object.assign(attempt, { stage: 'create', part: 0, total: 0 });
   try {
-    const response = await client.request(ASSETS, 'POST', payload);
+    const response = await client.request(ASSETS, 'POST', payload, false, 30000);
     asset = response?.data;
   } catch (error) {
     if (error.details?.fieldErrors?.byteLength) fail('RESELECT', error.message);
     throw error;
   }
   check();
-  if (!asset || !UUID.test(asset.id)) invalid();
+  if (!asset || !UUID.test(asset.id) || (attempt.id && attempt.id !== asset.id)) invalid();
+  attempt.id = asset.id;
   if (
     asset.kind !== kind ||
     asset.filename !== name ||
@@ -102,6 +132,7 @@ async function uploadFile(client, file, payload, current, progress) {
   for (let part = 1; part <= partCount; part++) {
     if (received.has(part)) continue;
     check();
+    Object.assign(attempt, { stage: 'part', part, total: partCount });
     const offset = (part - 1) * PART;
     const bytes = await readPart(path, offset, Math.min(PART, size - offset));
     check();
@@ -121,6 +152,7 @@ async function uploadFile(client, file, payload, current, progress) {
   }
   check();
   let result;
+  Object.assign(attempt, { stage: 'complete', part: partCount, total: partCount });
   try {
     // Completing a large video includes object-store assembly and hashing.
     result = await client.request(url + '/complete', 'POST', {}, false, 120000);

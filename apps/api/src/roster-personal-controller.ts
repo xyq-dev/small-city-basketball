@@ -28,6 +28,12 @@ export class RosterPersonalController {
     return envelope(request, await this.service.saveCard(request.headers.cookie, body));
   }
 
+  @Post('roster-personal/team-display')
+  @HttpCode(200)
+  async teamDisplay(@Req() request: ApiRequest, @Body() body: unknown) {
+    return envelope(request, await this.service.teamDisplay(request.headers.cookie, body));
+  }
+
   @Post('roster-personal/forget')
   @HttpCode(200)
   async forget(@Req() request: ApiRequest, @Body() body: unknown) {

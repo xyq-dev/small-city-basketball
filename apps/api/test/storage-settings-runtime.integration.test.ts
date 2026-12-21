@@ -90,14 +90,17 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     ownerUrl.pathname = `/${database}`;
     ownerPool = new Pool({ connectionString: ownerUrl.toString() });
     const applied = await migrate(ownerPool);
-    expect(applied.slice(-5, -1)).toEqual([
+    expect(applied.slice(-6, -2)).toEqual([
       '064_fan_direct_upload.sql',
       '065_roster_personal_words.sql',
       '066_clubs.sql',
       '067_display_profiles.sql',
     ]);
-    expect(applied.at(-1)).toBe('068_club_member_avatars.sql');
-    expect(applied).toHaveLength(68);
+    expect(applied.slice(-2)).toEqual([
+      '068_club_member_avatars.sql',
+      '069_roster_club_displays.sql',
+    ]);
+    expect(applied).toHaveLength(69);
     await ownerPool.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
     await ownerPool.query('GRANT USAGE ON SCHEMA public TO scb_runtime');
     await admin.query(`GRANT CONNECT ON DATABASE "${database}" TO scb_runtime`);
