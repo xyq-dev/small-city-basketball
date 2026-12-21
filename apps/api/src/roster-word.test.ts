@@ -97,6 +97,29 @@ describe('editable roster documents', () => {
     expect(book.xml.match(/<w:tcBorders>/g)).toHaveLength(12);
     expect(book.xml.match(/<w:drawing>/g)).toHaveLength(3);
   });
+  it('maps both guard and forward positions and preserves the two jersey ranges in the supplied style', async () => {
+    const input = await example(5);
+    input.title = '石鼓镇第三届“小城市·渔网杯”篮球赛';
+    input.players[0]!.position = 'SG';
+    input.players[1]!.position = 'SF';
+    input.players[1]!.jersey = '29';
+    input.players[2]!.jersey = '30';
+    input.players[4]!.jersey = '99';
+    const pair = renderRosterWords(input);
+    const form = inspect(pair.registration).xml;
+    const book = inspect(pair.album).xml;
+    expect(form).toContain(input.title + '报名表');
+    expect(form).toContain('报名截止时间为12月22日');
+    expect(book).toContain(input.title);
+    expect(book).toContain('运动员相册');
+    for (const label of ['0号 / 后卫', '29号 / 前锋', '30号 / 中锋', '33号 / 后卫', '99号 / 前锋'])
+      expect(book).toContain(label);
+    for (const xml of [form, book]) {
+      expect(xml).toContain('合成01*');
+      expect(xml).toContain('合成02#');
+      expect(xml).toContain('合成03</w:t>');
+    }
+  });
   it.each([1, 12, 13, 24, 25])(
     'orders %i participants and their photo links consistently across pages',
     async (size) => {

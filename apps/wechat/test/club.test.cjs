@@ -456,3 +456,26 @@ test('club: authorized link opens the selected event with the official team ID',
       id(7),
   );
 });
+
+test('ROSTER04 球队成员从入队成功页、列表或详情进入指定球队档案，待审成员不跳转', async () => {
+  const destination = '/pages/roster-profile/index?clubId=' + captain.id;
+  const h = harness('detail');
+  const page = await show(h, query);
+  page.player();
+  assert.equal(nav(h), destination);
+  const list = harness('list', { '/v1/me/clubs': ok({ clubs: [captain], applications: [] }) });
+  const p = await show(list);
+  p.player(tap({ id: id(8) }));
+  assert.equal(nav(list), undefined);
+  p.player(tap({ id: captain.id }));
+  assert.equal(nav(list), destination);
+  for (const role of [null, 'MEMBER']) {
+    const join = harness('join', {
+      [resolvePath]: ok({ ...resolved, role, application: role ? null : application }),
+    });
+    const j = await show(join, { scene });
+    assert.equal(j.data.ready, true, j.data.error);
+    j.player();
+    assert.equal(nav(join), role ? destination : undefined);
+  }
+});

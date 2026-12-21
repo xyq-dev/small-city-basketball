@@ -518,6 +518,7 @@ function pathAllowed(path, method = 'GET') {
     return noQuery && method === 'POST';
   if (matches('/v1/me/roster-applications/' + uuidPattern + '/personal'))
     return noQuery && (method === 'GET' || method === 'POST');
+  if (base === '/v1/me/roster-personal/card') return noQuery && ['GET', 'POST'].includes(method);
   if (base === '/v1/me/roster-personal') return noQuery && method === 'GET';
   if (base === '/v1/me/roster-personal/forget') return noQuery && method === 'POST';
   if (matches(rosterEvent + '/roster-album')) return noQuery && method === 'POST';

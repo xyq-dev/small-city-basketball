@@ -19,7 +19,10 @@
         <view class="c-status">{{club.role?'已加入球队':'申请已送达，等待队长确认'}}</view>
         <view class="c-subtitle"><text wx:if="{{application}}">申请人 · {{application.memberName}}　</text>队长 · {{club.captainName}}</view>
       </view>
-      <button wx:if="{{club.role}}" bindtap="team" class="c-btn c-main">查看球队</button>
+      <block wx:if="{{club.role}}">
+        <button bindtap="player" class="c-btn c-main" disabled="{{busy}}">完善球员资料</button>
+        <button bindtap="team" class="c-btn c-sub" disabled="{{busy}}">查看球队</button>
+      </block>
       <block wx:else>
         <button bindtap="refresh" class="c-btn c-sub" disabled="{{busy}}">刷新进度</button>
         <button bindtap="withdraw" class="c-btn" disabled="{{busy}}">撤回申请</button>

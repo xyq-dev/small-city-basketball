@@ -48,7 +48,8 @@ const rosterAvatarPath = /^\/v1\/me\/roster-entries\/[0-9a-f-]{36}\/avatar$/i;
 export function isRosterAvatarRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return (
     request.method === 'POST' &&
-    (rosterAvatarPath.test(request.path) ||
+    (request.path === '/v1/me/roster-personal/card' ||
+      rosterAvatarPath.test(request.path) ||
       /^\/v1\/me\/roster-applications\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/personal$/i.test(
         request.path,
       ))

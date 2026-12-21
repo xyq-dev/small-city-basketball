@@ -17,6 +17,17 @@ export class RosterPersonalController {
     return envelope(request, await this.service.summary(request.headers.cookie));
   }
 
+  @Get('roster-personal/card')
+  async card(@Req() request: ApiRequest) {
+    return envelope(request, await this.service.card(request.headers.cookie));
+  }
+
+  @Post('roster-personal/card')
+  @HttpCode(200)
+  async saveCard(@Req() request: ApiRequest, @Body() body: unknown) {
+    return envelope(request, await this.service.saveCard(request.headers.cookie, body));
+  }
+
   @Post('roster-personal/forget')
   @HttpCode(200)
   async forget(@Req() request: ApiRequest, @Body() body: unknown) {

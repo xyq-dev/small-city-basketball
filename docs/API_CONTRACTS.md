@@ -22,13 +22,18 @@
 | 相对 `/v1` 的路由 | 契约 |
 | --- | --- |
 | GET `/me/roster-personal` | 仅本人，返回 hasProfile 和 profileVersion。 |
+| GET `/me/roster-personal/card` | 本人建档页，无查询参数。返回 hasProfile、profileVersion、ageAsOf、按当日推算的 age、identityMasked、本人资料与处理过的 imageBase64。clubs 仅含当前成员所在队或本人创建的队，各项为 id、name、membershipId、kind、jerseyNumber。 |
+| POST `/me/roster-personal/card` | 需 profileConsent=true、profileVersion、playerName、identityNumber、registeredPlace、hometownScope（MAOMING 或 OTHER）、ancestralPlace、workplace、position、heightCm、weightKg、imageBase64。仅在同一版本已有对应资料时允许证号和照片留空沿用。可附 club 对象，含 clubId、membershipId、kind、jerseyNumber。成功只返回 profileSaved、profileVersion、age。拒绝代写和额外字段。 |
 | POST `/me/roster-personal/forget` | 携带 profileVersion，清除个人长期副本。 |
 | GET / POST `/me/roster-applications/:applicationId/personal` | 本人申请通过后读取 NEW、PROFILE 或 ENTRY，证件脱敏。提交 version、profileVersion、姓名、号码、位置、身高体重、身份类别、地址、户籍范围、可选备注。证件和图片留空只能沿用同一授权上下文内已有值。registrationConsent 和 albumConsent 必须分别为真，saveProfile 单独选择。 |
+| GET `/me/roster-applications` | 仅本人。每条包含 deadline、deadlinePassed 和 entryStatus，用于区分待填、退回、已提交与锁定。 |
 | GET `…/roster` | 下列球队路由共用 `/orgs/:orgId/teams/:teamId/events/:eventId`。返回当前角色、能力、报名进度、申请、候选显示名和脱敏预览。 |
 | POST `…/roster-candidates` | 提交 entryIds，最多 60 个，限同机构同队最近一届已锁定记录。 |
 | POST `…/roster-entries/:id/return`、`…/roster-applications/:id/withdraw` | 可编辑的名单中逐人退回已提交资料，移出仅限未填、草稿、退回的已通过申请。 |
 | POST `…/roster-sheet` | 新增 leaderPhone、jerseyColors、deadline，旧客户端省略时保留原值。提交与锁定都检查完整性。 |
 | POST `…/roster-words` | format 为 bundle、registration 或 album。返回 fileName 和 base64。仅已锁定且资料完整的本届，领队锁定时在列且授权持续有效。下载审计不记录文件内容。 |
+
+ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadline 及 deadlinePassed。工作台另返回 deadlineLimit，本人参赛资料的 ageAsOf 为开赛日。截止日按北京时间含当天。逾期拒绝新申请和球员提交，返回 409 ROSTER_DEADLINE_PASSED。档案独立保存，不预占号码或名额。选中的球队成员身份失效返回 409 CLUB_MEMBERSHIP_CHANGED。正式提交仍须分别授权报名和相册，服务端复核号码冲突及外援限额。详见[本届约束](handoffs/ROSTER04.md)。
 
 无权访问隐藏为 404，过期版本、冲突或未锁定提示 409，缺项或无效数据提示 422。密钥不可用时保护性失败。脱敏预览不包含完整身份证和住址，完整身份证仅进入授权下载的报名表。
 

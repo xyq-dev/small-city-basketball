@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from './errors.js';
-import { invalid, objectInput, text } from './validation.js';
+import { invalid, objectInput, resourceId, text } from './validation.js';
 import { ageOn, identityBirthDate } from './youth-guardians-domain.js';
 import {
   decryptParticipantPayload,
@@ -27,6 +27,12 @@ type Address = {
   hometownScope: Scope;
 };
 export type RosterDetails = Address & { identityNumber: string; age: number; remarks: string };
+export type ClubChoice = {
+  clubId: string;
+  membershipId: string;
+  kind: RosterKind;
+  jerseyNumber: string;
+};
 export type RosterPersonalData = Address & {
   identityNumber: string;
   playerName: string;
@@ -34,6 +40,7 @@ export type RosterPersonalData = Address & {
   heightCm: number;
   weightKg: number;
   imageBase64: string;
+  clubChoices?: ClubChoice[];
 };
 export interface RosterBinding {
   id: string;
@@ -62,6 +69,88 @@ export function checkRosterJersey(jersey: string, kind: RosterKind) {
   if (kind === 'REGULAR' ? Number(jersey) < 30 : Number(jersey) > 29)
     throw new ApiError(422, 'JERSEY_RANGE', '本土球员限 30 至 99 号，外聘球员限 0 至 29 号');
 }
+function validatePerson(b: Record<string, unknown>) {
+  const measure = (v: unknown, lo: number, hi: number) => {
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi)
+      throw new ApiError(
+        422,
+        'MEASURE_INVALID',
+        '身高应为 120 至 250 厘米，体重应为 30 至 200 公斤，均填整数',
+      );
+    return v;
+  };
+  const name = rosterText(b.playerName, 'playerName', 40);
+  if (name === '待填写') invalid('请填写本人姓名');
+  const scope = b.hometownScope;
+  if (scope !== 'MAOMING' && scope !== 'OTHER') invalid('请选择户籍地是否在茂名市内');
+  if (typeof b.identityNumber !== 'string' || b.identityNumber.length > 18)
+    invalid('请核对身份证号码');
+  if (typeof b.imageBase64 !== 'string' || b.imageBase64.length > 2_666_668)
+    invalid('照片不得超过 2 MB');
+  try {
+    return {
+      playerName: name,
+      profileVersion: rosterVersion(b.profileVersion),
+      position: rosterPosition(b.position),
+      heightCm: measure(b.heightCm, 120, 250),
+      weightKg: measure(b.weightKg, 30, 200),
+      registeredPlace: rosterText(b.registeredPlace, 'registeredPlace', 40),
+      ancestralPlace: rosterText(b.ancestralPlace, 'ancestralPlace', 40),
+      workplace: rosterText(b.workplace, 'workplace', 60),
+      hometownScope: scope as Scope,
+      imageBase64: b.imageBase64,
+      identityNumber: b.identityNumber,
+    };
+  } catch (error) {
+    if (error instanceof RosterRuleError) throw new ApiError(422, error.code, error.message);
+    throw error;
+  }
+}
+
+function uniform(b: Record<string, unknown>) {
+  try {
+    const kind = rosterKind(b.kind),
+      number = jerseyNumber(b.jerseyNumber);
+    checkRosterJersey(number, kind);
+    return { kind, jerseyNumber: number };
+  } catch (error) {
+    if (error instanceof RosterRuleError) throw new ApiError(422, error.code, error.message);
+    throw error;
+  }
+}
+
+export function validateCardCommand(body: unknown) {
+  const b = objectInput(body, [
+    'profileVersion',
+    'playerName',
+    'position',
+    'heightCm',
+    'weightKg',
+    'identityNumber',
+    'registeredPlace',
+    'ancestralPlace',
+    'workplace',
+    'hometownScope',
+    'imageBase64',
+    'profileConsent',
+    'club',
+  ]);
+  if (b.profileConsent !== true)
+    throw new ApiError(422, 'ROSTER_CONSENT_REQUIRED', '请确认保存本人资料和证件照');
+  let club: ClubChoice | undefined;
+  if (b.club !== undefined) {
+    const v = objectInput(b.club, ['clubId', 'membershipId', 'kind', 'jerseyNumber']);
+    if (typeof v.clubId !== 'string' || typeof v.membershipId !== 'string')
+      invalid('请重新选择球队');
+    club = {
+      clubId: resourceId(v.clubId),
+      membershipId: resourceId(v.membershipId),
+      ...uniform(v),
+    };
+  }
+  return { ...validatePerson(b), club };
+}
+
 export function validatePersonalCommand(body: unknown) {
   const b = objectInput(body, [
     'version',
@@ -87,49 +176,13 @@ export function validatePersonalCommand(body: unknown) {
     throw new ApiError(422, 'ROSTER_CONSENT_REQUIRED', '请分别确认本届报名资料和相册照片用途');
   if (b.saveProfile !== undefined && typeof b.saveProfile !== 'boolean')
     invalid('请核对是否保存个人档案');
-  const measure = (v: unknown, lo: number, hi: number) => {
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi)
-      throw new ApiError(
-        422,
-        'MEASURE_INVALID',
-        '身高应为 120 至 250 厘米，体重应为 30 至 200 公斤，均填整数',
-      );
-    return v;
+  return {
+    ...validatePerson(b),
+    ...uniform(b),
+    version: rosterVersion(b.version),
+    remarks: b.remarks === undefined ? '' : rosterText(b.remarks, 'remarks', 30, 0),
+    saveProfile: b.saveProfile === true,
   };
-  const name = rosterText(b.playerName, 'playerName', 40);
-  if (name === '待填写') invalid('请填写本人姓名');
-  const scope = b.hometownScope;
-  if (scope !== 'MAOMING' && scope !== 'OTHER') invalid('请选择户籍地是否在茂名市内');
-  if (typeof b.identityNumber !== 'string' || b.identityNumber.length > 18)
-    invalid('请核对身份证号码');
-  if (typeof b.imageBase64 !== 'string' || b.imageBase64.length > 2_666_668)
-    invalid('照片不得超过 2 MB');
-  try {
-    const kind = rosterKind(b.kind),
-      jersey = jerseyNumber(b.jerseyNumber);
-    checkRosterJersey(jersey, kind);
-    return {
-      version: rosterVersion(b.version),
-      profileVersion: rosterVersion(b.profileVersion),
-      playerName: name,
-      jerseyNumber: jersey,
-      kind,
-      position: rosterPosition(b.position),
-      heightCm: measure(b.heightCm, 120, 250),
-      weightKg: measure(b.weightKg, 30, 200),
-      registeredPlace: rosterText(b.registeredPlace, 'registeredPlace', 40),
-      ancestralPlace: rosterText(b.ancestralPlace, 'ancestralPlace', 40),
-      workplace: rosterText(b.workplace, 'workplace', 60),
-      hometownScope: scope as Scope,
-      remarks: b.remarks === undefined ? '' : rosterText(b.remarks, 'remarks', 30, 0),
-      imageBase64: b.imageBase64,
-      identityNumber: b.identityNumber,
-      saveProfile: b.saveProfile === true,
-    };
-  } catch (error) {
-    if (error instanceof RosterRuleError) throw new ApiError(422, error.code, error.message);
-    throw error;
-  }
 }
 
 export function rosterAge(identity: string, startDate: string, today: string) {
@@ -181,7 +234,13 @@ export async function cropRosterPortrait(encoded: string): Promise<Buffer> {
 // Separate consent versions and resource bindings prevent reuse as participation proof.
 type RosterEnvelope = ParticipantPrivatePayload & {
   address: Address;
-  player?: { position: string; heightCm: number; weightKg: number; version: number };
+  player?: {
+    position: string;
+    heightCm: number;
+    weightKg: number;
+    clubChoices?: ClubChoice[];
+    version: number;
+  };
   registration?: { age: number; remarks: string };
 };
 const personalTerms = 'roster-personal-v1',
@@ -303,6 +362,7 @@ export function sealRosterProfile(
     position: data.position,
     heightCm: data.heightCm,
     weightKg: data.weightKg,
+    ...(data.clubChoices?.length ? { clubChoices: data.clubChoices } : {}),
     version,
   };
   payload.realName = data.playerName;
@@ -331,6 +391,7 @@ export function openRosterProfile(
     position: p.player.position,
     heightCm: p.player.heightCm,
     weightKg: p.player.weightKg,
+    ...(p.player.clubChoices?.length ? { clubChoices: p.player.clubChoices } : {}),
     imageBase64: p.portrait.base64,
   };
 }

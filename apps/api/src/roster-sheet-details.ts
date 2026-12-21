@@ -1,5 +1,11 @@
 import type { PoolClient } from 'pg';
 import sharp from 'sharp';
+import {
+  assertRosterOpen,
+  readRosterWindow,
+  rosterDeadline,
+  rosterDeadlineLimit,
+} from './roster-deadline.js';
 import { ApiError, notFound } from './errors.js';
 import { maskParticipantIdentity } from './participant-materials-domain.js';
 import {
@@ -23,6 +29,16 @@ export async function editableSheet(c: PoolClient, ids: TeamEvent) {
   const status = result.rows[0]?.status;
   if (status === 'SUBMITTED' || status === 'LOCKED')
     throw new ApiError(409, 'ROSTER_LOCKED', '球队名单已提交或锁定，请先由主办方退回');
+}
+
+// This cutoff applies to player intake only. Keep review, lock and export
+// available to managers once submissions have closed.
+export async function editablePlayerSheet(c: PoolClient, ids: TeamEvent, legacyEntry = false) {
+  await editableSheet(c, ids);
+  const window = await readRosterWindow(c, ids);
+  assertRosterOpen(window);
+  if (legacyEntry && rosterDeadlineLimit(window))
+    throw new ApiError(409, 'ROSTER_PERSONAL_REQUIRED', '本届须填写完整报名资料并确认近期一寸照片');
 }
 
 export async function previousPlayers(c: PoolClient, ids: TeamEvent) {
@@ -106,6 +122,7 @@ export async function previewMember(row: Member, key: string | undefined) {
 }
 
 export async function checkComplete(c: PoolClient, ids: TeamEvent) {
+  const window = await readRosterWindow(c, ids);
   const header = (
     await c.query(
       `SELECT leader_phone,liaison_phone,jersey_colors FROM roster_sheets WHERE ${sameSheet}`,
@@ -126,7 +143,13 @@ export async function checkComplete(c: PoolClient, ids: TeamEvent) {
     throw incomplete('还有上届候选人未申请，请提醒或取消勾选');
   // Existing PNG-only registrations stay valid. Do not allow downgrading a team
   // with personal submissions, or sealing a mixed or incomplete Word roster.
-  if (!header?.leader_phone && !header?.jersey_colors && !people.some((p) => p.personal)) return;
+  if (
+    !rosterDeadlineLimit(window) &&
+    !header?.leader_phone &&
+    !header?.jersey_colors &&
+    !people.some((p) => p.personal)
+  )
+    return window.deadline;
   if (!header?.leader_phone || !header.liaison_phone || !header.jersey_colors)
     throw incomplete('请补齐两位联系人的电话和两套球衣颜色');
   if (!people.length) throw incomplete('请先收齐本届报名资料');
@@ -138,6 +161,7 @@ export async function checkComplete(c: PoolClient, ids: TeamEvent) {
     if (!p.kind_confirmed) throw incomplete('请先核定所有球员的本土或外聘类别');
     checkRosterJersey(p.jersey_number, p.kind_confirmed);
   }
+  return rosterDeadline(window);
 }
 
 export type WordFormat = 'registration' | 'album' | 'bundle';

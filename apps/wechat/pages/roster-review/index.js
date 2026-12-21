@@ -56,6 +56,7 @@ Page({
         ['SUBMITTED', 'LOCKED'].includes(e.status),
       );
       const summary = {
+        deadlinePassed: board.deadlinePassed === true,
         team: board.teamName,
         event: board.eventName,
         unit: board.sheet?.unit_name || '',
@@ -103,7 +104,9 @@ Page({
         body: { reason: reason.trim() },
         title: '退回本届名单',
         message: summary.event + ' · ' + summary.team + '\n' + reason.trim(),
-        notice: '名单已退回，球员可修改后重新提交。',
+        notice: summary.deadlinePassed
+          ? '名单已退回。报名已截止，保留球员已交资料，领队可修改球队资料后再提交。'
+          : '名单已退回，球员可修改后重新提交。',
         status: 'RETURNED',
       };
     } else if (action === 'lock' && summary.total && summary.verified === summary.total) {

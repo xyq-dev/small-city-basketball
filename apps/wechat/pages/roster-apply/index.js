@@ -74,7 +74,14 @@ Page({
       this.setData({
         mine: (Array.isArray(rows) ? rows : []).map((row) => ({
           ...row,
-          statusLabel: statusLabel(row && row.status),
+          viewOnly: row.deadlinePassed || ['SUBMITTED', 'LOCKED'].includes(row.entryStatus),
+          statusLabel: ['SUBMITTED', 'LOCKED'].includes(row.entryStatus)
+            ? '本届资料已提交'
+            : row.deadlinePassed
+              ? '本届已截止'
+              : row.entryStatus === 'RETURNED'
+                ? '请修改后重新提交'
+                : statusLabel(row.status),
         })),
         mineLoaded: true,
         error: '',
@@ -165,6 +172,7 @@ Page({
     ui.login('/pages/roster-apply/index?token=' + encodeURIComponent(this.data.token));
   },
   async apply() {
+    if (this.data.summary?.deadlinePassed) return;
     this.setData({ busy: true, error: '' });
     try {
       const created = payload(
@@ -188,6 +196,8 @@ Page({
   },
   async refresh() {
     if (!this.data.applicationId) return;
+    if (this.data.token && typeof this.data.summary?.deadlinePassed === 'boolean')
+      return this.resolve();
     this.setData({ busy: true, error: '' });
     try {
       const row = payload(

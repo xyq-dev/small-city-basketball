@@ -52,7 +52,7 @@
           <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
         </button>
       </block>
-      <button class="c-line" wx:else bindtap="player">
+      <button class="c-line" bindtap="player">
         <scb-icon name="player" size="{{21}}"/><view class="c-grow">我的球员档案</view><scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
       </button>
     </view>

@@ -27,6 +27,10 @@
           <view class="c-grow"><view class="c-title">{{item.name}}</view><view class="c-subtitle">{{item.captain?'队长':'队员'}} · {{item.memberCount}} 人</view></view>
           <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
         </button>
+        <button class="c-line" bindtap="player" data-id="{{item.id}}" disabled="{{busy}}">
+          <scb-icon name="player" size="{{20}}"/><view class="c-grow">填写或修改球员资料</view>
+          <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+        </button>
         <button class="c-line c-warn" wx:if="{{item.captain && item.pendingCount}}" bindtap="reviewItem" data-id="{{item.id}}" disabled="{{busy}}">
           <view class="c-grow">{{item.pendingCount}} 人申请加入</view>去审核
         </button>

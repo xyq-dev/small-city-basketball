@@ -24,11 +24,12 @@ function fixture() {
 }
 
 describe('bounded request ingestion', () => {
-  it('accepts an encoded roster portrait only on the applicant POST and keeps nearby paths small', async () => {
+  it('accepts an encoded roster portrait on the application and profile POST and keeps nearby paths small', async () => {
     const path = '/v1/me/roster-applications/00000000-0000-4000-8000-000000000001/personal';
     const app = fixture();
     const image = { imageBase64: 'A'.repeat(2_666_668) };
     expect((await request(app).post(path).send(image)).status).toBe(200);
+    expect((await request(app).post('/v1/me/roster-personal/card').send(image)).status).toBe(200);
     expect(
       (
         await request(app)
@@ -41,6 +42,7 @@ describe('bounded request ingestion', () => {
       path.replace('personal', 'review'),
       path.replace('00000000-', '000000000'),
       '/v1/me/roster-personal/forget',
+      '/v1/me/roster-personal/card/extra',
     ])
       expect(
         (
