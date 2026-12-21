@@ -14,9 +14,24 @@ function inviteToken(value: unknown) {
   return value;
 }
 
+// Omit the key for name avatars so legacy request fingerprints stay identical.
+function avatarChoice(value: unknown) {
+  return value === undefined ? {} : { avatarProfileVersion: expectedVersionInput(value) };
+}
+
 export function clubInput(body: unknown) {
-  const b = objectInput(body, ['name', 'region', 'tone', 'clientRequestId']);
-  return { ...clubFields(b), clientRequestId: clientRequestIdInput(b.clientRequestId) };
+  const b = objectInput(body, [
+    'name',
+    'region',
+    'tone',
+    'clientRequestId',
+    'avatarProfileVersion',
+  ]);
+  return {
+    ...clubFields(b),
+    clientRequestId: clientRequestIdInput(b.clientRequestId),
+    ...avatarChoice(b.avatarProfileVersion),
+  };
 }
 
 function label(value: unknown, field: string, min: number, max: number) {
@@ -57,11 +72,12 @@ export function resolveInvite(body: unknown) {
 }
 
 export function applicationInput(body: unknown) {
-  const b = objectInput(body, ['token', 'memberName', 'clientRequestId']);
+  const b = objectInput(body, ['token', 'memberName', 'clientRequestId', 'avatarProfileVersion']);
   return {
     token: inviteToken(b.token),
     memberName: label(b.memberName, 'memberName', 1, 16),
     clientRequestId: clientRequestIdInput(b.clientRequestId),
+    ...avatarChoice(b.avatarProfileVersion),
   };
 }
 

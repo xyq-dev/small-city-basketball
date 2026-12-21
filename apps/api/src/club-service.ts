@@ -46,7 +46,7 @@ const memberCount = `1+(SELECT count(*)::int FROM club_applications m JOIN users
   WHERE m.club_id=c.id AND m.status='APPROVED' AND u.status='ACTIVE')`;
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 const replayConflict = () =>
-  conflict('IDEMPOTENCY_CONFLICT', '请求编号已用于其他内容，请刷新后重试');
+  conflict('IDEMPOTENCY_CONFLICT', '上次提交的内容不同，请先查看我的球队和申请进度');
 
 export class ClubService extends ApplicationService {
   // Reserve outside the business transaction so an invalid/replayed token cannot roll it back.
@@ -202,6 +202,32 @@ export class ClubService extends ApplicationService {
     });
   }
 
+  private async prepareAvatar(c: PoolClient, user: string, version: number) {
+    // Only the bounded, normalized display avatar is eligible. No roster photo is read.
+    const profile = (
+      await c.query<{ avatar_jpeg: Buffer; cached: boolean }>(
+        `
+          SELECT avatar_jpeg,club_avatar_jpeg IS NOT NULL AS cached FROM user_display_profiles
+          WHERE user_id=$1 AND version=$2 AND avatar_jpeg IS NOT NULL FOR UPDATE`,
+        [user, version],
+      )
+    ).rows[0];
+    if (!profile)
+      throw conflict('AVATAR_PROFILE_CHANGED', '个人头像已变化，请重新读取或使用姓名头像');
+    if (!profile.cached) {
+      const { default: sharp } = await import('sharp');
+      const thumb = await sharp(profile.avatar_jpeg)
+        .resize(88, 88)
+        .jpeg({ quality: 76 })
+        .toBuffer();
+      if (thumb.length > 8192) throw conflict('AVATAR_TOO_LARGE', '请更换头像后重试');
+      await c.query('UPDATE user_display_profiles SET club_avatar_jpeg=$2 WHERE user_id=$1', [
+        user,
+        thumb,
+      ]);
+    }
+  }
+
   async memberAvatar(cookie: Cookie, ip: string, id: string, body: unknown) {
     const input = memberAvatarInput(body);
     if (input.visible) await this.limit(cookie, ip, 'avatar', 30);
@@ -227,30 +253,7 @@ export class ClubService extends ApplicationService {
             [...params, input.membershipId],
           );
       if (!updated.rowCount) throw stale();
-      if (input.visible) {
-        // Only the bounded, normalized display avatar is eligible. No roster photo is read.
-        const profile = (
-          await c.query<{ avatar_jpeg: Buffer; cached: boolean }>(
-            `
-          SELECT avatar_jpeg,club_avatar_jpeg IS NOT NULL AS cached FROM user_display_profiles
-          WHERE user_id=$1 AND version=$2 AND avatar_jpeg IS NOT NULL FOR UPDATE`,
-            [user, input.profileVersion],
-          )
-        ).rows[0];
-        if (!profile) throw conflict('AVATAR_PROFILE_CHANGED', '请先设置头像或重新确认最新头像');
-        if (!profile.cached) {
-          const { default: sharp } = await import('sharp');
-          const thumb = await sharp(profile.avatar_jpeg)
-            .resize(88, 88)
-            .jpeg({ quality: 76 })
-            .toBuffer();
-          if (thumb.length > 8192) throw conflict('AVATAR_TOO_LARGE', '请更换头像后重试');
-          await c.query('UPDATE user_display_profiles SET club_avatar_jpeg=$2 WHERE user_id=$1', [
-            user,
-            thumb,
-          ]);
-        }
-      }
+      if (input.profileVersion !== null) await this.prepareAvatar(c, user, input.profileVersion);
       await this.ensureFreshSession(c, actor);
       await this.audit(
         c,
@@ -277,8 +280,8 @@ export class ClubService extends ApplicationService {
       const requestHash = hashToken(JSON.stringify(input));
       const result = await c.query<{ id: string }>(
         `
-        INSERT INTO clubs(id,owner_id,client_request_id,request_hash,name,region,tone)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (owner_id,client_request_id) DO NOTHING RETURNING id`,
+        INSERT INTO clubs(id,owner_id,client_request_id,request_hash,name,region,tone,avatar_profile_version,avatar_revision)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (owner_id,client_request_id) DO NOTHING RETURNING id`,
         [
           randomUUID(),
           user,
@@ -287,10 +290,18 @@ export class ClubService extends ApplicationService {
           input.name,
           input.region,
           input.tone,
+          input.avatarProfileVersion ?? null,
+          input.avatarProfileVersion ? 1 : 0,
         ],
       );
       const inserted = result.rows[0];
-      if (inserted) await this.audit(c, user, null, 'club.create', 'club', inserted.id);
+      if (inserted) {
+        await this.audit(c, user, null, 'club.create', 'club', inserted.id);
+        if (input.avatarProfileVersion) {
+          await this.prepareAvatar(c, user, input.avatarProfileVersion);
+          await this.audit(c, user, null, 'club.avatar.share', 'club', inserted.id);
+        }
+      }
       const saved =
         inserted ??
         (
@@ -467,14 +478,42 @@ export class ClubService extends ApplicationService {
       const club = await this.invited(c, input.token, true);
       if (club.owner_id === user) throw conflict('CLUB_CAPTAIN', '你已是该球队的队长');
       const current = await this.latest(c, user, club.id);
-      if (current?.status === 'APPROVED' || current?.status === 'PENDING') return current;
+      if (current?.status === 'APPROVED' || current?.status === 'PENDING') {
+        // Another device or an earlier timed-out request may have submitted a different choice.
+        const sameChoice = await c.query(
+          'SELECT 1 FROM club_applications WHERE id=$1 AND avatar_profile_version IS NOT DISTINCT FROM $2::integer',
+          [current.id, input.avatarProfileVersion ?? null],
+        );
+        if (!sameChoice.rowCount)
+          throw conflict(
+            'CLUB_AVATAR_CHANGED',
+            current.status === 'PENDING'
+              ? '已有申请使用了不同头像，请刷新后撤回再申请'
+              : '你已加入球队，请在球队成员中更换头像',
+          );
+        return current;
+      }
+      // A pending choice belongs only to this application. It is read by members() after approval.
+      if (input.avatarProfileVersion) await this.prepareAvatar(c, user, input.avatarProfileVersion);
       await this.ensureFreshSession(c, actor);
       const id = randomUUID();
       await c.query(
-        `INSERT INTO club_applications(id,club_id,user_id,member_name,client_request_id,request_hash)
-        VALUES($1,$2,$3,$4,$5,$6)`,
-        [id, club.id, user, input.memberName, input.clientRequestId, fingerprint],
+        `INSERT INTO club_applications(id,club_id,user_id,member_name,client_request_id,request_hash,
+          avatar_profile_version,avatar_revision)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          id,
+          club.id,
+          user,
+          input.memberName,
+          input.clientRequestId,
+          fingerprint,
+          input.avatarProfileVersion ?? null,
+          input.avatarProfileVersion ? 1 : 0,
+        ],
       );
+      if (input.avatarProfileVersion)
+        await this.audit(c, user, null, 'club.avatar.select', 'club_application', id);
       await this.audit(c, user, null, 'club.apply', 'club_application', id);
       return (await this.latest(c, user, club.id))!;
     });

@@ -43,14 +43,15 @@
       <view wx:if="{{application && application.status==='REJECTED'}}" class="c-error">上次申请未通过，请核对队名后重新申请。</view>
       <view class="c-card c-stack">
         <view class="c-line">
-          <image class="c-avatar" wx:if="{{avatar}}" src="{{avatar}}" mode="aspectFill" aria-hidden="true"/><scb-icon wx:else name="player" size="{{46}}"/>
-          <view class="c-grow"><view class="c-title">我的队内称呼</view><view class="c-subtitle">入队后队友可见</view></view>
+          <image class="c-avatar" wx:if="{{avatar && !nameOnly}}" src="{{avatar}}" mode="aspectFill" bindload="photoLoaded" binderror="photoFailed" aria-hidden="true"/>
+          <view wx:else class="c-avatar c-initials c-badge-{{badge.tone}}" aria-hidden="true">{{badge.label}}</view>
+          <view class="c-grow"><view class="c-title">我的队内称呼</view><view class="c-subtitle">头像仅本队可见</view></view>
+          <button wx:if="{{avatar}}" class="c-small" bindtap="changeAvatar" disabled="{{busy}}">{{nameOnly?'用个人头像':'用姓名头像'}}</button>
         </view>
         <input class="c-input" aria-label="队内称呼" maxlength="16" value="{{memberName}}" placeholder="填写队内称呼" bindinput="input" disabled="{{busy}}"/>
-        <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">仅提交入队申请，不会分享证件号码、住址或报名照片。</view></view>
+        <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">通过后才展示，不使用报名证件照。</view></view>
       </view>
-      <button bindtap="apply" class="c-btn c-main" disabled="{{busy}}" loading="{{busy}}">申请加入球队</button>
-      <view class="c-center c-subtitle">队长确认后，你就能在「我的球队」看到它</view>
+      <button bindtap="apply" class="c-btn c-main" disabled="{{busy || (avatar && !nameOnly && !photoReady)}}" loading="{{busy}}">{{avatar && !nameOnly?'用此头像申请入队':'申请加入球队'}}</button>
     </block>
   </block>
 </view>

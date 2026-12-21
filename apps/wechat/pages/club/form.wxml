@@ -42,8 +42,14 @@
         </view>
       </block>
     </view>
-    <block wx:if="{{!editing}}"><view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">创建后你就是队长，可以直接邀请队员。正式参赛时再提交报名资料。</view></view></block>
-    <button class="c-btn c-main" bindtap="save" disabled="{{busy}}" loading="{{busy}}">{{editing?'保存设置':'立即创建'}}</button>
+    <view wx:if="{{!editing && avatar}}" class="c-card c-line avatar-choice">
+      <image wx:if="{{!nameOnly}}" class="c-avatar" src="{{avatar}}" mode="aspectFill" bindload="photoLoaded" binderror="photoFailed" aria-hidden="true"/>
+      <view wx:else class="c-avatar c-initials c-badge-{{badge.tone}}" aria-hidden="true">{{badge.label}}</view>
+      <view class="c-grow"><view>队内头像</view><view class="c-subtitle">仅本队成员可见</view></view>
+      <button class="c-small" bindtap="changeAvatar" disabled="{{busy}}">{{nameOnly?'用个人头像':'用姓名头像'}}</button>
+    </view>
+    <view wx:if="{{!editing}}" class="c-subtitle c-center">创建后你是队长，可以邀请队员。</view>
+    <button class="c-btn c-main" bindtap="save" disabled="{{busy || (avatar && !nameOnly && !photoReady)}}" loading="{{busy}}">{{editing?'保存设置':avatar && !nameOnly?'用此头像创建球队':'立即创建'}}</button>
     <button wx:if="{{!editing}}" class="c-btn" bindtap="scan" disabled="{{busy}}">已有球队？扫码入队</button>
   </block>
 </view>

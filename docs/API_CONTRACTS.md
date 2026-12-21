@@ -9,13 +9,15 @@
 | GET、POST /me/display-profile | nickname、avatar、version。初始版本 0。昵称可清空，avatar 省略即保留，null 清空，输入为至多 256 KiB 的 JPEG 或 PNG 数据 URI，输出为处理后的 JPEG。并发旧版本返回 409。 |
 | GET /me/clubs、GET /clubs/:id | 本人球队及申请进度、可见球队详情。队长才可读取待审和管理标识。 |
 | GET /clubs/:id/members | 仅队长及当前已通过的在队成员可读。返回 club、members 和本人 avatarSharing。每项包含 memberName、role、isSelf、membershipId、avatar。仅队长可见队员管理标识。avatar 为空或本人已同意在该队展示的 JPEG 缩略图数据 URI。 |
-| POST /clubs/:id/member-avatar | 仅写本人。必传 visible 布尔值、membershipId（队长为 null，队员为本人本次已批准的申请 ID）、expectedRevision（初始 0）、profileVersion（开启时为本人当前展示资料版本，关闭时为 null）。返回本人 avatarSharing 的内容，即 enabled、revision、membershipId。成员身份或修订冲突 409，无队内权限 404。 |
-| POST /clubs、POST /clubs/:id/settings | 建队必填 name 和 clientRequestId，region、tone 选填。编辑带 version。 |
+| POST /clubs/:id/member-avatar | 仅写本人。必传 visible 布尔值、membershipId（队长为 null，队员为本人本次已批准的申请 ID）、expectedRevision（读取本人当前 revision）、profileVersion（开启时为本人当前展示资料版本，关闭时为 null）。返回本人 avatarSharing 的内容，即 enabled、revision、membershipId。成员身份或修订冲突 409，无队内权限 404。 |
+| POST /clubs、POST /clubs/:id/settings | 建队必填 name 和 clientRequestId，region、tone、avatarProfileVersion 选填。编辑带 version，不接受头像字段。 |
 | POST /clubs/:id/invite、POST /club-invitations/qrcode | 队长凭版本发出 7 天邀请，更换立即废止旧码。凭 token、envVersion 获取本小程序固定入队页的小程序码。微信不可用时返回 503，保留邀请卡片。 |
-| POST /club-invitations/resolve、apply | token 预览，申请另需 memberName、clientRequestId。 |
+| POST /club-invitations/resolve、apply | token 预览，申请另需 memberName、clientRequestId，可选 avatarProfileVersion。 |
 | POST /club-applications/:id/withdraw、review | 本人撤回，队长决定 APPROVE 或 REJECT。 |
 | POST /clubs/:id/members/:membershipId/remove | 队长移除本队成员。 |
 | POST /clubs/:id/link | 队长提供 orgId、teamId 和 version，服务端核验现有正式管理授权。不会新建授权、报名或复制档案。 |
+
+TEAM03 建队或入队时，选择个人头像才传 avatarProfileVersion（本人已预览的展示资料正整数版本）。省略该字段使用姓名头像并保留旧版请求指纹。仅在新建记录的事务内核验本人版本、生成缩略图并绑定本队，版本冲突或缺少照片返回 409。不得传头像文件或指定其他账号。申请待审时对队友不可见，审核接口不能代选。重复请求不覆盖后续选择，不同请求号遇到同队现有申请且选择不符时返回 409。邀请、详情和申请响应均不带头像。
 
 ## ROSTER03 · 球员档案与双表报名
 

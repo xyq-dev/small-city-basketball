@@ -19,7 +19,11 @@
       "official": null,
       "version": 1
     },
-    "memberName": "合成乙"
+    "memberName": "合成乙",
+    "badge": {
+      "label": "成乙",
+      "tone": 3
+    }
   },
   "expectText": ["我的队内称呼", "申请加入球队"]
 }

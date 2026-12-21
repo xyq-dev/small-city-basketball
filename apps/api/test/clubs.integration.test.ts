@@ -292,11 +292,15 @@ describe('free clubs · isolated PostgreSQL', () => {
         }),
       );
     }
-    async function setupClub(leader: Actor, member: Actor) {
-      const c = data<Club>(
-        await post(leader, '/v1/clubs', { name, clientRequestId: randomUUID() }),
-        201,
-      );
+    async function setupClub(
+      leader: Actor,
+      member: Actor,
+      creation: { name: string; clientRequestId: string; avatarProfileVersion?: number } = {
+        name,
+        clientRequestId: randomUUID(),
+      },
+    ) {
+      const c = data<Club>(await post(leader, '/v1/clubs', creation), 201);
       const path = clubPath(c.id);
       const { token } = data<Invitation>(
         await post(leader, path + '/invite', { version: c.version }),
@@ -307,6 +311,81 @@ describe('free clubs · isolated PostgreSQL', () => {
       const list = async (viewer: Actor) => data<Directory>(await get(viewer, path + '/members'));
       return { path, token, request, approve, list, share: path + '/member-avatar' };
     }
+
+    test('inline choices are scoped to the new membership and retries cannot undo hiding', async () => {
+      const leader = await participant(api, 'inline-cap');
+      const member = await participant(api, 'inline-player');
+      await profile(leader, '队长', '#ff8800');
+      await profile(member, '队员', '#224499');
+      const creation = { name, clientRequestId: randomUUID() };
+      const chosen = { avatarProfileVersion: 1 };
+      const first = await setupClub(leader, member, { ...creation, ...chosen });
+      const body = join(first.token);
+      const pending = data<Application>(await post(member, apply, { ...body, ...chosen }));
+      expect(pending.status).toBe('PENDING');
+      error(await post(member, apply, join(first.token)), 409);
+      expect(
+        data(await post(member, apply, { ...body, ...chosen, clientRequestId: randomUUID() })),
+      ).toEqual(pending);
+      expect((await first.list(leader)).members).toHaveLength(1);
+      error(await get(member, first.path + '/members'), 404);
+      expect(JSON.stringify(data(await get(leader, first.path)))).not.toMatch(/avatar|data:image/i);
+      await first.approve(pending.id);
+      const shared = await first.list(member);
+      expect(shared.avatarSharing).toEqual({
+        enabled: true,
+        revision: 1,
+        membershipId: pending.id,
+      });
+      expect(shared.members.map((m) => m.avatar)).toEqual([
+        expect.stringMatching(/^data:image\/jpeg/),
+        expect.stringMatching(/^data:image\/jpeg/),
+      ]);
+      const second = await setupClub(leader, member);
+      await second.approve(await second.request());
+      expect((await second.list(member)).members.map((m) => m.avatar)).toEqual([null, null]);
+
+      data(await post(leader, first.share, hide(null, 1)));
+      data(await post(member, first.share, hide(pending.id, 1)));
+      data(await post(leader, '/v1/clubs', { ...creation, ...chosen }), 201);
+      data(await post(member, apply, { ...body, ...chosen }));
+      error(await post(leader, '/v1/clubs', creation), 409);
+      error(await post(member, apply, body), 409);
+      expect((await first.list(leader)).members.map((m) => m.avatar)).toEqual([null, null]);
+    });
+
+    test('invalid, missing or stale profile choices leave no club or application behind', async () => {
+      const leader = await participant(api, 'inline-stale');
+      const member = await participant(api, 'inline-empty');
+      await profile(leader, '队长', '#885533');
+      const creation = { name, clientRequestId: randomUUID() };
+      error(await post(leader, '/v1/clubs', { ...creation, avatarProfileVersion: 0 }), 422);
+      error(await post(leader, '/v1/clubs', { ...creation, avatarProfileVersion: 2 }), 409);
+      expect(data(await get(leader, '/v1/me/clubs'))).toMatchObject({ clubs: [] });
+      const { token, path, approve, list } = await setupClub(leader, member, creation);
+      const body = join(token);
+      error(await post(member, apply, { ...body, avatarProfileVersion: '1' }), 422);
+      error(await post(member, apply, { ...body, avatarProfileVersion: 1 }), 409);
+      expect(data<Detail>(await get(leader, path)).applications).toEqual([]);
+      await approve(data<Application>(await post(member, apply, body)).id);
+      expect((await list(member)).avatarSharing).toMatchObject({ enabled: false, revision: 0 });
+    });
+
+    test('approval never substitutes an avatar changed while the application was pending', async () => {
+      const leader = await participant(api, 'inline-wait');
+      const member = await participant(api, 'inline-replace');
+      await profile(member, '原头像', '#111155');
+      const first = await setupClub(leader, member);
+      const body = { ...join(first.token), avatarProfileVersion: 1 };
+      const { id } = data<Application>(await post(member, apply, body));
+      await profile(member, '新头像', '#dd5566', 1);
+      const second = await setupClub(leader, member);
+      const next = { ...join(second.token), avatarProfileVersion: 2 };
+      await second.approve(data<Application>(await post(member, apply, next)).id);
+      await first.approve(id);
+      expect((await second.list(leader)).members[1]!.avatar).toBeTruthy();
+      expect((await first.list(leader)).members[1]!.avatar).toBeNull();
+    });
 
     test('only approved members see explicitly shared thumbnails, never original images or account IDs', async () => {
       const leader = await participant(api, 'avatar-cap');

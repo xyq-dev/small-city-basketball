@@ -8,7 +8,7 @@
 
 ## TEAM02 · 在本队展示本人头像
 
-068_club_member_avatars.sql 在 clubs（队长）及 club_applications（本次入队的队员）添加 avatar_profile_version 和独立的 avatar_revision。存量和新成员均默认关闭，开启绑定本人确认的展示资料版本，撤回清空该队授权并递增修订号。移出后旧入队记录不能再参与读取或写入，重新加入默认关闭。
+068_club_member_avatars.sql 在 clubs（队长）及 club_applications（本次入队的队员）添加 avatar_profile_version 和独立的 avatar_revision。TEAM03 沿用这些列。存量成员不回填。新建队伍或入队申请未选照片时版本为空、修订号为 0，确认使用个人头像时绑定所选版本、修订号为 1。仅队长与已批准成员参与成员列表展示。切回姓名头像清空该队的照片选择并递增修订号。移出后旧入队记录不再参与读取或写入，重新加入按本次选择处理。
 
 user_display_profiles.club_avatar_jpeg 在同意时按需生成一份 88×88 JPEG 缩略图，上限 8192 字节。仅版本与本队授权匹配、展示头像存在且账号有效时读取。保存个人展示资料或注销会清空缩略图，旧授权失效。跨队共享缓存不代表跨队同意。仅补充上述五个字段的运行角色更新权限，未修改已有迁移。
 

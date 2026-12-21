@@ -1,5 +1,6 @@
 const { page, ui, api, check, club, post, path, tag } = require('./shared');
 const display = require('../../utils/display-profile');
+const { badge } = require('./avatar');
 
 function thumbnail(src) {
   return typeof src === 'string' &&
@@ -50,6 +51,7 @@ Page(
           isSelf: m.isSelf,
           membershipId: team.role === 'CAPTAIN' ? m.membershipId : null,
           avatar: thumbnail(m.avatar),
+          badge: badge(m.memberName),
         })),
       };
     },
@@ -73,9 +75,11 @@ Page(
       if (this.canAct() && this.data.club.captain)
         this.setData({ managing: !this.data.managing, preview: null });
     },
-    async chooseSharing() {
-      if (!this.canAct()) return;
-      if (this.data.avatarSharing.enabled) return this.saveSharing();
+    async chooseSharing(e) {
+      const self = this.data.members[e.currentTarget.dataset.index];
+      if (!this.canAct() || !self?.isSelf || this.data.managing) return;
+      if (this.data.preview) return this.cancelSharing();
+      if (this.data.avatarSharing.enabled) return this.setData({ preview: { useName: true } });
       return this.write(
         () => display.profile(),
         function (profile) {
@@ -87,6 +91,10 @@ Page(
     cancelSharing() {
       if (this.canAct()) this.setData({ preview: null });
     },
+    previewError() {
+      if (this.data.preview?.avatar)
+        this.setData({ preview: null, error: '无法显示头像，请重新选择' });
+    },
     editProfile() {
       if (this.canAct()) ui.open('display-profile');
     },
@@ -94,7 +102,7 @@ Page(
       if (!this.canAct()) return;
       const { avatarSharing: share, preview } = this.data;
       const visible = !share.enabled;
-      if (visible && (!preview?.avatar || !preview.version)) return;
+      if (!preview || (visible && (!preview.avatar || !preview.version))) return;
       return this.write(
         async () => {
           const changed = await post(path(this._id) + '/member-avatar', {
