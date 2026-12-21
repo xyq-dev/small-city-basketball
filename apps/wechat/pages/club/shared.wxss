@@ -52,3 +52,9 @@
 .c-stack.c-center { align-items:center; }
 .c-page button.c-line.c-warn { color:#a13f12; }
 .c-center button.c-small { margin:0 auto; }
+.c-avatar.c-initials { display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1; overflow:hidden; }
+.c-badge-0 { background:#e0efff; color:#1554a0; }
+.c-badge-1 { background:#daf5ef; color:#076b57; }
+.c-badge-2 { background:#ffead8; color:#a63f0c; }
+.c-badge-3 { background:#ede8ff; color:#6041a6; }
+.c-badge-4 { background:#ffe5eb; color:#9b3153; }

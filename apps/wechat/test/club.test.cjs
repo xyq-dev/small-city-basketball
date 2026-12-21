@@ -110,6 +110,142 @@ test('club: one field creates a club, double taps coalesce and a retry reuses th
   assert.equal(a.data.clientRequestId, b.data.clientRequestId);
   assert.equal(nav(h), '/pages/club/detail?id=' + captain.id + '&created=1');
 });
+const profilePath = '/v1/me/display-profile';
+const profile = { version: 7, nickname: '合成乙', avatar: 'data:image/jpeg;base64,/9j/AA==' };
+for (const key of ['form', 'join']) {
+  const creating = key === 'form';
+  const path = creating ? '/v1/clubs' : applyPath;
+  const submit = (p) => (creating ? p.save() : p.apply());
+  async function open(responses = {}) {
+    const h = harness(key, {
+      [profilePath]: ok(profile),
+      [resolvePath]: ok(resolved),
+      [path]: ok(creating ? captain : application),
+      ...responses,
+    });
+    const p = await show(h, creating ? {} : { scene });
+    if (creating) p.nameInput(input(captain.name));
+    return h;
+  }
+
+  test(
+    'club: ' + key + ' submits only the visible avatar version with the original action',
+    async () => {
+      const h = await open();
+      const p = h.page;
+      assert.equal(p.data.avatar, profile.avatar);
+      await submit(p);
+      assert.equal(posted(h, path).length, 0);
+      p.photoLoaded();
+      await Promise.all([submit(p), submit(p)]);
+      const requests = posted(h, path);
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].data.avatarProfileVersion, 7);
+      assert.ok(!JSON.stringify(requests[0].data).includes('data:image'));
+      assert.equal(posted(h, avatarPath).length, 0);
+      assert.equal(
+        h.wx.calls.some((c) => c.type === 'showModal'),
+        false,
+      );
+    },
+  );
+
+  test(
+    'club: ' + key + ' remembers opting out across refresh, without sending any photo',
+    async () => {
+      const h = await open();
+      const p = h.page;
+      p.changeAvatar();
+      p.onHide();
+      await p.onShow();
+      assert.equal(p.data.nameOnly, true);
+      if (!creating) {
+        p.input(input('小树'));
+        assert.equal(p.data.badge.label, '小树');
+      }
+      await submit(p);
+      assert.ok(!('avatarProfileVersion' in posted(h, path)[0].data));
+    },
+  );
+
+  test('club: ' + key + ' falls back to a name when the photo cannot render', async () => {
+    const h = await open();
+    h.page.photoFailed();
+    await submit(h.page);
+    assert.ok(!('avatarProfileVersion' in posted(h, path)[0].data));
+  });
+
+  test('club: ' + key + ' can switch to a name after the profile changes', async () => {
+    const h = await open({ [path]: error(409, 'AVATAR_PROFILE_CHANGED', '请重新读取') });
+    const p = h.page;
+    p.photoLoaded();
+    await submit(p);
+    p.changeAvatar();
+    await submit(p);
+    const [a, b] = posted(h, path);
+    assert.equal(a.data.clientRequestId, b.data.clientRequestId);
+    assert.equal(a.data.avatarProfileVersion, 7);
+    assert.ok(!('avatarProfileVersion' in b.data));
+  });
+}
+
+test('club: lost create response does not create a second team when switching avatars', async () => {
+  const h = harness('form', {
+    [profilePath]: ok(profile),
+    '/v1/clubs': () => error(504, 'TIMEOUT', '请求超时'),
+  });
+  const p = await show(h);
+  p.nameInput(input(captain.name));
+  p.photoLoaded();
+  await p.save();
+  p.changeAvatar();
+  await p.save();
+  const [first, second] = posted(h, '/v1/clubs');
+  assert.equal(first.data.clientRequestId, second.data.clientRequestId);
+  assert.ok(!('avatarProfileVersion' in second.data));
+});
+
+test('club: withdrawing from the pending page restores the avatar choice for reapplication', async () => {
+  const h = harness(
+    'join',
+    {
+      [resolvePath]: ok({ ...resolved, application }),
+      [profilePath]: ok(profile),
+      [applicationPath + '/withdraw']: ok({ ...application, status: 'WITHDRAWN' }),
+      [applyPath]: ok(application),
+    },
+    [true],
+  );
+  const p = await show(h, { scene });
+  assert.equal(p.data.avatar, '');
+  await p.withdraw();
+  assert.equal(p.data.avatar, profile.avatar);
+  p.photoLoaded();
+  await p.apply();
+  assert.equal(posted(h, applyPath)[0].data.avatarProfileVersion, 7);
+  assert.equal(p.data.avatar, '');
+});
+
+test('club: a new application after removal can choose a photo, pending applications do not load it', async () => {
+  for (const status of ['REMOVED', 'REJECTED', 'WITHDRAWN', 'PENDING']) {
+    const h = harness('join', {
+      [resolvePath]: ok({ ...resolved, application: { ...application, status } }),
+      [profilePath]: ok(profile),
+      [applyPath]: ok(application),
+    });
+    const p = await show(h, { scene });
+    p.photoLoaded();
+    await p.apply();
+    if (status === 'PENDING') {
+      assert.equal(
+        h.wx.calls.some((c) => c.url?.endsWith(profilePath)),
+        false,
+      );
+      assert.equal(posted(h, applyPath).length, 0);
+    } else assert.equal(posted(h, applyPath)[0].data.avatarProfileVersion, 7);
+  }
+});
+
 test('club: editing uses version control and never creates a second club', async () => {
   const h = harness('form', {
     [clubPath + '/settings']: ok({ ...captain, tone: 'green', version: 4 }),
@@ -518,16 +654,18 @@ test('club: only the confirmed display avatar is shared and can be withdrawn wit
   const p = await show(h, query);
   assert.equal(p.data.members[0].avatar, '');
   await p.saveSharing();
-  await p.chooseSharing();
+  await p.chooseSharing(tap({ index: 0 }));
   assert.equal(p.data.preview.avatar, avatar);
   p.cancelSharing();
   await p.saveSharing();
   assert.equal(posted(h, avatarPath).length, 0);
-  await p.chooseSharing();
+  await p.chooseSharing(tap({ index: 0 }));
   await Promise.all([p.saveSharing(), p.saveSharing()]);
   assert.equal(p.data.members[0].avatar, avatar);
   assert.equal(p.data.preview, null);
-  await p.chooseSharing();
+  await p.chooseSharing(tap({ index: 0 }));
+  assert.equal(posted(h, avatarPath).length, 1);
+  await p.saveSharing();
   assert.equal(p.data.members[0].avatar, '');
   assert.deepEqual(
     posted(h, avatarPath).map((c) => ({ ...c.data })),
@@ -572,7 +710,9 @@ test('club: a teammate can only share for their current membership and invalid i
   assert.equal(p.data.members[0].avatar, '');
   p.manage();
   assert.equal(p.data.managing, false);
-  await p.chooseSharing();
+  await p.chooseSharing(tap({ index: 0 }));
+  assert.equal(p.data.preview, null);
+  await p.chooseSharing(tap({ index: 1 }));
   await p.saveSharing();
   assert.deepEqual(
     { ...posted(h, avatarPath)[0].data },
@@ -587,7 +727,7 @@ test('club: missing avatar leads to the profile editor, no automatic consent', a
     '/v1/me/display-profile': ok({ version: 0, avatar: null, nickname: null }),
   });
   const p = await show(h, query);
-  await p.chooseSharing();
+  await p.chooseSharing(tap({ index: 0 }));
   await p.saveSharing();
   p.editProfile();
   assert.equal(nav(h), '/pages/display-profile/index');
@@ -605,7 +745,7 @@ test('club: session reset removes preview, consent and images', async () => {
     }),
   });
   const p = await show(h, query);
-  await p.chooseSharing();
+  await p.chooseSharing(tap({ index: 0 }));
   assert.ok(p.data.preview.avatar);
   active = { ...session, user: { id: id(9) } };
   await h.requireLocal('utils/api.js').getClient().request('/v1/auth/session');
@@ -655,12 +795,16 @@ test('club: members render photo, name and one role on each row, removal only in
     const name = fixture.data.members[i].memberName;
     const role = i ? '队员' : '队长';
     assert.ok(
-      row.indexOf('<img') >= 0 &&
-        row.indexOf('<img') < row.indexOf(name) &&
-        row.indexOf(name) < row.indexOf('>' + role + '<'),
+      row.includes(i ? 'c-initials' : '<img') &&
+        row.indexOf('class="member-photo"') < row.indexOf('class="c-grow member-name"') &&
+        row.includes('>' + name) &&
+        row.indexOf('class="c-grow member-name"') < row.indexOf('>' + role + '<'),
     );
     assert.equal(row.split('class="c-tag member-role').length, 2);
   }
+  assert.equal(html.split('data-mini-bindtap="chooseSharing"').length, 2);
+  assert.ok(!html.includes('在本队显示我的头像'));
+  assert.ok(!html.includes('player-placeholder'));
   assert.ok(!html.includes('>移出<'));
   assert.equal(page(true).split('>移出<').length, 2);
 });

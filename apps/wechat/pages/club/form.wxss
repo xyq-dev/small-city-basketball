@@ -9,3 +9,4 @@
 .c-hero .c-crest { width:65px; height:73px; }
 .c-hero .c-name { font-size:20px; margin-bottom:15px; }
 .c-field button text { display:flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; border:1px solid #60748b; font-size:14px; line-height:1; }
+.c-page .avatar-choice { padding-top:12px; padding-bottom:12px; }

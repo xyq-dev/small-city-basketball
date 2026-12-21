@@ -50,7 +50,22 @@ describe('independent club commands', () => {
         expect.objectContaining({ code: 'CLUB_INVITE_INVALID' }),
       );
   });
-  test('application includes only the member label and invite, never player documents', () => {
+  test('avatar choice is optional, versioned and specific to create and apply', () => {
+    const token = newLinkToken();
+    for (const parse of [
+      (fields: object) => clubInput({ name, clientRequestId, ...fields }),
+      (fields: object) => applicationInput({ token, memberName: name, clientRequestId, ...fields }),
+    ]) {
+      expect(parse({})).not.toHaveProperty('avatarProfileVersion');
+      expect(parse({ avatarProfileVersion: 2 }).avatarProfileVersion).toBe(2);
+      for (const avatarProfileVersion of [0, 1.5, '1', null, true, 2147483648])
+        expect(() => parse({ avatarProfileVersion })).toThrow();
+      expect(() => parse({ avatar: 'photo' })).toThrow();
+    }
+    expect(() => settingsInput({ name, version: 1, avatarProfileVersion: 1 })).toThrow();
+    expect(() => reviewDecision({ decision: 'APPROVE', avatarProfileVersion: 1 })).toThrow();
+  });
+  test('application never accepts player documents', () => {
     const cmd = { token: newLinkToken(), clientRequestId, memberName: ' 阿杰 ' };
     expect(applicationInput(cmd).memberName).toEqual('阿杰');
     for (const extra of [

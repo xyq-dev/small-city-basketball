@@ -26,7 +26,11 @@
         "isSelf": true,
         "index": 0,
         "membershipId": null,
-        "avatar": "/assets/approved-ui/player-sample-a.jpg"
+        "avatar": "/assets/approved-ui/player-sample-a.jpg",
+        "badge": {
+          "label": "成甲",
+          "tone": 3
+        }
       },
       {
         "memberName": "合成乙",
@@ -34,7 +38,11 @@
         "isSelf": false,
         "index": 1,
         "membershipId": "00000000-0000-4000-8000-000000000002",
-        "avatar": ""
+        "avatar": "",
+        "badge": {
+          "label": "成乙",
+          "tone": 3
+        }
       }
     ],
     "avatarSharing": {
