@@ -82,8 +82,10 @@ function page(key, options) {
       const t = ui.begin(this);
       try {
         const state = await options.read.call(this, session);
-        if (ui.live(this, t))
-          this.setData({ ...state, ready: true, loading: false, loginRequired: false, error: '' });
+        if (!ui.live(this, t)) return;
+        const update = { ...state, ready: true, loading: false, loginRequired: false, error: '' };
+        if (options.renderState) options.renderState.call(this, update);
+        else this.setData(update);
       } catch (e) {
         if (ui.live(this, t))
           this.setData({

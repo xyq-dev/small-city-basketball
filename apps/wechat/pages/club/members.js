@@ -1,24 +1,126 @@
-const { page, detail, ui, api, check, club, post, path } = require('./shared');
+const { page, ui, api, check, club, post, path, tag } = require('./shared');
+const display = require('../../utils/display-profile');
+
+function thumbnail(src) {
+  return typeof src === 'string' &&
+    src.length <= 10947 &&
+    /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(src)
+    ? src
+    : '';
+}
+const initial = { members: [], avatarSharing: null, preview: null, managing: false };
 Page(
   page('members', {
-    data: { members: [] },
+    data: initial,
     async read() {
-      const { club, members } = await detail(this._id);
+      const { data } = await api.getClient().request(path(this._id) + '/members');
+      const { club: team, members, avatarSharing } = data || {};
+      check(
+        club.validClub(team) &&
+          team.id === this._id &&
+          Array.isArray(members) &&
+          members.length === team.memberCount &&
+          members[0]?.role === 'CAPTAIN' &&
+          members.every(
+            (m) =>
+              m &&
+              typeof m.memberName === 'string' &&
+              m.memberName.trim() &&
+              club.role(m.role) &&
+              typeof m.isSelf === 'boolean',
+          ) &&
+          members.filter((m) => m.isSelf).length === 1 &&
+          members.find((m) => m.isSelf).role === team.role &&
+          typeof avatarSharing?.enabled === 'boolean' &&
+          Number.isSafeInteger(avatarSharing.revision) &&
+          avatarSharing.revision >= 0 &&
+          (team.role === 'CAPTAIN'
+            ? avatarSharing.membershipId === null
+            : !!avatarSharing.membershipId &&
+              api.uuid(avatarSharing.membershipId) === avatarSharing.membershipId),
+      );
       return {
-        club,
-        members: members.map((m, i) => ({
-          ...m,
-          index: i,
-          initial: Array.from(m.memberName)[0] || '球',
+        ...initial,
+        club: tag(team),
+        avatarSharing,
+        members: members.map((m, index) => ({
+          index,
+          memberName: m.memberName,
+          role: m.role,
+          isSelf: m.isSelf,
+          membershipId: team.role === 'CAPTAIN' ? m.membershipId : null,
+          avatar: thumbnail(m.avatar),
         })),
       };
+    },
+    renderState({ members, ...state }) {
+      // Bound each native bridge update, even when every member has an 8 KiB thumbnail.
+      this.setData({ ...state, members: members.slice(0, 40) });
+      for (let offset = 40; offset < members.length; offset += 40) {
+        const patch = {};
+        members.slice(offset, offset + 40).forEach((row, i) => {
+          patch['members[' + (offset + i) + ']'] = row;
+        });
+        this.setData(patch);
+      }
+    },
+    avatarError(e) {
+      const i = Number(e.currentTarget.dataset.index);
+      if (Number.isSafeInteger(i) && this.data.members[i]?.avatar)
+        this.setData({ ['members[' + i + '].avatar']: '' });
+    },
+    manage() {
+      if (this.canAct() && this.data.club.captain)
+        this.setData({ managing: !this.data.managing, preview: null });
+    },
+    async chooseSharing() {
+      if (!this.canAct()) return;
+      if (this.data.avatarSharing.enabled) return this.saveSharing();
+      return this.write(
+        () => display.profile(),
+        function (profile) {
+          if (!this._visible) return;
+          this.setData({ managing: false, preview: profile });
+        },
+      );
+    },
+    cancelSharing() {
+      if (this.canAct()) this.setData({ preview: null });
+    },
+    editProfile() {
+      if (this.canAct()) ui.open('display-profile');
+    },
+    async saveSharing() {
+      if (!this.canAct()) return;
+      const { avatarSharing: share, preview } = this.data;
+      const visible = !share.enabled;
+      if (visible && (!preview?.avatar || !preview.version)) return;
+      return this.write(
+        async () => {
+          const changed = await post(path(this._id) + '/member-avatar', {
+            visible,
+            membershipId: share.membershipId,
+            expectedRevision: share.revision,
+            profileVersion: visible ? preview.version : null,
+          });
+          check(
+            changed?.enabled === visible &&
+              changed.membershipId === share.membershipId &&
+              changed.revision === share.revision + 1,
+          );
+        },
+        function () {
+          this.setData({ preview: null });
+          return this.refresh();
+        },
+      );
     },
     events() {
       if (this.canAct() && this.data.club.captain)
         wx.navigateTo({ url: '/pages/club/events?id=' + this._id });
     },
     async remove(e) {
-      if (!this.canAct() || !this.data.club.captain) return;
+      if (!this.canAct() || !this.data.club.captain || !this.data.managing) return;
       const id = e.currentTarget.dataset.id;
       const member = this.data.members.find(
         (m) => id && m.membershipId === id && m.role === 'MEMBER' && !m.isSelf,
@@ -32,7 +134,12 @@ Page(
         ))
       )
         return;
-      if (!this.data.members.some((m) => m.membershipId === id)) return;
+      if (
+        !this.canAct() ||
+        !this.data.managing ||
+        !this.data.members.some((m) => m.membershipId === id)
+      )
+        return;
       return this.write(
         async () => {
           const result = await post(path(this._id) + '/members/' + api.uuid(id) + '/remove', {});

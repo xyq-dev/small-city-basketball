@@ -1098,17 +1098,19 @@
         "official_team_id",
         "invite_hash",
         "invite_expires_at",
+        "avatar_profile_version",
+        "avatar_revision",
         "version",
         "updated_at"
       ]
     },
     "club_applications": {
       "privileges": ["SELECT", "INSERT"],
-      "updateColumns": ["status", "decided_at"]
+      "updateColumns": ["status", "decided_at", "avatar_profile_version", "avatar_revision"]
     },
     "user_display_profiles": {
       "privileges": ["SELECT", "INSERT"],
-      "updateColumns": ["nickname", "avatar_jpeg", "version", "updated_at"]
+      "updateColumns": ["nickname", "avatar_jpeg", "club_avatar_jpeg", "version", "updated_at"]
     },
     "roster_personal_profiles": {
       "privileges": ["SELECT", "INSERT"],

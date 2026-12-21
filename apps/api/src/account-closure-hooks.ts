@@ -138,7 +138,7 @@ export function createAccountClosureHooks(
       await dependencies.notifications.revoke(c, userId);
       await dependencies.guardians.revoke(c, userId);
       await c.query(
-        'UPDATE user_display_profiles SET nickname=NULL, avatar_jpeg=NULL, version=version+1, updated_at=clock_timestamp() WHERE user_id=$1',
+        'UPDATE user_display_profiles SET nickname=NULL, avatar_jpeg=NULL, club_avatar_jpeg=NULL, version=version+1, updated_at=clock_timestamp() WHERE user_id=$1',
         [userId],
       );
       await c.query(
