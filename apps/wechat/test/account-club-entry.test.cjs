@@ -248,3 +248,125 @@ test('a conflicting revision requires a new read and never retries automatically
   assert.equal(h.page.data.conflict, true);
   assert.equal(h.wx.calls.length, 0);
 });
+
+test('consented WeChat login accepts optional native selections and saves an empty profile exactly once', async () => {
+  let saved = { nickname: null, avatar: null, version: 0 };
+  const h = setup('account', {
+    guest: true,
+    display(method, body) {
+      if (method === 'POST') saved = { ...body, version: 1 };
+      return saved;
+    },
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.loginNicknameChanged({ detail: { value: '未同意' } });
+  assert.equal(h.page.data.loginNickname, '');
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  for (const width of [320, 390, 430]) {
+    const { phone } = buildPreview({ root, route: h.page.route, width, data: h.page.data });
+    assert.match(phone, /选用微信头像/);
+    assert.match(phone, /使用微信昵称/);
+  }
+  h.wx.getFileSystemManager = () => ({
+    stat: ({ success }) => success({ stats: { size: 4 } }),
+    readFile: ({ success }) => success({ data: '/9j/AA==' }),
+  });
+  await h.page.chooseLoginAvatar(choose);
+  h.page.loginNicknameChanged({ detail: { value: '  球友🏀  ' } });
+  assert.equal(
+    h.requests.some((r) => r.method === 'POST'),
+    false,
+  );
+  await h.page.wechatLogin();
+  await h.flush();
+  const writes = h.requests.filter((r) => r.method === 'POST');
+  assert.deepEqual(
+    writes.map((r) => r.url),
+    ['/v1/auth/mobile/challenges', '/v1/auth/mobile/verify', access],
+  );
+  assert.deepEqual(writes[2].body, { nickname: '球友🏀', avatar: jpeg, version: 0 });
+  assert.doesNotMatch(JSON.stringify(writes.slice(0, 2)), /球友|avatar|nickname|wxfile/);
+  assert.equal(h.page.data.profileNickname, '球友🏀');
+  assert.equal(h.page.data.profileAvatar, jpeg);
+  assert.equal(h.page.data.loginAvatar, '');
+  assert.equal(h.page.data.loginNickname, '');
+  assert.equal(h.wx.storage.size, 0);
+});
+test('saved profile wins over a new selection, input rejection and switching to SMS clear the draft', async () => {
+  const h = setup('account', { guest: true });
+  h.page.onShow();
+  await h.flush();
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  const nick = (value) => h.page.loginNicknameChanged({ detail: { value } });
+  nick('🏀'.repeat(17));
+  assert.equal(h.page.data.loginNickname, '');
+  nick('候选昵称');
+  h.page.loginNicknameChanged({ detail: { pass: false } });
+  assert.equal(h.page.data.loginNickname, '');
+  nick('候选昵称');
+  h.page.openPhone();
+  assert.equal(h.page.data.loginNickname, '');
+  h.page.closePhone();
+  nick('候选昵称');
+  h.page.markTerms({ detail: { value: [] } });
+  assert.equal(h.page.data.loginNickname, '');
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  nick('另选昵称');
+  await h.page.wechatLogin();
+  await h.flush();
+  assert.equal(
+    h.requests.some((r) => r.url === access && r.method === 'POST'),
+    false,
+  );
+  assert.equal(h.page.data.profileNickname, profile.nickname);
+  assert.match(h.page.data.message, /沿用/);
+});
+test('a profile save failure never undoes login or interrupts the club invitation return', async () => {
+  const join = '/pages/club/join';
+  const h = setup('account', {
+    guest: true,
+    query: { returnTo: encodeURIComponent(join) },
+    display(method) {
+      if (method === 'POST') throw { status: 503 };
+      return { nickname: null, avatar: null, version: 0 };
+    },
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  h.page.loginNicknameChanged({ detail: { value: '球迷' } });
+  await h.page.wechatLogin();
+  await h.flush();
+  assert.equal(h.page.data.user.id, actor);
+  assert.equal(h.wx.calls.at(-1).url, join);
+  assert.match(h.page.data.message, /未能确认保存/);
+  assert.deepEqual(h.requests.find((r) => r.url === access && r.method === 'POST').body, {
+    nickname: '球迷',
+    version: 0,
+  });
+});
+test('an account switch during first profile lookup cancels the pending write', async () => {
+  let release;
+  const h = setup('account', {
+    guest: true,
+    display: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  });
+  h.page.onShow();
+  await h.flush();
+  h.page.markTerms({ detail: { value: ['yes'] } });
+  h.page.loginNicknameChanged({ detail: { value: '球迷' } });
+  const signingIn = h.page.wechatLogin();
+  await h.flush();
+  h.change(teamId);
+  release({ nickname: null, avatar: null, version: 0 });
+  await signingIn;
+  assert.equal(
+    h.requests.some((r) => r.url === access && r.method === 'POST'),
+    false,
+  );
+  assert.equal(h.page.data.profileNickname, '');
+});

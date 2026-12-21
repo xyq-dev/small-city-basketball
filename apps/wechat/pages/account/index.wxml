@@ -20,6 +20,11 @@
       <figma-skeleton mode="uir01" rows="3"/><figma-skeleton mode="uir01" rows="2"/>
     </block>
 
+    <block wx:elif="{{sessionRetry}}">
+      <figma-feedback mode="uir01" type="error" title="暂时无法核对登录状态" body="{{message || '请检查网络后重试，无需重复登录。'}}" action-label="重新核对" bind:action="retryMobile" disabled="{{busy}}"/>
+      <button class="account-pill is-ghost" bindtap="logout" disabled="{{busy}}">退出本机</button>
+    </block>
+
     <block wx:elif="{{loginPhase==='wechat'}}">
       <figma-feedback mode="uir01" type="pending" title="正在核对登录结果" body="完成微信步骤后，仍需核对应用账号会话；请勿重复提交。" disabled="{{uiPreview}}"/>
       <button class="account-pill is-wechat" disabled="{{uiPreview || (true)}}"><view class="account-spinner" aria-hidden="true"/>正在登录</button>
@@ -191,7 +196,7 @@
             <button class="account-pill is-ghost" bindtap="retryMobile" disabled="{{uiPreview || busy}}">重新核对</button>
           </view>
           <view wx:elif="{{!wechatAvailable && !phoneAvailable}}" class="mobile-intro">登录暂未开放，可先浏览公开赛事。</view>
-          <view wx:else class="mobile-intro">{{joiningClub ? '登录后继续申请入队，无需重新扫码。' : canRegister ? '首次验证成功即创建个人账号' : '已有绑定账号可登录，新用户注册仅在正式协议通过并开放后可用。'}}<view wx:if="{{canRegister && !joiningClub}}">头像昵称自动沿用，未设置也能登录。</view></view>
+          <view wx:else class="mobile-intro">{{joiningClub ? '登录后继续申请入队，无需重新扫码。' : canRegister ? '首次验证成功即创建个人账号' : '已有绑定账号可登录，新用户注册仅在正式协议通过并开放后可用。'}}</view>
           <view wx:if="{{loginNotice==='failed'}}" class="account-row__subtitle">本次登录尚未完成，请核对当前身份后重试。</view>
           <block wx:if="{{phoneOpen}}">
             <view class="mobile-card">
@@ -218,13 +223,21 @@
             <view class="account-row__subtitle">验证码仅用于身份核验，请勿分享给他人。</view>
           </block>
           <block wx:else>
-            <button class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || loading || !termsRead || !wechatAvailable}}"><scb-icon wx:if="{{termsRead && wechatAvailable}}" name="chat" tone="white" size="19"/>{{busy ? '正在核对' : '微信一键登录'}}</button>
+            <view wx:if="{{termsRead && wechatAvailable}}" class="mobile-profile">
+              <button class="mobile-avatar" open-type="chooseAvatar" bindchooseavatar="chooseLoginAvatar" aria-label="选用微信头像，选填" loading="{{avatarBusy}}" disabled="{{uiPreview || busy || avatarBusy}}">
+                <image wx:if="{{loginAvatar}}" src="{{loginAvatar}}" mode="aspectFill"/>
+                <text wx:elif="{{!avatarBusy}}">头像</text>
+              </button>
+              <input type="nickname" value="{{loginNickname}}" maxlength="32" bindinput="loginNicknameChanged" bindblur="loginNicknameChanged" bindnicknamereview="loginNicknameChanged" placeholder="使用微信昵称（选填）" disabled="{{uiPreview || busy}}"/>
+            </view>
+            <view wx:if="{{selectionNotice}}" class="account-row__subtitle" role="alert">{{selectionNotice}}</view>
+            <button class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || avatarBusy || loading || !termsRead || !wechatAvailable}}"><scb-icon wx:if="{{termsRead && wechatAvailable}}" name="chat" tone="white" size="19"/>{{busy ? '正在核对' : '微信一键登录'}}</button>
             <button class="account-pill is-ghost mobile-auth-action" bindtap="openPhone" disabled="{{uiPreview || busy || loading || !termsRead || !phoneAvailable}}">手机号登录</button>
           </block>
           <view class="mobile-migration-note">{{loginNotice==='failed' ? '历史账号若尚未关联微信或手机号，请先联系管理员迁移，勿重复注册。' : '原账号未绑定？请联系管理员迁移'}}</view>
         </view>
 
-        <view wx:if="{{!phoneOpen}}" class="mobile-caption"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>{{joiningClub ? '本人确认后才会发送入队申请' : '头像和昵称可在「我的」随时修改'}}</view>
+        <view wx:if="{{!phoneOpen}}" class="mobile-caption"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>{{joiningClub ? '本人确认后才会发送入队申请' : '头像昵称选填，已有资料自动沿用'}}</view>
         <view class="account-guest-section">
           <view class="account-group__heading">游客可浏览</view>
           <view class="uir01-menu account-group">
