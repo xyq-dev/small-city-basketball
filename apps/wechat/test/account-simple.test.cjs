@@ -43,18 +43,15 @@ test('more services locks the root scroll and navigation, keeps two exits and sc
     assert.match(sheet, /role="dialog"[^>]*aria-modal="true"/);
     assert.match(sheet, /class="account-sheet__body"[^>]*data-mini-scroll="y"/);
     assert.equal(sheet.match(/data-mini-bindtap="toggleMore"/g).length, 2);
-    assert.equal(sheet.match(/class="account-quick-item"/g).length, 4);
-    for (const key of ['event-service', 'invitation', 'matching', 'all-services'])
+    assert.equal(sheet.match(/class="account-quick-item"/g).length, 3);
+    for (const key of ['participant-materials', 'messages', 'follows', 'governance'])
       assert.equal(sheet.split('data-page="' + key + '"').length, 2);
     assert.doesNotMatch(sheet, /我的工作台|机构管理|data-page="platform"/);
     const assigned = render(
       { ...page.data, roles: [{ key: user.id, text: '合成工作人员' }] },
       width,
     );
-    assert.match(
-      assigned.phone,
-      /我的工作台[\s\S]*赛事工作台[\s\S]*记分与赛果复核[\s\S]*直播与媒体/,
-    );
+    assert.match(assigned.phone, /我的工作台[\s\S]*赛事工作台与直播[\s\S]*记分与赛果复核/);
     assert.doesNotMatch(assigned.phone, /机构管理|data-page="platform"/);
   }
   page.toggleMore();
@@ -147,8 +144,9 @@ test('guest consent only enables providers that are actually available', () => {
       ]) {
         const tag = phone.match(
           new RegExp('<button[^>]*data-mini-bindtap="' + handler + '"[^>]*>'),
-        )[0];
-        assert.equal(tag.includes('disabled'), !consent || !available);
+        )?.[0];
+        assert.equal(!!tag, available);
+        if (available) assert.equal(tag.includes('disabled'), !consent);
       }
     }
     assert.equal(wx.calls.length, 0);
@@ -165,5 +163,72 @@ test('guest team square opens public team rankings without entering authenticate
     wx.calls.map((call) => call.url),
     ['/pages/public-archive/index?kind=TEAM'],
   );
-  assert.match(render({ user, navigationMoreOpen: true }).phone, /data-page="public-archives"/);
+  assert.match(
+    render({ user, navigationMoreOpen: true, serviceGroup: 'permissions' }).phone,
+    /data-page="public-archives"/,
+  );
+});
+
+test('account service groups stay collapsed on entry and never expose unscoped management', () => {
+  const { page } = loadPage({ root, route });
+  page.setData({ user });
+  const toggle = (group) => page.toggleServiceGroup(tap({ group }));
+  toggle('history');
+  assert.equal(page.data.serviceGroup, '');
+  page.toggleMore();
+  const more = () => render(page.data).phone;
+  assert.doesNotMatch(
+    more(),
+    /data-page="(?:platform|teams|insurance|sponsor-commerce|guardian|training|dispatch|matching|planned)"/,
+  );
+  toggle('history');
+  assert.match(more(), /data-page="trade-order"[\s\S]*data-page="insurance"/);
+  toggle('permissions');
+  assert.doesNotMatch(more(), /data-page="trade-order"/);
+  assert.match(more(), /data-page="city-operations"[\s\S]*data-page="guardian"/);
+  assert.doesNotMatch(more(), /data-page="platform"|data-org=/);
+  toggle('permissions');
+  assert.equal(page.data.serviceGroup, '');
+  toggle('unregistered');
+  assert.equal(page.data.serviceGroup, '');
+  toggle('history');
+  page.toggleMore();
+  page.toggleMore();
+  assert.equal(page.data.serviceGroup, '');
+  page.setData({ teamCount: 1, platformOperator: true });
+  assert.match(more(), /data-page="teams"[\s\S]*data-page="platform"/);
+  assert.doesNotMatch(more(), /机构管理|data-org="/);
+});
+
+test('wechat-only security preserves existing bindings and hides unavailable changes', () => {
+  const settings = (mobileStatus) =>
+    render({ user, ...openData, phoneAvailable: false, securityOpen: true, mobileStatus }).phone;
+  const wechat = settings(status(true, false)).split('<body').at(-1);
+  assert.match(wechat, /微信登录[\s\S]*已绑定[\s\S]*账号注销[\s\S]*退出登录/);
+  assert.doesNotMatch(wechat, /手机号登录|绑定手机号|data-action="UNBIND/);
+  const both = settings(status(true, true)).split('<body').at(-1);
+  assert.match(both, /手机号登录[\s\S]*138\*\*\*\*0000/);
+  assert.doesNotMatch(both, /data-action="(?:UNBIND|BIND)_/);
+});
+
+test('personal team list can reach formal teams and event applications retain their own route', () => {
+  const { page, wx } = loadPage({ root, route });
+  page.setData({ user });
+  for (const key of ['club-list', 'roster-profile', 'roster-apply', 'roster-progress'])
+    page.go(tap({ page: key }));
+  assert.deepEqual(
+    wx.calls.map((c) => c.url),
+    [
+      '/pages/club/list',
+      '/pages/roster-profile/index',
+      '/pages/roster-apply/index',
+      '/pages/roster-progress/index',
+    ],
+  );
+  const clubs = loadPage({ root, route: 'pages/club/list' });
+  clubs.page.setData({ ready: true });
+  assert.match(
+    buildPreview({ root, route: 'pages/club/list', data: clubs.page.data }).phone,
+    /data-mini-bindtap="official"/,
+  );
 });

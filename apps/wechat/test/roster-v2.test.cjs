@@ -129,9 +129,9 @@ test('the four main pages keep a score action without a fake live control', () =
   assert.match(watch, /data-section="teams"/);
   const account = fs.readFileSync(path.join(__dirname, '../pages/account/index.wxml'), 'utf8');
   assert.equal((account.match(/我的报名/g) || []).length, 1);
-  assert.equal((account.match(/我的预约/g) || []).length, 1);
-  assert.equal((account.match(/我的订单/g) || []).length, 1);
-  assert.match(account, /我的入队申请/);
+  assert.doesNotMatch(account, /我的预约|我的订单/);
+  assert.match(account, /查看球队和入队申请/);
+  assert.match(account, /data-page="roster-apply"[^>]*>[\s\S]*?赛事报名/);
   assert.match(
     fs.readFileSync(path.join(__dirname, '../utils/api.js'), 'utf8'),
     /base === '\/v1\/me\/roster-applications'/,

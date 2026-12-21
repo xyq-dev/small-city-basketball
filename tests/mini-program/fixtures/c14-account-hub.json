@@ -4,7 +4,7 @@
   "state": "real-api",
   "designSource": "real-api:isolated-synthetic",
   "static": true,
-  "expectText": ["我的工作台", "赛事工作台", "按当前权限显示", "记分与赛果复核", "直播与媒体"],
+  "expectText": ["我的工作台", "赛事工作台与直播", "按当前权限显示", "记分与赛果复核"],
   "data": {
     "email": "",
     "password": "",

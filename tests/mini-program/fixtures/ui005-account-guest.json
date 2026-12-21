@@ -28,6 +28,6 @@
     "platformOperator": false,
     "capabilityState": "closed"
   },
-  "expectText": ["注册协议暂未发布", "微信一键登录", "手机号登录", "游客可浏览"],
-  "expectAbsentText": ["退出登录"]
+  "expectText": ["注册协议暂未发布", "重新核对", "游客可浏览", "球队广场"],
+  "expectAbsentText": ["退出登录", "手机号登录", "微信一键登录"]
 }

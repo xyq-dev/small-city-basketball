@@ -88,7 +88,10 @@ test('both team launchers stay ahead of formal controls even with no organizatio
       assert.match(hero, /data-action="scan"/);
       assert.doesNotMatch(hero, /机构|disabled/);
       if (name === 'account')
-        assert.match(phone, /data-page="club-list"[^>]*aria-label="我的入队申请"/);
+        assert.match(
+          phone,
+          /data-page="club-list"[^>]*>[\s\S]*?球队管理[\s\S]*?查看球队和入队申请/,
+        );
       else assert.match(phone, /我的自由球队[\s\S]*机构球队与赛事/);
     }
     page.clubEntry(tap('create'));

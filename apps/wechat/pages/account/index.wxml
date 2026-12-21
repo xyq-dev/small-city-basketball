@@ -48,8 +48,10 @@
           <view class="entry-hero">
             <view class="entry-ball" aria-hidden="true"/>
             <view class="entry-overlay">
-              <button class="entry-heading" data-page="teams" bindtap="go" disabled="{{uiPreview || busy}}"><text>我的球队</text><scb-icon name="chevron-right" size="18" tone="white"/></button>
-              <view class="entry-note">{{clubCount ? '已加入 ' + clubCount + ' 支球队' : '只填队名，就能邀请队友'}}</view>
+              <button class="account-club-link" data-page="club-list" bindtap="go" disabled="{{uiPreview || busy}}">
+                <view class="entry-heading"><text>球队管理</text><scb-icon name="chevron-right" size="18" tone="white"/></view>
+                <view class="entry-note">{{clubCount ? '已加入 ' + clubCount + ' 支球队 · 查看申请' : '查看球队和入队申请'}}</view>
+              </button>
               <view class="entry-actions">
                 <button data-action="create" bindtap="clubEntry" disabled="{{uiPreview || busy}}"><scb-icon name="plus" size="20" tone="white"/><text>创建球队</text></button>
                 <button class="entry-scan" data-action="scan" bindtap="clubEntry" disabled="{{uiPreview || busy}}"><view class="entry-scan-icon" aria-hidden="true"/><text>扫码入队</text></button>
@@ -71,16 +73,18 @@
           </view>
           <view class="account-shortcuts">
             <button class="account-quick-item" data-page="roster-profile" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="player" size="38"/><text>球员档案</text></button>
-            <button class="account-quick-item" data-page="club-list" bindtap="go" disabled="{{uiPreview || busy}}" aria-label="我的入队申请"><figma-icon mode="uir01" name="join" size="38"/><text>入队申请</text></button>
-            <button class="account-quick-item" data-page="roster-progress" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="registration" size="38"/><text>报名进度</text></button>
-            <button class="account-quick-item" data-page="fan-upload" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="upload" size="38"/><text>上传素材</text></button>
+            <button class="account-quick-item" data-page="roster-apply" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="registration" size="38"/><text>赛事报名</text></button>
+            <button class="account-quick-item" data-page="roster-progress" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="calendar" size="38"/><text>报名进度</text></button>
           </view>
         </view>
         <view class="uir01-menu account-group">
-          <button class="uir01-menu-row" data-page="teams" bindtap="go" disabled="{{uiPreview || busy}}">
-            <image class="account-menu-icon" src="/assets/simple/users.svg" mode="aspectFit" aria-hidden="true"/>
-            <text class="account-menu-copy">球队管理</text><text class="entry-role" wx:if="{{clubCount}}">{{clubCount}} 支球队</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-          </button>
+          <view class="account-media">
+            <button class="uir01-menu-row" data-page="fan-submissions" bindtap="go" disabled="{{uiPreview || busy}}">
+              <image class="account-menu-icon" src="/assets/simple/image.svg" mode="aspectFit" aria-hidden="true"/>
+              <text class="account-menu-copy">我的投稿</text>
+            </button>
+            <button class="account-upload" data-page="fan-upload" bindtap="go" aria-label="上传素材" disabled="{{uiPreview || busy}}"><scb-icon name="plus" size="14" tone="orange"/><text>上传</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+          </view>
           <button class="uir01-menu-row" bindtap="showSecurity" disabled="{{uiPreview || busy}}">
             <image class="account-menu-icon" src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>
             <text class="account-menu-copy">账号与隐私</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
@@ -90,69 +94,27 @@
             <text class="account-menu-copy">更多服务</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
           </button>
         </view>
-        <view class="account-shortcuts account-orders">
-            <button class="account-quick-item" data-page="participant-materials" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="registration" size="38"/><text>我的报名</text></button>
-            <button class="account-quick-item" bindtap="toggleOrders" disabled="{{uiPreview || busy}}" aria-expanded="{{ordersOpen}}"><figma-icon mode="uir01" name="booking" size="38"/><text>我的预约</text></button>
-            <button class="account-quick-item" data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="order" size="38"/><text>我的订单</text></button>
-        </view>
         <button wx:if="{{hasReturn}}" class="account-pill is-navy" bindtap="continue" disabled="{{uiPreview || busy}}">返回刚才的操作</button>
-        <view wx:if="{{ordersOpen}}" class="account-section account-choice-section">
-          <view class="account-section__title">选择订单与预约</view>
-          <button class="account-choice-row" data-page="trade-order" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="order" size="30"/><view class="account-option-copy"><view class="account-row__title">本人收付款与退款订单</view><view class="account-row__subtitle">报名费、保证金与退款进度</view></view></button>
-          <button class="account-choice-row" data-page="local-bookings" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="booking" size="30"/><view class="account-option-copy"><view class="account-row__title">球场与同城服务预约</view><view class="account-row__subtitle">场馆、裁判与服务订单</view></view></button>
-          <button class="account-choice-row" data-page="bookings" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="booking" size="30"/><view class="account-option-copy"><view class="account-row__title">我发出的球员预约</view><view class="account-row__subtitle">核对邀请和履约进度</view></view></button>
-          <button class="account-choice-row" data-page="player-center" bindtap="go" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="player" size="30"/><view class="account-option-copy"><view class="account-row__title">本人球员中心</view><view class="account-row__subtitle">查看收到的预约</view></view></button>
-        </view>
-        <view class="uir01-menu account-group">
-          <button class="uir01-menu-row" data-page="roster-apply" bindtap="go" disabled="{{uiPreview || busy}}">
-            <image class="account-menu-icon" src="/assets/simple/calendar.svg" mode="aspectFit" aria-hidden="true"/>
-            <text class="account-menu-copy">赛事入队申请</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-          </button>
-          <button class="uir01-menu-row" data-page="performance" bindtap="go" disabled="{{uiPreview || busy}}">
-            <image class="account-menu-icon" src="/assets/simple/clock.svg" mode="aspectFit" aria-hidden="true"/>
-            <text class="account-menu-copy">比赛记录</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-          </button>
-          <button class="uir01-menu-row" data-page="follows" bindtap="go" disabled="{{uiPreview || busy}}">
-            <image class="account-menu-icon" src="/assets/simple/heart.svg" mode="aspectFit" aria-hidden="true"/>
-            <text class="account-menu-copy">关注与收藏</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-          </button>
-          <button class="uir01-menu-row" data-page="messages" bindtap="go" disabled="{{uiPreview || busy}}">
-            <image class="account-menu-icon" src="/assets/simple/bell.svg" mode="aspectFit" aria-hidden="true"/>
-            <text class="account-menu-copy">消息通知</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-          </button>
-        </view>
-        <view class="uir01-menu account-group">
-          <view class="account-media">
-            <button class="uir01-menu-row" data-page="fan-submissions" bindtap="go" disabled="{{uiPreview || busy}}">
-              <image class="account-menu-icon" src="/assets/simple/image.svg" mode="aspectFit" aria-hidden="true"/>
-              <text class="account-menu-copy">我的投稿</text>
-            </button>
-            <button class="account-upload" data-page="fan-upload" bindtap="go" aria-label="上传新投稿" disabled="{{uiPreview || busy}}"><scb-icon name="plus" size="14" tone="orange"/><text>上传</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
-          </view>
-          <button class="uir01-menu-row" data-page="governance" bindtap="go" disabled="{{uiPreview || busy}}">
-            <image class="account-menu-icon" src="/assets/simple/help.svg" mode="aspectFit" aria-hidden="true"/>
-            <text class="account-menu-copy">帮助与反馈</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-          </button>
-        </view>
       </block>
 
       <block wx:elif="{{user && securityOpen}}">
         <view class="mobile-card">
           <view class="account-section__title">个人账号 · {{user.displayName || '未填写显示名称'}}</view>
-          <view class="account-row__subtitle">可以在已核验的账号上绑定另一种登录方式；不自动合并不同账户。</view>
+          <button class="account-list-row" bindtap="copyMemberId" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="account" size="30"/><view class="account-option-copy"><view class="account-row__title">复制账号编号</view><view class="account-row__subtitle">{{user.id}}</view></view></button>
+          <view wx:if="{{wechatAvailable && phoneAvailable}}" class="account-row__subtitle">核验身份后可绑定另一种登录方式。不同账号不会自动合并。</view>
         </view>
         <figma-feedback wx:if="{{!mobileStatus}}" mode="uir01" type="error" title="暂时无法核对账号安全状态" body="请重新核对后操作，当前绑定入口关闭。" action-label="重新核对" bind:action="retryMobile" disabled="{{uiPreview || busy}}"/>
         <block wx:else>
-          <view class="mobile-card">
+          <view wx:if="{{mobileStatus.wechatBound || (mobileStatus.phoneBound && wechatAvailable && phoneAvailable)}}" class="mobile-card">
             <view class="mobile-status-row"><view class="account-section__title">微信登录</view><view class="account-status {{mobileStatus.wechatBound ? 'is-open' : ''}}">{{mobileStatus.wechatBound ? '已绑定' : '未绑定'}}</view></view>
             <button wx:if="{{!mobileStatus.wechatBound}}" class="account-pill is-ghost" data-action="BIND_WECHAT" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !mobileStatus.phoneBound || !wechatAvailable || !phoneAvailable}}">绑定微信</button>
-            <button wx:elif="{{mobileStatus.canUnbindWechat}}" class="account-pill is-ghost" data-action="UNBIND_WECHAT" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !wechatAvailable || !phoneAvailable}}">解除微信绑定</button>
+            <button wx:elif="{{wechatAvailable && phoneAvailable && mobileStatus.canUnbindWechat}}" class="account-pill is-ghost" data-action="UNBIND_WECHAT" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !wechatAvailable || !phoneAvailable}}">解除微信绑定</button>
           </view>
-          <view class="mobile-card">
+          <view wx:if="{{mobileStatus.phoneBound || (mobileStatus.wechatBound && wechatAvailable && phoneAvailable)}}" class="mobile-card">
             <view class="mobile-status-row"><view class="account-section__title">手机号登录</view><view class="account-status {{mobileStatus.phoneBound ? 'is-open' : ''}}">{{mobileStatus.phoneBound ? '已绑定' : '未绑定'}}</view></view>
             <view wx:if="{{mobileStatus.phoneBound}}" class="account-row__subtitle">{{mobileStatus.phoneMasked}}</view>
             <button wx:if="{{!mobileStatus.phoneBound}}" class="account-pill is-wechat" data-action="BIND_PHONE" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !mobileStatus.wechatBound || !wechatAvailable || !phoneAvailable}}">绑定手机号</button>
-            <button wx:elif="{{mobileStatus.canUnbindPhone}}" class="account-pill is-ghost" data-action="UNBIND_PHONE" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !wechatAvailable || !phoneAvailable}}">解除手机号绑定</button>
+            <button wx:elif="{{wechatAvailable && phoneAvailable && mobileStatus.canUnbindPhone}}" class="account-pill is-ghost" data-action="UNBIND_PHONE" bindtap="startSecurityAction" disabled="{{uiPreview || busy || !wechatAvailable || !phoneAvailable}}">解除手机号绑定</button>
           </view>
           <view wx:if="{{!mobileStatus.wechatBound && !mobileStatus.phoneBound}}" class="mobile-card"><view class="account-section__title">历史账号迁移</view><view class="account-row__subtitle">当前账号尚无可用的移动登录凭证。请保持当前身份，联系管理员核验原账号后绑定新凭证；勿另建账号，以免数据分离。</view></view>
           <view wx:elif="{{!mobileStatus.canUnbindWechat && !mobileStatus.canUnbindPhone}}" class="account-row__subtitle">至少保留一种有效登录方式，只有一种时不可解除绑定。</view>
@@ -207,7 +169,7 @@
               <view wx:if="{{smsReady}}" class="account-row__subtitle">验证码剩余 {{smsExpiresIn}} 秒</view>
             </view>
           </block>
-          <view class="mobile-consent">
+          <view wx:if="{{policy}}" class="mobile-consent">
             <checkbox-group bindchange="markTerms">
               <label class="mobile-consent-check"><checkbox value="yes" checked="{{termsRead}}" disabled="{{uiPreview || busy || !policy}}"/><text>我已阅读并同意</text></label>
             </checkbox-group>
@@ -219,7 +181,7 @@
           </view>
           <block wx:if="{{phoneOpen}}">
             <button class="account-pill is-wechat mobile-auth-action" bindtap="verifySms" disabled="{{uiPreview || busy || !termsRead || !phoneAvailable || !smsReady || !codeReady}}">{{busy ? '正在核对' : '验证并登录'}}</button>
-            <button class="account-pill is-ghost mobile-auth-action" bindtap="closePhone" disabled="{{uiPreview || busy}}">返回微信登录</button>
+            <button class="account-pill is-ghost mobile-auth-action" bindtap="closePhone" disabled="{{uiPreview || busy}}">{{wechatAvailable ? '返回微信登录' : '返回'}}</button>
             <view class="account-row__subtitle">验证码仅用于身份核验，请勿分享给他人。</view>
           </block>
           <block wx:else>
@@ -231,13 +193,13 @@
               <input type="nickname" value="{{loginNickname}}" maxlength="32" bindinput="loginNicknameChanged" bindblur="loginNicknameChanged" bindnicknamereview="loginNicknameChanged" placeholder="使用微信昵称（选填）" disabled="{{uiPreview || busy}}"/>
             </view>
             <view wx:if="{{selectionNotice}}" class="account-row__subtitle" role="alert">{{selectionNotice}}</view>
-            <button class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || avatarBusy || loading || !termsRead || !wechatAvailable}}"><scb-icon wx:if="{{termsRead && wechatAvailable}}" name="chat" tone="white" size="19"/>{{busy ? '正在核对' : '微信一键登录'}}</button>
-            <button class="account-pill is-ghost mobile-auth-action" bindtap="openPhone" disabled="{{uiPreview || busy || loading || !termsRead || !phoneAvailable}}">手机号登录</button>
+            <button wx:if="{{wechatAvailable}}" class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || avatarBusy || loading || !termsRead || !wechatAvailable}}"><scb-icon wx:if="{{termsRead && wechatAvailable}}" name="chat" tone="white" size="19"/>{{busy ? '正在核对' : '微信一键登录'}}</button>
+            <button wx:if="{{phoneAvailable}}" class="account-pill is-ghost mobile-auth-action" bindtap="openPhone" disabled="{{uiPreview || busy || loading || !termsRead || !phoneAvailable}}">手机号登录</button>
           </block>
-          <view class="mobile-migration-note">{{loginNotice==='failed' ? '历史账号若尚未关联微信或手机号，请先联系管理员迁移，勿重复注册。' : '原账号未绑定？请联系管理员迁移'}}</view>
+          <view wx:if="{{loginNotice==='failed'}}" class="mobile-migration-note">历史账号若尚未关联微信或手机号，请先联系管理员迁移，勿重复注册。</view>
         </view>
 
-        <view wx:if="{{!phoneOpen}}" class="mobile-caption"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>{{joiningClub ? '本人确认后才会发送入队申请' : '头像昵称选填，已有资料自动沿用'}}</view>
+        <view wx:if="{{!phoneOpen && (joiningClub || wechatAvailable)}}" class="mobile-caption"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>{{joiningClub ? '本人确认后才会发送入队申请' : '头像昵称选填，已有资料自动沿用'}}</view>
         <view class="account-guest-section">
           <view class="account-group__heading">游客可浏览</view>
           <view class="uir01-menu account-group">
@@ -245,17 +207,9 @@
               <image class="account-menu-icon" src="/assets/simple/calendar.svg" mode="aspectFit" aria-hidden="true"/>
               <text class="account-menu-copy">公开赛事</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
-            <button class="uir01-menu-row" data-page="local" bindtap="go" disabled="{{uiPreview || busy}}">
-              <image class="account-menu-icon" src="/assets/simple/map-pin.svg" mode="aspectFit" aria-hidden="true"/>
-              <text class="account-menu-copy">同城服务</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-            </button>
             <button class="uir01-menu-row" data-page="public-archive" bindtap="go" disabled="{{uiPreview || busy}}">
               <image class="account-menu-icon" src="/assets/simple/users.svg" mode="aspectFit" aria-hidden="true"/>
               <text class="account-menu-copy">球队广场</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-            </button>
-            <button class="uir01-menu-row" data-page="all-services" bindtap="go" disabled="{{uiPreview || busy}}">
-              <image class="account-menu-icon" src="/assets/simple/grid.svg" mode="aspectFit" aria-hidden="true"/>
-              <text class="account-menu-copy">全部服务</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
           </view>
         </view>
@@ -275,10 +229,9 @@
       </view>
       <scroll-view class="account-sheet__body" scroll-y enhanced show-scrollbar>
         <view class="account-shortcuts">
-          <button class="account-quick-item" data-page="event-service" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="event" size="38"/><text>办赛服务</text></button>
-          <button class="account-quick-item" data-page="invitation" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="teams" size="38"/><text>球队邀请</text></button>
-          <button class="account-quick-item" data-page="matching" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="player" size="38"/><text>约球撮合</text></button>
-          <button class="account-quick-item" data-page="all-services" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="calendar" size="38"/><text>全部服务</text></button>
+          <button class="account-quick-item" data-page="participant-materials" aria-label="我的报名资料" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="registration" size="38"/><text>报名资料</text></button>
+          <button class="account-quick-item" data-page="messages" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="reminder" size="38"/><text>消息通知</text></button>
+          <button class="account-quick-item" data-page="follows" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="follow" size="38"/><text>关注收藏</text></button>
         </view>
         <view wx:if="{{roles.length}}" class="account-workspace">
           <view class="account-sheet__title" aria-label="角色工作台，仅限当前机构授权">
@@ -287,39 +240,18 @@
           <view class="account-group">
             <button class="uir01-menu-row" data-page="watch" bindtap="go" disabled="{{uiPreview || busy}}">
               <image class="account-menu-icon" src="/assets/simple/calendar.svg" mode="aspectFit" aria-hidden="true"/>
-              <text class="account-menu-copy">赛事工作台</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+              <text class="account-menu-copy">赛事工作台与直播</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
             <button class="uir01-menu-row" data-page="scoring-tasks" bindtap="go" disabled="{{uiPreview || busy}}">
               <image class="account-menu-icon" src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>
               <text class="account-menu-copy">记分与赛果复核</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
-            <button class="uir01-menu-row" data-page="watch" bindtap="go" disabled="{{uiPreview || busy}}">
-              <image class="account-menu-icon" src="/assets/simple/video.svg" mode="aspectFit" aria-hidden="true"/>
-              <text class="account-menu-copy">直播与媒体</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
-            </button>
           </view>
         </view>
         <view class="account-services">
-          <view class="account-section account-list-section">
-            <view class="account-section__title">本人服务</view>
-            <button class="account-list-row" data-page="public-archives" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="player" size="30"/><view class="account-option-copy"><view class="account-row__title">公开档案与数据授权</view><view class="account-row__subtitle">长期公开档案与本人逐项同意</view></view></button>
-            <button class="account-list-row" data-page="performance" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="ranking" size="30"/><view class="account-option-copy"><view class="account-row__title">我的比赛数据授权</view><view class="account-row__subtitle">本人同意与主办方数据提名</view></view></button>
-            <button class="account-list-row" data-page="season-grants" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="event" size="30"/><view class="account-option-copy"><view class="account-row__title">私有赛季授权</view><view class="account-row__subtitle">查看或撤销本人授权</view></view></button>
-            <button class="account-list-row" data-page="insurance" bindtap="go" disabled="{{uiPreview || busy}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">本人保险订单</view><view class="account-row__subtitle">投保、查单与退保进度</view></view></button>
-            <button class="account-list-row" data-page="sponsor-commerce" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="order" size="30"/><view class="account-option-copy"><view class="account-row__title">我的广告合同</view><view class="account-row__subtitle">本人合同签署、付款与退款进度</view></view></button>
-            <button class="account-list-row" data-page="notification-settings" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="reminder" size="30"/><view class="account-option-copy"><view class="account-row__title">微信订阅提醒</view><view class="account-row__subtitle">逐次选择并核对记录</view></view></button>
-          </view>
-
-          <view class="account-section account-list-section">
-            <view class="account-section__title">球队、撮合与培训</view>
-            <button class="account-list-row" data-page="recruitment" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="join" size="30"/><view class="account-option-copy"><view class="account-row__title">赛事招募与本届邀请</view><view class="account-row__subtitle">公开招募、申请和邀请</view></view></button>
-            <button class="account-list-row" data-page="memberships" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="teams" size="30"/><view class="account-option-copy"><view class="account-row__title">我的成员关系</view><view class="account-row__subtitle">查看已加入球队或退出</view></view></button>
-            <button class="account-list-row" data-page="team-join" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="join" size="30"/><view class="account-option-copy"><view class="account-row__title">加入球队与成员认领</view><view class="account-row__subtitle">使用加入码或接受认领</view></view></button>
-            <button class="account-list-row" data-page="team-request" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="join" size="30"/><view class="account-option-copy"><view class="account-row__title">申请建队</view><view class="account-row__subtitle">使用机构分享的申请入口</view></view></button>
-            <button class="account-list-row" data-page="dispatch" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="booking" size="30"/><view class="account-option-copy"><view class="account-row__title">跨城工作人员派单</view><view class="account-row__subtitle">接单、差旅报价与异常补位</view></view></button>
-            <button class="account-list-row" data-page="training" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="calendar" size="30"/><view class="account-option-copy"><view class="account-row__title">培训报名与我的课程</view><view class="account-row__subtitle">报名、签到、补课与退款</view></view></button>
-          </view>
-
+          <button wx:if="{{teamCount}}" class="account-list-row" data-page="teams" bindtap="go" disabled="{{uiPreview || busy}}">
+            <figma-icon mode="uir01" name="teams" size="30"/><text class="account-menu-copy">正式参赛队伍</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+          </button>
           <view wx:if="{{managedOrgs.length}}" class="account-section account-list-section">
             <view class="account-section__title">机构管理</view>
             <block wx:for="{{managedOrgs}}" wx:key="id">
@@ -335,18 +267,42 @@
               <button class="account-list-row" data-page="event-service" data-org="{{item.id}}" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="event" size="30"/><view class="account-option-copy"><view class="account-row__title">本机构办赛服务</view><view class="account-row__subtitle">{{item.name}} · 按届方案与订单</view></view></button>
             </block>
           </view>
-
-          <view class="account-section account-list-section">
-            <view class="account-section__title">账号、帮助与治理</view>
-            <button class="account-list-row" bindtap="copyMemberId" disabled="{{uiPreview || (busy)}}"><figma-icon mode="uir01" name="account" size="30"/><view class="account-option-copy"><view class="account-row__title">本人账号编号</view><view class="account-row__subtitle">{{user.id}}</view></view></button>
-            <button class="account-list-row" data-page="guardian" bindtap="go" disabled="{{uiPreview || busy}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">青少年与监护确认</view></view></button>
-            <button class="account-list-row" data-page="local-matchups" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="event" size="30"/><view class="account-option-copy"><view class="account-row__title">球队约赛</view></view></button>
-            <button class="account-list-row" data-page="governance-reviews" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="ranking" size="30"/><view class="account-option-copy"><view class="account-row__title">我的服务评价</view></view></button>
-            <button class="account-list-row" data-page="city-operations" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="teams" size="30"/><view class="account-option-copy"><view class="account-row__title">城市运营授权</view></view></button>
-            <button class="account-list-row" data-page="account-closure" bindtap="go" disabled="{{uiPreview || busy}}"><view class="account-utility account-utility--list account-utility--blue"><figma-icon mode="uir01" name="shield" size="20"/></view><view class="account-option-copy"><view class="account-row__title">账号自助注销</view><view class="account-row__subtitle">先核对未完成事项</view></view></button>
-            <button wx:if="{{platformOperator}}" class="account-list-row" data-page="platform" bindtap="go" disabled="{{uiPreview || busy}}"><view class="account-utility account-utility--list account-utility--teal"><figma-icon mode="uir01" name="grid" size="20"/></view><view class="account-option-copy"><view class="account-row__title">平台服务资料与独立处理</view></view></button>
+          <view wx:if="{{platformOperator}}" class="account-section account-list-section">
+            <view class="account-section__title">平台管理</view>
+            <button class="account-list-row" data-page="platform" bindtap="go" disabled="{{uiPreview || busy}}"><view class="account-utility account-utility--list account-utility--teal"><figma-icon mode="uir01" name="grid" size="20"/></view><view class="account-option-copy"><view class="account-row__title">平台服务资料与独立处理</view></view></button>
           </view>
-          <view class="uir01-caption">管理入口按当前身份和服务端权限显示。</view>
+          <view class="account-group">
+            <button class="uir01-menu-row" data-group="permissions" aria-expanded="{{serviceGroup==='permissions'}}" bindtap="toggleServiceGroup" disabled="{{uiPreview || busy}}">
+              <image class="account-menu-icon" src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>
+              <text class="account-menu-copy">资料与授权</text><image class="account-menu-arrow {{serviceGroup==='permissions' ? 'is-expanded' : ''}}" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+            </button>
+            <view wx:if="{{serviceGroup==='permissions'}}" class="account-submenu">
+              <button class="account-list-row" data-page="memberships" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">我的成员关系</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="public-archives" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">公开档案与数据授权</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="performance" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">我的比赛数据授权</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="season-grants" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">私有赛季授权</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="city-operations" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">城市运营授权</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="guardian" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">青少年与监护确认</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+            </view>
+            <button class="uir01-menu-row" data-group="history" aria-expanded="{{serviceGroup==='history'}}" bindtap="toggleServiceGroup" disabled="{{uiPreview || busy}}">
+              <image class="account-menu-icon" src="/assets/simple/clock.svg" mode="aspectFit" aria-hidden="true"/>
+              <text class="account-menu-copy">历史订单与合同</text><image class="account-menu-arrow {{serviceGroup==='history' ? 'is-expanded' : ''}}" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+            </button>
+            <view wx:if="{{serviceGroup==='history'}}" class="account-submenu">
+              <button class="account-list-row" data-page="trade-order" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">收付款与退款记录</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="local-bookings" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">场馆与服务预约</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="governance-reviews" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">我的服务评价</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="bookings" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">我发出的球员预约</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="player-center" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">收到的球员预约</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="insurance" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">本人保险订单</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+              <button class="account-list-row" data-page="sponsor-commerce" bindtap="go" disabled="{{uiPreview || busy}}"><text class="account-menu-copy">我的广告合同</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/></button>
+            </view>
+            <button class="uir01-menu-row" data-page="governance" bindtap="go" disabled="{{uiPreview || busy}}">
+              <image class="account-menu-icon" src="/assets/simple/help.svg" mode="aspectFit" aria-hidden="true"/>
+              <text class="account-menu-copy">帮助与反馈</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+            </button>
+          </view>
+          <view wx:if="{{roles.length || platformOperator}}" class="uir01-caption">管理入口按当前身份和服务端权限显示。</view>
         </view>
       </scroll-view>
     </view>

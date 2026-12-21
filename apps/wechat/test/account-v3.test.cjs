@@ -21,55 +21,60 @@ function render(data, width = 390) {
   return { ...preview, body: preview.phone.slice(preview.phone.indexOf('<body')) };
 }
 
-test('我的 V4 retains ACCOUNT03 one personal shortcut per task and the four registered global tabs', () => {
+test('ACCOUNT04 keeps one direct entry per primary task and four global tabs', () => {
   for (const width of [320, 390, 430]) {
     const { body, components } = render({}, width);
+    const buttons = [
+      ...body.matchAll(/<button [^>]*data-page="([^"]+)"[^>]*data-mini-bindtap="go"/g),
+    ];
+    assert.deepEqual(
+      buttons.map((match) => match[1]),
+      [
+        'display-profile',
+        'club-list',
+        'roster-profile',
+        'roster-apply',
+        'roster-progress',
+        'fan-submissions',
+        'fan-upload',
+      ],
+    );
     for (const label of [
-      '我的报名',
-      '我的预约',
-      '我的订单',
-      '我的入队申请',
-      '上传素材',
+      '球队管理',
+      '球员档案',
+      '赛事报名',
+      '报名进度',
       '我的投稿',
+      '账号与隐私',
+      '更多服务',
     ])
       assert.equal(body.split(label).length - 1, 1, width + ': ' + label);
-    for (const page of [
-      'participant-materials',
-      'trade-order',
-      'roster-apply',
-      'fan-upload',
-      'fan-submissions',
-      'teams',
-      'performance',
-      'follows',
-      'messages',
-      'governance',
-    ])
-      assert.match(body, new RegExp('data-page="' + page + '"[^>]*data-mini-bindtap="go"'));
-    const services = render({ navigationMoreOpen: true }, width).body;
-    for (const page of ['event-service', 'all-services']) {
-      assert.doesNotMatch(body, new RegExp('data-page="' + page + '"'));
-      assert.match(services, new RegExp('data-page="' + page + '"[^>]*data-mini-bindtap="go"'));
-    }
-    assert.match(body, /class="account-quick-item"[^>]*data-mini-bindtap="toggleOrders"/);
-    assert.match(body, /aria-label="我的入队申请"[^>]*>[\s\S]*?>入队申请<\/span>/);
+    assert.equal((body.match(/class="account-quick-item"/g) || []).length, 3);
+    assert.match(body, /球队管理[\s\S]*创建球队[\s\S]*扫码入队[\s\S]*球员档案/);
     assert.match(body, /data-mini-bindtap="showSecurity"/);
     assert.equal(components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
     assert.equal((body.match(/class="figma-nav__item/g) || []).length, 4);
-    assert.doesNotMatch(body, /角色工作台|机构管理|平台服务资料与独立处理/);
-    const expanded = render({ ordersOpen: true }, width).body;
-    assert.ok(expanded.indexOf('我的入队申请') < expanded.indexOf('选择订单与预约'));
-    assert.ok(expanded.indexOf('我的球队') < expanded.indexOf('创建球队'));
-    assert.ok(expanded.indexOf('扫码入队') < expanded.indexOf('我的入队申请'));
-    assert.ok(expanded.indexOf('球队管理') < expanded.indexOf('我的预约'));
-    assert.ok(expanded.indexOf('我的预约') < expanded.indexOf('选择订单与预约'));
-    assert.ok(expanded.indexOf('选择订单与预约') < expanded.indexOf('赛事入队申请'));
-    for (const page of ['local-bookings', 'bookings', 'player-center'])
-      assert.match(expanded, new RegExp('data-page="' + page + '"'));
+    assert.doesNotMatch(
+      body,
+      /角色工作台|机构管理|平台服务资料与独立处理|我的预约|我的订单|比赛记录|赛事入队申请|消息通知|待处理的入队申请/,
+    );
+    const captain = render(
+      {
+        clubCount: 2,
+        firstClub: { name: '合成球队', role: 'CAPTAIN', pendingCount: 2, memberCount: 6 },
+      },
+      width,
+    ).body;
+    assert.match(captain, /已加入 2 支球队[\s\S]*合成球队[\s\S]*待处理的入队申请/);
+    const member = render(
+      { firstClub: { name: '合成球队', role: 'MEMBER', pendingCount: 2 } },
+      width,
+    ).body;
+    assert.doesNotMatch(member, /待处理的入队申请/);
   }
 });
 
-test('我的 V6 retains guest browsing and only two logins, closed and unchecked states at each width', () => {
+test('ACCOUNT04 keeps guest browsing and hides unavailable login methods', () => {
   const { openData, consentData } = require('./helpers/mobile-fixture.cjs');
   for (const width of [320, 390, 430]) {
     for (const capabilityState of ['closed', 'open', 'unknown']) {
@@ -77,13 +82,16 @@ test('我的 V6 retains guest browsing and only two logins, closed and unchecked
       const { body } = render({ user: null, ...data }, width);
       assert.match(body, /欢迎来到主场/);
       assert.match(body, /游客可浏览/);
-      assert.match(body, /微信一键登录/);
-      assert.match(body, /手机号登录/);
+      assert.doesNotMatch(body, /同城服务|全部服务/);
       assert.doesNotMatch(body, /邮箱登录|找回账号|我的入队申请/);
-      for (const page of ['watch', 'local', 'public-archive', 'all-services'])
+      for (const page of ['watch', 'public-archive'])
         assert.match(body, new RegExp('data-page="' + page + '"'));
-      assert.match(body, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
-      assert.match(body, /data-mini-bindtap="openPhone"[^>]*disabled/);
+      if (capabilityState === 'open') {
+        assert.match(body, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
+        assert.match(body, /data-mini-bindtap="openPhone"[^>]*disabled/);
+      } else {
+        assert.doesNotMatch(body, /微信一键登录|手机号登录|data-mini-bindtap="markTerms"/);
+      }
       if (capabilityState === 'closed') assert.match(body, /注册协议暂未发布/);
       if (capabilityState === 'unknown') assert.match(body, /重新核对/);
     }

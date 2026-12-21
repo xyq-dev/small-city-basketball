@@ -6,6 +6,7 @@
   "state": "populated",
   "figmaNode": "36:56",
   "data": {
+    "serviceGroup": "permissions",
     "loading": false,
     "busy": false,
     "user": {
@@ -33,11 +34,10 @@
   },
   "expectText": [
     "我的成员关系",
-    "加入球队与成员认领",
+    "青少年与监护确认",
     "我的比赛数据授权",
     "私有赛季授权",
-    "我的广告合同",
-    "关注与收藏"
+    "关注收藏"
   ],
   "expectAbsentText": ["机构管理", "建队申请审批"]
 }

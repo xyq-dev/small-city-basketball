@@ -30,7 +30,7 @@ test('signed-out V6 offers only two login methods, two independent policy links 
   assert.match(phone.phone, /验证并登录/);
   const signedIn = render({ user, navigationMoreOpen: true });
   assert.equal(signedIn.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
-  assert.match(signedIn.phone, />我的球队<[\s\S]*>账号与隐私</);
+  assert.match(signedIn.phone, />球队管理<[\s\S]*>账号与隐私</);
 });
 test('security view switching cannot bypass an in-flight account action', () => {
   const h = loadPage({ root, route: 'pages/account/index' });

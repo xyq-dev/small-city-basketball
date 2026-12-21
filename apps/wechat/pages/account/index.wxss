@@ -7,19 +7,17 @@ page, .account-scroll { background:#f3f6fa; }
 .account-rebuild { max-width:600px; margin:0 auto; overflow-x:hidden; }
 .account-scroll { width:100%; overflow-x:hidden; }
 .account-scroll[aria-hidden="true"] { overflow:hidden; }
-.account-content { display:flex; width:100%; flex-direction:column; gap:14px; padding:0 16px 18px; }
+.account-content { display:flex; width:100%; flex-direction:column; gap:12px; padding:0 16px 12px; }
 .account-content--state { padding-bottom:88px; }
 .account-sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
 .account-section { display:flex; width:100%; flex-direction:column; gap:8px; padding:14px; border:1px solid #e6ebf2; border-radius:16px; background:#ffffff; overflow:hidden; }
 .account-section__title { color:#142b44; font-size:17px; font-weight:700; line-height:24px; }
 .account-row__title { width:100%; color:#142b44; font-size:14px; font-weight:700; line-height:20px; overflow-wrap:anywhere; }
 .account-row__subtitle { width:100%; color:#64748b; font-size:12px; font-weight:400; line-height:17px; overflow-wrap:anywhere; }
-.account-list-section, .account-choice-section { gap:0; }
-.account-list-section .account-section__title, .account-choice-section .account-section__title { margin-bottom:8px; }
-.account-rebuild .account-list-row, .account-rebuild .account-choice-row { display:flex; width:100%; min-height:55px; align-items:center; gap:8px; margin:0; padding:0; border:0; border-radius:0; background:#ffffff; color:#142b44; text-align:left; }
-.account-rebuild .account-list-row::after, .account-rebuild .account-choice-row::after { border:0; }
-.account-rebuild .account-choice-row { min-height:55px; height:auto; padding:6px 0; }
-.account-choice-row + .account-choice-row { margin-top:8px; }
+.account-list-section { gap:0; }
+.account-list-section .account-section__title { margin-bottom:8px; }
+.account-rebuild .account-list-row { display:flex; width:100%; min-height:55px; align-items:center; gap:8px; margin:0; padding:0; border:0; border-radius:0; background:#ffffff; color:#142b44; text-align:left; }
+.account-rebuild .account-list-row::after { border:0; }
 .account-list-row + .account-list-row { border-top:1px solid #e6ebf2; }
 .account-rebuild .account-list-row { padding:6px 0; }
 .account-option-copy { min-width:0; flex:1; }
@@ -33,13 +31,14 @@ page, .account-scroll { background:#f3f6fa; }
 .account-rebuild .account-pill.is-ghost { border:1px solid #7c8ea5; background:#ffffff; color:#142b44; }
 .account-rebuild .account-pill.is-danger { background:#fdecef; color:#d54549; }
 .account-rebuild .account-pill[disabled] { border-color:#e6ebf2; background:#e6ebf2; color:#7c8ea5; }
+.account-page-actions .account-pill:last-child { grid-column:1 / -1; }
 .account-spinner { width:18px; height:18px; flex:none; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:account-spin .8s linear infinite; }
 @keyframes account-spin { to { transform:rotate(360deg); } }
 .account-check, .account-confirm-row { display:flex; width:100%; min-height:55px; align-items:center; gap:8px; color:#142b44; font-size:13px; line-height:20px; }
 .account-check checkbox, .account-confirm-row checkbox { width:20px; height:20px; flex:none; }
 
-/* 个人卡与四项快捷服务 */
-.account-personal { width:100%;display:flex;flex-direction:column;gap:14px; }
+/* 个人卡与参赛快捷入口 */
+.account-personal { width:100%;display:flex;flex-direction:column;gap:12px; }
 page .uir01-page.account-rebuild .account-section { border-radius:16px; }
 page .uir01-page.account-rebuild .account-profile {
   display:flex; width:100%; min-height:68px; align-items:center; gap:14px;
@@ -51,6 +50,8 @@ page .uir01-page.account-rebuild .account-profile {
 }
 .account-profile__face { width:56px;height:56px;border-radius:50%;flex:none; }
 .account-edit { display:flex;align-items:center;gap:4px;color:#23598b;flex:none;font-size:13px;font-weight:500; }
+.account-personal .entry-actions { margin-top:12px; }
+.account-rebuild .account-club-link { display:block; margin:0; padding:0; text-align:left; background:transparent; color:#fff; }
 .account-profile__role.is-bound { color:#087853;font-size:12px; }
 .uir01-page .account-club .entry-summary { padding-top:4px;padding-bottom:4px; }
 .account-club { border-radius:16px;overflow:hidden;background:white; }
@@ -58,9 +59,8 @@ page .uir01-page.account-rebuild .account-profile {
 .account-profile__copy { min-width:0; flex:1; }
 .account-profile__name { font-size:22px; font-weight:700; line-height:32px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .account-profile__role { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#64748b; font-size:13px; font-weight:400; line-height:22px; overflow-wrap:anywhere; }
-.account-shortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:10px 5px 12px; }
-.account-personal .account-shortcuts,.account-orders { background:white;border-radius:18px; }
-.account-orders { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.account-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:6px 5px; }
+.account-personal .account-shortcuts { background:white;border-radius:18px; }
 .account-rebuild .account-shortcuts button {
   display:flex; width:100%; min-width:0; min-height:80px; flex-direction:column;
   align-items:center; justify-content:center; gap:6px; padding:4px 0;
@@ -80,7 +80,7 @@ page .account-rebuild .account-group .uir01-menu-row:last-child { border-bottom-
 .account-menu-copy { min-width:0; flex:1; overflow-wrap:anywhere; }
 .account-menu-arrow { width:16px; height:16px; flex:none; }
 .account-group > .uir01-menu-row, .account-media { position:relative; }
-.account-group > .uir01-menu-row + .uir01-menu-row::before, .account-media + .uir01-menu-row::before {
+.account-group > .uir01-menu-row + .uir01-menu-row::before, .account-media + .uir01-menu-row::before, .account-submenu + .uir01-menu-row::before {
   content:""; position:absolute; top:0; left:52px; right:18px; height:1px; background:#edf1f5;
 }
 .account-media { display:flex; align-items:stretch; }
@@ -109,17 +109,21 @@ page .account-rebuild .account-group .uir01-menu-row:last-child { border-bottom-
 .account-sheet__body { overscroll-behavior:contain; height:412px; max-height:calc(90vh - 66px); }
 .account-sheet .account-shortcuts { margin:0 19px; padding:18px 0 16px; border-bottom:1px solid #edf1f5; }
 .account-sheet .account-shortcuts button { font-size:14px; }
+.account-sheet .account-services > .account-list-row { gap:12px; font-size:15px; }
 .account-sheet__title { margin:16px 21px 10px; font-size:17px; line-height:28px; font-weight:700; }
 .account-sheet__title .uir01-caption { font-weight:400; }
 .account-workspace .account-group { margin:0 4px; }
 page .account-rebuild .account-workspace .account-group { width:auto; }
 .account-workspace .account-group .uir01-menu-row { min-height:59px; }
+.account-menu-arrow.is-expanded { transform:rotate(90deg); }
+.account-submenu { padding:0 18px 4px 52px; }
+.account-rebuild .account-submenu .account-list-row { min-height:46px; font-size:14px; font-weight:400; color:#415774; }
 .account-services { display:flex; flex-direction:column; gap:12px; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
 .account-utility--list { display:flex; width:30px; height:30px; flex:none; align-items:center; justify-content:center; border-radius:9px; }
 .account-utility--teal { background:#dff3ee; }
-.account-utility--blue { background:#e7edff; }
 
-/* 微信、手机号登录与协议阅读 */
+
+/* 登录与协议阅读 */
 .mobile-login { border-radius:18px; padding:20px 20px 13px; background:#fff; text-align:center; }
 .mobile-lead .entry-overlay { padding:24px 19px 25px; display:flex; flex-direction:column; justify-content:flex-end; min-height:162px; }
 .mobile-lead .entry-ball { top:14px;right:0; }

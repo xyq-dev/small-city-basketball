@@ -289,16 +289,15 @@ test('account exposes real destinations and copies only the current visible acco
   h.page.onShow();
   await h.flush();
   h.page.toggleMore();
+  h.page.toggleServiceGroup({ currentTarget: { dataset: { group: 'history' } } });
   const html = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
-  for (const text of [
-    '消息通知',
-    '微信订阅提醒',
-    '本人保险订单',
-    '青少年与监护确认',
-    '账号自助注销',
-    viewer,
-  ])
+  for (const text of ['消息通知', '本人保险订单', '我的广告合同'])
     assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /青少年与监护确认|账号注销/);
+  h.page.toggleServiceGroup({ currentTarget: { dataset: { group: 'permissions' } } });
+  const grants = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
+  assert.match(grants, /青少年与监护确认/);
+  assert.doesNotMatch(grants, /本人保险订单/);
   h.page.workspace({ currentTarget: { dataset: { key: 'work' } } });
   const work = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
   assert.ok(work.includes('收款条款与资金管理'));
@@ -315,6 +314,10 @@ test('account exposes real destinations and copies only the current visible acco
   }
   h.page.go({ currentTarget: { dataset: { page: 'trade-manage', org } } });
   assert.deepEqual(h.nav.at(-1).query, { orgId: org });
+  h.page.showSecurity();
+  const security = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
+  assert.match(security, /复制账号编号[\s\S]*账号注销/);
+  assert.ok(security.includes(viewer));
   let copied;
   h.wx.setClipboardData = (o) => {
     copied = o.data;
