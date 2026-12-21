@@ -74,9 +74,8 @@ Page({
     securityConsent: false,
     bindSmsSent: false,
     workspaceTab: 'personal',
-    ordersOpen: false,
     navigationMoreOpen: false,
-    settingsOpen: false,
+    serviceGroup: '',
     workspaceOpen: false,
     roles: [],
     managedOrgs: [],
@@ -119,8 +118,8 @@ Page({
             mobileStatus: null,
             securityOpen: false,
             workspaceTab: 'personal',
-            ordersOpen: false,
             navigationMoreOpen: false,
+            serviceGroup: '',
             workspaceOpen: false,
             phoneOpen: false,
             roles: [],
@@ -176,7 +175,7 @@ Page({
     this.closed = true;
     this.visible = false;
     this.setData({ ...emptyExtras });
-    if (this.data.navigationMoreOpen) this.setData({ navigationMoreOpen: false });
+    if (this.data.navigationMoreOpen) this.setData({ navigationMoreOpen: false, serviceGroup: '' });
     this.seq = (this.seq || 0) + 1;
     this.authEpoch = (this.authEpoch || 0) + 1;
     this.clearCredentials();
@@ -304,6 +303,7 @@ Page({
         policy,
         wechatAvailable: !!(policy && capability.wechatLogin),
         phoneAvailable: !!(policy && capability.phoneLogin),
+        phoneOpen: !!(this.data.phoneOpen && policy && capability.phoneLogin),
         canRegister: !!(policy && capability.canRegister),
       });
       if (!client.hasSession()) return;
@@ -798,9 +798,6 @@ Page({
       phoneReady: false,
     });
   },
-  toggleSettings() {
-    if (!this.data.busy) this.setData({ settingsOpen: !this.data.settingsOpen });
-  },
   logout() {
     return this.task(async () => {
       const client = api.getClient();
@@ -855,10 +852,6 @@ Page({
     if (key === 'personal' || (key === 'work' && this.data.roles.length))
       this.setData({ workspaceTab: key });
   },
-  toggleOrders() {
-    if (this.data.user && !this.data.busy && !this.commandBusy)
-      this.setData({ ordersOpen: !this.data.ordersOpen });
-  },
   toggleMore() {
     if (
       this.uiPreview ||
@@ -871,7 +864,21 @@ Page({
       this.commandBusy
     )
       return;
-    this.setData({ navigationMoreOpen: !this.data.navigationMoreOpen });
+    this.setData({ navigationMoreOpen: !this.data.navigationMoreOpen, serviceGroup: '' });
+  },
+  toggleServiceGroup(e) {
+    if (
+      this.uiPreview ||
+      this.closed ||
+      !this.data.navigationMoreOpen ||
+      !this.data.user ||
+      this.data.busy ||
+      this.commandBusy
+    )
+      return;
+    const group = e.currentTarget.dataset.group;
+    if (group !== 'permissions' && group !== 'history') return;
+    this.setData({ serviceGroup: this.data.serviceGroup === group ? '' : group });
   },
   toggleWorkspace() {
     if (this.data.user && this.data.roles.length && !this.data.busy && !this.commandBusy)

@@ -105,11 +105,11 @@ test('training and sponsor sources use the existing funds page with explicit lab
   assert.throws(() => trade.sourceKind('OTHER'));
   assert.equal(api.pathAllowed('/v1/trades/source?kind=OTHER&sourceId=' + id, 'GET'), false);
 });
-test('account and local entries point to operational pages and carry organization context for management', () => {
+test('local keeps operational services outside the personal menu and management retains organization scope', () => {
   const account = fs.readFileSync(path.join(root, 'pages/account/index.wxml'), 'utf8'),
     local = fs.readFileSync(path.join(root, 'pages/local/index.wxml'), 'utf8');
   for (const name of ['matching', 'dispatch', 'training']) {
-    assert.ok(account.includes('data-page="' + name + '"'));
+    assert.ok(!account.includes('data-page="' + name + '"'));
     assert.ok(local.includes('data-page="' + name + '"'));
   }
   for (const name of ['training-manage', 'sponsor-commerce'])
@@ -135,6 +135,9 @@ test('ordinary payer can open own advertising contracts without an organization 
     managedOrgs: [],
   });
   h.page.toggleMore();
+  const closed = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
+  assert.doesNotMatch(closed.phone, /我的广告合同/);
+  h.page.toggleServiceGroup({ currentTarget: { dataset: { group: 'history' } } });
   const preview = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
   assert.match(preview.phone, /我的广告合同/);
   h.page.go({ currentTarget: { dataset: { page: 'sponsor-commerce' } } });

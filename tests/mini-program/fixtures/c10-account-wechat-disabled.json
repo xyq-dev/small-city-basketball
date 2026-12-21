@@ -4,7 +4,7 @@
   "state": "permission",
   "figmaNode": "36:116",
   "referenceKind": "latest-ui006",
-  "expectText": ["注册协议暂未发布", "微信一键登录", "手机号登录"],
+  "expectText": ["注册协议暂未发布", "重新核对", "公开赛事"],
   "primary": false,
   "data": {
     "loading": false,

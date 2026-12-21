@@ -96,15 +96,16 @@ test('C19 account entries expose participant flows and organization-scoped manag
     [b],
   );
   h.page.toggleMore();
+  h.page.toggleServiceGroup({ currentTarget: { dataset: { group: 'permissions' } } });
   const html = buildPreview({ root, route: 'pages/account/index', data: h.page.data }).phone;
   for (const label of [
-    '关注与收藏',
+    '关注收藏',
     '我的成员关系',
-    '申请建队',
-    '加入球队与成员认领',
+    '公开档案与数据授权',
+    '青少年与监护确认',
     '我的比赛数据授权',
     '私有赛季授权',
-    '我的广告合同',
+    '报名资料',
   ])
     assert.ok(html.includes(label), label);
   assert.doesNotMatch(html, new RegExp('data-org="' + p + '"')); // The profile may name an assigned role; it must not grant organization-management actions.

@@ -124,7 +124,7 @@ function local() {
   return { ...h, calls };
 }
 
-test('A01 exposes identity, four personal priorities and three resource work entries before optional legacy consumers', async () => {
+test('A01 exposes primary player tasks before secondary services', async () => {
   const h = account();
   h.page.onShow();
   await h.flush();
@@ -134,10 +134,10 @@ test('A01 exposes identity, four personal priorities and three resource work ent
     for (const text of [
       '合成本人',
       '账号与隐私',
-      '我的报名',
-      '我的球队',
-      '我的预约',
-      '关注与收藏',
+      '球队管理',
+      '球员档案',
+      '赛事报名',
+      '报名进度',
       '更多服务',
     ])
       assert.ok(html.includes(text), text);
@@ -150,16 +150,17 @@ test('A01 exposes identity, four personal priorities and three resource work ent
     );
   }
   h.page.toggleMore();
+  h.page.toggleServiceGroup(tap({ group: 'permissions' }));
   const more = render('account', h.page.data).body;
   for (const text of [
-    '本人服务',
+    '资料与授权',
     '公开档案与数据授权',
     '我的比赛数据授权',
     '私有赛季授权',
-    '我的广告合同',
+    '报名资料',
   ])
     assert.ok(more.includes(text), text);
-  assert.match(more, /data-page="team-request"/);
+  assert.doesNotMatch(more, /data-page="team-request"|我的广告合同/);
   assert.match(more, /data-page="governance"/);
   assert.doesNotMatch(more, /记分与赛果复核|直播与媒体（先选赛事比赛）/);
   assert.equal(
@@ -179,14 +180,14 @@ test('A01 order and more panels retain old destinations and current organization
   assert.doesNotMatch(render('account', h.page.data).body, /角色工作台/);
   h.page.toggleMore();
   assert.match(render('account', h.page.data).body, /角色工作台/);
-  assert.match(render('account', h.page.data).body, /直播与媒体/);
+  assert.match(render('account', h.page.data).body, /赛事工作台与直播/);
   h.page.toggleWorkspace();
   assert.equal(h.page.data.workspaceOpen, true);
   const desk = render('account', h.page.data).body;
   assert.match(desk, /赛事工作台/);
   assert.match(desk, /记分与赛果复核/);
-  assert.match(desk, /直播与媒体/);
-  h.page.toggleOrders();
+  assert.match(desk, /赛事工作台与直播/);
+  h.page.toggleServiceGroup(tap({ group: 'history' }));
   assert.match(render('account', h.page.data).body, /data-page="local-bookings"/);
   h.page.go(tap({ page: 'bookings' }));
   assert.equal(h.wx.calls.at(-1).url, '/pages/bookings/index?view=sent');
@@ -201,20 +202,20 @@ test('A01 order and more panels retain old destinations and current organization
   assert.equal(h.wx.calls.at(-1).type, 'redirectTo');
   assert.equal(h.wx.calls.at(-1).url, '/pages/watch/index');
   const panels = {
-    ordersOpen: h.page.data.ordersOpen,
+    group: h.page.data.serviceGroup,
     navigationMoreOpen: h.page.data.navigationMoreOpen,
   };
   h.page.setData({ busy: true });
-  h.page.toggleOrders();
+  h.page.toggleServiceGroup(tap({ group: 'history' }));
   h.page.toggleMore();
   assert.deepEqual(
-    { ordersOpen: h.page.data.ordersOpen, navigationMoreOpen: h.page.data.navigationMoreOpen },
+    { group: h.page.data.serviceGroup, navigationMoreOpen: h.page.data.navigationMoreOpen },
     panels,
   );
   assert.equal(h.page.data.password, 'synthetic-password-draft');
   assert.equal(h.page.data.consent, true);
   h.switchActor();
-  assert.equal(h.page.data.ordersOpen, false);
+  assert.equal(h.page.data.serviceGroup, '');
   assert.equal(h.page.data.navigationMoreOpen, false);
   assert.equal(h.page.data.user, null);
   assert.equal(
@@ -314,7 +315,7 @@ test('A01 and L01 templates retain real handler implementations and account secu
   const login = render('account', { user: null, capabilityState: 'closed' }).body;
   assert.match(login, /注册协议暂未发布/);
   assert.match(login, /account-guest-section/);
-  assert.match(login, /手机号登录/);
+  assert.doesNotMatch(login, /手机号登录|微信一键登录/);
   assert.doesNotMatch(login, /邮箱登录|找回账号|data-field="password"/);
   const phone = render('account', {
     user: null,

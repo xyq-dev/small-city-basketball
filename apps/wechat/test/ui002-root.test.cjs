@@ -59,10 +59,11 @@ test('UI002 refreshing the same account after organization revocation returns to
   assert.deepEqual(h.page.data.roles, []);
   assert.deepEqual(h.page.data.managedOrgs, []);
   const closed = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
-  assert.match(closed.phone, /我的报名/);
+  assert.match(closed.phone, /赛事报名/);
   assert.match(closed.phone, /账号与隐私/);
   assert.doesNotMatch(closed.phone, /旧机构管理员|建队申请审批|机构管理/);
   h.page.toggleMore();
+  h.page.toggleServiceGroup({ currentTarget: { dataset: { group: 'permissions' } } });
   const result = buildPreview({ root, route: 'pages/account/index', data: h.page.data });
   assert.match(result.phone, /我的成员关系/);
   assert.doesNotMatch(result.phone, /旧机构管理员|建队申请审批|机构管理/);

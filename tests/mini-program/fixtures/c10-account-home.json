@@ -4,7 +4,7 @@
   "state": "ready",
   "figmaNode": "30:2358",
   "referenceKind": "derived",
-  "expectText": ["合成参与者", "我的报名", "我的球队", "我的预约", "关注与收藏"],
+  "expectText": ["合成参与者", "球队管理", "球员档案", "赛事报名", "报名进度", "我的投稿"],
   "primary": true,
   "data": {
     "loading": false,

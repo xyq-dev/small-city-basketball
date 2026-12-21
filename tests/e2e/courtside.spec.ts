@@ -6,6 +6,9 @@ const nativeRoot = path.resolve('apps/wechat');
 const { buildPreview } = createRequire(path.resolve('package.json'))(
   './apps/wechat/test/helpers/native-preview.cjs',
 );
+const { openData } = createRequire(path.resolve('package.json'))(
+  './apps/wechat/test/helpers/mobile-fixture.cjs',
+);
 const event = {
   publicEventId: 'a'.repeat(43),
   name: '渔网杯 · 城市篮球赛（示例）',
@@ -125,7 +128,7 @@ for (const width of [320, 390, 430]) {
                 ? { items: [listing], loaded: true }
                 : key === 'teams'
                   ? { loginRequired: true }
-                  : { contentHeight: 674 },
+                  : { ...openData, contentHeight: 674 },
       });
       await page.setContent(view.phone);
       // TEAM01 replaces the redundant team title with first-screen actions.
@@ -169,6 +172,25 @@ for (const width of [320, 390, 430]) {
       if (width === 390)
         await page.screenshot({ path: info.outputPath('wx-compat-' + i + '.png'), scale: 'css' });
     }
+
+    const account = (data: Record<string, unknown>) =>
+      buildPreview({
+        root: nativeRoot,
+        route: 'pages/account/index',
+        width,
+        height: 844,
+        data: { contentHeight: 674, ...data },
+      }).phone;
+    await page.setContent(account({ ...openData, phoneAvailable: false }));
+    await expect(page.locator('.mobile-auth-action')).toHaveText(['微信一键登录']);
+    await expect(page.locator('.mobile-auth-action')).toBeDisabled();
+    await expect(page.locator('.mobile-consent-check input')).not.toBeChecked();
+
+    await page.setContent(account({ capabilityState: 'closed' }));
+    await expect(page.locator('.mobile-auth-action')).toHaveCount(0);
+    await expect(page.locator('.mobile-consent-check')).toHaveCount(0);
+    await expect(page.getByText('注册协议暂未发布', { exact: true })).toBeVisible();
+    await expect(page.getByText('公开赛事', { exact: true })).toBeVisible();
   });
 }
 test('选城、分页、阶段、搜索与详情返回', async ({ page }) => {

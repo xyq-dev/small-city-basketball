@@ -248,7 +248,7 @@ test('integrated touch targets, long actions and event read failures retain thei
       /\.account-check,\s*\.account-confirm-row\s*\{[^}]*min-height:\s*55px/,
     ],
     ['pages/account/index.wxss', /\.account-rebuild \.account-pill\s*\{[^}]*min-height:\s*48px/],
-    ['pages/account/index.wxss', /\.account-shortcuts\s*\{[^}]*repeat\(4,/],
+    ['pages/account/index.wxss', /\.account-shortcuts\s*\{[^}]*repeat\(3,/],
     [
       'pages/account/index.wxss',
       /\.account-rebuild \.account-group \.uir01-menu-row\s*\{[^}]*min-height:\s*53px/,
