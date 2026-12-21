@@ -8,6 +8,8 @@
 | --- | --- |
 | GET、POST /me/display-profile | nickname、avatar、version。初始版本 0。昵称可清空，avatar 省略即保留，null 清空，输入为至多 256 KiB 的 JPEG 或 PNG 数据 URI，输出为处理后的 JPEG。并发旧版本返回 409。 |
 | GET /me/clubs、GET /clubs/:id | 本人球队及申请进度、可见球队详情。队长才可读取待审和管理标识。 |
+| GET /clubs/:id/members | 仅队长及当前已通过的在队成员可读。返回 club、members 和本人 avatarSharing。每项包含 memberName、role、isSelf、membershipId、avatar。仅队长可见队员管理标识。avatar 为空或本人已同意在该队展示的 JPEG 缩略图数据 URI。 |
+| POST /clubs/:id/member-avatar | 仅写本人。必传 visible 布尔值、membershipId（队长为 null，队员为本人本次已批准的申请 ID）、expectedRevision（初始 0）、profileVersion（开启时为本人当前展示资料版本，关闭时为 null）。返回本人 avatarSharing 的内容，即 enabled、revision、membershipId。成员身份或修订冲突 409，无队内权限 404。 |
 | POST /clubs、POST /clubs/:id/settings | 建队必填 name 和 clientRequestId，region、tone 选填。编辑带 version。 |
 | POST /clubs/:id/invite、POST /club-invitations/qrcode | 队长凭版本发出 7 天邀请，更换立即废止旧码。凭 token、envVersion 获取本小程序固定入队页的小程序码。微信不可用时返回 503，保留邀请卡片。 |
 | POST /club-invitations/resolve、apply | token 预览，申请另需 memberName、clientRequestId。 |

@@ -20,7 +20,7 @@
           <text class="profile-tip">选填 · 最多 16 个字</text>
         </view>
         <input id="profile-nickname" type="nickname" name="nickname" maxlength="32" value="{{nickname}}" placeholder="留空使用{{fallbackName}}" disabled="{{busy}}" bindinput="input" bindblur="input" bindnicknamereview="nicknameReview"/>
-        <view class="profile-tip profile-note"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>保存后下次登录自动沿用。参赛姓名和证件照单独管理。</view>
+        <view class="profile-tip profile-note"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>保存后下次登录自动沿用。已在球队展示的头像需重新确认。参赛姓名和证件照单独管理。</view>
         <view wx:if="{{error}}" class="profile-warning" role="alert">{{error}}</view>
       </view>
       <button class="profile-submit" disabled="{{busy}}" loading="{{busy}}" form-type="submit">保存修改</button>

@@ -2,7 +2,7 @@
 <view class="scb-ui-page c-page">
   <view wx:if="{{loading}}" class="c-center c-subtitle" role="status">正在读取球队资料…</view>
   <view wx:elif="{{loginRequired}}" class="c-card c-stack">
-    <view class="c-title">登录后即可管理球队。</view>
+    <view class="c-title">登录后即可查看球队成员。</view>
     <button class="c-btn c-main" bindtap="login">去登录</button>
   </view>
   <view wx:elif="{{error}}" class="c-error" role="alert">
@@ -17,29 +17,54 @@
         <view aria-hidden="true" class="c-crest c-{{club.tone}}"><text class="c-stars">★ ★ ★</text><text class="c-mono">{{club.shortName}}</text></view>
         <view class="c-grow">
           <view class="c-name">{{club.name}}</view>
-          <view class="c-stat"><text class="c-role">{{club.captain?'队长':'队员'}}</text>{{club.memberCount}} 名成员<text wx:if="{{club.region}}">· {{club.region}}</text></view>
+          <view class="c-stat">{{club.memberCount}} 名成员<text wx:if="{{club.region}}">· {{club.region}}</text></view>
         </view>
       </view>
     </view>
-    <view class="c-bar">
-      <view class="c-title">全部成员 · {{club.memberCount}}</view>
-      <button class="c-small" wx:if="{{club.captain}}" bindtap="review" disabled="{{busy}}">{{club.pendingCount?club.pendingCount+' 人待审核':'入队申请'}}</button>
+    <view class="c-bar member-bar">
+      <view class="c-title c-grow">全部成员</view>
+      <block wx:if="{{club.captain}}">
+        <button class="c-small" bindtap="review" disabled="{{busy}}">{{club.pendingCount?club.pendingCount+' 人待审核':'入队申请'}}</button>
+        <button wx:if="{{club.memberCount>1}}" class="c-small" bindtap="manage" disabled="{{busy}}">{{managing?'完成':'管理'}}</button>
+      </block>
     </view>
     <view class="c-card c-list">
-      <view wx:for="{{members}}" wx:key="index" class="c-line">
-        <view class="c-avatar c-center">{{item.initial}}</view>
-        <view class="c-grow">
-          <view class="c-title">{{item.memberName}}<text wx:if="{{item.isSelf}}">（我）</text></view>
-          <view class="c-subtitle">{{item.role==='CAPTAIN'?'队长':'队员'}}</view>
+      <view wx:for="{{members}}" wx:key="index" class="c-line member-row">
+        <image wx:if="{{item.avatar}}" class="c-avatar" src="{{item.avatar}}" mode="aspectFill" data-index="{{index}}" binderror="avatarError" aria-hidden="true"/>
+        <image wx:else class="c-avatar" src="/assets/approved-ui/player-placeholder.png" mode="aspectFill" aria-hidden="true"/>
+        <view class="c-grow member-name">{{item.memberName}}<text class="member-self" wx:if="{{item.isSelf}}">（我）</text></view>
+        <text class="c-tag member-role {{item.role==='CAPTAIN'?'member-lead':'member-player'}}">{{item.role==='CAPTAIN'?'队长':'队员'}}</text>
+        <view wx:if="{{managing && club.captain}}" class="member-actions">
+          <button class="c-small" wx:if="{{item.role==='MEMBER' && !item.isSelf && item.membershipId}}" bindtap="remove" disabled="{{busy}}" data-id="{{item.membershipId}}" aria-label="移出{{item.memberName}}">移出</button>
         </view>
-        <text class="c-tag" wx:if="{{item.role==='CAPTAIN'}}">队长</text>
-        <button class="c-small" wx:elif="{{club.captain && !item.isSelf && item.membershipId}}" bindtap="remove" disabled="{{busy}}" data-id="{{item.membershipId}}">移出</button>
       </view>
+    </view>
+    <view wx:if="{{preview}}" class="c-card c-stack">
+      <view class="c-line">
+        <image wx:if="{{preview.avatar}}" class="c-avatar" mode="aspectFill" src="{{preview.avatar}}" aria-hidden="true"/>
+        <view class="c-grow">
+          <view class="c-title">{{preview.avatar?'在本队显示这张头像？':'请先设置个人头像'}}</view>
+          <view class="c-subtitle">{{preview.avatar?'仅「'+club.name+'」的成员可见，随时可以关闭。更新个人展示资料后需重新同意。':'设置后返回这里，再选择是否向队友展示。'}}</view>
+        </view>
+      </view>
+      <view class="c-pair">
+        <button class="c-btn c-sub" disabled="{{busy}}" bindtap="cancelSharing">取消</button>
+        <button wx:if="{{preview.avatar}}" class="c-btn c-main" disabled="{{busy}}" bindtap="saveSharing">同意展示</button>
+        <button wx:else class="c-btn c-main" disabled="{{busy}}" bindtap="editProfile">去设置头像</button>
+      </view>
+    </view>
+    <view wx:else class="c-card c-list">
+      <button class="c-line" bindtap="chooseSharing" disabled="{{busy}}">
+        <scb-icon name="user" size="{{20}}"/>
+        <view class="c-grow">在本队显示我的头像</view>
+        <text class="member-visibility">{{avatarSharing.enabled?'关闭展示':'去开启'}}</text>
+        <scb-icon name="chevron-right" tone="gray" size="{{15}}"/>
+      </button>
     </view>
     <block wx:if="{{club.captain}}">
       <button class="c-btn c-main" bindtap="invite"><scb-icon name="plus" size="{{19}}" tone="white"/>邀请队员</button>
       <button class="c-btn c-sub" bindtap="events" disabled="{{busy}}">去报名参赛</button>
     </block>
-    <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">队员仅能查看队内公开资料。操作不会改动已经锁定的赛事名单。</view></view>
+    <view class="c-info"><scb-icon name="shield" tone="gray" size="{{16}}"/><view class="c-grow">头像仅在本人同意后展示。报名证件照不会出现在这里。</view></view>
   </block>
 </view>

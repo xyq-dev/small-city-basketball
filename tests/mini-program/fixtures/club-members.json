@@ -24,19 +24,24 @@
         "memberName": "合成甲",
         "role": "CAPTAIN",
         "isSelf": true,
-        "initial": "甲",
         "index": 0,
-        "membershipId": null
+        "membershipId": null,
+        "avatar": "/assets/approved-ui/player-sample-a.jpg"
       },
       {
         "memberName": "合成乙",
         "role": "MEMBER",
         "isSelf": false,
-        "initial": "乙",
         "index": 1,
-        "membershipId": "00000000-0000-4000-8000-000000000002"
+        "membershipId": "00000000-0000-4000-8000-000000000002",
+        "avatar": ""
       }
-    ]
+    ],
+    "avatarSharing": {
+      "enabled": true,
+      "revision": 1,
+      "membershipId": null
+    }
   },
-  "expectText": ["全部成员", "邀请队员", "移出", "去报名参赛"]
+  "expectText": ["全部成员", "合成甲", "队长", "合成乙", "队员", "管理", "邀请队员", "去报名参赛"]
 }

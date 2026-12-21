@@ -70,3 +70,28 @@ export function reviewDecision(body: unknown) {
   if (decision !== 'APPROVE' && decision !== 'REJECT') invalid('请选择审核结果');
   return decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
 }
+
+export function memberAvatarInput(body: unknown) {
+  const { visible, membershipId, expectedRevision, profileVersion } = objectInput(body, [
+    'visible',
+    'membershipId',
+    'expectedRevision',
+    'profileVersion',
+  ]);
+  if (
+    typeof visible !== 'boolean' ||
+    (membershipId !== null && typeof membershipId !== 'string') ||
+    typeof expectedRevision !== 'number' ||
+    !Number.isInteger(expectedRevision) ||
+    expectedRevision < 0 ||
+    expectedRevision >= 2147483647 ||
+    (!visible && profileVersion !== null)
+  )
+    invalid('请重新读取球队头像设置');
+  return {
+    visible,
+    membershipId: membershipId === null ? null : resourceId(membershipId),
+    expectedRevision,
+    profileVersion: visible ? expectedVersionInput(profileVersion) : null,
+  };
+}

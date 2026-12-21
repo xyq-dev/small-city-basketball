@@ -84,7 +84,7 @@ export class DisplayProfiles extends ApplicationService {
               [user, nickname, avatar],
             )
           : await c.query<Row>(
-              'UPDATE user_display_profiles SET nickname=$2, avatar_jpeg=CASE WHEN $4 THEN $3::bytea ELSE avatar_jpeg END, version=version+1,updated_at=clock_timestamp() WHERE user_id=$1 AND version=$5 RETURNING nickname,avatar_jpeg,version',
+              'UPDATE user_display_profiles SET nickname=$2, avatar_jpeg=CASE WHEN $4 THEN $3::bytea ELSE avatar_jpeg END, club_avatar_jpeg=NULL, version=version+1,updated_at=clock_timestamp() WHERE user_id=$1 AND version=$5 RETURNING nickname,avatar_jpeg,version',
               [user, nickname, avatar, b.avatar !== undefined, version],
             );
       if (!result.rowCount)

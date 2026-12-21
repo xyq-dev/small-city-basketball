@@ -28,6 +28,24 @@ export class ClubController {
     return envelope(r, await this.service.detail(r.headers.cookie, id));
   }
 
+  @Get('clubs/:id/members')
+  async members(@Req() r: ApiRequest, @Param('id') id: string, @Query() query: unknown) {
+    objectInput(query, []);
+    return envelope(r, await this.service.members(r.headers.cookie, id));
+  }
+
+  @Post('clubs/:id/member-avatar')
+  @HttpCode(200)
+  async memberAvatar(
+    @Req() r: ApiRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Query() query: unknown,
+  ) {
+    objectInput(query, []);
+    return envelope(r, await this.service.memberAvatar(r.headers.cookie, ip(r), id, body));
+  }
+
   @Post('clubs/:id/settings')
   @HttpCode(200)
   async settings(@Req() r: ApiRequest, @Param('id') id: string, @Body() body: unknown) {

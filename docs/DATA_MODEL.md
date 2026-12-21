@@ -6,6 +6,12 @@
 
 067_display_profiles.sql 新增 user_display_profiles，按账号存可清除的昵称、转码头像及乐观版本。禁止修改归属，注销清空展示资料、作废队码并撤回未决申请。两条迁移均只追加表和索引，运行角色限 SELECT、INSERT 及列级 UPDATE，不授 DELETE。
 
+## TEAM02 · 在本队展示本人头像
+
+068_club_member_avatars.sql 在 clubs（队长）及 club_applications（本次入队的队员）添加 avatar_profile_version 和独立的 avatar_revision。存量和新成员均默认关闭，开启绑定本人确认的展示资料版本，撤回清空该队授权并递增修订号。移出后旧入队记录不能再参与读取或写入，重新加入默认关闭。
+
+user_display_profiles.club_avatar_jpeg 在同意时按需生成一份 88×88 JPEG 缩略图，上限 8192 字节。仅版本与本队授权匹配、展示头像存在且账号有效时读取。保存个人展示资料或注销会清空缩略图，旧授权失效。跨队共享缓存不代表跨队同意。仅补充上述五个字段的运行角色更新权限，未修改已有迁移。
+
 ## ROSTER04 · 已入队球员建档
 
 沿用 065 的本人密文和版本机制、066 的球队与成员关系，无新增迁移。密文中的 player 可带 clubChoices 数组，包含 clubId、membershipId、kind 和 jerseyNumber。身份键取已通过的 club_applications.id，建队者取 clubs.id。旧密文缺少此项即无预填。每次保存本人档案只保留有效入队记录，退出后重新申请产生的新身份不继承旧号码。清除个人档案会一起清除这些意向。

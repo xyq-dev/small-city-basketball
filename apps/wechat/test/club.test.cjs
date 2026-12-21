@@ -42,6 +42,13 @@ const application = {
   createdAt: '2026-12-20T00:00:00Z',
 };
 const clubPath = '/v1/clubs/' + captain.id;
+const membersPath = clubPath + '/members';
+const avatarPath = clubPath + '/member-avatar';
+const directory = {
+  club: captain,
+  members: detail.members,
+  avatarSharing: { enabled: false, revision: 0, membershipId: null },
+};
 const applyPath = '/v1/club-invitations/apply';
 const resolvePath = '/v1/club-invitations/resolve';
 const applicationPath = '/v1/club-applications/' + application.id;
@@ -370,7 +377,16 @@ test('club: remove a member by membership ID, never a player or user identifier'
   const h = harness(
     'members',
     {
-      [clubPath]: () => ok(removed ? detail : { ...detail, members: [...detail.members, member] }),
+      [membersPath]: () =>
+        ok(
+          removed
+            ? directory
+            : {
+                ...directory,
+                club: { ...captain, memberCount: 2 },
+                members: [...detail.members, member],
+              },
+        ),
       [removal]: () => {
         removed = true;
         return ok({ ...application, status: 'REMOVED' });
@@ -379,6 +395,9 @@ test('club: remove a member by membership ID, never a player or user identifier'
     [true],
   );
   const p = await show(h, query);
+  await p.remove(tap({ id: application.id }));
+  assert.equal(removed, false);
+  p.manage();
   await p.remove(tap({ id: session.user.id }));
   assert.equal(removed, false);
   await p.remove(tap({ id: application.id }));
@@ -478,4 +497,170 @@ test('ROSTER04 球队成员从入队成功页、列表或详情进入指定球�
     j.player();
     assert.equal(nav(join), role ? destination : undefined);
   }
+});
+
+test('club: only the confirmed display avatar is shared and can be withdrawn without another profile read', async () => {
+  let share = directory.avatarSharing;
+  const avatar = 'data:image/jpeg;base64,/9j/AA==';
+  const h = harness('members', {
+    [membersPath]: () =>
+      ok({
+        ...directory,
+        avatarSharing: share,
+        members: [{ ...directory.members[0], avatar: share.enabled ? avatar : null }],
+      }),
+    '/v1/me/display-profile': ok({ version: 3, nickname: '队长', avatar }),
+    [avatarPath]: (opts) => {
+      share = { ...share, enabled: opts.data.visible, revision: share.revision + 1 };
+      return ok(share);
+    },
+  });
+  const p = await show(h, query);
+  assert.equal(p.data.members[0].avatar, '');
+  await p.saveSharing();
+  await p.chooseSharing();
+  assert.equal(p.data.preview.avatar, avatar);
+  p.cancelSharing();
+  await p.saveSharing();
+  assert.equal(posted(h, avatarPath).length, 0);
+  await p.chooseSharing();
+  await Promise.all([p.saveSharing(), p.saveSharing()]);
+  assert.equal(p.data.members[0].avatar, avatar);
+  assert.equal(p.data.preview, null);
+  await p.chooseSharing();
+  assert.equal(p.data.members[0].avatar, '');
+  assert.deepEqual(
+    posted(h, avatarPath).map((c) => ({ ...c.data })),
+    [
+      { visible: true, expectedRevision: 0, profileVersion: 3, membershipId: null },
+      { visible: false, expectedRevision: 1, profileVersion: null, membershipId: null },
+    ],
+  );
+  assert.equal(
+    h.wx.calls.filter((c) => c.type === 'request' && c.url.endsWith('/v1/me/display-profile'))
+      .length,
+    2,
+  );
+  assert.equal(
+    h.wx.calls.some((c) => c.type === 'request' && c.url.includes('roster-personal')),
+    false,
+  );
+});
+test('club: a teammate can only share for their current membership and invalid images use the placeholder', async () => {
+  const avatar = 'data:image/jpeg;base64,/9j/AA==';
+  const h = harness('members', {
+    [membersPath]: ok({
+      club: { ...captain, role: 'MEMBER', memberCount: 2 },
+      members: [
+        { ...directory.members[0], isSelf: false, avatar },
+        {
+          memberName: '合成乙',
+          isSelf: true,
+          role: 'MEMBER',
+          avatar: 'https://example.invalid/photo',
+        },
+      ],
+      avatarSharing: { enabled: false, revision: 4, membershipId: application.id },
+    }),
+    '/v1/me/display-profile': ok({ version: 2, nickname: null, avatar }),
+    [avatarPath]: error(409, 'CLUB_AVATAR_CHANGED', '请重新读取'),
+  });
+  const p = await show(h, query);
+  assert.equal(p.data.members[0].avatar, avatar);
+  assert.equal(p.data.members[1].avatar, '');
+  p.avatarError(tap({ index: 0 }));
+  assert.equal(p.data.members[0].avatar, '');
+  p.manage();
+  assert.equal(p.data.managing, false);
+  await p.chooseSharing();
+  await p.saveSharing();
+  assert.deepEqual(
+    { ...posted(h, avatarPath)[0].data },
+    { visible: true, membershipId: application.id, profileVersion: 2, expectedRevision: 4 },
+  );
+  assert.equal(p.data.avatarSharing.enabled, false);
+  assert.match(p.data.error, /重新读取/);
+});
+test('club: missing avatar leads to the profile editor, no automatic consent', async () => {
+  const h = harness('members', {
+    [membersPath]: ok(directory),
+    '/v1/me/display-profile': ok({ version: 0, avatar: null, nickname: null }),
+  });
+  const p = await show(h, query);
+  await p.chooseSharing();
+  await p.saveSharing();
+  p.editProfile();
+  assert.equal(nav(h), '/pages/display-profile/index');
+  assert.equal(posted(h, avatarPath).length, 0);
+});
+test('club: session reset removes preview, consent and images', async () => {
+  let active = session;
+  const h = harness('members', {
+    [membersPath]: ok(directory),
+    '/v1/auth/session': () => ok(active),
+    '/v1/me/display-profile': ok({
+      version: 1,
+      nickname: null,
+      avatar: 'data:image/jpeg;base64,/9j/AA==',
+    }),
+  });
+  const p = await show(h, query);
+  await p.chooseSharing();
+  assert.ok(p.data.preview.avatar);
+  active = { ...session, user: { id: id(9) } };
+  await h.requireLocal('utils/api.js').getClient().request('/v1/auth/session');
+  assert.equal(p.data.preview, null);
+  assert.equal(p.data.members.length, 0);
+  await p.saveSharing();
+  assert.equal(posted(h, avatarPath).length, 0);
+});
+test('club: a large roster stays below the per-update bridge limit', async () => {
+  const avatar = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(10920);
+  const members = Array.from({ length: 121 }, (_, i) => ({
+    memberName: '合成球员' + i,
+    role: i ? 'MEMBER' : 'CAPTAIN',
+    isSelf: !i,
+    membershipId: i ? id(i) : null,
+    avatar,
+  }));
+  const h = harness('members', {
+    [membersPath]: ok({ ...directory, club: { ...captain, memberCount: members.length }, members }),
+  });
+  const patch = h.page.setData.bind(h.page);
+  let largest = 0;
+  h.page.setData = (state, ...rest) => {
+    largest = Math.max(largest, Buffer.byteLength(JSON.stringify(state)));
+    return patch(state, ...rest);
+  };
+  const p = await show(h, query);
+  assert.equal(p.data.members.length, members.length);
+  assert.equal(p.data.members.at(-1).avatar, avatar);
+  assert.ok(largest > 300000 && largest < 1024 * 1024);
+});
+test('club: members render photo, name and one role on each row, removal only in management', () => {
+  const fixture = require('../../../tests/mini-program/fixtures/club-members.json');
+  const { buildPreview } = require('./helpers/native-preview.cjs');
+  const page = (managing) =>
+    buildPreview({
+      root,
+      route: fixture.route,
+      data: { ...fixture.data, managing },
+      width: 320,
+      height: 710,
+    }).phone;
+  const html = page(false);
+  const rows = html.split('class="c-line member-row"').slice(1);
+  assert.equal(rows.length, 2);
+  for (const [i, row] of rows.entries()) {
+    const name = fixture.data.members[i].memberName;
+    const role = i ? '队员' : '队长';
+    assert.ok(
+      row.indexOf('<img') >= 0 &&
+        row.indexOf('<img') < row.indexOf(name) &&
+        row.indexOf(name) < row.indexOf('>' + role + '<'),
+    );
+    assert.equal(row.split('class="c-tag member-role').length, 2);
+  }
+  assert.ok(!html.includes('>移出<'));
+  assert.equal(page(true).split('>移出<').length, 2);
 });

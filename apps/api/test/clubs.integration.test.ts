@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createApi } from '../src/app.js';
 import { migrate } from '../src/database/migrate.js';
@@ -252,5 +253,196 @@ describe('free clubs · isolated PostgreSQL', () => {
     await grant(api, owner, official, captain, 'DISABLED');
     expect(data<Detail>(await get(captain, path)).club.official).toBeNull();
     error(await post(captain, path + '/link', { ...link, version: 2 }), 404);
+  });
+
+  describe('club member avatar consent', () => {
+    type Directory = {
+      club: Club;
+      avatarSharing: { enabled: boolean; revision: number; membershipId: string | null };
+      members: {
+        memberName: string;
+        role: string;
+        isSelf: boolean;
+        membershipId: string | null;
+        avatar: string | null;
+      }[];
+    };
+    const profilePath = '/v1/me/display-profile';
+    const consent = (membershipId: string | null, expectedRevision = 0, profileVersion = 1) => ({
+      membershipId,
+      visible: true,
+      expectedRevision,
+      profileVersion,
+    });
+    const hide = (membershipId: string | null, expectedRevision: number) => ({
+      membershipId,
+      visible: false,
+      expectedRevision,
+      profileVersion: null,
+    });
+    async function profile(user: Actor, nickname: string, background: string, version = 0) {
+      const image = await sharp({ create: { width: 160, height: 160, channels: 3, background } })
+        .png()
+        .toBuffer();
+      return data<{ avatar: string; version: number }>(
+        await post(user, profilePath, {
+          nickname,
+          avatar: 'data:image/png;base64,' + image.toString('base64'),
+          version,
+        }),
+      );
+    }
+    async function setupClub(leader: Actor, member: Actor) {
+      const c = data<Club>(
+        await post(leader, '/v1/clubs', { name, clientRequestId: randomUUID() }),
+        201,
+      );
+      const path = clubPath(c.id);
+      const { token } = data<Invitation>(
+        await post(leader, path + '/invite', { version: c.version }),
+      );
+      const request = async () => data<Application>(await post(member, apply, join(token))).id;
+      const approve = async (id: string) =>
+        data(await post(leader, command(id, 'review'), { decision: 'APPROVE' }));
+      const list = async (viewer: Actor) => data<Directory>(await get(viewer, path + '/members'));
+      return { path, token, request, approve, list, share: path + '/member-avatar' };
+    }
+
+    test('only approved members see explicitly shared thumbnails, never original images or account IDs', async () => {
+      const leader = await participant(api, 'avatar-cap');
+      const member = await participant(api, 'avatar-player');
+      const { path, token, request, approve, list, share } = await setupClub(leader, member);
+      const leaderProfile = await profile(leader, '合成队长', '#ff8800');
+      const memberProfile = await profile(member, '个人昵称', '#224499');
+      const id = await request();
+      error(await call(api, 'get', path + '/members'), 401);
+      error(await call(api, 'post', share, { body: consent(null) }), 401);
+      error(await get(member, path + '/members'), 404);
+      error(await post(member, share, consent(id)), 404);
+      await approve(id);
+      const initial = await list(member);
+      expect(initial.avatarSharing).toEqual({ enabled: false, revision: 0, membershipId: id });
+      expect(initial.members).toEqual([
+        {
+          memberName: '合成队长',
+          role: 'CAPTAIN',
+          isSelf: false,
+          membershipId: null,
+          avatar: null,
+        },
+        { memberName: '阿杰', role: 'MEMBER', isSelf: true, membershipId: null, avatar: null },
+      ]);
+      error(await post(member, share, { ...consent(id), userId: leader.id }), 422);
+      error(await post(leader, share, consent(id)), 409);
+      error(await post(member, share, consent(null)), 409);
+      expect(data(await post(leader, share, consent(null)))).toEqual({
+        enabled: true,
+        revision: 1,
+        membershipId: null,
+      });
+      const leaderOnly = await list(member);
+      expect(leaderOnly.members[0]!.avatar).toMatch(/^data:image\/jpeg;base64,\/9j\//);
+      expect(leaderOnly.members[1]!.avatar).toBeNull();
+      expect(data(await post(member, share, consent(id)))).toEqual({
+        enabled: true,
+        revision: 1,
+        membershipId: id,
+      });
+      const shared = await list(leader);
+      expect(shared.members[1]).toMatchObject({ membershipId: id, memberName: '阿杰' });
+      for (const row of shared.members) {
+        expect(row.avatar).toMatch(/^data:image\/jpeg;base64,\/9j\//);
+        const jpeg = Buffer.from(row.avatar!.split(',')[1]!, 'base64');
+        expect(jpeg.length).toBeLessThanOrEqual(8192);
+        expect((await sharp(jpeg).metadata()).width).toBeLessThan(256);
+      }
+      expect(shared.members[0]!.avatar).not.toBe(shared.members[1]!.avatar);
+      const combined = JSON.stringify([shared, await list(member)]);
+      for (const value of [
+        member.id,
+        leader.id,
+        leaderProfile.avatar,
+        memberProfile.avatar,
+        '个人昵称',
+      ])
+        expect(combined).not.toContain(value);
+      for (const legacy of [
+        data(await get(leader, path)),
+        data(await get(member, '/v1/me/clubs')),
+        data(await post(other, resolve, { token })),
+      ])
+        expect(JSON.stringify(legacy)).not.toContain('data:image/');
+      data(await post(leader, share, hide(null, 1)));
+      expect((await list(member)).members[0]!.avatar).toBeNull();
+      expect((await list(leader)).members[1]!.avatar).toEqual(shared.members[1]!.avatar);
+    });
+
+    test('consent is version-bound and stale writes cannot undo a withdrawal or share a replacement', async () => {
+      const leader = await participant(api, 'revoke-cap');
+      const member = await participant(api, 'revoke-player');
+      const { request, approve, list, share } = await setupClub(leader, member);
+      const id = await request();
+      await approve(id);
+      error(await post(member, share, consent(id)), 409);
+      await profile(member, '队友', '#334466');
+      const attempts = await Promise.all([
+        post(member, share, consent(id)),
+        post(member, share, consent(id)),
+      ]);
+      expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(data(await post(member, share, hide(id, 1)))).toEqual({
+        enabled: false,
+        revision: 2,
+        membershipId: id,
+      });
+      error(await post(member, share, consent(id)), 409);
+      expect((await list(leader)).members[1]!.avatar).toBeNull();
+      data(await post(member, share, consent(id, 2)));
+      expect((await list(leader)).members[1]!.avatar).toBeTruthy();
+      const replacement = await profile(member, '队友', '#ccaacc', 1);
+      expect((await list(leader)).members[1]!.avatar).toBeNull();
+      const { avatarSharing } = await list(member);
+      expect(avatarSharing.enabled).toBe(false);
+      error(await post(member, share, consent(id, avatarSharing.revision, 1)), 409);
+      data(await post(member, share, consent(id, avatarSharing.revision, replacement.version)));
+      expect((await list(leader)).members[1]!.avatar).toBeTruthy();
+      data(
+        await post(member, profilePath, {
+          version: replacement.version,
+          avatar: null,
+          nickname: null,
+        }),
+      );
+      expect((await list(leader)).members[1]!.avatar).toBeNull();
+    });
+
+    test('consent does not cross teams or survive removal and re-entry', async () => {
+      const leader = await participant(api, 'rejoin-cap');
+      const member = await participant(api, 'rejoin-player');
+      const first = await setupClub(leader, member);
+      const second = await setupClub(leader, member);
+      const id = await first.request();
+      await first.approve(id);
+      await second.approve(await second.request());
+      await profile(member, '队员', '#334488');
+      await profile(leader, '队长', '#ee8844');
+      data(await post(leader, first.share, consent(null)));
+      data(await post(member, first.share, consent(id)));
+      expect((await first.list(leader)).members.every((m) => m.avatar)).toBe(true);
+      expect((await second.list(member)).members.map((m) => m.avatar)).toEqual([null, null]);
+      error(await post(member, second.share, consent(id)), 409);
+      data(await post(leader, first.path + '/members/' + id + '/remove', {}));
+      error(await get(member, first.path + '/members'), 404);
+      error(await post(member, first.share, hide(id, 1)), 404);
+      const newId = await first.request();
+      await first.approve(newId);
+      expect((await first.list(member)).avatarSharing).toEqual({
+        enabled: false,
+        revision: 0,
+        membershipId: newId,
+      });
+      error(await post(member, first.share, consent(id)), 409);
+      expect((await first.list(leader)).members[1]!.avatar).toBeNull();
+    });
   });
 });

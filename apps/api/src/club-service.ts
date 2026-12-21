@@ -5,6 +5,7 @@ import {
   badInvite,
   clubInput,
   officialInput,
+  memberAvatarInput,
   resolveInvite,
   reviewDecision,
   settingsInput,
@@ -144,6 +145,125 @@ export class ClubService extends ApplicationService {
         club: { ...club, memberCount: members.length, pendingCount: applications.length },
         members,
         applications,
+      };
+    });
+  }
+
+  // Keep the original detail and invite responses free of avatar data.
+  async members(cookie: Cookie, id: string) {
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      await c.query('SELECT id FROM clubs WHERE id=$1 FOR SHARE', [resourceId(id)]);
+      const club = await this.one(c, actor.user.id, id);
+      const captain = club.role === 'CAPTAIN';
+      const { rows } = await c.query<{
+        membership_id: string | null;
+        member_name: string;
+        is_self: boolean;
+        avatar_revision: number;
+        thumbnail: Buffer | null;
+      }>(
+        `
+        WITH members AS (
+          SELECT NULL::uuid AS membership_id,c.owner_id AS user_id, NULL::text AS member_name,
+            c.avatar_profile_version,c.avatar_revision,NULL::timestamptz AS decided_at
+          FROM clubs c WHERE c.id=$1
+          UNION ALL
+          SELECT a.id,a.user_id,a.member_name,a.avatar_profile_version,a.avatar_revision,a.decided_at
+          FROM club_applications a WHERE a.club_id=$1 AND a.status='APPROVED'
+        )
+        SELECT m.membership_id,COALESCE(m.member_name,${captainName}) AS member_name,
+          m.user_id=$2 AS is_self,m.avatar_revision,
+          CASE WHEN p.version=m.avatar_profile_version AND p.avatar_jpeg IS NOT NULL
+            THEN p.club_avatar_jpeg END AS thumbnail
+        FROM members m JOIN users u ON u.id=m.user_id AND u.status='ACTIVE'
+        LEFT JOIN user_display_profiles p ON p.user_id=m.user_id
+        ORDER BY m.decided_at NULLS FIRST,m.membership_id`,
+        [club.id, actor.user.id],
+      );
+      const self = rows.find((m) => m.is_self);
+      if (!self || rows[0]?.membership_id !== null) throw notFound();
+      await this.ensureFreshSession(c, actor);
+      return {
+        club: { ...club, memberCount: rows.length },
+        members: rows.map((m) => ({
+          memberName: m.member_name,
+          role: m.membership_id === null ? 'CAPTAIN' : 'MEMBER',
+          isSelf: m.is_self,
+          membershipId: captain ? m.membership_id : null,
+          avatar: m.thumbnail ? 'data:image/jpeg;base64,' + m.thumbnail.toString('base64') : null,
+        })),
+        avatarSharing: {
+          enabled: !!self.thumbnail,
+          revision: self.avatar_revision,
+          membershipId: self.membership_id,
+        },
+      };
+    });
+  }
+
+  async memberAvatar(cookie: Cookie, ip: string, id: string, body: unknown) {
+    const input = memberAvatarInput(body);
+    if (input.visible) await this.limit(cookie, ip, 'avatar', 30);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const user = actor.user.id;
+      // Serialize with removal. Bind the command to this exact stint in this club.
+      await c.query('SELECT id FROM clubs WHERE id=$1 FOR UPDATE', [resourceId(id)]);
+      const club = await this.one(c, user, id);
+      const stale = () => conflict('CLUB_AVATAR_CHANGED', '球队成员或头像设置已变更，请重新读取');
+      const captain = club.role === 'CAPTAIN';
+      if (captain !== (input.membershipId === null)) throw stale();
+      const params = [club.id, user, input.expectedRevision, input.profileVersion];
+      const updated = captain
+        ? await c.query(
+            `UPDATE clubs SET avatar_profile_version=$4,avatar_revision=avatar_revision+1
+            WHERE id=$1 AND owner_id=$2 AND avatar_revision=$3`,
+            params,
+          )
+        : await c.query(
+            `UPDATE club_applications SET avatar_profile_version=$4,avatar_revision=avatar_revision+1
+            WHERE club_id=$1 AND user_id=$2 AND avatar_revision=$3 AND id=$5 AND status='APPROVED'`,
+            [...params, input.membershipId],
+          );
+      if (!updated.rowCount) throw stale();
+      if (input.visible) {
+        // Only the bounded, normalized display avatar is eligible. No roster photo is read.
+        const profile = (
+          await c.query<{ avatar_jpeg: Buffer; cached: boolean }>(
+            `
+          SELECT avatar_jpeg,club_avatar_jpeg IS NOT NULL AS cached FROM user_display_profiles
+          WHERE user_id=$1 AND version=$2 AND avatar_jpeg IS NOT NULL FOR UPDATE`,
+            [user, input.profileVersion],
+          )
+        ).rows[0];
+        if (!profile) throw conflict('AVATAR_PROFILE_CHANGED', '请先设置头像或重新确认最新头像');
+        if (!profile.cached) {
+          const { default: sharp } = await import('sharp');
+          const thumb = await sharp(profile.avatar_jpeg)
+            .resize(88, 88)
+            .jpeg({ quality: 76 })
+            .toBuffer();
+          if (thumb.length > 8192) throw conflict('AVATAR_TOO_LARGE', '请更换头像后重试');
+          await c.query('UPDATE user_display_profiles SET club_avatar_jpeg=$2 WHERE user_id=$1', [
+            user,
+            thumb,
+          ]);
+        }
+      }
+      await this.ensureFreshSession(c, actor);
+      await this.audit(
+        c,
+        user,
+        null,
+        input.visible ? 'club.avatar.share' : 'club.avatar.hide',
+        'club',
+        club.id,
+      );
+      return {
+        enabled: input.visible,
+        revision: input.expectedRevision + 1,
+        membershipId: input.membershipId,
       };
     });
   }
