@@ -1,10 +1,8 @@
 const { page, detail, club, check, post, path, initials } = require('./shared');
-const avatar = require('./avatar');
 const tones = ['navy', 'green', 'red'];
 Page(
   page('form', {
     data: {
-      ...avatar.empty,
       name: '',
       shortName: '球队',
       region: '',
@@ -13,13 +11,9 @@ Page(
       expanded: false,
       editing: false,
     },
-    ...avatar.actions,
     keepOnShow: true,
     async read() {
-      if (!this._id) {
-        const profile = await avatar.readProfile();
-        return avatar.choice(profile, profile?.nickname || '篮球爱好者', this.data.nameOnly);
-      }
+      if (!this._id) return {};
       const { club: c } = await detail(this._id, true);
       return {
         editing: true,
@@ -50,14 +44,11 @@ Page(
       if (tones.includes(tone)) this.setData({ tone });
     },
     save() {
-      if (this.data.avatar && !this.data.nameOnly && !this.data.photoReady) return;
       const { name, region, tone } = this.data;
       if (!name.trim() || Array.from(name.trim()).length > 20)
         return this.setData({ error: '请填写 1–20 个字的队名' });
       const body = { name: name.trim(), region: region.trim(), tone };
-      // Keep one request ID if a response is lost and only the avatar selection changes.
       const key = JSON.stringify(body);
-      if (!this._id) Object.assign(body, avatar.fields(this.data));
       return this.write(
         async (current) => {
           if (this._id) body.version = this.data.club.version;

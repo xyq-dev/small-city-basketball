@@ -39,3 +39,7 @@
 - `apps/wechat/pages/roster-{apply,profile,workbench,album}`、`styles/roster03.wxss`、`utils/roster03.js`。页面转跳走既有路由。设备文件写入使用局部路径，切换身份或退出时清理，避免把整份文件送入视图层。
 - `apps/api/src/roster-personal-*.ts` 处理本人档案、校验与加密。`roster-service.ts` 管辖本届状态与权限。`roster-sheet-details.ts` 装配资料，`roster-word.ts` 生成 OOXML，使用固定依赖 fflate 打包。
 - [契约](../../API_CONTRACTS.md) · [数据模型](../../DATA_MODEL.md) · [上线顺序与回退](../../handoffs/ROSTER03.md)
+
+## TEAM04 · 交互更新
+
+在球队档案的现有确认页，选择「保存并在本队展示」会同时在该队成员列表显示姓名和照片缩略图。选择「仅保存，不在本队展示」可保存私有档案并收回本队展示。无球队或仅报名时不显示此操作。正式报名、相册和长期档案分别按原流程确认。

@@ -1114,7 +1114,14 @@
     },
     "roster_personal_profiles": {
       "privileges": ["SELECT", "INSERT"],
-      "updateColumns": ["version", "key_id", "payload_ciphertext", "consent_at", "updated_at"]
+      "updateColumns": [
+        "version",
+        "key_id",
+        "payload_ciphertext",
+        "consent_at",
+        "updated_at",
+        "club_displays"
+      ]
     },
     "roster_sheets": {
       "privileges": ["SELECT", "INSERT"],

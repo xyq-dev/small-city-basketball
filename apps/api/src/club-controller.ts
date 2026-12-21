@@ -34,6 +34,12 @@ export class ClubController {
     return envelope(r, await this.service.members(r.headers.cookie, id));
   }
 
+  @Get('clubs/:id/roster-members')
+  async rosterMembers(@Req() r: ApiRequest, @Param('id') id: string, @Query() query: unknown) {
+    objectInput(query, []);
+    return envelope(r, await this.service.rosterMembers(r.headers.cookie, id));
+  }
+
   @Post('clubs/:id/member-avatar')
   @HttpCode(200)
   async memberAvatar(

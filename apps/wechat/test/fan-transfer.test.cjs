@@ -58,11 +58,14 @@ function fixture(t, size = 64) {
   global.wx = { getFileSystemManager: () => fs };
   t.after(() => delete global.wx);
   const client = {
-    async request(url, method, body) {
+    async request(url, method, body, anonymous, timeout) {
       assert.equal(method, 'POST');
+      assert.equal(anonymous, false);
+      assert.equal(timeout, url === root ? 30000 : 120000);
       posts.push(url);
       if (url === root) {
         assert.deepEqual(body, payload);
+        state.beforeCreate?.();
         return { data: { ...asset } };
       }
       assert.equal(url, path + '/complete');
@@ -92,11 +95,18 @@ test('fan upload reads 5 MiB at a time and only retries the part missing on the 
   const f = fixture(t, partSize + 57);
   f.state.put = (n) => {
     if (n === 2) throw { code: 'NETWORK_ERROR' };
+    f.asset.receivedParts = [1];
     return { partNumber: n };
   };
-  await assert.rejects(f.run(), { code: 'NETWORK_ERROR' });
-  assert.deepEqual(f.posts, [root]);
-  assert.deepEqual(f.progress, [0, 50]);
+  await assert.rejects(f.run(), {
+    code: 'NETWORK_ERROR',
+    stage: 'part',
+    part: 2,
+    total: 2,
+    message: '第 2 段未收到回执，请重试续传',
+  });
+  assert.deepEqual(f.posts, [root, root]);
+  assert.deepEqual(f.progress, [0, 50, 50]);
   f.file.received = [2];
   f.asset.receivedParts = [1];
   f.state.put = (partNumber) => ({ partNumber });
@@ -105,20 +115,22 @@ test('fan upload reads 5 MiB at a time and only retries the part missing on the 
     [f.file.path, 0, partSize],
     [f.file.path, partSize, 57],
     [f.file.path, partSize, 57],
+    [f.file.path, partSize, 57],
   ]);
-  assert.deepEqual(f.puts, [1, 2, 2]);
-  assert.deepEqual(f.posts, [root, root, path + '/complete']);
-  assert.deepEqual(f.progress, [0, 50, 50, 99]);
+  assert.deepEqual(f.puts, [1, 2, 2, 2]);
+  assert.deepEqual(f.posts, [root, root, root, path + '/complete']);
+  assert.deepEqual(f.progress, [0, 50, 50, 50, 99]);
 });
 
 test('lost complete response is reconciled by clientAssetId without uploading or completing twice', async (t) => {
   const f = fixture(t);
   f.asset.receivedParts = [1];
   f.state.complete = () => {
+    f.asset.status = 'pending_review';
     throw { code: 'NETWORK_ERROR' };
   };
-  await assert.rejects(f.run(), { code: 'NETWORK_ERROR' });
-  for (const status of ['pending_review', 'accepted', 'adopted']) {
+  assert.equal((await f.run()).status, 'pending_review');
+  for (const status of ['accepted', 'adopted']) {
     f.asset.status = status;
     assert.equal((await f.run()).status, status);
   }
@@ -282,7 +294,12 @@ async function partClient() {
     assert.equal(pending.header['X-Part-Sha256'], digest);
     return promise;
   }
-  return { client, send, respond: (response) => pending.success(response) };
+  return {
+    client,
+    send,
+    respond: (response) => pending.success(response),
+    fail: (error) => pending.fail(error),
+  };
 }
 
 test('binary PUT separates proxy failures from file rejection without echoing raw diagnostics', async () => {
@@ -356,4 +373,124 @@ test('binary PUT accepts JSON text, keeps API errors and protects the session on
   other.client.clearSession();
   other.respond({ statusCode: 200, data: { data: receipt } });
   await assert.rejects(late, { code: 'SESSION_CHANGED' });
+});
+
+test('64.7 MB direct video resumes after lost part 7 receipt without duplicating an accepted part', async (t) => {
+  const size = Math.round(64.7 * 1024 * 1024);
+  const f = fixture(t, size);
+  f.payload.durationMs = 48000;
+  f.payload.publicEventId = f.payload.publicMatchId = null;
+  f.asset.publicEventId = f.asset.publicMatchId = null;
+  f.state.put = (partNumber) => {
+    f.asset.receivedParts.push(partNumber);
+    if (partNumber === 7) throw { code: 'UPLOAD_TIMEOUT' };
+    return { partNumber };
+  };
+  assert.equal((await f.run()).status, 'pending_review');
+  assert.deepEqual(f.posts, [root, root, path + '/complete']);
+  assert.deepEqual(
+    f.puts,
+    Array.from({ length: 13 }, (_, i) => i + 1),
+  );
+  assert.deepEqual(
+    f.reads,
+    f.puts.map((n) => [
+      f.file.path,
+      (n - 1) * partSize,
+      n === 13 ? size - partSize * 12 : partSize,
+    ]),
+  );
+  assert.equal(f.progress.at(-1), 99);
+  assert.ok(f.progress.every((n, i) => i === 0 || n >= f.progress[i - 1]));
+});
+
+test('transient setup failures are retried once, a different asset is never resumed', async (t) => {
+  const f = fixture(t);
+  f.state.beforeCreate = () => {
+    if (f.posts.length === 1) throw { status: 504 };
+  };
+  assert.equal((await f.run()).status, 'pending_review');
+  assert.deepEqual(f.posts, [root, root, path + '/complete']);
+  f.state.put = () => {
+    f.asset.id = '00000000-0000-4000-8000-000000000005';
+    throw { code: 'NETWORK_ERROR' };
+  };
+  await assert.rejects(f.run(), { code: 'INVALID_RESPONSE' });
+  assert.deepEqual(f.puts, [1, 1]);
+  assert.deepEqual(f.posts, [root, root, path + '/complete', root, root]);
+});
+
+test('leaving during automatic reconciliation prevents a second create or upload', async (t) => {
+  const f = fixture(t);
+  f.state.put = () => {
+    setImmediate(() => {
+      f.state.active = false;
+    });
+    throw { code: 'NETWORK_ERROR' };
+  };
+  await assert.rejects(f.run(), { code: 'SESSION_CHANGED' });
+  assert.deepEqual(f.posts, [root]);
+  assert.deepEqual(f.puts, [1]);
+});
+
+test('native upload failures keep explicit gateway status separate from TLS, domain, timeout and no receipt', async () => {
+  const h = await partClient();
+  for (const [diagnostic, code, status] of [
+    [{ statusCode: 413 }, 'UPLOAD_HTTP_ERROR', 413],
+    [{ errMsg: 'request:fail HTTP/2 413' }, 'UPLOAD_HTTP_ERROR', 413],
+    [{ errMsg: 'request:fail timeout' }, 'UPLOAD_TIMEOUT'],
+    [{ errMsg: 'request:fail url not in domain list' }, 'UPLOAD_DOMAIN'],
+    [{ errMsg: 'request:fail SSL certificate failed' }, 'UPLOAD_TLS'],
+    [{ errMsg: 'request:fail network is offline' }, 'UPLOAD_OFFLINE'],
+    [{ errMsg: 'request:fail abort' }, 'UPLOAD_CANCELLED'],
+    [{ errMsg: 'request:fail socket reset -413' }, 'NETWORK_ERROR'],
+  ]) {
+    const request = h.send();
+    h.fail({
+      ...diagnostic,
+      errMsg: (diagnostic.errMsg || '') + ' https://private-marker.invalid/secret',
+      header: { 'X-Request-Id': 'private-marker' },
+    });
+    await assert.rejects(request, (e) => {
+      assert.equal(e.code, code);
+      assert.equal(e.status, status);
+      assert.doesNotMatch(JSON.stringify(e), /private-marker|socket|secret/);
+      return true;
+    });
+  }
+  const expired = h.send();
+  h.fail({ statusCode: 401 });
+  await assert.rejects(expired, { code: 'UNAUTHENTICATED' });
+  assert.equal(h.client.hasSession(), false);
+});
+
+test('only fan upload POSTs use upload transport diagnostics, no raw wx error is displayed', async () => {
+  const client = require('../utils/api').createClient({
+    request(options) {
+      options.fail({ errMsg: 'request:fail TLS private-marker' });
+    },
+  });
+  for (const url of [root, path + '/complete']) {
+    await assert.rejects(client.request(url, 'POST', {}), {
+      code: 'UPLOAD_TLS',
+      message: '无法建立安全连接，请联系管理员',
+    });
+  }
+  await assert.rejects(client.request('/v1/fan-media/mine'), { code: 'NETWORK_ERROR' });
+});
+
+test('a failed final confirmation never reports success and tells the caller what to retry', async (t) => {
+  const f = fixture(t);
+  f.asset.receivedParts = [1];
+  f.state.complete = () => {
+    throw { code: 'UPLOAD_TIMEOUT' };
+  };
+  await assert.rejects(f.run(), {
+    code: 'UPLOAD_TIMEOUT',
+    stage: 'complete',
+    message: '最终确认超时，请重试核对',
+  });
+  assert.deepEqual(f.posts, [root, path + '/complete', root, path + '/complete']);
+  assert.deepEqual(f.puts, []);
+  assert.ok(!f.progress.includes(100));
 });

@@ -45,11 +45,12 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
     created = true;
     base.pathname = '/' + db;
     ownerPool = new Pool({ connectionString: base.toString() });
-    expect((await migrate(ownerPool)).slice(-4)).toEqual([
+    expect((await migrate(ownerPool)).slice(-5)).toEqual([
       '065_roster_personal_words.sql',
       '066_clubs.sql',
       '067_display_profiles.sql',
       '068_club_member_avatars.sql',
+      '069_roster_club_displays.sql',
     ]);
     expect(await migrate(ownerPool)).toEqual([]);
     const password = randomBytes(18).toString('base64url');
@@ -148,6 +149,215 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
       ).rowCount,
     ).toBe(0);
   });
+
+  test('TEAM04 scopes sealed roster names and portraits to a single current admission, independently of WeChat', async () => {
+    const captain = await participant(api, 'team04-leader');
+    const player = await participant(api, 'team04-player');
+    const send = (url: string, cookie: string, body: object = {}) =>
+      call(api, 'post', url, { cookie, body });
+    const create = async (name: string) =>
+      data<{ id: string }>(
+        await send('/v1/clubs', captain.cookie, { name, clientRequestId: randomUUID() }),
+        201,
+      ).id;
+    const first = await create('测试甲队'),
+      second = await create('测试乙队');
+    const path = '/v1/clubs/' + first;
+    const list = (cookie: string, clubId = first) =>
+      call(api, 'get', '/v1/clubs/' + clubId + '/roster-members', { cookie });
+    const card = '/v1/me/roster-personal/card',
+      share = '/v1/me/roster-personal/team-display';
+    const portrait = async (background: string) =>
+      (
+        await sharp({ create: { width: 100, height: 130, channels: 3, background } })
+          .png()
+          .toBuffer()
+      ).toString('base64');
+    const form = {
+      playerName: '档案甲',
+      position: 'PG',
+      heightCm: 183,
+      weightKg: 70,
+      registeredPlace: '私有户籍',
+      ancestralPlace: '私有祖籍',
+      workplace: '私有单位',
+      hometownScope: 'OTHER',
+      identityNumber: syntheticNumber(),
+      imageBase64: await portrait('red'),
+      profileConsent: true,
+      profileVersion: 0,
+    };
+    const club = {
+      clubId: first,
+      membershipId: first,
+      kind: 'REGULAR',
+      jerseyNumber: '32',
+      showInTeam: true,
+    };
+    data(await send(card, captain.cookie, { ...form, club }));
+    data(
+      await send(card, player.cookie, {
+        ...form,
+        playerName: '档案乙',
+        imageBase64: await portrait('blue'),
+      }),
+    );
+    const token = data<{ token: string }>(
+      await send(path + '/invite', captain.cookie, { version: 1 }),
+    ).token;
+    data(
+      await send('/v1/me/display-profile', player.cookie, {
+        nickname: '微信代号',
+        avatar: 'data:image/png;base64,' + form.imageBase64,
+        version: 0,
+      }),
+    );
+    const apply = async () =>
+      data<{ id: string }>(
+        await send('/v1/club-invitations/apply', player.cookie, {
+          token,
+          memberName: '入队称呼',
+          avatarProfileVersion: 1,
+          clientRequestId: randomUUID(),
+        }),
+      ).id;
+    const approve = async (id: string) =>
+      data(
+        await send('/v1/club-applications/' + id + '/review', captain.cookie, {
+          decision: 'APPROVE',
+        }),
+      );
+    const id = await apply();
+    const choice = { clubId: first, membershipId: id, profileVersion: 1, visible: true };
+    error(await list(player.cookie), 404);
+    error(await send(share, player.cookie, choice), 404);
+    await approve(id);
+    error(await list(owner.cookie), 404);
+    error(await list(player.cookie, second), 404);
+    error(await send(share, captain.cookie, choice), 404);
+    error(await send(share, player.cookie, { ...choice, visible: 'yes' }), 422);
+    error(await send(share, player.cookie, { ...choice, avatar: form.imageBase64 }), 422);
+    const consent = async () =>
+      (
+        await ownerPool.query(
+          'SELECT consent_at::text AS original FROM roster_personal_profiles WHERE user_id=$1',
+          [player.id],
+        )
+      ).rows[0].original;
+    const originalConsent = await consent();
+    const oldList = async () =>
+      (await call(api, 'get', path + '/members', { cookie: player.cookie })).body.data;
+    expect((await oldList()).members[1].avatar).toBeTruthy();
+    const before = (await list(player.cookie)).body.data;
+    expect(before.members[1]).toMatchObject({ memberName: '入队称呼', avatar: null });
+    expect(before.profileSharing).toEqual({
+      membershipId: id,
+      profileVersion: 1,
+      hasProfile: true,
+      enabled: false,
+    });
+    expect(data(await send(share, player.cookie, choice))).toEqual({
+      enabled: true,
+      profileVersion: 2,
+    });
+    error(await send(share, player.cookie, choice), 409);
+    error(await send(share, player.cookie, { ...choice, profileVersion: 2 }), 409);
+    expect(await consent()).toBe(originalConsent);
+    expect((await oldList()).members[1].avatar).toBeNull();
+    error(
+      await send(path + '/member-avatar', player.cookie, {
+        visible: true,
+        profileVersion: 1,
+        membershipId: id,
+        expectedRevision: 1,
+      }),
+      409,
+    );
+    for (const cookie of [captain.cookie, player.cookie]) {
+      const response = await list(cookie);
+      expect(response.headers['cache-control']).toBe('no-store');
+      const { members } = response.body.data;
+      expect(members).toMatchObject([
+        { role: 'CAPTAIN', memberName: '档案甲' },
+        {
+          role: 'MEMBER',
+          memberName: '档案乙',
+          membershipId: cookie === captain.cookie ? id : null,
+        },
+      ]);
+      for (const [index, m] of members.entries()) {
+        const thumb = Buffer.from(m.avatar.split(',')[1], 'base64');
+        expect(thumb.length).toBeLessThanOrEqual(8192);
+        expect(await sharp(thumb).metadata()).toMatchObject({
+          width: 88,
+          height: 88,
+          format: 'jpeg',
+        });
+        expect((await sharp(thumb).stats()).dominant[index ? 'b' : 'r']).toBeGreaterThan(220);
+      }
+      for (const value of [
+        form.identityNumber,
+        form.workplace,
+        form.registeredPlace,
+        form.ancestralPlace,
+        player.id,
+        captain.id,
+        '微信代号',
+        'imageBase64',
+        form.imageBase64,
+      ])
+        expect(JSON.stringify(response.body)).not.toContain(value);
+    }
+    for (const url of [path, path + '/members', '/v1/me/clubs'])
+      expect(
+        JSON.stringify((await call(api, 'get', url, { cookie: captain.cookie })).body),
+      ).not.toContain('档案乙');
+    const stored = async () =>
+      (
+        await ownerPool.query(
+          'SELECT club_displays FROM roster_personal_profiles WHERE user_id=$1',
+          [player.id],
+        )
+      ).rows[0].club_displays;
+    const sealed = (await stored())[id];
+    expect(sealed).toMatch(/^pm1\./);
+    expect(sealed).not.toContain('档案乙');
+    expect((await list(captain.cookie, second)).body.data.members[0].avatar).toBeNull();
+    const another = { clubId: second, membershipId: second, visible: true, profileVersion: 1 };
+    data(await send(share, captain.cookie, another));
+    expect((await list(captain.cookie, second)).body.data.members[0].memberName).toBe('档案甲');
+    const update = { ...form, imageBase64: '', identityNumber: '', club, profileVersion: 2 };
+    data(await send(card, captain.cookie, update));
+    expect((await list(captain.cookie, second)).body.data.members[0].memberName).toBe('档案甲');
+    data(
+      await send(card, captain.cookie, {
+        ...update,
+        profileVersion: 3,
+        playerName: '新档案甲',
+        imageBase64: await portrait('orange'),
+      }),
+    );
+    expect((await list(player.cookie)).body.data.members[0].memberName).toBe('新档案甲');
+    expect((await list(captain.cookie, second)).body.data.members[0].avatar).toBeNull();
+    data(await send(share, player.cookie, { ...choice, visible: false, profileVersion: 2 }));
+    expect(await stored()).toBeNull();
+    expect(await consent()).toBe(originalConsent);
+    expect((await list(captain.cookie)).body.data.members[1]).toMatchObject({
+      memberName: '入队称呼',
+      avatar: null,
+    });
+    data(await send(share, player.cookie, { ...choice, profileVersion: 3 }));
+    data(await send(path + '/members/' + id + '/remove', captain.cookie));
+    error(await list(player.cookie), 404);
+    const next = await apply();
+    await approve(next);
+    expect((await list(captain.cookie)).body.data.members[1].avatar).toBeNull();
+    error(await send(share, player.cookie, { ...choice, profileVersion: 4 }), 404);
+    data(await send(share, player.cookie, { ...choice, membershipId: next, profileVersion: 4 }));
+    data(await send('/v1/me/roster-personal/forget', player.cookie, { profileVersion: 5 }));
+    expect(await stored()).toBeNull();
+    expect((await list(captain.cookie)).body.data.members[1].avatar).toBeNull();
+  }, 60000);
 
   test('ROSTER04 confirms a linked private card and preserves submitted players on a late header correction', async () => {
     const captain = await participant(api, 'intake-captain'),

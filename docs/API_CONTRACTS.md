@@ -1,5 +1,14 @@
 # API 契约
 
+## TEAM04 · 球队成员使用球员档案
+
+在 /v1 下沿用登录和写请求来源校验。队长的 membershipId 在新接口中使用球队 ID，队员使用本人本次已批准的入队记录 ID。旧成员接口保留兼容，不接收或返回档案姓名和照片。
+
+- GET /clubs/:id/roster-members 仅当前队长及已通过且在队成员可读。返回 club、members 和本人的 profileSharing（enabled、hasProfile、membershipId、profileVersion）。成员行仅含 memberName、avatar、role、isSelf、membershipId。行内管理 ID 仅队长可见。已选择展示的成员使用档案姓名和 88×88 JPEG 缩略图。未选择时使用队内称呼或「球队队长」和空图。名单不含账号 ID、证件号、原图、住址、微信展示资料及其他队的授权。
+- POST /me/roster-personal/team-display 仅本人可操作，传 clubId、membershipId、profileVersion 和布尔 visible。返回 enabled 和递增的 profileVersion。身份无效 404，档案过期或目标状态已一致 409，不能代选或提交照片。老成员点一次即可使用现有档案，不必重填。收回后保留建档同意时间。
+- POST /me/roster-personal/card 的 club 可含布尔 showInTeam。true 一并确认在该队展示，false 仅保存并撤下该队展示，省略不新增许可。GET 对本人的每支球队回传 showInTeam。改姓名或照片时旧展示作废，只有本次明确选择的球队可见新资料。清除、注销、移出后不能再看到原授权资料。赛事报名和相册授权不产生队内展示许可。
+- 旧头像指令只作用于旧展示资料。切换本队档案展示时，同步清空该队历史头像选择并更新其修订号。成员接口不将旧头像授权视为新授权。
+
 ## TEAM01 · 微信登录、自由建队与报名参赛
 
 均位于 /v1 下并沿用现有会话和写请求保护。邀请码只放入 API 请求体，禁止写入日志。接口不接受客户端指定当前用户。

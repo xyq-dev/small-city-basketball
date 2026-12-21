@@ -45,10 +45,11 @@
         }
       }
     ],
-    "avatarSharing": {
+    "profileSharing": {
       "enabled": true,
-      "revision": 1,
-      "membershipId": null
+      "profileVersion": 1,
+      "hasProfile": true,
+      "membershipId": "00000000-0000-4000-8000-000000000001"
     }
   },
   "expectText": ["全部成员", "合成甲", "队长", "合成乙", "队员", "管理", "邀请队员", "去报名参赛"]

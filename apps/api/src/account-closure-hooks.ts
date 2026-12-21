@@ -155,7 +155,7 @@ export function createAccountClosureHooks(
         `roster-profile:${userId}`,
       ]);
       await c.query(
-        `UPDATE roster_personal_profiles SET payload_ciphertext=NULL,
+        `UPDATE roster_personal_profiles SET payload_ciphertext=NULL,club_displays=NULL,
          key_id=NULL,consent_at=NULL,version=version+1,updated_at=clock_timestamp()
          WHERE user_id=$1 AND payload_ciphertext IS NOT NULL`,
         [userId],

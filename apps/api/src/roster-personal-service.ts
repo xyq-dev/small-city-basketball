@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { ApiError, notFound } from './errors.js';
 import { ApplicationService } from './service.js';
-import { objectInput, resourceId } from './validation.js';
+import { sealClubDisplays, type ClubAdmission } from './roster-club-display.js';
+import { invalid, objectInput, resourceId } from './validation.js';
 import {
   assertForeignLimit,
   foreignCount,
@@ -134,6 +135,36 @@ function choiceFor(person: RosterPersonalData | null, club: Membership) {
   return person?.clubChoices?.find(
     (x) => x.clubId === club.id && x.membershipId === club.membershipId,
   );
+}
+
+function sharesWith(person: RosterPersonalData | null, club: Membership) {
+  return !!person?.teamShares?.some(
+    (s) => s.clubId === club.id && s.membershipId === club.membershipId,
+  );
+}
+
+// A photo/name change must never silently publish its replacement in another club.
+// Only a deliberate choice for a current admission can add a new recipient.
+function teamShares(
+  person: RosterPersonalData | null,
+  active: Membership[],
+  next: Pick<RosterPersonalData, 'playerName' | 'imageBase64'>,
+  selected?: ClubAdmission,
+  visible?: boolean,
+) {
+  const unchanged =
+    person?.playerName === next.playerName && person.imageBase64 === next.imageBase64;
+  return active
+    .filter((club) => {
+      if (
+        visible !== undefined &&
+        selected?.clubId === club.id &&
+        selected.membershipId === club.membershipId
+      )
+        return visible;
+      return unchanged && sharesWith(person, club);
+    })
+    .map((club) => ({ clubId: club.id, membershipId: club.membershipId }));
 }
 
 async function profileRecord(c: PoolClient, user: string) {
@@ -310,6 +341,24 @@ async function checkSeats(
     throw error;
   }
 }
+// Supersede the legacy avatar for this admission, including a stale old-client
+// command that was opened before the user made their new choice.
+async function retireDisplayAvatar(c: PoolClient, user: string, admission: ClubAdmission) {
+  if (admission.membershipId === admission.clubId) {
+    await c.query(
+      `UPDATE clubs SET avatar_profile_version=NULL,avatar_revision=avatar_revision+1
+      WHERE id=$1 AND owner_id=$2`,
+      [admission.clubId, user],
+    );
+  } else {
+    await c.query(
+      `UPDATE club_applications SET avatar_profile_version=NULL,avatar_revision=avatar_revision+1
+      WHERE id=$1 AND user_id=$2 AND club_id=$3 AND status='APPROVED'`,
+      [admission.membershipId, user, admission.clubId],
+    );
+  }
+}
+
 async function saveProfile(
   c: PoolClient,
   userId: string,
@@ -317,14 +366,16 @@ async function saveProfile(
   key: string | undefined,
   keyId: string,
   data: RosterPersonalData,
+  displayOnly = false,
 ) {
+  const displays = await sealClubDisplays(key, userId, prior + 1, data);
   const ciphertext = sealRosterProfile(key, userId, prior + 1, data);
   await c.query(
-    `INSERT INTO roster_personal_profiles(user_id,version,key_id,payload_ciphertext,consent_at)
-    VALUES($1,$2,$3,$4,clock_timestamp())
+    `INSERT INTO roster_personal_profiles(user_id,version,key_id,payload_ciphertext,consent_at,club_displays)
+    VALUES($1,$2,$3,$4,clock_timestamp(),$5)
     ON CONFLICT(user_id) DO UPDATE SET version=EXCLUDED.version,key_id=EXCLUDED.key_id,
-    payload_ciphertext=EXCLUDED.payload_ciphertext,consent_at=EXCLUDED.consent_at,updated_at=clock_timestamp()`,
-    [userId, prior + 1, keyId, ciphertext],
+    payload_ciphertext=EXCLUDED.payload_ciphertext,club_displays=EXCLUDED.club_displays,consent_at=CASE WHEN $6 THEN roster_personal_profiles.consent_at ELSE EXCLUDED.consent_at END,updated_at=clock_timestamp()`,
+    [userId, prior + 1, keyId, ciphertext, displays, displayOnly],
   );
 }
 
@@ -352,6 +403,7 @@ export class RosterPersonalService extends ApplicationService {
           id: club.id,
           name: club.name,
           membershipId: club.membershipId,
+          showInTeam: sharesWith(person, club),
           kind: choice?.kind ?? null,
           jerseyNumber: choice?.jerseyNumber ?? '',
         };
@@ -388,11 +440,12 @@ export class RosterPersonalService extends ApplicationService {
     });
     const uploaded = input.imageBase64 ? await cropRosterPortrait(input.imageBase64) : null;
     return this.transaction(async (c) => {
-      if ((await this.lockActor(c, cookie)).user.id !== user) throw stale();
+      const actor = await this.lockActor(c, cookie);
+      if (actor.user.id !== user) throw stale();
       await personalLock(c, user);
-      const { club, ...fields } = input;
+      const { club, showInTeam, ...fields } = input;
       // Membership changes serialize on the club row. Recheck admission after taking that lock.
-      if (club) await c.query('SELECT id FROM clubs WHERE id=$1 FOR SHARE', [club.clubId]);
+      if (club) await c.query('SELECT id FROM clubs WHERE id=$1 FOR UPDATE', [club.clubId]);
       const active = await memberships(c, user);
       if (club && !active.some((x) => x.id === club.clubId && x.membershipId === club.membershipId))
         throw new ApiError(409, 'CLUB_MEMBERSHIP_CHANGED', '球队成员身份已变化，请重新进入球队');
@@ -417,9 +470,86 @@ export class RosterPersonalService extends ApplicationService {
         identityNumber,
         imageBase64,
         clubChoices,
+        teamShares: teamShares(
+          person,
+          active,
+          { playerName: fields.playerName, imageBase64 },
+          club,
+          showInTeam,
+        ),
       });
+      if (club && showInTeam !== undefined) {
+        await retireDisplayAvatar(c, user, club);
+        await this.audit(
+          c,
+          user,
+          null,
+          showInTeam ? 'club.roster.share' : 'club.roster.hide',
+          'club',
+          club.clubId,
+        );
+      }
+      await this.ensureFreshSession(c, actor);
       await this.audit(c, user, null, 'roster.profile.save', 'roster_personal_profile', user);
       return { profileSaved: true, profileVersion: profileVersion + 1, age };
+    });
+  }
+
+  async teamDisplay(cookie: string | undefined, body: unknown) {
+    const { clubId, membershipId, profileVersion, visible } = objectInput(body, [
+      'clubId',
+      'membershipId',
+      'profileVersion',
+      'visible',
+    ]);
+    if (
+      typeof clubId !== 'string' ||
+      typeof membershipId !== 'string' ||
+      typeof visible !== 'boolean'
+    )
+      invalid('请重新进入球队成员页');
+    const selected = { clubId: resourceId(clubId), membershipId: resourceId(membershipId) };
+    const expected = rosterVersion(profileVersion);
+    const key = this.options.participantDataKey;
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const user = actor.user.id;
+      await personalLock(c, user);
+      await c.query('SELECT id FROM clubs WHERE id=$1 FOR UPDATE', [selected.clubId]);
+      const active = await memberships(c, user);
+      const admission = active.find(
+        (x) => x.id === selected.clubId && x.membershipId === selected.membershipId,
+      );
+      if (!admission) throw notFound();
+      if (visible) await cardDate(c, user);
+      const { person, profileVersion: current } = await personalCard(c, user, key);
+      if (!person || current !== expected || sharesWith(person, admission) === visible)
+        throw stale();
+      const keyId = participantKeyId(participantKey(key));
+      await assertParticipantKeyConsistency(c, keyId, true);
+      await saveProfile(
+        c,
+        user,
+        current,
+        key,
+        keyId,
+        {
+          ...person,
+          teamShares: teamShares(person, active, person, selected, visible),
+        },
+        true,
+      );
+      await retireDisplayAvatar(c, user, selected);
+      await this.ensureFreshSession(c, actor);
+      await this.audit(
+        c,
+        user,
+        null,
+        visible ? 'club.roster.share' : 'club.roster.hide',
+        'club',
+        selected.clubId,
+      );
+      return { enabled: visible, profileVersion: current + 1 };
     });
   }
 
@@ -429,7 +559,7 @@ export class RosterPersonalService extends ApplicationService {
       const version = rosterVersion(objectInput(body, ['profileVersion']).profileVersion);
       await personalLock(c, actor.user.id);
       const result = await c.query(
-        `UPDATE roster_personal_profiles SET payload_ciphertext=NULL,key_id=NULL,consent_at=NULL,
+        `UPDATE roster_personal_profiles SET payload_ciphertext=NULL,club_displays=NULL,key_id=NULL,consent_at=NULL,
          version=version+1,updated_at=clock_timestamp()
          WHERE user_id=$1 AND version=$2 AND payload_ciphertext IS NOT NULL`,
         [actor.user.id, version],
@@ -585,11 +715,19 @@ export class RosterPersonalService extends ApplicationService {
         [entryId, keyId, sealed],
       );
       if (input.saveProfile) {
+        const original = prior.personal ?? (await personalCard(c, user, key)).person;
+        const imageBase64 = jpeg.toString('base64');
         await saveProfile(c, user, input.profileVersion, key, keyId, {
           ...input,
-          clubChoices: (prior.personal ?? (await personalCard(c, user, key)).person)?.clubChoices,
+          clubChoices: original?.clubChoices,
+          teamShares: original?.teamShares?.length
+            ? teamShares(original, await memberships(c, user), {
+                playerName: input.playerName,
+                imageBase64,
+              })
+            : [],
           identityNumber,
-          imageBase64: jpeg.toString('base64'),
+          imageBase64,
         });
         await this.audit(c, user, null, 'roster.profile.save', 'roster_personal_profile', user);
       }

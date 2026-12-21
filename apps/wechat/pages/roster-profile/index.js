@@ -424,7 +424,7 @@ Page({
       albumConsent: d.albumConsent === true,
     };
   },
-  async submit() {
+  async submit(e) {
     const d = this.data;
     if (this._closed || d.readOnly || d.busy || !d.loaded || d.sheet !== 'consent') return;
     const error = validate(d);
@@ -440,6 +440,7 @@ Page({
     const revision = this._rosterRevision;
     const { jerseyNumber, kind, albumConsent, ...person } = this.body();
     const selected = d.clubs[d.clubIndex];
+    const showInTeam = e?.currentTarget?.dataset?.scope === 'team';
     const body = {
       ...person,
       profileVersion: d.profileVersion,
@@ -456,6 +457,7 @@ Page({
                   club: {
                     clubId: selected.id,
                     membershipId: selected.membershipId,
+                    showInTeam,
                     kind,
                     jerseyNumber,
                   },
@@ -487,7 +489,12 @@ Page({
         this.setData({ busy: false });
         await this.read();
         if (this.data.hasProfile && !this.data.summaryOnly)
-          this.setData({ notice: '档案已保存。参赛请进入赛事入队申请，确认本届报名。' });
+          this.setData({
+            notice:
+              selected && showInTeam && this.data.clubs[this.data.clubIndex]?.showInTeam
+                ? '档案已保存，姓名和照片已在本队展示。'
+                : '档案已保存。参赛请进入赛事入队申请，确认本届报名。',
+          });
         return;
       }
       if (result.status !== 'SUBMITTED') throw new Error('未收到提交确认，请重新读取。');

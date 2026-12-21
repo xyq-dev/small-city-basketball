@@ -98,7 +98,8 @@
       <checkbox-group bindchange="toggleConsent">
         <label class="r-check"><checkbox value="profile" checked="{{saveProfile}}" disabled="{{busy}}"/>我同意将本人姓名、身份证号、户籍、祖籍、工作或居住信息、篮球资料及证件照保存在本人档案，用于日后报名。</label>
       </checkbox-group>
-      <view class="r-note">仅本人可查看档案，保留至主动清除。保存后还需单独确认本届报名和相册授权。</view>
+      <view class="r-note" wx:if="{{clubId}}">仅「{{teamName}}」队友可见姓名和照片缩略图，其他资料保密。可点本人头像收回展示。</view>
+      <view class="r-note" wx:else>仅本人可查看档案，保留至主动清除。保存后还需单独确认本届报名和相册授权。</view>
     </block>
     <block wx:elif="{{sheet==='consent'}}">
       <view class="r-muted">{{eventName}} · {{teamName}}</view>
@@ -128,12 +129,13 @@
     </block>
     <block wx:elif="{{sheet==='privacy'}}">
       <view class="r-box">个人档案由本人管理。号码和类型按队保存，正式参赛须核对本届信息，照片仍是近期照才能沿用。</view>
-      <view class="r-muted">证件照不进入公开素材库。清除长期档案不影响已报名赛事的资料。</view>
+      <view class="r-muted">选择在队内展示后，仅本队成员可见姓名和照片缩略图。更改姓名或照片后，其他球队需重新确认。清除档案将收回全部队内展示，已报名赛事不受影响。</view>
       <button wx:if="{{hasProfile}}" class="r-link" bindtap="forget" disabled="{{busy}}">清除个人档案</button>
     </block>
     <view class="r-error" wx:if="{{error}}" role="alert">{{error}}</view>
     <button wx:if="{{sheet==='person'||sheet==='game'}}" class="r-action" bindtap="keepChanges">确认修改</button>
-    <button wx:if="{{sheet==='consent'}}" class="r-action" bindtap="submit" disabled="{{busy || (applicationId?(!registrationConsent || !albumConsent):!saveProfile)}}">{{busy?'正在处理…':applicationId?'确认提交':'确认保存' }}</button>
+    <button wx:if="{{sheet==='consent'}}" class="r-action" data-scope="{{clubId && !applicationId?'team':'private'}}" bindtap="submit" disabled="{{busy || (applicationId?(!registrationConsent || !albumConsent):!saveProfile)}}">{{busy?'正在处理…':applicationId?'确认提交':clubId?'保存并在本队展示':'确认保存' }}</button>
+    <button wx:if="{{sheet==='consent' && clubId && !applicationId}}" class="r-sub r-sp" data-scope="private" bindtap="submit" disabled="{{busy || !saveProfile}}">仅保存，不在本队展示</button>
     <button wx:if="{{sheet==='privacy'}}" class="r-sub r-sp" bindtap="closeSheet" disabled="{{busy}}">返回</button>
   </view>
 </view>
