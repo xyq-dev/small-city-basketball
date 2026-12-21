@@ -98,6 +98,10 @@ Page(
         },
       );
     },
+    player() {
+      if (this.canAct() && this.data.club.role)
+        ui.open('roster-profile', { clubId: this.data.club.id });
+    },
     team() {
       if (this.canAct() && this.data.club.role) club.open(this.data.club.id);
     },

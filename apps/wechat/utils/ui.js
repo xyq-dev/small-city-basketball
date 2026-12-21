@@ -165,6 +165,14 @@ function safeReturn(value) {
   const parts = value.split('?');
   if (parts.length > 2 || !Object.values(routes).includes(parts[0])) return '';
   if (parts[0] === routes.account) return '';
+  if (
+    parts[0] === routes['roster-profile'] &&
+    parts.length > 1 &&
+    !/^(?:applicationId|clubId)=[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+      parts[1],
+    )
+  )
+    return '';
   if (parts[0] === routes['display-profile'] || parts[0].startsWith('/pages/club/')) {
     if (parts.length === 1) return value;
     if ([routes['display-profile'], routes['club-list'], routes['club-join']].includes(parts[0]))

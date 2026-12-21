@@ -148,6 +148,217 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
     ).toBe(0);
   });
 
+  test('ROSTER04 confirms a linked private card and preserves submitted players on a late header correction', async () => {
+    const captain = await participant(api, 'intake-captain'),
+      player = await participant(api, 'intake-team'),
+      legacy = await participant(api, 'intake-legacy');
+    const send = (url: string, cookie: string, body: object = {}) =>
+      call(api, 'post', url, { cookie, body });
+    const read = (url: string, cookie = player.cookie) => call(api, 'get', url, { cookie });
+    const official = await team(api, owner, 'intake-team', captain);
+    const club = data<{ id: string }>(
+      await send('/v1/clubs', captain.cookie, { name: '合成社区', clientRequestId: randomUUID() }),
+      201,
+    );
+    const clubPath = '/v1/clubs/' + club.id;
+    const linked = data<{ version: number }>(
+      await send(clubPath + '/link', captain.cookie, {
+        version: 1,
+        orgId: owner.orgId,
+        teamId: official.id,
+      }),
+    );
+    const invite = data<{ token: string }>(
+      await send(clubPath + '/invite', captain.cookie, { version: linked.version }),
+    );
+    const applyClub = async () =>
+      data<{ id: string }>(
+        await send('/v1/club-invitations/apply', player.cookie, {
+          token: invite.token,
+          memberName: '球员代号',
+          clientRequestId: randomUUID(),
+        }),
+      );
+    const membership = await applyClub();
+    const card = '/v1/me/roster-personal/card';
+    error(await call(api, 'get', card, {}), 401);
+    const imageBase64 = (
+      await sharp({ create: { width: 90, height: 120, channels: 3, background: 'white' } })
+        .png()
+        .toBuffer()
+    ).toString('base64');
+    const form = {
+      playerName: '合成球员',
+      position: 'SF',
+      heightCm: 178,
+      weightKg: 71,
+      registeredPlace: '合成户籍',
+      ancestralPlace: '合成祖籍',
+      workplace: '合成现居',
+      hometownScope: 'OTHER',
+    };
+    const draft = {
+      ...form,
+      profileVersion: 0,
+      profileConsent: true,
+      identityNumber: syntheticNumber(),
+      imageBase64,
+      club: { clubId: club.id, membershipId: membership.id, kind: 'FOREIGN', jerseyNumber: '0' },
+    };
+    error(await send(card, player.cookie, draft), 409);
+    const approveClub = async (id: string) =>
+      data(
+        await send('/v1/club-applications/' + id + '/review', captain.cookie, {
+          decision: 'APPROVE',
+        }),
+      );
+    await approveClub(membership.id);
+    const saved = await send(card, player.cookie, draft);
+    expect(data(saved)).toMatchObject({ profileSaved: true, profileVersion: 1 });
+    const own = await read(card);
+    expect(own.headers['cache-control']).toBe('no-store');
+    expect(own.body.data.clubs).toMatchObject([
+      { id: club.id, jerseyNumber: '0', kind: 'FOREIGN' },
+    ]);
+    expect(JSON.stringify(own.body)).not.toContain(draft.identityNumber);
+    expect((await read(card, captain.cookie)).body.data).toMatchObject({
+      hasProfile: false,
+      imageBase64: '',
+      playerName: '',
+    });
+    expect(JSON.stringify((await read(clubPath, captain.cookie)).body)).not.toContain(
+      form.workplace,
+    );
+    error(await send(card, player.cookie, draft), 409);
+
+    const eventId = (await createEvent(api, owner, '合成报名测试赛')).id;
+    const base = '/v1/orgs/' + owner.orgId + '/teams/' + official.id + '/events/' + eventId;
+    const sheet = base + '/roster-sheet';
+    data(
+      await send('/v1/orgs/' + owner.orgId + '/events/' + eventId + '/roster-rule', owner.cookie, {
+        maxForeignPlayers: 2,
+      }),
+    );
+    const { token } = data<{ token: string }>(
+      await send(base + '/roster-invites', captain.cookie, { maxUses: 12, expiresInHours: 24 }),
+      201,
+    );
+    const join = async (cookie: string) => {
+      const { application } = data<{ application: { id: string } }>(
+        await send('/v1/roster-applications', cookie, {
+          token,
+          displayName: '合成报名',
+          clientRequestId: randomUUID(),
+        }),
+        201,
+      );
+      data(
+        await send(base + '/roster-applications/' + application.id + '/review', captain.cookie, {
+          decision: 'APPROVED',
+          reason: '确认同队',
+          expectedVersion: 1,
+        }),
+      );
+      return application.id;
+    };
+    const app = await join(player.cookie);
+    const personal = '/v1/me/roster-applications/' + app + '/personal';
+    expect((await read(personal)).body.data).toMatchObject({
+      source: 'PROFILE',
+      jerseyNumber: '0',
+      kind: 'FOREIGN',
+    });
+    error(await read(personal, captain.cookie), 404);
+    const entry = data<{ id: string }>(
+      await send(personal, player.cookie, {
+        ...form,
+        identityNumber: '',
+        imageBase64: '',
+        profileVersion: 1,
+        version: 0,
+        jerseyNumber: '0',
+        kind: 'FOREIGN',
+        registrationConsent: true,
+        albumConsent: true,
+        saveProfile: true,
+      }),
+    );
+    const entryPath = base + '/roster-entries/' + entry.id;
+    data(
+      await send(entryPath + '/kind', captain.cookie, { kind: 'FOREIGN', reason: '资料已核对' }),
+    );
+    expect((await read(card)).body.data.clubs[0].jerseyNumber).toBe('0');
+
+    const otherApp = await join(legacy.cookie);
+    const old = data<{ id: string }>(
+      await send('/v1/me/roster-profile', legacy.cookie, {
+        applicationId: otherApp,
+        playerName: '旧版队员',
+        jerseyNumber: '32',
+        position: 'PG',
+        kind: 'REGULAR',
+        heightCm: 182,
+        weightKg: 80,
+        albumConsent: true,
+      }),
+    );
+    data(await send('/v1/me/roster-entries/' + old.id + '/avatar', legacy.cookie, { imageBase64 }));
+    data(await send('/v1/me/roster-entries/' + old.id + '/submit', legacy.cookie));
+    const header = {
+      unitName: '合成参赛单位',
+      leaderName: '甲队领队',
+      leaderPhone: '00000000001',
+      coachName: '甲队教练',
+      assistantName: '甲队助教',
+      liaisonName: '甲队联络员',
+      liaisonPhone: '00000000002',
+      jerseyColors: '白色 / 深蓝色',
+      deadline: '2001-01-01',
+    };
+    data(await send(sheet, captain.cookie, header));
+    expect((await read(personal)).body.data.deadlinePassed).toBe(true);
+    for (const deadline of [null, '2099-12-31'])
+      error(await send(sheet, captain.cookie, { ...header, deadline }), 409);
+    error(await send(sheet + '/submit', captain.cookie), 422);
+    error(await send(entryPath + '/return', captain.cookie), 409);
+    data(await send(base + '/roster-entries/' + old.id + '/return', captain.cookie));
+    error(await send('/v1/me/roster-entries/' + old.id + '/submit', legacy.cookie), 409);
+    data(await send(base + '/roster-applications/' + otherApp + '/withdraw', captain.cookie));
+    data(await send(sheet + '/submit', captain.cookie));
+    data(await send(sheet + '/return', owner.cookie, { reason: '更正领队资料' }));
+    expect((await read(personal)).body.data.status).toBe('SUBMITTED');
+    data(await send(sheet, captain.cookie, { ...header, leaderName: '领队乙' }));
+    data(await send(sheet + '/submit', captain.cookie));
+    data(await send(sheet + '/lock', owner.cookie));
+    const result = data<{ base64: string }>(
+      await send(base + '/roster-words', captain.cookie, { format: 'bundle' }),
+    );
+    const bundle = unzipSync(Buffer.from(result.base64, 'base64'));
+    const xml = strFromU8(unzipSync(bundle['球队报名表.docx']!)['word/document.xml']!);
+    expect(xml).toContain('领队乙');
+    expect(xml).toContain('合成球员#');
+    expect(xml).not.toContain('旧版队员');
+
+    data(await send(clubPath + '/members/' + membership.id + '/remove', captain.cookie));
+    const rejoin = await applyClub();
+    await approveClub(rejoin.id);
+    expect((await read(card)).body.data.clubs[0]).toMatchObject({
+      id: club.id,
+      membershipId: rejoin.id,
+      jerseyNumber: '',
+    });
+    error(
+      await send(card, player.cookie, {
+        ...draft,
+        profileVersion: 2,
+        identityNumber: '',
+        imageBase64: '',
+      }),
+      409,
+    );
+    expect((await read(personal)).body.data).toMatchObject({ status: 'LOCKED', jerseyNumber: '0' });
+  }, 60000);
+
   test('opt-in, return, re-use without re-upload, lock, revoke, erase and keep the original snapshot', async () => {
     const captain = await participant(api, 'word-captain'),
       p = await participant(api, 'word-player');

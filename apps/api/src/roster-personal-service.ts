@@ -17,6 +17,7 @@ import {
   cropRosterPortrait,
   rosterAge,
   rosterVersion,
+  validateCardCommand,
   validatePersonalCommand,
   type RosterBinding,
   type RosterPersonalData,
@@ -28,6 +29,12 @@ import {
   maskParticipantIdentity,
 } from './participant-materials-domain.js';
 import { assertParticipantKeyConsistency } from './participant-materials-eligibility.js';
+import {
+  assertRosterOpen,
+  rosterClosed,
+  rosterDeadline,
+  rosterDeadlineLimit,
+} from './roster-deadline.js';
 import { knownYouthAccount } from './youth-guardians-publication.js';
 
 type State = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'LOCKED';
@@ -99,6 +106,65 @@ async function personalStatus(c: PoolClient, userId: string) {
   return { hasProfile: row?.saved === true, profileVersion: row?.version ?? 0 };
 }
 
+interface Membership {
+  id: string;
+  name: string;
+  membershipId: string;
+  official_org_id: string | null;
+  official_team_id: string | null;
+}
+
+async function memberships(c: PoolClient, user: string) {
+  return (
+    await c.query<Membership>(
+      `SELECT c.id,c.name,g.org_id AS official_org_id,g.team_id AS official_team_id,
+      CASE WHEN c.owner_id=$1 THEN c.id ELSE a.id END AS "membershipId"
+     FROM clubs c JOIN users u ON u.id=c.owner_id AND u.status='ACTIVE'
+     LEFT JOIN team_access_grants g ON g.org_id=c.official_org_id AND g.team_id=c.official_team_id
+       AND g.user_id=c.owner_id AND g.status='ACTIVE'
+     LEFT JOIN club_applications a ON a.club_id=c.id AND a.user_id=$1 AND a.status='APPROVED'
+     WHERE c.owner_id=$1 OR a.id IS NOT NULL ORDER BY c.name,c.id`,
+      [user],
+    )
+  ).rows;
+}
+
+// Match the specific admission, never a club name, another team or a previous admission.
+function choiceFor(person: RosterPersonalData | null, club: Membership) {
+  return person?.clubChoices?.find(
+    (x) => x.clubId === club.id && x.membershipId === club.membershipId,
+  );
+}
+
+async function profileRecord(c: PoolClient, user: string) {
+  return (
+    await c.query<Profile>(
+      'SELECT version,payload_ciphertext FROM roster_personal_profiles WHERE user_id=$1',
+      [user],
+    )
+  ).rows[0];
+}
+
+async function personalCard(c: PoolClient, user: string, key: string | undefined) {
+  const record = await profileRecord(c, user);
+  return {
+    profileVersion: record?.version ?? 0,
+    person: record?.payload_ciphertext
+      ? openRosterProfile(key, user, record.version, record.payload_ciphertext)
+      : null,
+  };
+}
+
+async function cardDate(c: PoolClient, user: string) {
+  if (await knownYouthAccount(c, user))
+    throw new ApiError(403, 'ROSTER_GUARDIAN_REQUIRED', '请通过赛事监护人授权流程办理');
+  return (
+    await c.query<{ today: string }>(
+      "SELECT (clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date::text AS today",
+    )
+  ).rows[0]!.today;
+}
+
 async function application(c: PoolClient, userId: string, applicationId: string, write: boolean) {
   const row = (
     await c.query<Application>(
@@ -121,6 +187,7 @@ async function application(c: PoolClient, userId: string, applicationId: string,
   // A season invite is not a guardian consent or an independent qualification decision.
   if (row.youth || (await knownYouthAccount(c, userId)))
     throw new ApiError(403, 'ROSTER_GUARDIAN_REQUIRED', '请通过赛事监护人授权流程办理');
+  if (write) assertRosterOpen(row);
   if (write && !['DRAFT', 'RETURNED'].includes(row.sheet_status)) throw closed();
   return row;
 }
@@ -173,12 +240,7 @@ async function existingData(
       personal: null,
     };
   }
-  const profile = (
-    await c.query<Profile>(
-      'SELECT version,payload_ciphertext FROM roster_personal_profiles WHERE user_id=$1',
-      [a.user_id],
-    )
-  ).rows[0];
+  const profile = await profileRecord(c, a.user_id);
   const version = profile?.version ?? 0;
   const personal =
     profile?.payload_ciphertext && (!row || ['DRAFT', 'RETURNED'].includes(row.status))
@@ -274,6 +336,93 @@ export class RosterPersonalService extends ApplicationService {
     });
   }
 
+  async card(cookie: string | undefined) {
+    return this.transaction(async (c) => {
+      const user = (await this.lockActor(c, cookie)).user.id;
+      const today = await cardDate(c, user);
+      participantKey(this.options.participantDataKey);
+      const { person, profileVersion } = await personalCard(
+        c,
+        user,
+        this.options.participantDataKey,
+      );
+      const clubs = (await memberships(c, user)).map((club) => {
+        const choice = choiceFor(person, club);
+        return {
+          id: club.id,
+          name: club.name,
+          membershipId: club.membershipId,
+          kind: choice?.kind ?? null,
+          jerseyNumber: choice?.jerseyNumber ?? '',
+        };
+      });
+      return {
+        clubs,
+        profileVersion,
+        hasProfile: !!person,
+        ageAsOf: today,
+        playerName: person?.playerName ?? '',
+        identityMasked: person ? maskParticipantIdentity(person.identityNumber) : '',
+        age: person ? rosterAge(person.identityNumber, today, today) : null,
+        registeredPlace: person?.registeredPlace ?? '',
+        ancestralPlace: person?.ancestralPlace ?? '',
+        workplace: person?.workplace ?? '',
+        hometownScope: person?.hometownScope ?? '',
+        position: person?.position ?? '',
+        heightCm: person?.heightCm ?? null,
+        weightKg: person?.weightKg ?? null,
+        imageBase64: person?.imageBase64 ?? '',
+      };
+    });
+  }
+
+  async saveCard(cookie: string | undefined, body: unknown) {
+    const key = this.options.participantDataKey;
+    const { user, input } = await this.transaction(async (c) => {
+      const user = (await this.lockActor(c, cookie)).user.id;
+      const input = validateCardCommand(body);
+      participantKey(key);
+      const today = await cardDate(c, user);
+      if (input.identityNumber) rosterAge(input.identityNumber, today, today);
+      return { user, input };
+    });
+    const uploaded = input.imageBase64 ? await cropRosterPortrait(input.imageBase64) : null;
+    return this.transaction(async (c) => {
+      if ((await this.lockActor(c, cookie)).user.id !== user) throw stale();
+      await personalLock(c, user);
+      const { club, ...fields } = input;
+      // Membership changes serialize on the club row. Recheck admission after taking that lock.
+      if (club) await c.query('SELECT id FROM clubs WHERE id=$1 FOR SHARE', [club.clubId]);
+      const active = await memberships(c, user);
+      if (club && !active.some((x) => x.id === club.clubId && x.membershipId === club.membershipId))
+        throw new ApiError(409, 'CLUB_MEMBERSHIP_CHANGED', '球队成员身份已变化，请重新进入球队');
+      const today = await cardDate(c, user);
+      const { person, profileVersion } = await personalCard(c, user, key);
+      if (profileVersion !== input.profileVersion) throw stale();
+      const identityNumber = participantIdentityNumber(
+        input.identityNumber || person?.identityNumber || '',
+        today,
+      );
+      const age = rosterAge(identityNumber, today, today);
+      const imageBase64 = uploaded?.toString('base64') || person?.imageBase64;
+      if (!imageBase64) throw missingPhoto();
+      const clubChoices = active.flatMap((x) => {
+        const choice = x.id === club?.clubId ? club : choiceFor(person, x);
+        return choice ? [choice] : [];
+      });
+      const keyId = participantKeyId(participantKey(key));
+      await assertParticipantKeyConsistency(c, keyId, true);
+      await saveProfile(c, user, profileVersion, key, keyId, {
+        ...fields,
+        identityNumber,
+        imageBase64,
+        clubChoices,
+      });
+      await this.audit(c, user, null, 'roster.profile.save', 'roster_personal_profile', user);
+      return { profileSaved: true, profileVersion: profileVersion + 1, age };
+    });
+  }
+
   async forget(cookie: string | undefined, body: unknown) {
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
@@ -303,25 +452,40 @@ export class RosterPersonalService extends ApplicationService {
       const actor = await this.lockActor(c, cookie);
       const a = await application(c, actor.user.id, resourceId(id), false);
       const key = this.options.participantDataKey;
+      if (!key && rosterDeadlineLimit(a))
+        throw new ApiError(
+          503,
+          'ROSTER_PERSONAL_REQUIRED',
+          '本届需要完整资料，请联系管理员启用报名资料服务',
+        );
       participantKey(key);
       const row = await ownEntry(c, a, false);
       const prior = await existingData(c, a, row, key);
       const { identityNumber, personal, ...safe } = prior;
+      const linked =
+        !row && personal?.clubChoices?.length
+          ? (await memberships(c, a.user_id)).filter(
+              (x) => x.official_org_id === a.org_id && x.official_team_id === a.team_id,
+            )
+          : [];
+      const choice = linked.length === 1 ? choiceFor(personal, linked[0]!) : undefined;
       return {
         ...safe,
         applicationId: a.application_id,
         teamName: a.team_name,
         eventName: a.event_name,
         startDate: a.start_date,
-        deadline: a.deadline,
-        legacyAllowed: !row?.payload_ciphertext,
+        deadline: rosterDeadline(a),
+        deadlinePassed: rosterClosed(a),
+        ageAsOf: a.start_date,
+        legacyAllowed: !rosterDeadlineLimit(a) && !row?.payload_ciphertext,
         entryId: row?.id ?? null,
         version: row?.version ?? 0,
         status: row?.status ?? 'DRAFT',
         playerName: row?.player_name ?? personal?.playerName ?? a.display_name,
-        jerseyNumber: row?.jersey_number ?? '',
+        jerseyNumber: row?.jersey_number ?? choice?.jerseyNumber ?? '',
         position: row?.position ?? personal?.position ?? 'PG',
-        kind: row?.kind_confirmed ?? row?.kind ?? 'REGULAR',
+        kind: row?.kind_confirmed ?? row?.kind ?? choice?.kind ?? 'REGULAR',
         heightCm: row?.height_cm ?? personal?.heightCm ?? null,
         weightKg: row?.weight_kg ?? personal?.weightKg ?? null,
         identityMasked: maskParticipantIdentity(identityNumber) || '',
@@ -335,6 +499,7 @@ export class RosterPersonalService extends ApplicationService {
     const input = await this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
       const a = await application(c, actor.user.id, applicationId, false);
+      assertRosterOpen(a);
       const form = validatePersonalCommand(body);
       participantKey(this.options.participantDataKey);
       if (form.identityNumber) rosterAge(form.identityNumber, a.start_date, a.today);
@@ -362,6 +527,11 @@ export class RosterPersonalService extends ApplicationService {
       const entryId = entry?.id ?? randomUUID();
       await checkSeats(c, a, entryId, input.kind, input.jerseyNumber);
       await assertParticipantKeyConsistency(c, keyId, true);
+      // The image decoder and queue for the sheet may span midnight.
+      const current = await c.query<{ today: string }>(
+        "SELECT (clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date::text AS today",
+      );
+      assertRosterOpen({ ...a, today: current.rows[0]!.today });
       // Returned submissions can differ in identity or household. An earlier
       // decision must never qualify the replacement without a fresh review.
       if (entry)
@@ -417,6 +587,7 @@ export class RosterPersonalService extends ApplicationService {
       if (input.saveProfile) {
         await saveProfile(c, user, input.profileVersion, key, keyId, {
           ...input,
+          clubChoices: (prior.personal ?? (await personalCard(c, user, key)).person)?.clubChoices,
           identityNumber,
           imageBase64: jpeg.toString('base64'),
         });

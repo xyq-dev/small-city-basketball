@@ -72,6 +72,13 @@ function toMember(app) {
 }
 function nextStep(view) {
   if (view.lock || view.submitted) return null;
+  if (view.deadlinePassed && (!view.total || view.missing || view.pendingCount))
+    return {
+      panel: 'audit',
+      title: '球员填报已截止',
+      hint: '请核对已提交的名单和待处理申请',
+      action: '核对名单',
+    };
   if (!view.sheetReady)
     return {
       panel: 'fields',
@@ -100,7 +107,11 @@ function nextStep(view) {
       panel: 'member',
       index,
       title: p.name + (p.ready ? ' · 待核定类别' : ' · 待补齐资料'),
-      hint: p.ready ? p.jersey + ' 号 · ' + p.position : '退回后由球员本人补齐',
+      hint: p.ready
+        ? p.jersey + ' 号 · ' + p.position
+        : view.deadlinePassed
+          ? '报名已截止，请处理未完整的资料。'
+          : '退回后由球员本人补齐',
       action: p.ready ? '核定球员类别' : '核对球员资料',
     };
   }
@@ -170,6 +181,7 @@ function boardView(board) {
     pendingCount: apps.filter((a) => a.status === 'PENDING').length,
     duplicate: new Set(numbers).size !== numbers.length,
     deadline: roster.dateText(board.deadline),
+    deadlinePassed: board.deadlinePassed === true,
     legacy,
     legacyCount,
     lock: board.sheet?.status === 'LOCKED',
@@ -442,7 +454,11 @@ Page({
     if (
       (await ui.confirm(
         '移出本届',
-        '确认移出' + member.name + '？再次参赛需要重新申请，不影响其他赛事和个人档案。',
+        '确认移出' +
+          member.name +
+          (this.data.board?.deadlinePassed
+            ? '？填报已截止，本届无法再申请。'
+            : '？再次参赛需要重新申请，不影响其他赛事和个人档案。'),
       )) &&
       revision === this._rosterRevision &&
       this.data.selected === member
@@ -458,10 +474,16 @@ Page({
     const member = this.data.selected;
     const revision = this._rosterRevision;
     if (!member?.received || this.data.lock || this.data.submitted) return;
+    const closed = this.data.board?.deadlinePassed;
+    if (closed && !member.legacy) return;
     if (
       (await ui.confirm(
-        '退回给本人修改',
-        '确认退回' + member.name + '的本届资料？对方需要重新提交后才可制表。',
+        closed ? '退回未完整的旧名册资料' : '退回给本人修改',
+        closed
+          ? '报名已截止，' +
+              member.name +
+              '退回后不能重交。确认后还需将其移出本届，才能提交完整名单。'
+          : '确认退回' + member.name + '的本届资料？对方需要重新提交后才可制表。',
       )) &&
       revision === this._rosterRevision &&
       this.data.selected === member
@@ -469,7 +491,9 @@ Page({
       return this.run(
         '/roster-entries/' + member.id + '/return',
         {},
-        '资料已退回，请提醒球员重新填写。',
+        closed
+          ? '已退回旧名册资料，请在「处理未报」中确认移出本届。'
+          : '资料已退回，请提醒球员重新填写。',
       );
     }
   },
@@ -480,7 +504,9 @@ Page({
     return this.run(
       '/roster-candidates',
       { entryIds: this.data.choice },
-      '候选名单已保存。请分享本届邀请，让队员本人申请。',
+      this.data.board?.deadlinePassed
+        ? '候选名单已更新。'
+        : '候选名单已保存。请分享本届邀请，让队员本人申请。',
     );
   },
   filter() {
@@ -492,6 +518,9 @@ Page({
   saveSheet() {
     const legacy = this.data.legacy;
     const f = this.data.fields;
+    const limit = this.data.board?.deadlineLimit;
+    if (!legacy && limit && f.deadline && f.deadline > limit)
+      return this.setData({ error: '报名截止日不能晚于 ' + limit });
     if (!ready(f, legacy)) return this.setData({ error: '请补齐球队资料，核对两套球衣颜色。' });
     const body = {
       unitName: f.unitName,

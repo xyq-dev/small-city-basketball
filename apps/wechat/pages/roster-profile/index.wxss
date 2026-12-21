@@ -32,3 +32,10 @@
   .r-tag { font-size:10px; padding:3px 5px; }
   .r-page button.r-safe { font-size:11px; }
 }
+
+.r-tags { flex-wrap:wrap; gap:5px; }
+.r-photo-hint { margin:8px 2px 0; }
+.r-info .r-bar > text { max-width:50%; text-align:left; }
+.r-info .r-bar { gap:12px; }
+.r-sheet .r-close { margin-right:0; }
+.r-sheet .r-check + .r-note,.r-sheet .r-note + .r-action { margin-top:12px; }

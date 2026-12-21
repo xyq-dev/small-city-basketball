@@ -20,7 +20,7 @@ Page(
         wx.navigateTo({ url: '/pages/club/' + target + '?id=' + this._id });
     },
     player() {
-      if (this.canAct()) ui.open('roster-profile');
+      if (this.canAct()) ui.open('roster-profile', { clubId: this._id });
     },
   }),
 );

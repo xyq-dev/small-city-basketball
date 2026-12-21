@@ -667,3 +667,256 @@ test('主办方退回和限额操作校验输入，确认期间切换账户不�
   assert.equal(h.writes().length, 2);
   assert.equal(p.data.summary, null);
 });
+
+test('ROSTER04 先建档后报名，多支球队的球衣和类型独立，保存须本人确认', async () => {
+  const clubs = [
+    { id: id(6), name: '示例甲队', membershipId: id(7), kind: 'REGULAR', jerseyNumber: '31' },
+    { id: id(8), name: '示例乙队', membershipId: id(9), kind: 'FOREIGN', jerseyNumber: '0' },
+  ];
+  let version = 5;
+  const h = setup(
+    'profile',
+    (url, method) => {
+      assert.equal(url, '/v1/me/roster-personal/card');
+      if (method === 'POST') return { profileSaved: true, profileVersion: ++version };
+      return {
+        ...profile,
+        applicationId: undefined,
+        ageAsOf: '2026-12-21',
+        profileVersion: version,
+        clubs,
+      };
+    },
+    { clubId: id(8) },
+  );
+  const p = h.page;
+  await p.onShow();
+  assert.equal(p.data.teamName, '示例乙队');
+  assert.equal(p.data.jerseyNumber, '0');
+  assert.equal(p.data.kindIndex, 1);
+  p.setData({ preview: '/assets/approved-ui/icon-basketball-orange.png' });
+  assert.match(h.html(), /保存球员档案/);
+  p.changeClub(change('', 0));
+  assert.equal(p.data.jerseyNumber, '31');
+  assert.equal(p.data.kindIndex, 0);
+  p.changeClub(change('', 1));
+  p.setData({ jerseyNumber: '30' });
+  p.askSubmit();
+  assert.match(p.data.error, /29/);
+  p.setData({ jerseyNumber: '0' });
+  p.askSubmit();
+  assert.match(h.html(), /确认保存档案/);
+  assert.doesNotMatch(h.html(), /交给本队授权领队/);
+  await p.submit();
+  assert.equal(h.writes().length, 0);
+  p.toggleConsent(change('', ['profile']));
+  await Promise.all([p.submit(), p.submit()]);
+  assert.equal(h.writes().length, 1);
+  const body = h.writes()[0].body;
+  assert.equal(body.club.membershipId, id(9));
+  assert.equal(body.club.clubId, id(8));
+  assert.equal(body.club.jerseyNumber, '0');
+  assert.equal(body.club.kind, 'FOREIGN');
+  assert.equal(body.profileConsent, true);
+  for (const key of [
+    'registrationConsent',
+    'albumConsent',
+    'remarks',
+    'jerseyNumber',
+    'kind',
+    'applicationId',
+  ])
+    assert.ok(!(key in body));
+  assert.equal(body.identityNumber, '');
+  assert.equal(body.imageBase64, '');
+  assert.equal(p.data.profileVersion, 6);
+  assert.match(p.data.notice, /档案已保存/);
+  assert.ok(!JSON.stringify(h.updates).includes(syntheticPhoto));
+  h.reset();
+  assert.equal(h.files.size, 0);
+  assert.equal(p.data.clubs.length, 0);
+});
+
+test('ROSTER04 无球队可先填通用档案，拒绝失效球队，年龄随证件生日变化', async () => {
+  const h = setup(
+    'profile',
+    (_, method) =>
+      method === 'POST'
+        ? { profileSaved: true, profileVersion: 6 }
+        : { ...profile, clubs: [], ageAsOf: '2026-12-21' },
+    {},
+  );
+  const p = h.page;
+  await p.onShow();
+  p.openSheet(tap({ sheet: 'person' }));
+  const synthetic = '99000020001222123X';
+  p.input(change('identityNumber', synthetic));
+  p.keepChanges();
+  assert.equal(p.data.age, 25);
+  assert.ok(!JSON.stringify(h.updates).includes(synthetic));
+  p.askSubmit();
+  p.toggleConsent(change('', ['profile']));
+  await p.submit();
+  assert.equal(h.writes().length, 1);
+  assert.ok(!('club' in h.writes()[0].body));
+  const stale = setup('profile', () => ({ ...profile, clubs: [] }), { clubId: id(33) });
+  await stale.page.onShow();
+  assert.match(stale.page.data.error, /球队/);
+  assert.equal(stale.page.data.loaded, false);
+  assert.equal(stale.files.size, 0);
+});
+
+test('ROSTER04 截止后可读不能修改，也不能走旧名册', async () => {
+  const h = setup('profile', () => ({
+    ...profile,
+    deadline: '2026-12-22',
+    deadlinePassed: true,
+    entryId: id(9),
+  }));
+  await h.page.onShow();
+  assert.equal(h.page.data.readOnly, true);
+  h.page.setData({ preview: '/assets/approved-ui/icon-basketball-orange.png' });
+  assert.match(h.html(), /已截止/);
+  assert.doesNotMatch(h.html(), /继续填写普通名册/);
+  h.page.openSheet(tap({ sheet: 'person' }));
+  assert.equal(h.page.data.sheet, '');
+  await h.page.submit();
+  await h.page.save(true);
+  assert.equal(h.writes().length, 0);
+});
+
+test('ROSTER04 领队不能延长本届截止日，截止后仍能清理未报名人员', async () => {
+  const h = setup('workbench', () => ({
+    ...board,
+    entries: [],
+    deadline: '2026-12-22',
+    deadlineLimit: '2026-12-22',
+    deadlinePassed: true,
+  }));
+  const p = h.page;
+  await p.onShow();
+  assert.equal(p.data.fields.deadline, '2026-12-22');
+  assert.doesNotMatch(h.html(), /提醒确认|邀请队员填报/);
+  assert.match(h.html(), /处理未报/);
+  p.show(tap({ panel: 'invite', index: 0 }));
+  assert.match(h.html(), /移出本届/);
+  assert.doesNotMatch(h.html(), /生成本届邀请/);
+  p.show(tap({ panel: 'fields' }));
+  p.setData({ 'fields.deadline': '2026-12-23' });
+  await p.saveSheet();
+  assert.match(p.data.error, /2026-12-22/);
+  assert.equal(h.writes().length, 0);
+});
+
+test('ROSTER04 首次入队填报不携带昵称、旧号码、相册或报名许可', async () => {
+  const club = { id: id(7), membershipId: id(8), name: '合成队' };
+  let saved = false;
+  const h = setup(
+    'profile',
+    (_, method) => {
+      if (method === 'POST') {
+        saved = true;
+        return { profileSaved: true, profileVersion: 1 };
+      }
+      return saved
+        ? {
+            ...profile,
+            profileVersion: 1,
+            clubs: [{ ...club, jerseyNumber: '30', kind: 'REGULAR' }],
+          }
+        : { hasProfile: false, profileVersion: 0, ageAsOf: '2026-12-21', clubs: [club] };
+    },
+    { clubId: club.id },
+  );
+  const p = h.page;
+  await p.onShow();
+  assert.equal(p.data.playerName, '');
+  assert.equal(p.data.jerseyNumber, '');
+  assert.match(h.html(), /近期一寸/);
+  p.openSheet(tap({ sheet: 'person' }));
+  const fields = {
+    playerName: '新球员',
+    identityNumber: '99000020001222123X',
+    registeredPlace: '示例户籍',
+    ancestralPlace: '示例祖籍',
+    workplace: '示例工作单位',
+    scopeIndex: 1,
+  };
+  for (const [key, value] of Object.entries(fields)) p.input(change(key, value));
+  p.keepChanges();
+  assert.equal(p.data.age, 25);
+  p.openSheet(tap({ sheet: 'game' }));
+  for (const [key, value] of Object.entries({
+    jerseyNumber: '30',
+    heightCm: '182',
+    weightKg: '82',
+    positionIndex: 2,
+    kindIndex: 0,
+  }))
+    p.input(change(key, value));
+  p.keepChanges();
+  p.askSubmit();
+  assert.match(p.data.error, /大头照/);
+  h.wx.chooseMedia = (o) =>
+    o.success({ tempFiles: [{ tempFilePath: '/synthetic/new.jpg', size: 1200 }] });
+  p.choose();
+  p.askSubmit();
+  p.toggleConsent(change('', ['profile']));
+  await p.submit();
+  assert.equal(h.writes().length, 1);
+  const body = h.writes()[0].body;
+  assert.equal(body.playerName, '新球员');
+  assert.equal(body.heightCm, 182);
+  assert.equal(body.weightKg, 82);
+  assert.equal(body.position, 'SF');
+  assert.equal(body.club.jerseyNumber, '30');
+  assert.equal(body.identityNumber, fields.identityNumber);
+  assert.equal(body.hometownScope, 'MAOMING');
+  assert.equal(body.albumConsent, undefined);
+  assert.equal(body.registrationConsent, undefined);
+  assert.ok(!JSON.stringify(h.updates).includes(fields.identityNumber));
+});
+
+test('ROSTER04 邀请跨过截止日后刷新不再提示补填', async () => {
+  for (const initial of [null, '2026-12-22']) {
+    let closed = false;
+    const h = setup(
+      'apply',
+      () => ({
+        teamName: '甲队',
+        eventName: '示例赛',
+        deadline: closed ? '2026-12-22' : initial,
+        deadlinePassed: closed,
+        open: !closed,
+        application: { id: applicationId, status: 'APPROVED' },
+      }),
+      { token: 'synthetic-token' },
+    );
+    await h.page.onShow();
+    assert.match(h.html(), /可以填写本人资料/);
+    closed = true;
+    await h.page.refresh();
+    assert.match(h.html(), /本届已截止/);
+    assert.doesNotMatch(h.html(), /可以填写本人资料|通过后才能填写资料/);
+    assert.match(h.html(), /查看本届资料/);
+  }
+});
+
+test('ROSTER04 截止后只允许领队清理缺少完整材料的旧名册', async () => {
+  for (const legacy of [false, true]) {
+    const h = setup('workbench', (_, m) =>
+      m === 'POST'
+        ? {}
+        : {
+            ...board,
+            deadlinePassed: true,
+            entries: [{ ...member, has_details: !legacy, thumbnail: '' }],
+          },
+    );
+    await h.page.onShow();
+    h.page.show(tap({ panel: 'member', index: 0 }));
+    assert.equal(h.html().includes('退回旧名册资料'), legacy);
+    await h.page.returnMember();
+    assert.equal(h.writes().length, legacy ? 1 : 0);
+  }
+});

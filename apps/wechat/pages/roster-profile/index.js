@@ -5,6 +5,12 @@ const roster = require('../../utils/roster03');
 const positions = Object.keys(roster.positionLabels);
 const blank = {
   loginRequired: false,
+  clubs: [],
+  clubIndex: -1,
+  clubId: '',
+  ageAsOf: '',
+  deadlinePassed: false,
+  summaryOnly: false,
   entryId: '',
   eventName: '',
   deadline: '',
@@ -58,6 +64,24 @@ function photoData(filePath) {
     }),
   );
 }
+function agePreview(id, asOf) {
+  if (!asOf) return '';
+  const years =
+    Number(asOf.slice(0, 4)) -
+    Number(id.slice(6, 10)) -
+    (asOf.slice(5, 7) + asOf.slice(8, 10) < id.slice(10, 14) ? 1 : 0);
+  return years >= 0 && years < 130 ? years : '';
+}
+function clubContext(clubs, index) {
+  const club = clubs[index];
+  return {
+    clubIndex: index,
+    clubId: club?.id || '',
+    teamName: club?.name || '',
+    jerseyNumber: club?.jerseyNumber ?? '',
+    kindIndex: club?.kind === 'FOREIGN' ? 1 : 0,
+  };
+}
 function validate(d) {
   if (
     !d.playerName.trim() ||
@@ -68,11 +92,14 @@ function validate(d) {
     !d.scopeIndex
   )
     return '请先补齐个人资料和户籍范围。';
+  if (!d.applicationId && d.clubs.length && !d.clubId) return '请选择需要填写资料的球队。';
   if (
-    !/^(0|[1-9]\d?)$/.test(d.jerseyNumber) ||
-    (d.kindIndex === 0 ? Number(d.jerseyNumber) < 30 : Number(d.jerseyNumber) > 29)
+    (d.applicationId || d.clubId) &&
+    (!/^(0|[1-9]\d?)$/.test(d.jerseyNumber) ||
+      (d.kindIndex === 0 ? Number(d.jerseyNumber) < 30 : Number(d.jerseyNumber) > 29))
   )
-    return '本届本土球员请选 30 至 99 号，外聘球员请选 0 至 29 号。';
+    return '本土球员请选 30 至 99 号，外援球员请选 0 至 29 号。';
+  if (!positions[d.positionIndex]) return '请选择场上位置。';
   if (
     !Number.isInteger(Number(d.heightCm)) ||
     Number(d.heightCm) < 120 ||
@@ -93,13 +120,14 @@ Page({
     positionNames: Object.values(roster.positionLabels),
     kinds: [
       { value: 'REGULAR', label: '本土球员' },
-      { value: 'FOREIGN', label: '外聘球员' },
+      { value: 'FOREIGN', label: '外援球员' },
     ],
     scopes: ['请选择户籍范围', '茂名市内', '茂名市外'],
   },
   onLoad(query) {
     this._identity = '';
     this._closed = false;
+    this._clubId = query.applicationId ? '' : query.clubId || '';
     const client = api.getClient();
     roster.bindSession(this, client, () => {
       this._identity = this._newIdentity = '';
@@ -116,11 +144,19 @@ Page({
     roster.release(this);
   },
   path() {
+    if (!this.data.applicationId) return '/v1/me/roster-personal/card';
     return '/v1/me/roster-applications/' + this.data.applicationId + '/personal';
   },
   login() {
     const id = this.data.applicationId;
-    ui.login(ui.routes['roster-profile'] + (id ? '?applicationId=' + encodeURIComponent(id) : ''));
+    ui.login(
+      ui.routes['roster-profile'] +
+        (id
+          ? '?applicationId=' + encodeURIComponent(id)
+          : this._clubId
+            ? '?clubId=' + encodeURIComponent(this._clubId)
+            : ''),
+    );
   },
   onShow() {
     if (!this.data.loaded && !this.data.busy) return this.read();
@@ -137,20 +173,22 @@ Page({
     const profileOnly = !this.data.applicationId;
     this.setData({ ...blank, busy: true });
     try {
-      const a = roster.payload(
-        await api.getClient().request(profileOnly ? '/v1/me/roster-personal' : this.path()),
-      );
+      const a = roster.payload(await api.getClient().request(this.path()));
       if (revision !== this._rosterRevision) return;
       const info = {
         hasProfile: a.hasProfile === true,
         profileVersion: a.profileVersion || 0,
         loaded: true,
       };
-      if (profileOnly) {
-        this.setData(info);
-        return;
-      }
-      if (a.applicationId !== this.data.applicationId)
+      const clubs = profileOnly && Array.isArray(a.clubs) ? a.clubs : [];
+      const index = this._clubId
+        ? clubs.findIndex((x) => x.id === this._clubId)
+        : clubs.length === 1
+          ? 0
+          : -1;
+      if (profileOnly && this._clubId && index < 0)
+        throw new Error('尚未加入该球队或成员身份已变化，请从我的球队重新进入。');
+      if (!profileOnly && a.applicationId !== this.data.applicationId)
         throw new Error('报名资料不匹配，请重新进入。');
       const preview = a.imageBase64 ? await roster.writeLocal(this, a.imageBase64, 'jpg') : '';
       if (revision !== this._rosterRevision) return;
@@ -163,13 +201,15 @@ Page({
         legacyAllowed: Boolean(
           a.legacyAllowed && a.entryId && ['DRAFT', 'RETURNED'].includes(a.status),
         ),
-        status: a.status,
-        version: a.version,
-        source: a.source,
-        readOnly: ['SUBMITTED', 'LOCKED'].includes(a.status),
+        status: a.status || '',
+        version: a.version || 0,
+        source: a.source || '',
+        deadlinePassed: a.deadlinePassed === true,
+        ageAsOf: a.ageAsOf || a.startDate || '',
+        readOnly: a.deadlinePassed === true || ['SUBMITTED', 'LOCKED'].includes(a.status),
         playerName: a.playerName || '',
         jerseyNumber: String(a.jerseyNumber ?? ''),
-        positionIndex: Math.max(0, positions.indexOf(a.position)),
+        positionIndex: positions.indexOf(a.position),
         kindIndex: a.kind === 'FOREIGN' ? 1 : 0,
         heightCm: a.heightCm || '',
         weightKg: a.weightKg || '',
@@ -181,11 +221,33 @@ Page({
         scopeIndex: a.hometownScope === 'MAOMING' ? 1 : a.hometownScope === 'OTHER' ? 2 : 0,
         remarks: a.remarks || '',
         preview,
+        clubs,
+        ...(profileOnly ? clubContext(clubs, index) : {}),
       });
     } catch (e) {
       if (revision !== this._rosterRevision) return;
       if (e?.status === 401 || e?.code === 'UNAUTHENTICATED') {
         this.setData({ ...blank, loginRequired: true });
+        return;
+      }
+      if (
+        profileOnly &&
+        (e?.status === 404 ||
+          ['PARTICIPANT_DATA_UNAVAILABLE', 'ROSTER_GUARDIAN_REQUIRED'].includes(e?.code))
+      ) {
+        try {
+          const summary = roster.payload(await api.getClient().request('/v1/me/roster-personal'));
+          if (revision === this._rosterRevision)
+            this.setData({
+              loaded: true,
+              summaryOnly: true,
+              hasProfile: summary.hasProfile === true,
+              profileVersion: summary.profileVersion || 0,
+              error: e?.status === 404 ? '当前服务暂不支持直接建档。' : ui.message(e),
+            });
+        } catch (f) {
+          if (revision === this._rosterRevision) this.setData({ error: ui.message(f) });
+        }
         return;
       }
       if (!profileOnly && e?.code === 'PARTICIPANT_DATA_UNAVAILABLE') {
@@ -212,6 +274,21 @@ Page({
     } finally {
       if (revision === this._rosterRevision) this.setData({ busy: false });
     }
+  },
+  changeClub(e) {
+    const d = this.data;
+    const index = Number(e.detail.value);
+    if (d.applicationId || d.busy || d.sheet || !d.clubs[index] || index === d.clubIndex) return;
+    this._clubId = d.clubs[index].id;
+    this.setData({
+      ...clubContext(d.clubs, index),
+      notice: '已切换球队，请核对号码和球员类型。',
+      error: '',
+      saveProfile: false,
+    });
+  },
+  applications() {
+    if (!this.data.busy) ui.open('roster-apply');
   },
   openSheet(e) {
     const sheet = e.currentTarget.dataset.sheet;
@@ -254,10 +331,15 @@ Page({
         return;
       }
       this._identity = this._newIdentity;
-      draft.identityMasked = this._identity.slice(0, 4) + '**********' + this._identity.slice(-4);
-      draft.age = '';
+      draft.identityMasked = this._identity.slice(0, 3) + '***********' + this._identity.slice(-4);
+      draft.age = agePreview(this._identity, this.data.ageAsOf);
     }
-    this.setData({ ...draft, notice: '资料已更新，确认提交后保存。' });
+    this.setData({
+      ...draft,
+      notice: this.data.applicationId
+        ? '资料已更新，确认提交后保存。'
+        : '修改尚未保存，请核对后保存球员档案。',
+    });
     this.closeSheet();
   },
   choose() {
@@ -346,23 +428,49 @@ Page({
     const d = this.data;
     if (this._closed || d.readOnly || d.busy || !d.loaded || d.sheet !== 'consent') return;
     const error = validate(d);
-    if (error || !d.registrationConsent || !d.albumConsent) {
-      this.setData({ error: error || '请分别确认报名资料和相册用途，长期保存可选。' });
+    const card = !d.applicationId;
+    if (error || (card ? !d.saveProfile : !d.registrationConsent || !d.albumConsent)) {
+      this.setData({
+        error:
+          error ||
+          (card ? '请确认将资料保存至本人档案。' : '请分别确认报名资料和相册用途，长期保存可选。'),
+      });
       return;
     }
     const revision = this._rosterRevision;
+    const { jerseyNumber, kind, albumConsent, ...person } = this.body();
+    const selected = d.clubs[d.clubIndex];
     const body = {
-      ...this.body(),
-      version: d.version,
+      ...person,
       profileVersion: d.profileVersion,
       identityNumber: this._identity,
       registeredPlace: d.registeredPlace.trim(),
       ancestralPlace: d.ancestralPlace.trim(),
       workplace: d.workplace.trim(),
       hometownScope: d.scopeIndex === 1 ? 'MAOMING' : 'OTHER',
-      remarks: d.remarks.trim(),
-      registrationConsent: true,
-      saveProfile: d.saveProfile,
+      ...(card
+        ? {
+            profileConsent: d.saveProfile,
+            ...(selected
+              ? {
+                  club: {
+                    clubId: selected.id,
+                    membershipId: selected.membershipId,
+                    kind,
+                    jerseyNumber,
+                  },
+                }
+              : {}),
+          }
+        : {
+            remarks: d.remarks.trim(),
+            registrationConsent: true,
+            saveProfile: d.saveProfile,
+            version: d.version,
+            jerseyNumber,
+            kind,
+            albumConsent,
+          }),
     };
     this.setData({ busy: true, error: '' });
     try {
@@ -372,6 +480,16 @@ Page({
         await api.getClient().request(this.path(), 'POST', { ...body, imageBase64 }, false, 60000),
       );
       if (revision !== this._rosterRevision) return;
+      if (card) {
+        if (result.profileSaved !== true || result.profileVersion !== d.profileVersion + 1)
+          throw new Error('未收到保存确认，请重新读取。');
+        this._identity = this._newIdentity = '';
+        this.setData({ busy: false });
+        await this.read();
+        if (this.data.hasProfile && !this.data.summaryOnly)
+          this.setData({ notice: '档案已保存。参赛请进入赛事入队申请，确认本届报名。' });
+        return;
+      }
       if (result.status !== 'SUBMITTED') throw new Error('未收到提交确认，请重新读取。');
       this._identity = '';
       this.setData({ busy: false });

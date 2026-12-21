@@ -24,6 +24,11 @@ Page(
     official() {
       if (this.canAct()) ui.open('teams');
     },
+    player(e) {
+      const clubId = e.currentTarget.dataset.id;
+      if (this.canAct() && this.data.clubs.some((c) => c.id === clubId))
+        ui.open('roster-profile', { clubId });
+    },
     team(e) {
       if (this.canAct() && this.data.clubs.some((c) => c.id === e.currentTarget.dataset.id))
         club.open(e.currentTarget.dataset.id);
