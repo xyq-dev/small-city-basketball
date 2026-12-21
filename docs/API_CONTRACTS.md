@@ -297,7 +297,9 @@ P02状态DONE / MAIN，范围已通过真实数据库和API浏览器验收；CI�
 
 列表仅接收 `q/status/limit/cursor`，省略status表示全部（不传ALL）；limit默认20、范围1–100。按createdAt/id倒序稳定分页，保留PG微秒精度；cursor绑定机构、用户及筛选。前端Http adapter依次取完分页，有后页错误时整个读取失败，不返回不完整成功结果。
 
-会话Cookie `scb.sid` 为随机256bit，HttpOnly/SameSite=Lax，生产Secure；服务端仅存SHA-256。每请求重查用户、会话、机构、成员和赛事分配，前端不保存令牌。所有POST/PUT/PATCH/DELETE（含登录注册）要求Origin精确匹配APP_ORIGIN；配置必须是HTTP(S) origin，生产必须HTTPS。P02使用同源代理，无前端直传角色或用户身份授权。
+会话Cookie `scb.sid` 为随机256bit，HttpOnly/SameSite=Lax，生产Secure；服务端仅存SHA-256。每请求重查用户、会话、机构、成员和赛事分配，浏览器前端不保存令牌。所有POST/PUT/PATCH/DELETE（含登录注册）要求Origin精确匹配APP_ORIGIN；配置必须是HTTP(S) origin，生产必须HTTPS。P02使用同源代理，无前端直传角色或用户身份授权。
+
+原生微信小程序仅在移动登录验证成功后，通过微信加密存储保留会话凭证、所属账号 ID 和到期时间。使用服务端 Max-Age，未暴露该属性时本地按默认 12 小时限制。此缓存不延长服务端有效期。首次恢复限用 GET `/v1/auth/session`，返回的用户 ID 必须匹配，且机构、球队上下文须有效。退出后删除本机记录，离线仅退出本机时不声明服务端会话已撤销。
 
 设置新密码为6–128 Unicode码点且至少包含英文大写A–Z和小写a–z各一个，适用于注册、初始化、重置、修改密码中的新密码和离线维护。验证已有密码接受1–128 Unicode码点，适用于登录、修改密码中的当前密码、微信绑定和解绑，以及账号注销申请和取消时核对已有账号密码。两种输入都保留原文，不trim、不截断、不改变大小写、不做Unicode归一化；空串、非字符串或超过128字符返回对应字段的校验错误。两者都不会先截断再存储。scrypt N131072/r8/p1、16字节随机盐、64字节派生键，存参数与哈希而非密码。已有密码校验通过不表示该密码符合新密码策略，也不表示账号必然有效。注册和登录有数据库时间窗限流，429附Retry-After。字段失败为 `error.details.fieldErrors`，保留requestId；畸形JSON400，超限413，已知编码/媒体错误415使用固定文案，不回显请求或堆栈。未知/跨范围资源 `RESOURCE_NOT_FOUND` 404；401 `UNAUTHENTICATED/INVALID_CREDENTIALS`；其他关键码沿通用契约。
 

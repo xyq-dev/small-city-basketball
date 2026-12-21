@@ -229,7 +229,12 @@ async function session(page, returnPath) {
     return value;
   } catch (error) {
     if (!page._closed && request === page._sessionRequest)
-      page.setData({ loginRequired: true, loading: false, busy: false, error: message(error) });
+      page.setData({
+        loginRequired: error.status === 401 || !api.getClient().hasSession?.(),
+        loading: false,
+        busy: false,
+        error: message(error),
+      });
     return null;
   }
 }

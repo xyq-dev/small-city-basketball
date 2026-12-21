@@ -132,6 +132,10 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 
 .mobile-welcome { color:#132c49; font-weight:700; font-size:21px; line-height:30px; text-align:left; }
 .mobile-intro { color:#60748b; font-size:14px; line-height:23px; margin-top:8px; text-align:left; }
+.mobile-profile { display:flex; align-items:center; gap:12px; margin:4px 0 14px; }
+.mobile-profile .mobile-avatar { flex:none; width:46px; height:46px; padding:0; margin:0; border-radius:50%; overflow:hidden; font-size:13px; line-height:46px; background:#eaf1f7; color:#36526d; }
+.mobile-profile .mobile-avatar image { display:block; width:100%; height:100%; }
+.mobile-profile input { flex:1; min-width:0; height:44px; border:0; border-radius:10px; background:#eff4f8; color:#102a45; padding:0 10px; font-size:14px; text-align:left; }
 .mobile-notice { margin-top:8px; }
 .mobile-notice .account-row__subtitle, .mobile-notice .account-pill { margin-top:8px; }
 .mobile-login .mobile-card { text-align:left; padding:0; border:0; margin:12px 0; }

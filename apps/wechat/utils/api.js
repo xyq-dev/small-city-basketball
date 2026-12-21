@@ -2,6 +2,7 @@
 const API_ORIGIN = 'https://basketball.playhubs.cn';
 const { expansionPathAllowed } = require('./expansion-api');
 const { eventServicePathAllowed } = require('./event-service-paths');
+const { sessionStore } = require('./session-store');
 const opaque = /^[A-Za-z0-9_-]{43}$/;
 const uuidPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const uuidRegex = new RegExp('^' + uuidPattern + '$', 'i');
@@ -679,6 +680,9 @@ function partFailure(status, error, headers) {
 }
 
 function createClient(wxApi) {
+  const store = sessionStore(wxApi, API_ORIGIN);
+  let pending = !!store?.pending;
+  let restoring = null;
   let cookie = '',
     revision = 0,
     requestEpoch = 0,
@@ -698,12 +702,33 @@ function createClient(wxApi) {
     }
   }
   function invalidate(reason) {
+    pending = false;
+    store?.clear();
     cookie = '';
     actor = null;
     revision++;
     notify(reason);
   }
-  // `timeout` is only raised for a single media upload (one JSON body of up to ~11 MB base64).
+  const changed = () => ({ code: 'SESSION_CHANGED', message: '登录身份已变化，请重新读取。' });
+  async function restore() {
+    const started = revision;
+    const saved = await store.read();
+    if (started !== revision || !pending) throw changed();
+    if (
+      !saved ||
+      typeof saved.sid !== 'string' ||
+      !opaque.test(saved.sid) ||
+      typeof saved.owner !== 'string' ||
+      !uuidRegex.test(saved.owner) ||
+      !Number.isSafeInteger(saved.expiresAt) ||
+      saved.expiresAt <= Date.now()
+    ) {
+      invalidate('UNAUTHENTICATED');
+      throw { code: 'UNAUTHENTICATED', status: 401, message: '登录已过期，请重新登录。' };
+    }
+    // The stored credential can only be used on this one fixed GET until verified.
+    return send('/v1/auth/session', 'GET', undefined, false, 8000, false, saved);
+  }
   function request(
     path,
     method = 'GET',
@@ -711,6 +736,36 @@ function createClient(wxApi) {
     anonymous = false,
     timeout = 8000,
     mobileLogin = false,
+  ) {
+    if (
+      pending &&
+      !anonymous &&
+      path !== '/v1/auth/mobile/capabilities' &&
+      pathAllowed(path, method)
+    ) {
+      if (method !== 'GET') return Promise.reject(changed());
+      if (!restoring)
+        restoring = restore().finally(() => {
+          restoring = null;
+        });
+      if (path === '/v1/auth/session' && method === 'GET') return restoring;
+      const started = revision;
+      return restoring.then(() => {
+        if (started !== revision || !actor) throw changed();
+        return send(path, method, body, anonymous, timeout, mobileLogin);
+      });
+    }
+    return send(path, method, body, anonymous, timeout, mobileLogin);
+  }
+  // `timeout` is only raised for a single media upload (one JSON body of up to ~11 MB base64).
+  function send(
+    path,
+    method = 'GET',
+    body,
+    anonymous = false,
+    timeout = 8000,
+    mobileLogin = false,
+    restoringFrom = null,
   ) {
     const isMobileLogin =
       !anonymous && method === 'POST' && path === '/v1/auth/mobile/verify' && mobileLogin === true;
@@ -760,6 +815,9 @@ function createClient(wxApi) {
         requestEpoch++;
       } else invalidate('LOGIN');
     }
+    const credential = restoringFrom ? 'scb.sid=' + restoringFrom.sid : cookie;
+    const signingOut = !anonymous && path === '/v1/auth/logout' && method === 'POST';
+    if (signingOut) invalidate('CLEARED');
     const started = revision;
     const startedRequest = requestEpoch;
     return new Promise((resolve, reject) =>
@@ -772,14 +830,15 @@ function createClient(wxApi) {
           Accept: 'application/json',
           'Content-Type': 'application/json',
           Origin: API_ORIGIN,
-          ...(!anonymous && cookie ? { Cookie: cookie } : {}),
+          ...(!anonymous && credential ? { Cookie: credential } : {}),
         },
         success(response) {
           if (!anonymous && (started !== revision || startedRequest !== requestEpoch)) {
             reject({ code: 'SESSION_CHANGED', message: '登录身份已变化，请重新读取。' });
             return;
           }
-          if (!anonymous) {
+          let ttl = 12 * 60 * 60;
+          if (!anonymous && !signingOut) {
             const headers = response.header || {};
             const key = Object.keys(headers).find((k) => k.toLowerCase() === 'set-cookie');
             const records = [
@@ -791,12 +850,27 @@ function createClient(wxApi) {
             const tokens = new Set();
             for (const raw of records) {
               const sid = /(?:^|[,;]\s*)scb\.sid=([A-Za-z0-9_-]{43})(?:;|$)/.exec(raw);
-              if (sid) tokens.add(sid[1]);
+              if (sid) {
+                tokens.add(sid[1]);
+                const age = /;\s*Max-Age=(-?\d+)(?:;|$)/i.exec(raw);
+                if (age) ttl = Math.min(Number(age[1]), 2592000);
+              }
             }
-            if (tokens.size === 1) cookie = 'scb.sid=' + [...tokens][0];
-            if (tokens.size > 1 || records.some((raw) => /(?:^|[,;]\s*)scb\.sid=(?:;|$)/.test(raw)))
-              cookie = '';
-            if (response.statusCode === 401) invalidate('UNAUTHENTICATED');
+            const ambiguous =
+              tokens.size > 1 || (restoringFrom && tokens.size && !tokens.has(restoringFrom.sid));
+            const cleared =
+              ttl <= 0 || records.some((raw) => /(?:^|[,;]\s*)scb\.sid=(?:;|$)/.test(raw));
+            if (response.statusCode === 401 || ((ambiguous || cleared) && (pending || cookie))) {
+              invalidate('UNAUTHENTICATED');
+              // Successful unbind/password changes intentionally expire the session.
+              if (response.statusCode !== 401 && (ambiguous || method === 'GET')) {
+                reject(changed());
+                return;
+              }
+            } else if (!cleared && !ambiguous && !restoringFrom && tokens.size === 1) {
+              if (cookie && cookie !== 'scb.sid=' + [...tokens][0]) store?.clear();
+              cookie = 'scb.sid=' + [...tokens][0];
+            }
           }
           if (response.statusCode < 200 || response.statusCode >= 300) {
             const error = response.data && response.data.error;
@@ -829,8 +903,27 @@ function createClient(wxApi) {
             !payload.meta ||
             typeof payload.meta.requestId !== 'string'
           ) {
-            if (isMobileLogin) invalidate('INVALID_RESPONSE');
+            if (isMobileLogin || restoringFrom) invalidate('INVALID_RESPONSE');
             reject({ code: 'INVALID_RESPONSE', message: '服务返回格式无效' });
+            return;
+          }
+          if (restoringFrom) {
+            const session = payload.data;
+            if (
+              session?.user?.id !== restoringFrom.owner ||
+              typeof session.user.displayName !== 'string' ||
+              !Array.isArray(session.organizations) ||
+              !Array.isArray(session.teamContexts)
+            ) {
+              invalidate('INVALID_RESPONSE');
+              reject(changed());
+              return;
+            }
+            // Initial hydration has no previous actor. Do not reset the pages waiting on this GET.
+            cookie = credential;
+            actor = session.user.id;
+            pending = false;
+            resolve(payload);
             return;
           }
           if (
@@ -856,9 +949,21 @@ function createClient(wxApi) {
             }
             const next = current.user.id;
             if (actor !== next) {
+              if (actor) store?.clear();
               actor = next;
               revision++;
               notify('ACTOR');
+            }
+            if (isMobileLogin && store && actor === next && cookie) {
+              const loginRevision = revision;
+              store
+                .save({
+                  sid: cookie.slice('scb.sid='.length),
+                  owner: actor,
+                  expiresAt: Date.now() + ttl * 1000,
+                })
+                .then(() => (loginRevision === revision ? resolve(payload) : reject(changed())));
+              return;
             }
           }
           resolve(payload);
@@ -1122,7 +1227,8 @@ function createClient(wxApi) {
       invalidate('CLEARED');
     },
     hasSession() {
-      return !!cookie;
+      // A hint for pages deciding whether to check /session, never proof of identity.
+      return !!cookie || pending;
     },
   };
 }

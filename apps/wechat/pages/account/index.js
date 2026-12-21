@@ -7,6 +7,12 @@ const display = require('../../utils/display-profile');
 const club = require('../../utils/club');
 const { clubEntry } = require('../../utils/club-entry');
 const emptyExtras = { profileNickname: '', profileAvatar: '', firstClub: null, clubCount: 0 };
+const emptySelection = {
+  loginAvatar: '',
+  loginNickname: '',
+  avatarBusy: false,
+  selectionNotice: '',
+};
 
 // Display hints only: every management page re-reads its own capabilities from the API.
 function roleView(session) {
@@ -37,6 +43,8 @@ Page({
     user: null,
     profileInitial: '',
     ...emptyExtras,
+    ...emptySelection,
+    sessionRetry: false,
     mobileStatus: null,
     capabilityState: 'loading',
     wechatAvailable: false,
@@ -105,6 +113,7 @@ Page({
           this.clearCredentials();
           this.setData({
             user: null,
+            sessionRetry: false,
             profileInitial: '',
             ...emptyExtras,
             mobileStatus: null,
@@ -187,7 +196,9 @@ Page({
   clearCredentials() {
     this.clearSms();
     this.reauthToken = null;
+    this.selectionId = (this.selectionId || 0) + 1;
     this.setData({
+      ...emptySelection,
       termsRead: false,
       acceptedDigest: '',
       agreement: '',
@@ -222,7 +233,9 @@ Page({
     if (this.uiPreview || this.data.busy || this.commandBusy) return;
     const checked = e.detail.value.includes('yes') && !!this.data.policy;
     this.clearSms();
+    if (!checked) this.selectionId = (this.selectionId || 0) + 1;
     this.setData({
+      ...(!checked ? emptySelection : {}),
       termsRead: checked,
       acceptedDigest: checked ? this.data.policy.digest : '',
     });
@@ -254,6 +267,7 @@ Page({
     this.clearCredentials();
     this.setData({
       loading: true,
+      sessionRetry: false,
       navigationMoreOpen: false,
       profileInitial: '',
       ...emptyExtras,
@@ -334,6 +348,7 @@ Page({
       if (!this.closed && seq === this.seq)
         this.setData({
           user: null,
+          sessionRetry: api.getClient().hasSession(),
           mobileStatus: null,
           message: ui.message(error),
           messageTone: 'error',
@@ -404,13 +419,20 @@ Page({
     }
   },
   loginAgreement() {
-    if (this.data.user || this.data.loading || this.data.capabilityState !== 'open') return null;
+    if (
+      this.data.user ||
+      this.data.loading ||
+      this.data.sessionRetry ||
+      this.data.capabilityState !== 'open'
+    )
+      return null;
     return mobile.accepted(this.data.policy, this.data.termsRead, this.data.acceptedDigest);
   },
   openPhone() {
     if (this.data.busy || this.commandBusy || !this.data.phoneAvailable || !this.loginAgreement())
       return;
-    this.setData({ phoneOpen: true, loginNotice: '', message: '' });
+    this.selectionId = (this.selectionId || 0) + 1;
+    this.setData({ ...emptySelection, phoneOpen: true, loginNotice: '', message: '' });
   },
   closePhone() {
     if (this.data.busy || this.commandBusy) return;
@@ -455,9 +477,55 @@ Page({
       return null;
     return { method, purpose: 'LOGIN', agreement };
   },
+  canChooseProfile() {
+    return (
+      !this.uiPreview &&
+      !this.closed &&
+      !this.commandBusy &&
+      !this.data.busy &&
+      !this.data.phoneOpen &&
+      this.data.wechatAvailable &&
+      !!this.loginAgreement()
+    );
+  },
+  async chooseLoginAvatar(event) {
+    const file = event.detail?.avatarUrl;
+    if (!file || !this.canChooseProfile() || this.data.avatarBusy) return;
+    const selectionId = this.selectionId;
+    this.setData({ avatarBusy: true, selectionNotice: '' });
+    try {
+      const loginAvatar = await display.avatarData(file);
+      if (this.selectionId === selectionId) this.setData({ loginAvatar });
+    } catch {
+      if (this.selectionId === selectionId)
+        this.setData({ loginAvatar: '', selectionNotice: '头像读取失败，可重新选择或直接登录。' });
+    } finally {
+      if (this.selectionId === selectionId) this.setData({ avatarBusy: false });
+    }
+  },
+  loginNicknameChanged(event) {
+    if (!this.canChooseProfile()) return;
+    const value = event.detail?.value;
+    if (
+      event.detail?.pass === false ||
+      (typeof value === 'string' && Array.from(value.trim()).length > 16)
+    ) {
+      this.setData({
+        loginNickname: '',
+        selectionNotice: '请换一个昵称，最多 16 个字，也可以留空。',
+      });
+    } else if (typeof value === 'string')
+      this.setData({ loginNickname: value, selectionNotice: '' });
+  },
   wechatLogin() {
     const input = this.authInput('WECHAT');
-    if (!input || this.data.busy || this.commandBusy) return;
+    if (!input || this.data.busy || this.commandBusy || this.data.avatarBusy) return;
+    const nickname = this.data.loginNickname.trim();
+    const avatar = this.data.loginAvatar;
+    const selection =
+      input.purpose === 'LOGIN' && !this.data.phoneOpen && (nickname || avatar)
+        ? { nickname: nickname || null, ...(avatar ? { avatar } : {}) }
+        : null;
     return this.task(async () => {
       const client = api.getClient();
       const before = mobile.snapshot(client);
@@ -470,7 +538,7 @@ Page({
       const code = await mobile.wxCode();
       if (this.closed || epoch !== this.authEpoch || !mobile.same(client, before)) return;
       const result = await mobile.verify(client, attempt, code, undefined, input.purpose);
-      await this.verified(result, input, before, epoch);
+      await this.verified(result, input, before, epoch, selection);
     });
   },
   smsTick() {
@@ -593,7 +661,7 @@ Page({
       }
     });
   },
-  async verified(result, input, before, epoch) {
+  async verified(result, input, before, epoch, selection = null) {
     const client = api.getClient();
     if (this.closed || epoch !== this.authEpoch) return;
     if (input.purpose === 'LOGIN') {
@@ -605,8 +673,31 @@ Page({
         client.viewerId() !== result.session.user.id
       )
         throw new Error('登录结果未建立真实账号会话，请重新发起');
+      let notice = '';
+      if (selection) {
+        const signedIn = mobile.snapshot(client);
+        try {
+          const profile = await display.profile();
+          if (this.closed || epoch !== this.authEpoch || !mobile.same(client, signedIn)) return;
+          // Version zero only inserts. Never overwrite a returning user's saved profile.
+          if (profile.version === 0 && !profile.nickname && !profile.avatar)
+            await display.profile({ ...selection, version: 0 });
+          else notice = '已沿用原账号资料，可在「我的」修改。';
+        } catch (error) {
+          notice =
+            error.status === 409
+              ? '已沿用原账号资料，可在「我的」修改。'
+              : '已登录，头像昵称未能确认保存，可在「我的」查看。';
+        }
+        if (this.closed || epoch !== this.authEpoch || !mobile.same(client, signedIn)) return;
+      }
       await this.load();
-      if (!this.closed && this.data.user && this.returnTo) wx.redirectTo({ url: this.returnTo });
+      if (this.closed || this.data.user?.id !== result.session.user.id) return;
+      if (notice) this.setData({ message: notice, messageTone: 'info' });
+      if (this.returnTo) {
+        if (notice) wx.showToast({ title: notice, icon: 'none' });
+        wx.redirectTo({ url: this.returnTo });
+      }
       return;
     }
     if (!mobile.same(client, before)) return;
@@ -712,8 +803,22 @@ Page({
   },
   logout() {
     return this.task(async () => {
-      await api.getClient().request('/v1/auth/logout', 'POST');
-      api.getClient().clearSession();
+      const client = api.getClient();
+      const localOnly = this.data.sessionRetry && !client.viewerId();
+      if (localOnly) client.clearSession();
+      else {
+        try {
+          await client.request('/v1/auth/logout', 'POST');
+        } catch (error) {
+          if (client.hasSession() || error.code === 'SESSION_CHANGED') throw error;
+          if (!this.closed)
+            this.setData({
+              message: '已退出本机，未能确认服务器是否收到退出请求。',
+              messageTone: 'info',
+            });
+          return;
+        }
+      }
       if (!this.closed) {
         this.clearCredentials();
         this.setData({
@@ -722,7 +827,7 @@ Page({
           ...emptyExtras,
           mobileStatus: null,
           securityOpen: false,
-          message: '已退出登录。',
+          message: localOnly ? '已退出本机。' : '已退出登录。',
           messageTone: 'success',
         });
       }
