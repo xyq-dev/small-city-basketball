@@ -249,31 +249,29 @@ test('capture info is optional, isolated by file, and stays editable after remov
   assert.equal(b.caption, '7 号 · 快攻');
   assert.deepEqual(Array.from(b.highlights), [500, 6000]);
 });
-test('authorization is independent, requires brand and channels and can be cleared', async () => {
-  const h = setup();
-  const p = h.page;
-  await p.onLoad({ event });
-  await h.choose([photo]);
-  p.openConsent();
-  p.toggleConsent(field('commercial'));
-  p.saveConsent();
-  assert.match(p.data.sheetError, /品牌/);
-  p.editConsent(field('brand', '合成品牌'));
-  p.saveConsent();
-  assert.match(p.data.sheetError, /渠道/);
-  p.editConsent(field('channels', '视频号，电视'));
-  p.saveConsent();
-  assert.equal(p.data.consentLabel, '商业广告');
-  assert.equal(p.data.consent.promo, false);
-  p.openConsent();
-  p.toggleConsent(field('commercial'));
-  assert.equal(p.data.grant.brand, '');
-  p.closeSheet();
-  assert.equal(p.data.consent.brand, '合成品牌');
-  await p.submit();
-  assert.equal(h.calls[0].commercialDays, 90);
-  assert.equal(h.calls[0].promoConsent, false);
-  assert.deepEqual(Array.from(h.calls[0].channels), ['视频号', '电视']);
+test('old optional grant fields cannot opt a WeChat upload into publicity or advertising', async () => {
+  for (const query of [{}, { event }]) {
+    const h = setup();
+    await h.page.onLoad(query);
+    await h.choose([photo, video]);
+    assert.equal(h.page.openConsent, undefined);
+    h.page.setData({
+      consent: { promo: true, commercial: true, brand: '合成品牌', channels: '视频号' },
+      promoDays: 365,
+      commercialDays: 90,
+    });
+    await h.page.submit();
+    assert.equal(h.page.data.stage, 'done');
+    assert.equal(h.calls.length, 2);
+    for (const body of h.calls) {
+      assert.equal(body.promoConsent, false);
+      assert.equal(body.commercialConsent, false);
+      assert.equal(body.brand, '');
+      assert.deepEqual(Array.from(body.channels), []);
+      assert.equal(body.promoDays, undefined);
+      assert.equal(body.commercialDays, undefined);
+    }
+  }
 });
 test('partial retry skips completed files, reuses client IDs, and never counts a failed completion', async () => {
   const h = setup({
@@ -302,9 +300,6 @@ test('expired local path uses a new identity without inheriting grants or captio
   const p = h.page;
   await p.onLoad({ event });
   await h.choose([photo]);
-  p.openConsent();
-  p.toggleConsent(field('promo'));
-  p.saveConsent();
   await p.submit();
   assert.equal(p.data.files[0].needReselect, true);
   h.wx.chooseMedia = (opts) => opts.success({ tempFiles: [video] });
@@ -312,7 +307,8 @@ test('expired local path uses a new identity without inheriting grants or captio
   await p.submit();
   assert.notEqual(h.calls[1].clientAssetId, h.calls[0].clientAssetId);
   assert.equal(h.calls[1].promoConsent, false);
-  assert.equal(h.calls[0].promoDays, 365);
+  assert.equal(h.calls[0].promoConsent, false);
+  assert.equal(h.calls[1].commercialConsent, false);
 });
 test('session switch clears private data and rejects a stale upload callback', async () => {
   let release;
@@ -347,17 +343,17 @@ test('empty details, invalid dates and too many timestamps never silently trunca
     ]),
   );
 });
-test('current template keeps all upload actions and both independent terms accessible', async () => {
+test('event upload keeps optional shooting info and submits without a usage-rights sheet', async () => {
   const h = setup();
   await h.page.onLoad({ event, match });
   await h.choose([{ ...video, thumbTempFilePath: '' }]);
-  const markup = () =>
-    buildPreview({ root, route, data: h.page.data, width: 390, height: 844 }).phone;
-  assert.match(markup(), /拍摄信息/);
-  assert.doesNotMatch(markup(), /能认出人脸|未成年人/);
-  h.page.openConsent();
-  assert.match(markup(), /赛事宣传使用授权/);
-  assert.match(markup(), /商业广告使用授权/);
+  for (const width of [320, 390, 430]) {
+    const html = buildPreview({ root, route, data: h.page.data, width, height: 844 }).phone;
+    assert.match(html, /拍摄信息/);
+    assert.match(html, /只交给主办方审核，不会自动公开/);
+    assert.match(html, /data-mini-bindtap="submit"/);
+    assert.doesNotMatch(html, /使用授权|openConsent|商业广告|赛事宣传|能认出人脸|未成年人/);
+  }
 });
 
 test('a direct pick shows the privacy failure on the empty page and stays retryable', async () => {
@@ -706,9 +702,6 @@ test('a chat replacement targets just the failed item and carries no prior grant
   const { page, wx } = h;
   await page.onLoad({ event });
   await h.choose([photo, video]);
-  page.openConsent();
-  page.toggleConsent(field('promo'));
-  page.saveConsent();
   wx.chooseMedia = (o) => o.fail({ errno: 112 });
   await page.choose();
   await page.submit();

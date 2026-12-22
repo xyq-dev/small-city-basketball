@@ -50,6 +50,12 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 
 无权访问隐藏为 404，过期版本、冲突或未锁定提示 409，缺项或无效数据提示 422。密钥不可用时保护性失败。脱敏预览不包含完整身份证和住址，完整身份证仅进入授权下载的报名表。
 
+## FANUI05 · 微信投稿与原片格式
+
+小程序首页和赛事入口新建投稿时都发送 `promoConsent: false`、`commercialConsent: false`，品牌为空、渠道为空数组，不提交授权期限。只供工作人员审核，不产生宣传、商业许可。保留其他客户端已有的明确授权流程和已提交素材的撤回、下载权限校验。
+
+新任务首次调用 `PUT /v1/fan-media/assets/:assetId/parts/:partNumber` 必须先上传第 1 段。无上传会话时先传其他段会返回 422，错误字段为 `partNumber`，不初始化 COS。首段识别出的格式同时用于私有对象扩展名、COS Content-Type 和素材记录。已有会话继续沿用原键与 uploadId，根据 receivedParts 补传。对象路径、密钥不进入投稿响应。见[存储说明](operations/admin-object-storage.md#fanui05-控制台预览)。
+
 ## FANUI03 · 首页直传与素材库
 
 已登录用户可以不带 `publicEventId` 调用 `GET /v1/fan-media/limits` 和 `POST /v1/fan-media/assets`。来源由服务端决定：没有公开赛事标识就是 `DIRECT`，接收机构只读 `fan_media_intake`。未配置时 409 `INTAKE_UNCONFIGURED`。普通用户不能在请求里指定机构。赛事深链仍走原来的 `EVENT` 路径。

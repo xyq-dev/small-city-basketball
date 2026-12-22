@@ -127,9 +127,6 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   assert.deepEqual(labels(), ['照片 1', '视频 1', '照片 2', '视频 2']);
   page.remove(tap(page.data.files[0]));
   assert.deepEqual(labels(), ['视频 1', '照片 1', '视频 2']);
-  page.openConsent();
-  page.toggleConsent({ currentTarget: { dataset: { field: 'promo' } } });
-  page.saveConsent();
   state.part = (n) => {
     if (n <= 2) throw { code: 'NETWORK_ERROR' };
     if (n === 3) throw { status: 422, code: 'VALIDATION_ERROR', message: '原片无效，请重新选择' };
@@ -170,8 +167,12 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   assert.deepEqual(attempts[1], attempts[0]);
   assert.notEqual(attempts[2].clientAssetId, attempts[5].clientAssetId);
   assert.notEqual(attempts[2].clientBatchId, attempts[5].clientBatchId);
-  assert.equal(attempts[2].promoConsent, true);
-  assert.equal(attempts[5].promoConsent, false);
+  for (const body of attempts) {
+    assert.equal(body.promoConsent, false);
+    assert.equal(body.commercialConsent, false);
+    assert.equal(body.promoDays, undefined);
+    assert.equal(body.commercialDays, undefined);
+  }
   assert.equal(page.data.receiptTime, '2027-01-01 00:04:03');
   assert.equal(page.data.receiptLabel, '1 月 1 日 00:04');
   assert.equal(page.data.receiptStatus, '等待审核');
@@ -184,7 +185,6 @@ test('FANUI04 mixed retries preserve successful originals and renumber after rem
   assert.equal(page.data.files.length, 0);
   assert.equal(page.data.receiptLabel, '');
   assert.equal(page.data.receiptStatus, '');
-  assert.equal(page.data.authorized, false);
   state.stamp = '';
   await choose(photo);
   await page.submit();
@@ -346,7 +346,12 @@ test('FANUI04 native template binds each action, waits for final receipt and dis
   const selected = render(320);
   assert.match(selected, /移除视频 1/);
   assert.match(selected, /预览照片 1/);
-  assert.match(selected, /使用授权/);
+  for (const width of [320, 390, 430]) {
+    const form = render(width);
+    assert.doesNotMatch(form, /使用授权|openConsent|商业广告|赛事宣传/);
+    assert.match(form, /仅交给工作人员审核，不会自动公开/);
+    assert.match(form, /data-mini-bindtap="submit"/);
+  }
   assert.doesNotMatch(selected, /tmp_clip/);
   let resume;
   state.beforeReceipt = () =>

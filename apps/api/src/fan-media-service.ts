@@ -5,7 +5,7 @@ import { ApiError, notFound } from './errors.js';
 import { invalid } from './validation.js';
 import { StandingsService } from './standings-service.js';
 import { governanceOperator } from './city-operations-service.js';
-import type { FanObjectStore } from './fan-media-store.js';
+import { fanObjectKey, type FanObjectStore } from './fan-media-store.js';
 import {
   FAN_MEDIA_DEFAULTS,
   assetUsableFor,
@@ -432,15 +432,6 @@ export class FanMediaService extends StandingsService {
       if (!row || row.status !== 'uploading' || row.purged_at) throw notFound();
       const length = expectedPartLength(Number(row.byte_length), partNumber);
       if (body.length !== length) invalid('分段大小不正确', { partNumber: '请按原文件重传这一段' });
-      if (partNumber === 1) {
-        const sniffed = sniffFanMedia(row.kind, body.subarray(0, 32));
-        if (!sniffed)
-          invalid('文件内容与所选类型不符', { kind: '请上传 JPG、PNG、MP4 或 MOV 原文件' });
-        await c.query(
-          'UPDATE fan_media_assets SET content_type=$2, updated_at=clock_timestamp() WHERE id=$1',
-          [id, sniffed],
-        );
-      }
       const prior = (
         await c.query<Row>(
           'SELECT sha256, etag FROM fan_media_parts WHERE asset_id=$1 AND part_number=$2',
@@ -453,20 +444,26 @@ export class FanMediaService extends StandingsService {
         await this.ensureFreshSession(c, actor);
         return { partNumber, bytesReceived: Number(row.bytes_received), replayed: true };
       }
+      const sniffed = partNumber === 1 ? sniffFanMedia(row.kind, body.subarray(0, 32)) : null;
+      if (partNumber === 1 && !sniffed)
+        invalid('文件内容与所选类型不符', { kind: '请上传 JPG、PNG、MP4 或 MOV 原文件' });
       const store = this.bound(await this.stores(c), row);
       let key = row.cos_key as string | null;
       let uploadId = row.upload_id as string | null;
-      let bucket = row.cos_bucket as string | null;
-      let region = row.cos_region as string | null;
       if (!key || !uploadId) {
-        key = store.keyFor(row.org_id, id, row.source === 'DIRECT' ? 'direct' : 'event');
-        const contentType = row.content_type || (row.kind === 'image' ? 'image/jpeg' : 'video/mp4');
-        uploadId = await store.initiate(key, contentType);
-        bucket = store.bucket;
-        region = store.region;
+        // COS fixes the key and content type before it accepts any parts.
+        if (!sniffed) invalid('请先上传第一段', { partNumber: '首段用于识别文件格式' });
+        key = fanObjectKey(
+          store.prefix,
+          row.org_id,
+          id,
+          row.source === 'DIRECT' ? 'direct' : 'event',
+          sniffed,
+        );
+        uploadId = await store.initiate(key, sniffed);
         await c.query(
           `UPDATE fan_media_assets SET cos_bucket=$2, cos_region=$3, cos_key=$4, upload_id=$5, updated_at=clock_timestamp() WHERE id=$1`,
-          [id, bucket, region, key, uploadId],
+          [id, store.bucket, store.region, key, uploadId],
         );
       }
       const etag = await store.putPart(key, uploadId, partNumber, body);
@@ -476,8 +473,8 @@ export class FanMediaService extends StandingsService {
       );
       const received = Number(row.bytes_received) + body.length;
       await c.query(
-        'UPDATE fan_media_assets SET bytes_received=$2, updated_at=clock_timestamp() WHERE id=$1',
-        [id, received],
+        'UPDATE fan_media_assets SET bytes_received=$2, content_type=COALESCE($3,content_type), updated_at=clock_timestamp() WHERE id=$1',
+        [id, received, sniffed],
       );
       await this.ensureFreshSession(c, actor);
       return { partNumber, bytesReceived: received, replayed: false };

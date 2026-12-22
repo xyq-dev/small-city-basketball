@@ -94,7 +94,7 @@ page {
 }
 .up-explain { margin-top: 13px; }
 .up-terms { margin-bottom: 16px; }
-.fan-direct button.up-history, .fan-direct button.up-consent {
+.fan-direct button.up-history {
   width: 100%;
   justify-content: flex-start;
   min-height: 68px;
@@ -112,8 +112,6 @@ page {
   background: #eef4fa;
 }
 .up-tail { gap: 5px; color: #596c7e; font-size: 13px; font-weight: 400; margin-left: auto; }
-.fan-direct button.up-consent { min-height: 60px; border-radius: 14px; font-size: 15px; }
-.up-consent .up-tail { font-size: 14px; }
 .fan-direct button.up-history-link {
   width: 100%;
   min-height: 45px;

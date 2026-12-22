@@ -24,15 +24,11 @@ function matchRow(row) {
 function fresh() {
   return {
     batch: draft.emptyBatch(),
-    consent: draft.emptyGrant(),
-    grant: draft.emptyGrant(),
     draft: null,
     draftItem: null,
     activeIndex: 0,
     sheetError: '',
     summary: '',
-    consentLabel: '',
-    authorized: false,
     files: [],
     completed: 0,
     remaining: 0,
@@ -303,16 +299,6 @@ function shanghaiStamp(value) {
     pad(shifted.getUTCSeconds())
   );
 }
-function changedGrant(consent) {
-  return {
-    consent,
-    authorized: consent.promo || consent.commercial,
-    consentLabel: [consent.promo ? '赛事宣传' : '', consent.commercial ? '商业广告' : '']
-      .filter(Boolean)
-      .join('、'),
-  };
-}
-
 Page({
   data: {
     ...fresh(),
@@ -336,10 +322,6 @@ Page({
     imageLimit: '',
     videoLimit: '',
     maxFiles: 20,
-    termsPromo: '',
-    termsCommercial: '',
-    promoDays: 0,
-    commercialDays: 0,
   },
   onLoad(query = {}) {
     this.epoch = 0;
@@ -455,10 +437,6 @@ Page({
         maxFiles,
         imageLimit: draft.mb(limit.imageMaxBytes),
         videoLimit: draft.mb(limit.videoMaxBytes),
-        termsPromo: limit.termsPromo || '',
-        termsCommercial: limit.termsCommercial || '',
-        promoDays: limit.promoDays || 0,
-        commercialDays: limit.commercialDays || 0,
       });
     } catch (error) {
       if (version !== this.version) return;
@@ -601,10 +579,6 @@ Page({
         matchSubtitle: matchId ? name + ' · ' + this.data.matchSubtitle : '本次投稿关联整场赛事',
         imageLimit: draft.mb(limit.imageMaxBytes),
         videoLimit: draft.mb(limit.videoMaxBytes),
-        termsPromo: limit.termsPromo || '',
-        termsCommercial: limit.termsCommercial || '',
-        promoDays: limit.promoDays || 0,
-        commercialDays: limit.commercialDays || 0,
       });
     } catch (error) {
       if (v !== this.version) return;
@@ -629,7 +603,7 @@ Page({
     const epoch = this.epoch;
     if (
       this.data.files.length &&
-      !(await ui.confirm('更换比赛？', '选定另一场后要重新选片，拍摄信息和授权选择也会清空。'))
+      !(await ui.confirm('更换比赛？', '选定另一场后要重新选片，拍摄信息也会清空。'))
     )
       return;
     if (this.closed || this.epoch !== epoch || this.data.busy) return;
@@ -704,7 +678,6 @@ Page({
       sheetError: '',
       draft: null,
       draftItem: null,
-      grant: draft.emptyGrant(),
     });
   },
   editable() {
@@ -876,7 +849,7 @@ Page({
         try {
           const entry = draft.selectedFile(item, this.limit, id);
           if (replace) {
-            // A different original cannot reuse an old upload, caption, or consent.
+            // A different original cannot reuse an old upload or caption.
             entry.newBatch = true;
             files[files.indexOf(replace)] = entry;
             break;
@@ -889,7 +862,7 @@ Page({
       const message = errors.length
         ? '未添加 ' + errors.join('；')
         : replace
-          ? '新原片将单独投稿，不沿用原来的说明和授权。'
+          ? '新原片将单独投稿，不沿用原来的说明。'
           : '';
       this.setData({
         files: displayFiles(files, this.data.direct),
@@ -1010,48 +983,6 @@ Page({
       this.setData({ sheetError: ui.message(error) });
     }
   },
-  openConsent() {
-    if (this.editable())
-      this.setData({ grant: { ...this.data.consent }, sheet: 'consent', sheetError: '' });
-  },
-  toggleConsent(e) {
-    if (this.data.sheet !== 'consent') return;
-    const key = dataset(e).field;
-    if (key !== 'promo' && key !== 'commercial') return;
-    const grant = { ...this.data.grant, [key]: !this.data.grant[key] };
-    if (!grant.commercial) {
-      grant.brand = '';
-      grant.channels = '';
-    }
-    this.setData({ grant, sheetError: '' });
-  },
-  editConsent(e) {
-    const key = dataset(e).field;
-    if (
-      this.data.sheet === 'consent' &&
-      this.data.grant.commercial &&
-      ['brand', 'channels'].includes(key)
-    )
-      this.setData({ ['grant.' + key]: e.detail.value, sheetError: '' });
-  },
-  saveConsent() {
-    if (this.data.sheet !== 'consent') return;
-    const { grant, termsPromo, termsCommercial, promoDays, commercialDays } = this.data;
-    if (
-      (grant.promo && (!termsPromo || !promoDays)) ||
-      (grant.commercial && (!termsCommercial || !commercialDays))
-    ) {
-      this.setData({ sheetError: '当前授权条款不完整，可取消授权后继续投稿。' });
-      return;
-    }
-    try {
-      draft.channels(grant);
-      this.setData(changedGrant({ ...grant }));
-      this.closeSheet();
-    } catch (error) {
-      this.setData({ sheetError: ui.message(error) });
-    }
-  },
   continueUpload() {
     const { direct, stage, busy, sheet, loginRequired } = this.data;
     if (!direct || stage !== 'done' || busy || sheet || this.closed || this.opening) return;
@@ -1161,9 +1092,7 @@ Page({
         try {
           if (file.newBatch && !file.batchId) file.batchId = await ui.uuid();
           if (!current()) return;
-          const data = file.newBatch
-            ? { ...this.data, batch: draft.emptyBatch(), consent: draft.emptyGrant() }
-            : this.data;
+          const data = file.newBatch ? { ...this.data, batch: draft.emptyBatch() } : this.data;
           const payload = draft.payload(data, file, file.batchId || this.batchId);
           const result = await uploadFile(client, file, payload, current, (progress) =>
             patch({ progress }),

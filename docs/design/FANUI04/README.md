@@ -1,14 +1,14 @@
 # FANUI04 · 首页上传素材
 
-[可编辑设计区](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=332-4564)位于原有「01 · 用户端 390×844」画布。主路径为选择、确认、上传、回执。本次只调整无赛事直传，赛事入口保留选择比赛、拍摄信息、授权及原有回执。
+[可编辑设计区](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=332-4564)位于原有「01 · 用户端 390×844」画布。主路径为选择、确认、上传、回执。FANUI05 沿用原设计，首页和赛事投稿均已移除「使用授权」行和弹层。赛事入口保留选择比赛、选填拍摄信息及原有回执。
 
 | 设计节点                                                                          | 操作和数据                                                                                                                       |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [选择素材](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4568) | 相册混选、拍摄或聊天文件由用户主动触发。「我的上传」进入 `pages/fan-submissions/index`。登录、加载限制、微信隐私异常沿用原流程。 |
-| [确认上传](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4684) | 按类别独立编号，点击缩略图预览，叉号移除，继续添加打开相册。授权可选，赛事宣传和商业广告分开确认。                               |
+| [确认上传](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4684) | 按类别独立编号，点击缩略图预览，叉号移除，继续添加打开相册。直接上传供审核，不授予宣传或广告用途。                               |
 | [上传进度](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4791) | 以已收到的分段计算进度，等待最终回执期间不计成功。上传中禁用重复操作。                                                           |
 | [部分失败](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4873) | 失败项在前，已完成的原片不重传。网络错误可原片重试，需换片的单独重选，使用新标识且不继承旧授权。                                 |
-| [上传回执](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4991) | 取可用回执中最晚的上传时间，按上海时区显示，缺失时省略。状态不一致时引导看记录。「继续上传」清空本批文件、授权及批次标识。       |
+| [上传回执](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-4991) | 取可用回执中最晚的上传时间，按上海时区显示，缺失时省略。状态不一致时引导看记录。「继续上传」清空本批文件及批次标识。       |
 | [服务限制](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=333-5070) | 仅实际 HTTP 413 显示此提示。混合失败先重试普通项，剩余受限项需查看故障信息并显式确认后才重发。                                   |
 
 ## 视觉基准与素材

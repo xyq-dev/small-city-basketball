@@ -60,7 +60,15 @@ export function expectedPartLength(byteLength: number, partNumber: number) {
 export function sha256Hex(body: Buffer) {
   return createHash('sha256').update(body).digest('hex');
 }
-export function sniffFanMedia(kind: 'image' | 'video', head: Buffer): string | null {
+export const FAN_MEDIA_EXTENSIONS = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+} as const;
+export type FanContentType = keyof typeof FAN_MEDIA_EXTENSIONS;
+
+export function sniffFanMedia(kind: 'image' | 'video', head: Buffer): FanContentType | null {
   if (kind === 'image') {
     if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)
       return 'image/jpeg';
