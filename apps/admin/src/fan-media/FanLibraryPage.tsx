@@ -609,7 +609,15 @@ function Library({
               busy={disabled}
               canPack={canPack}
               canReview={canReview && current.canReview}
-              canAssign={canPack && canReview && current.status !== 'withdrawn'}
+              canAssign={
+                canPack &&
+                canReview &&
+                current.status !== 'withdrawn' &&
+                meta.events.some(
+                  (e) =>
+                    e.canAssign && (!current.assignedEventId || current.assignedEventId === e.id),
+                )
+              }
               review={(mode) => setAction({ mode, items: [current] })}
             />
           ) : (

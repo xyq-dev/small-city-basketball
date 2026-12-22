@@ -1390,11 +1390,13 @@ export class FanMediaService extends StandingsService {
       const role = await this.libraryRole(c, org, actor);
       const events = (
         await c.query(
-          `SELECT e.id,e.name FROM events e WHERE e.org_id=$1 AND
-         ($3 OR EXISTS (SELECT 1 FROM event_staff s WHERE s.org_id=$1 AND s.event_id=e.id
-          AND s.user_id=$2 AND s.status='ACTIVE' AND s.role IN ('EVENT_MANAGER','REVIEWER','STREAMER')))
-         ORDER BY e.start_date DESC,e.id`,
-          [org, actor.user.id, Boolean(role)],
+          `SELECT e.id, e.name,
+           ($3 OR ($4 AND s.role IN ('EVENT_MANAGER','REVIEWER'))) AS "canAssign"
+           FROM events e LEFT JOIN event_staff s ON s.org_id=e.org_id AND s.event_id=e.id
+             AND s.user_id=$2 AND s.status='ACTIVE'
+           WHERE e.org_id=$1 AND ($3 OR s.role IN ('EVENT_MANAGER','REVIEWER','STREAMER'))
+           ORDER BY e.start_date DESC,e.id`,
+          [org, actor.user.id, role === 'admin', role === 'review'],
         )
       ).rows;
       if (!role && !events.length) throw notFound();
@@ -1691,11 +1693,24 @@ export class FanMediaService extends StandingsService {
       const actor = await this.lockActor(c, cookie);
       const row = await this.libraryAsset(c, org, id, actor, 'assign');
       if (row.source !== 'DIRECT') invalid('赛事投稿已经关联赛事', { eventId: '不用再次绑定' });
-      const event = await c.query(`SELECT id FROM events WHERE org_id=$1 AND id=$2`, [
-        org,
-        eventId,
-      ]);
-      if (!event.rowCount) throw notFound();
+      // Library moderation does not grant access to the entire event directory.
+      // Reassignment removes the item from its prior event as well.
+      const affected = [
+        ...new Set<string>([eventId, ...(row.assigned_event_id ? [row.assigned_event_id] : [])]),
+      ];
+      const role = await this.libraryRole(c, org, actor);
+      const events =
+        role === 'admin'
+          ? await c.query(
+              'SELECT id FROM events WHERE org_id=$1 AND id=ANY($2::uuid[]) FOR SHARE',
+              [org, affected],
+            )
+          : await c.query(
+              `SELECT event_id FROM event_staff WHERE org_id=$1 AND event_id=ANY($2::uuid[])
+            AND user_id=$3 AND status='ACTIVE' AND role IN ('EVENT_MANAGER','REVIEWER') FOR SHARE`,
+              [org, affected, actor.user.id],
+            );
+      if (events.rowCount !== affected.length) throw notFound();
       if (matchId) {
         const match = await c.query(
           `SELECT id FROM matches WHERE org_id=$1 AND event_id=$2 AND id=$3`,

@@ -60,7 +60,7 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 
 在 `/v1/orgs/:orgId/fan-media` 下，`GET /workbench` 返回有权查看的赛事、本人创建的机构草稿剪辑包（含可见素材 ID）和最近 100 份原片的本人下载请求时间。记录只证明发起过请求。工作台不返回 COS 地址。精选仅在本机浏览器按机构和账号保存素材 ID。
 
-`GET /library` 按上传时间、ID 倒序，每批最多 80 份。下一批传 `before=<nextCursor>`，末页返回 `nextCursor: null`。逐项返回 `canReview`、`promoUse` 和 `commercialUse`（后两项含 ok、reason）。赛事工作人员的可见范围取决于有效分工。纯剪辑或直播人员不能审核，投稿人不能自审。仅具备机构管理或审核权限的人员可以关联同机构赛事。
+`GET /library` 按上传时间、ID 倒序，每批最多 80 份。下一批传 `before=<nextCursor>`，末页返回 `nextCursor: null`。逐项返回 `canReview`、`promoUse` 和 `commercialUse`（后两项含 ok、reason）。赛事工作人员的可见范围取决于有效分工。纯剪辑或直播人员不能审核，投稿人不能自审。赛事目录只向机构所有者和管理员展示全部，其他人员仅见有效分工。赛事项含 canAssign。机构审核人员还需具有目标赛事的管理或审核分工，改绑时同时校验原赛事权限。
 
 `POST /packs` 可传 `packId` 追加到本人的机构草稿包，需保持原用途、品牌与渠道。后端逐份复核授权，返回 included 与 excluded。剪辑包不复制原片，也不授予新的使用许可。预览和下载按请求重新鉴权，原片请求必须带 purpose，商业用途还需 brand 和 channel。仅供审核、授权过期、已撤回或受限的原片不得用于剪辑。
 

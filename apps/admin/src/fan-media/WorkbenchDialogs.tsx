@@ -298,13 +298,15 @@ export function ActionDialog({
             选择本机构赛事
             <select name="eventId" required defaultValue={items[0].assignedEventId || ''}>
               <option value="">请选择赛事</option>
-              {meta.events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
+              {meta.events
+                .filter((e) => e.canAssign)
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
             </select>
-            {!meta.events.length && <p>当前机构还没有可关联的赛事。</p>}
+            {!meta.events.some((e) => e.canAssign) && <p>当前没有可关联的赛事。</p>}
           </label>
         )}
         {mode === 'approve' && (

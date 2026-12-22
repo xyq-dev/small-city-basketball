@@ -594,10 +594,26 @@ test('workbench respects per-event permissions, active membership, self-review a
     data<{ items: { id: string; canReview: boolean }[] }>(
       await call(api, 'get', root + '/library', { cookie: user.cookie }),
     ).items;
+  const events = async (user: User) =>
+    data<{ events: { id: string; canAssign: boolean }[] }>(
+      await call(api, 'get', root + '/workbench', { cookie: user.cookie }),
+    ).events;
+  expect(await events(villager)).toEqual([]);
+  error(await assign(first, a.id, villager), 404);
+  expect((await events(owner)).find((row) => row.id === b.id)?.canAssign).toBe(true);
+  await api.pool.query(
+    "INSERT INTO event_staff(org_id,event_id,user_id,role) VALUES($1,$2,$3,'REVIEWER'),($1,$4,$3,'STREAMER')",
+    [org, a.id, villager.id, b.id],
+  );
+  const assigned = await events(villager);
+  expect(assigned.find((row) => row.id === a.id)?.canAssign).toBe(true);
+  expect(assigned.find((row) => row.id === b.id)?.canAssign).toBe(false);
+  error(await assign(first, b.id, villager), 404);
   expect(await library(stranger)).toEqual([]);
   error(await assign(first, foreign.id, owner), 404);
   data(await assign(first, a.id, owner));
   data(await assign(second, b.id, owner));
+  error(await assign(second, a.id, villager), 404);
   const items = await library(stranger);
   expect(items).toHaveLength(2);
   expect(items.find((x) => x.id === first)?.canReview).toBe(false);
