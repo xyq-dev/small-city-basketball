@@ -1,9 +1,9 @@
 {
-  "designSource": "FANUI02 one-page upload; synthetic optional permissions",
+  "designSource": "FANUI05 event upload with optional shooting info",
   "static": true,
   "name": "fan-media-upload",
   "route": "pages/fan-upload/index",
-  "state": "consent",
+  "state": "selected",
   "figmaNode": "276:6264",
   "data": {
     "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -17,13 +17,7 @@
         "kind": "video",
         "durationLabel": "00:12"
       }
-    ],
-    "sheet": "consent",
-    "grant": { "promo": false, "commercial": false, "brand": "", "channels": "" },
-    "promoDays": 365,
-    "commercialDays": 90,
-    "termsPromo": "可用于本赛事宣传、集锦和回放。",
-    "termsCommercial": "仅限指定品牌与发布渠道。"
+    ]
   },
-  "expectText": ["上传素材", "赛事宣传使用授权", "商业广告使用授权", "不授权也可以投稿"]
+  "expectText": ["上传素材", "拍摄信息", "只交给主办方审核，不会自动公开"]
 }

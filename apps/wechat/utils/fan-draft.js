@@ -2,7 +2,6 @@ const ui = require('./ui');
 
 const emptyDetails = () => ({ who: '', what: '', seconds: '' });
 const emptyBatch = () => ({ author: '', place: '', date: '', time: '' });
-const emptyGrant = () => ({ promo: false, commercial: false, brand: '', channels: '' });
 const mb = (size) => (size / 1048576).toFixed(1) + ' MB';
 const stamp = (batch) => (batch.date || batch.time ? ui.chinaStamp(batch.date, batch.time) : null);
 const caption = (row) => [row.who.trim(), row.what.trim()].filter(Boolean).join(' · ');
@@ -115,21 +114,8 @@ function validateInfo(batch, files) {
   });
 }
 
-function channels(grant) {
-  if (!grant.commercial) return [];
-  const values = grant.channels
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!grant.brand.trim() || Array.from(grant.brand.trim()).length > 40)
-    throw new Error('请填写广告品牌，最多 40 字');
-  if (!values.length || values.length > 8 || values.some((v) => Array.from(v).length > 40))
-    throw new Error('请填写 1 至 8 个发布渠道，每个最多 40 字');
-  return values;
-}
-
 function payload(data, file, batchId) {
-  const { batch, consent } = data;
+  const { batch } = data;
   const displayName = batch.author.trim() || '现场球迷';
   const row = file.details || emptyDetails();
   return {
@@ -148,23 +134,20 @@ function payload(data, file, batchId) {
     durationMs: file.durationMs ?? null,
     highlights: highlights(file, row),
     caption: caption(row),
-    promoConsent: consent.promo,
-    commercialConsent: consent.commercial,
-    ...(consent.promo ? { promoDays: data.promoDays } : {}),
-    ...(consent.commercial ? { commercialDays: data.commercialDays } : {}),
-    brand: consent.commercial ? consent.brand.trim() : '',
-    channels: channels(consent),
+    // This upload form submits originals for review only, even on retry.
+    promoConsent: false,
+    commercialConsent: false,
+    brand: '',
+    channels: [],
   };
 }
 module.exports = {
   emptyBatch,
   emptyDetails,
-  emptyGrant,
   chatFile,
   selectedFile,
   summary,
   validateInfo,
-  channels,
   payload,
   mb,
 };

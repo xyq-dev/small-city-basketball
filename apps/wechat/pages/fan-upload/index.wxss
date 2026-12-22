@@ -276,25 +276,12 @@
   padding: 0 16px;
 }
 .fan-options button {
-  min-height: 53px;
+  min-height: 71px;
   justify-content: space-between;
   gap: 10px;
 }
-.fan-options button:first-child {
-  min-height: 71px;
-}
-.fan-options button + button {
-  border-top: 1px solid #e5ebf2;
-}
 .fan-options .fan-clip {
   margin-top: 5px;
-}
-.fan-options button > text {
-  font-size: 15px;
-}
-.fan-options button > text:first-child {
-  flex: none;
-  font-size: 16px;
 }
 .fan-options + button.fan-primary {
   margin-top: 32px;
@@ -432,7 +419,7 @@
   background: rgba(16, 42, 69, 0.65);
 }
 
-/* 场次、拍摄信息和授权的底部面板 */
+/* 场次与拍摄信息的底部面板 */
 .fan-overlay,
 .fan-shade {
   position: fixed;
@@ -498,8 +485,7 @@
 .fan-sheet .fan-heading {
   min-height: 48px;
 }
-.fan-sheet .fan-fields,
-.fan-sheet .fan-permission {
+.fan-sheet .fan-fields {
   padding: 0 16px;
 }
 .fan-sheet .fan-fields + .fan-heading,
@@ -597,40 +583,6 @@
   transform: translateX(-50%);
   line-height: 21px;
 }
-.fan-permission {
-  margin-bottom: 14px;
-}
-.fan-permission button.fan-consent {
-  gap: 10px;
-  min-height: 60px;
-  font-size: 15px;
-  justify-content: flex-start;
-  text-align: left;
-}
-.fan-consent .fan-note {
-  margin-left: auto;
-  flex: none;
-}
-.fan-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  border: 1px solid #afbdcd;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  line-height: 20px;
-  text-align: center;
-}
-.fan-box--checked {
-  background: #e65b22;
-  color: #fff;
-  border-color: #e65b22;
-}
-.fan-permission > .fan-note {
-  padding: 0 0 16px;
-}
 .fan-event {
   display: flex;
   align-items: center;
@@ -676,8 +628,7 @@
   .fan-field {
     gap: 4px;
   }
-  .fan-sheet .fan-fields,
-  .fan-sheet .fan-permission {
+  .fan-sheet .fan-fields {
     padding: 0 12px;
   }
   .fan-field--time {

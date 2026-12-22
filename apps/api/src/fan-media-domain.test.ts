@@ -9,7 +9,7 @@ import {
   sniffFanMedia,
   zipStored,
 } from './fan-media-domain.js';
-import { MemoryFanStore } from './fan-media-store.js';
+import { fanObjectKey, MemoryFanStore } from './fan-media-store.js';
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -167,9 +167,12 @@ describe('fan media domain', () => {
 
   test('memory store seals parts once and can hash the original bytes', async () => {
     const store = new MemoryFanStore();
-    const key = store.keyFor(
+    const key = fanObjectKey(
+      store.prefix,
       '11111111-1111-4111-8111-111111111111',
       '22222222-2222-4222-8222-222222222222',
+      'event',
+      'image/jpeg',
     );
     const uploadId = await store.initiate(key, 'image/jpeg');
     const first = Buffer.alloc(32, 7);

@@ -14,11 +14,13 @@ function sha256(body: Buffer) {
 }
 
 class FlakyHashStore extends MemoryFanStore {
+  readonly types = new Map<string, string>();
   failures = 0;
   blockInitiate = false;
   override async initiate(key: string, contentType: string) {
     if (this.blockInitiate)
       throw new ApiError(503, 'MEDIA_STORAGE_UNAVAILABLE', '素材云存储暂不可用，请稍后重试');
+    this.types.set(key, contentType);
     return super.initiate(key, contentType);
   }
   override async hash(key: string, maxBytes: number) {
@@ -331,7 +333,7 @@ test('a villager uploads without any event and the library can review the origin
     [photo.id],
   );
   expect(stored.rows[0]?.cos_key).toMatch(
-    new RegExp(`/direct/${h.owner.orgId}/\\d{4}/\\d{2}/\\d{2}/${photo.id}$`),
+    new RegExp(`/direct/${h.owner.orgId}/\\d{4}/\\d{2}/\\d{2}/${photo.id}\\.jpg$`),
   );
   expect(stored.rows[0]?.uploaded_at).toBeInstanceOf(Date);
   expect(stored.rows[0]?.captured_at).toBeNull();
@@ -408,4 +410,89 @@ test('storage that cannot accept an object does not report a successful upload',
     }),
   );
   expect(library.items.some((item) => item.id === created.id)).toBe(false);
+});
+
+test('uses detected PNG and QuickTime formats for COS, even with misleading filenames', async () => {
+  const png = await sharp(await jpeg(44))
+    .png()
+    .toBuffer();
+  const mov = Buffer.concat([
+    Buffer.from([0, 0, 0, 20]),
+    Buffer.from('ftypqt  '),
+    Buffer.alloc(48),
+  ]);
+  for (const [body, filename, kind, type, ext] of [
+    [png, 'photo.jpg', 'image', 'image/png', 'png'],
+    [mov, 'clip.mp4', 'video', 'video/quicktime', 'mov'],
+  ] as const) {
+    const created = await upload(h, villager, filename, body, kind);
+    const {
+      rows: [row],
+    } = await h.api.pool.query('SELECT cos_key, content_type FROM fan_media_assets WHERE id=$1', [
+      created.id,
+    ]);
+    expect(row.content_type).toBe(type);
+    expect(row.cos_key.endsWith('/' + created.id + '.' + ext)).toBe(true);
+    expect(flaky.types.get(row.cos_key)).toBe(type);
+    const done = data<{ status: string; sha256: string; contentType: string }>(
+      await call(h.api, 'post', `/v1/fan-media/assets/${created.id}/complete`, {
+        cookie: villager.cookie,
+      }),
+    );
+    expect(done).toMatchObject({
+      status: 'pending_review',
+      contentType: type,
+      sha256: sha256(body),
+    });
+    const preview = await binaryGet(
+      h,
+      `/v1/orgs/${h.owner.orgId}/fan-media/items/${created.id}/preview`,
+      h.owner.cookie,
+    );
+    expect(preview.status).toBe(200);
+    expect(preview.headers['content-type']).toContain(type);
+    expect(preview.body).toEqual(body);
+  }
+});
+
+test('new uploads require the first part before initialization and keep its format through retries', async () => {
+  const first = Buffer.alloc(5 * 1024 * 1024);
+  first.write('ftypqt  ', 4);
+  const last = Buffer.alloc(64, 5);
+  const created = data<{ id: string }>(
+    await call(h.api, 'post', '/v1/fan-media/assets', {
+      cookie: villager.cookie,
+      body: {
+        clientBatchId: randomUUID(),
+        clientAssetId: randomUUID(),
+        filename: 'clip.mp4',
+        kind: 'video',
+        byteLength: first.length + last.length,
+      },
+    }),
+    201,
+  );
+  const part = (index: number, body: Buffer) =>
+    call(h.api, 'put', `/v1/fan-media/assets/${created.id}/parts/${index}`, {
+      cookie: villager.cookie,
+      headers: { 'Content-Type': 'application/octet-stream', 'x-part-sha256': sha256(body) },
+      body,
+    });
+  const count = flaky.types.size;
+  error(await part(2, last), 422);
+  expect(flaky.types.size).toBe(count);
+  expect(data(await part(1, first))).toMatchObject({ replayed: false });
+  expect(data(await part(1, first))).toMatchObject({ replayed: true });
+  expect(data(await part(2, last))).toMatchObject({ replayed: false });
+  expect(flaky.types.size).toBe(count + 1);
+  const done = data(
+    await call(h.api, 'post', `/v1/fan-media/assets/${created.id}/complete`, {
+      cookie: villager.cookie,
+    }),
+  );
+  expect(done).toMatchObject({
+    status: 'pending_review',
+    contentType: 'video/quicktime',
+    sha256: sha256(Buffer.concat([first, last])),
+  });
 });

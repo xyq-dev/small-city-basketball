@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import COS from 'cos-nodejs-sdk-v5';
 import type { Pool, PoolClient } from 'pg';
 import { ApiError } from './errors.js';
+import { FAN_MEDIA_EXTENSIONS, type FanContentType } from './fan-media-domain.js';
 import { readRequiredSecret } from './env.js';
 import { validCosDestination } from './cos-storage.js';
 import type { TencentCosOptions } from './cos-storage.js';
@@ -13,9 +14,11 @@ const unavailable = () =>
   new ApiError(503, 'MEDIA_STORAGE_UNAVAILABLE', '素材云存储暂不可用，请稍后重试');
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const EVENT_KEY = new RegExp(`^${UUID}/${UUID}/${UUID}$`);
+// Unsuffixed keys belong to previous uploads, including unfinished multipart sessions.
+const FILE = `${UUID}(?:\\.(?:${Object.values(FAN_MEDIA_EXTENSIONS).join('|')}))?`;
+const EVENT_KEY = new RegExp(`^${UUID}/${UUID}/${FILE}$`);
 const DIRECT_KEY = new RegExp(
-  `^direct/${UUID}/(?:19|20)\\d{2}/(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\\d|3[01])/${UUID}$`,
+  `^direct/${UUID}/(?:19|20)\\d{2}/(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\\d|3[01])/${FILE}$`,
 );
 
 export function fanObjectKeyAllowed(prefix: string, key: string) {
@@ -29,12 +32,25 @@ function shanghaiDate(when = new Date()) {
   return `${shifted.getUTCFullYear()}/${pad(shifted.getUTCMonth() + 1)}/${pad(shifted.getUTCDate())}`;
 }
 
+export function fanObjectKey(
+  prefix: string,
+  orgId: string,
+  assetId: string,
+  placement: 'event' | 'direct',
+  contentType: FanContentType,
+) {
+  const base =
+    placement === 'direct'
+      ? `${prefix}/direct/${orgId}/${shanghaiDate()}/${assetId}`
+      : `${prefix}/${orgId}/${assetId}/${randomUUID()}`;
+  return `${base}.${FAN_MEDIA_EXTENSIONS[contentType]}`;
+}
+
 export interface FanObjectStore {
   readonly bucket: string;
   readonly region: string;
   readonly prefix: string;
-  keyFor(orgId: string, assetId: string, placement?: 'event' | 'direct'): string;
-  initiate(key: string, contentType: string): Promise<string>;
+  initiate(key: string, contentType: FanContentType): Promise<string>;
   putPart(key: string, uploadId: string, partNumber: number, body: Buffer): Promise<string>;
   complete(
     key: string,
@@ -54,11 +70,6 @@ export class MemoryFanStore implements FanObjectStore {
   readonly prefix = 'fan-memory';
   private readonly objects = new Map<string, Map<number, Buffer>>();
   private readonly sealed = new Map<string, Buffer>();
-  keyFor(orgId: string, assetId: string, placement: 'event' | 'direct' = 'event') {
-    if (placement === 'direct')
-      return `${this.prefix}/direct/${orgId}/${shanghaiDate()}/${assetId}`;
-    return `${this.prefix}/${orgId}/${assetId}/${randomUUID()}`;
-  }
   async initiate(key: string, _contentType: string) {
     this.objects.set(key, new Map());
     return `mem-${key}`;
@@ -110,9 +121,6 @@ export const unavailableFanStore: FanObjectStore = {
   bucket: '',
   region: '',
   prefix: '',
-  keyFor() {
-    throw unavailable();
-  },
   signedGet() {
     return Promise.reject(unavailable());
   },
@@ -177,11 +185,6 @@ export class TencentFanObjectStore implements FanObjectStore {
       KeepAlive: true,
     }) as unknown as FanCos;
   }
-  keyFor(orgId: string, assetId: string, placement: 'event' | 'direct' = 'event') {
-    if (placement === 'direct')
-      return `${this.prefix}/direct/${orgId}/${shanghaiDate()}/${assetId}`;
-    return `${this.prefix}/${orgId}/${assetId}/${randomUUID()}`;
-  }
   private params(key: string) {
     if (!fanObjectKeyAllowed(this.prefix, key)) throw unavailable();
     return { Bucket: this.bucket, Region: this.region, Key: key };
@@ -210,11 +213,12 @@ export class TencentFanObjectStore implements FanObjectStore {
     )
       throw unavailable();
   }
-  async initiate(key: string, contentType: string) {
+  async initiate(key: string, contentType: FanContentType) {
     await this.unversioned();
     const result = await this.client.multipartInit({
       ...this.params(key),
       ContentType: contentType,
+      ContentDisposition: 'inline',
       ACL: 'private',
       CacheControl: 'private, no-store',
       ServerSideEncryption: 'AES256',
