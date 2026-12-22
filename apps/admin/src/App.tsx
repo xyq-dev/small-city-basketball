@@ -1528,7 +1528,7 @@ function WorkspaceLayout() {
                                                                   ]?.title ?? '页面');
   useEffect(() => {
     setMenuOpen(false);
-    document.title = `${currentLabel} · 小城市篮球`;
+    document.title = `${location.pathname.startsWith('/fan-library') ? '选片工作台' : currentLabel} · 小城市篮球`;
     window.scrollTo(0, 0);
   }, [location.pathname, currentLabel]);
   useEffect(() => {
@@ -1576,6 +1576,17 @@ function WorkspaceLayout() {
       event.preventDefault();
       first?.focus();
     }
+  }
+  if (location.pathname.replace(/\/$/, '') === '/fan-library' && registration && !teamWorkspace) {
+    return (
+      <Suspense fallback={standingsFallback}>
+        <FanLibraryPage
+          context={registration}
+          userName={workspace.userDisplayName}
+          roleLabel={roleLabel}
+        />
+      </Suspense>
+    );
   }
   return (
     <div className={`app-shell uir-shell ${api ? 'api-mode' : ''}`}>
@@ -1883,10 +1894,6 @@ function WorkspaceLayout() {
                   element={
                     teamWorkspace ? (
                       <Navigate to="/my-team" replace />
-                    ) : registration ? (
-                      <Suspense fallback={standingsFallback}>
-                        <FanLibraryPage context={registration} />
-                      </Suspense>
                     ) : (
                       <p className="fan-note">请先进入机构工作台。</p>
                     )

@@ -7,7 +7,7 @@ import { ApiError } from '../src/errors.js';
 import { MemoryFanStore } from '../src/fan-media-store.js';
 import { hashPassword } from '../src/security.js';
 import { closeHarness, createHarness, type Harness } from './p04-support.js';
-import { PASSWORD, call, data, error, login, type User } from './support.js';
+import { PASSWORD, call, createEvent, data, error, login, type User } from './support.js';
 
 function sha256(body: Buffer) {
   return createHash('sha256').update(body).digest('hex');
@@ -319,6 +319,66 @@ test('a villager uploads without any event and the library can review the origin
   expect(packed.included).toEqual([photo.id]);
   expect(packed.excluded.map((item) => item.id)).toEqual([second.id]);
 
+  const root = `/v1/orgs/${h.owner.orgId}/fan-media`;
+  const getState = async (cookie: string) => call(h.api, 'get', root + '/workbench', { cookie });
+  error(await getState(stranger.cookie), 404);
+  expect(data(await getState(h.otherOwner.cookie))).toMatchObject({ packs: [], downloads: [] });
+  error(
+    await call(h.api, 'get', `/v1/orgs/${h.otherOwner.orgId}/fan-media/workbench`, {
+      cookie: h.owner.cookie,
+    }),
+    404,
+  );
+  const state = data<{
+    packs: { id: string; assetIds: string[] }[];
+    downloads: { assetId: string }[];
+    events: unknown[];
+  }>(await getState(h.owner.cookie));
+  expect(state.events).toHaveLength(0);
+  expect(state.packs[0]?.assetIds).toEqual([photo.id]);
+  expect(state.downloads.map((d) => d.assetId)).toEqual([photo.id]);
+  const append = {
+    packId: state.packs[0]?.id,
+    name: '首页直传剪辑包',
+    purpose: 'promo',
+    assetIds: [photo.id, photo.id, second.id],
+  };
+  const added = data<{ included: string[]; excluded: { id: string }[] }>(
+    await call(h.api, 'post', root + '/packs', { cookie: h.owner.cookie, body: append }),
+    201,
+  );
+  expect(added.included).toEqual([photo.id]);
+  expect(added.excluded.map((x) => x.id)).toEqual([second.id]);
+  error(
+    await call(h.api, 'post', root + '/packs', {
+      cookie: h.owner.cookie,
+      body: { ...append, packId: randomUUID() },
+    }),
+    404,
+  );
+  error(
+    await call(h.api, 'post', root + '/packs', {
+      cookie: h.owner.cookie,
+      body: { ...append, purpose: 'commercial', brand: '测试', channels: ['视频号'] },
+    }),
+    422,
+  );
+  const olderPage = data<{ items: { id: string; promoUse: { ok: boolean } }[] }>(
+    await call(h.api, 'get', root + '/library?before=' + second.id, { cookie: h.owner.cookie }),
+  );
+  expect(olderPage.items.find((i) => i.id === photo.id)?.promoUse.ok).toBe(true);
+  expect(olderPage.items.some((i) => i.id === second.id)).toBe(false);
+  const range = await request(h.api.app.getHttpServer())
+    .get(root + '/items/' + photo.id + '/original?purpose=promo')
+    .set('Cookie', h.owner.cookie)
+    .set('Range', 'bytes=2-9');
+  expect(range.status).toBe(206);
+  expect(range.body).toEqual(photoBody.subarray(2, 10));
+  const denied = await request(h.api.app.getHttpServer())
+    .get(root + '/items/' + second.id + '/original?purpose=promo')
+    .set('Cookie', h.owner.cookie)
+    .set('Range', 'bytes=2-9');
+  expect(denied.status).toBe(403);
   const stillNone = await h.api.pool.query<{ n: string }>(
     'SELECT count(*)::text AS n FROM events WHERE org_id=$1',
     [h.owner.orgId],
@@ -496,3 +556,99 @@ test('new uploads require the first part before initialization and keep its form
     sha256: sha256(Buffer.concat([first, last])),
   });
 });
+
+test('workbench respects per-event permissions, active membership, self-review and withdrawal', async () => {
+  const { api, owner, otherOwner } = h;
+  const org = owner.orgId;
+  const root = '/v1/orgs/' + org + '/fan-media';
+  const a = await createEvent(api, owner, '选片权限甲');
+  const b = await createEvent(api, owner, '选片权限乙');
+  const foreign = await createEvent(api, otherOwner, '其他机构的比赛');
+  await api.pool.query(
+    "INSERT INTO organization_memberships(org_id,user_id,role) VALUES($1,$2,'REVIEWER'),($1,$3,'SCORER')",
+    [org, villager.id, stranger.id],
+  );
+  await api.pool.query(
+    "INSERT INTO event_staff(org_id,event_id,user_id,role) VALUES($1,$2,$3,'STREAMER'),($1,$4,$3,'REVIEWER')",
+    [org, a.id, stranger.id, b.id],
+  );
+  const create = async (red: number) => {
+    const { id } = await upload(h, villager, '新素材.jpg', await jpeg(red), 'image', {
+      promoConsent: true,
+    });
+    data(
+      await call(api, 'post', '/v1/fan-media/assets/' + id + '/complete', {
+        cookie: villager.cookie,
+      }),
+    );
+    return id;
+  };
+  const first = await create(118);
+  const second = await create(212);
+  const path = (id: string) => root + '/items/' + id;
+  const assign = (id: string, eventId: string, user: User) =>
+    call(api, 'post', path(id) + '/assign', { cookie: user.cookie, body: { eventId } });
+  const approve = (id: string, user: User) =>
+    call(api, 'post', path(id) + '/review', { cookie: user.cookie, body: { command: 'approve' } });
+  const library = async (user: User) =>
+    data<{ items: { id: string; canReview: boolean }[] }>(
+      await call(api, 'get', root + '/library', { cookie: user.cookie }),
+    ).items;
+  expect(await library(stranger)).toEqual([]);
+  error(await assign(first, foreign.id, owner), 404);
+  data(await assign(first, a.id, owner));
+  data(await assign(second, b.id, owner));
+  const items = await library(stranger);
+  expect(items).toHaveLength(2);
+  expect(items.find((x) => x.id === first)?.canReview).toBe(false);
+  expect(items.find((x) => x.id === second)?.canReview).toBe(true);
+  expect((await library(villager)).find((x) => x.id === first)?.canReview).toBe(false);
+  error(await approve(first, villager), 404);
+  const legacy = '/v1/orgs/' + org + '/events/' + a.id + '/fan-media/' + first;
+  error(
+    await call(api, 'post', legacy + '/review', {
+      cookie: villager.cookie,
+      body: { command: 'approve' },
+    }),
+    404,
+  );
+  error(await approve(first, stranger), 403);
+  error(await assign(second, a.id, stranger), 404);
+  expect((await binaryGet(h, path(first) + '/preview', stranger.cookie)).status).toBe(200);
+  data(await approve(second, stranger));
+  data(await approve(first, owner));
+  expect(
+    (await binaryGet(h, path(first) + '/original?purpose=promo', stranger.cookie)).status,
+  ).toBe(200);
+  await api.pool.query(
+    "UPDATE organization_memberships SET status='DISABLED' WHERE org_id=$1 AND user_id=$2",
+    [org, stranger.id],
+  );
+  error(await call(api, 'get', root + '/library', { cookie: stranger.cookie }), 404);
+  error(await call(api, 'get', root + '/workbench', { cookie: stranger.cookie }), 404);
+  error(await binaryGet(h, path(first) + '/preview', stranger.cookie), 404);
+  data(
+    await call(api, 'post', '/v1/fan-media/assets/' + first + '/commands', {
+      cookie: villager.cookie,
+      body: { command: 'withdraw', purpose: 'submission' },
+    }),
+  );
+  error(await binaryGet(h, path(first) + '/preview', owner.cookie), 404);
+  error(await binaryGet(h, legacy + '/preview', owner.cookie), 404);
+  await api.pool.query("UPDATE organizations SET status='DISABLED' WHERE id=$1", [org]);
+  try {
+    error(await call(api, 'get', root + '/workbench', { cookie: owner.cookie }), 404);
+    error(await call(api, 'get', root + '/library', { cookie: owner.cookie }), 404);
+    error(await binaryGet(h, path(second) + '/preview', owner.cookie), 404);
+    error(await binaryGet(h, path(second) + '/original?purpose=promo', owner.cookie), 404);
+    error(
+      await call(api, 'post', root + '/packs', {
+        cookie: owner.cookie,
+        body: { name: '停用机构', purpose: 'promo', assetIds: [second] },
+      }),
+      404,
+    );
+  } finally {
+    await api.pool.query("UPDATE organizations SET status='ACTIVE' WHERE id=$1", [org]);
+  }
+}, 60000);

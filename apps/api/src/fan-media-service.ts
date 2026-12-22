@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import sharp from 'sharp';
+import type { Actor } from './service.js';
 import { ApiError, notFound } from './errors.js';
 import { invalid } from './validation.js';
 import { StandingsService } from './standings-service.js';
@@ -170,7 +171,8 @@ export class FanMediaService extends StandingsService {
         [orgId, userId],
       )
     ).rows[0];
-    if (membership && ['ORG_OWNER', 'ORG_ADMIN'].includes(membership.role)) return 'admin' as const;
+    if (!membership) return null;
+    if (['ORG_OWNER', 'ORG_ADMIN'].includes(membership.role)) return 'admin' as const;
     const staff = (
       await c.query<Row>(
         `SELECT role FROM event_staff WHERE org_id=$1 AND event_id=$2 AND user_id=$3 AND status='ACTIVE'`,
@@ -178,8 +180,7 @@ export class FanMediaService extends StandingsService {
       )
     ).rows[0];
     if (staff && ['EVENT_MANAGER', 'REVIEWER'].includes(staff.role)) return 'review' as const;
-    if (membership && ['EVENT_MANAGER', 'REVIEWER'].includes(membership.role))
-      return 'review' as const;
+    if (['EVENT_MANAGER', 'REVIEWER'].includes(membership.role)) return 'review' as const;
     if (staff?.role === 'STREAMER' || membership?.role === 'STREAMER') return 'edit' as const;
     return null;
   }
@@ -188,7 +189,7 @@ export class FanMediaService extends StandingsService {
     orgId: string,
     eventId: string,
     userId: string,
-    edit = false,
+    allowEditor = false,
   ) {
     const org = await c.query(
       `SELECT id FROM organizations WHERE id=$1 AND status='ACTIVE' FOR SHARE`,
@@ -201,9 +202,9 @@ export class FanMediaService extends StandingsService {
     ]);
     if (!event.rowCount) throw notFound();
     const role = await this.role(c, orgId, eventId, userId);
-    if (!role || (edit && role !== 'admin' && role !== 'review' && role !== 'edit'))
-      throw notFound();
-    if (!edit && role === 'edit') throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
+    if (!role) throw notFound();
+    if (!allowEditor && role === 'edit')
+      throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
     return role;
   }
 
@@ -753,7 +754,13 @@ export class FanMediaService extends StandingsService {
         'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3) FOR UPDATE OF a',
         [id, org, event],
       );
-      if (!row || row.status === 'uploading' || row.purged_at) throw notFound();
+      if (
+        !row ||
+        row.contributor_id === actor.user.id ||
+        ['uploading', 'withdrawn'].includes(row.status) ||
+        row.purged_at
+      )
+        throw notFound();
       if (
         ['approve', 'return', 'reject'].includes(command) &&
         !['pending_review', 'needs_changes'].includes(row.status)
@@ -1206,7 +1213,8 @@ export class FanMediaService extends StandingsService {
         'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3)',
         [id, org, event],
       );
-      if (!row || !row.cos_key || row.status === 'uploading' || row.purged_at) throw notFound();
+      if (!row || !row.cos_key || ['uploading', 'withdrawn'].includes(row.status) || row.purged_at)
+        throw notFound();
       const store = this.bound(await this.stores(c), row);
       const file = await this.deliver(store, row);
       await this.audit(c, actor.user.id, org, 'fan_media.preview', 'fan_media_asset', id, {});
@@ -1221,7 +1229,7 @@ export class FanMediaService extends StandingsService {
     const contentType = (row.content_type as string) || 'application/octet-stream';
     if (row.kind === 'video' || bytes > 8 * 1024 * 1024) {
       const redirect = await store.signedGet(row.cos_key, 600);
-      if (redirect) return { filename, contentType, redirect };
+      if (redirect) return { filename, contentType, redirect, byteLength: bytes };
     }
     return { filename, contentType, body: await store.read(row.cos_key, bytes) };
   }
@@ -1267,18 +1275,17 @@ export class FanMediaService extends StandingsService {
     });
   }
 
-  private async orgRole(c: PoolClient, orgId: string, userId: string) {
-    const membership = (
-      await c.query<Row>(
-        `SELECT role FROM organization_memberships WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'`,
-        [orgId, userId],
-      )
-    ).rows[0];
-    if (!membership) return null;
-    if (['ORG_OWNER', 'ORG_ADMIN'].includes(membership.role)) return 'admin' as const;
-    if (['EVENT_MANAGER', 'REVIEWER'].includes(membership.role)) return 'review' as const;
-    if (membership.role === 'STREAMER') return 'edit' as const;
+  private orgMediaRole(role: string) {
+    if (['ORG_OWNER', 'ORG_ADMIN'].includes(role)) return 'admin' as const;
+    if (['EVENT_MANAGER', 'REVIEWER'].includes(role)) return 'review' as const;
+    if (role === 'STREAMER') return 'edit' as const;
     return null;
+  }
+
+  // An event assignment cannot reactivate a disabled organization or membership.
+  private async libraryRole(c: PoolClient, org: string, actor: Actor) {
+    const member = await this.lockOrganization(c, actor, org);
+    return this.orgMediaRole(member.role);
   }
 
   private shanghaiBounds(query: Record<string, string>) {
@@ -1311,8 +1318,8 @@ export class FanMediaService extends StandingsService {
     const org = routeId(orgId);
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const role = await this.orgRole(c, org, actor.user.id);
       const operator = await governanceOperator(c, actor.user.id);
+      const role = operator ? null : await this.libraryRole(c, org, actor);
       if (!role && !operator) throw notFound();
       const intake = (
         await c.query<Row>(
@@ -1359,7 +1366,7 @@ export class FanMediaService extends StandingsService {
         if (active.rowCount !== 1)
           throw new ApiError(403, 'FORBIDDEN', '多机构环境需由平台管理员指定接收机构');
         const only = String(active.rows[0]?.id);
-        const role = await this.orgRole(c, only, actor.user.id);
+        const role = await this.libraryRole(c, only, actor);
         if (role !== 'admin' || (orgId && orgId !== only))
           throw new ApiError(403, 'FORBIDDEN', '只能把本机构设为素材接收机构');
       } else if (orgId) {
@@ -1375,6 +1382,51 @@ export class FanMediaService extends StandingsService {
     });
   }
 
+  // User-specific collections are deliberately separate from shared asset metadata.
+  async workbench(cookie: string | undefined, orgId: string) {
+    const org = routeId(orgId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const role = await this.libraryRole(c, org, actor);
+      const events = (
+        await c.query(
+          `SELECT e.id,e.name FROM events e WHERE e.org_id=$1 AND
+         ($3 OR EXISTS (SELECT 1 FROM event_staff s WHERE s.org_id=$1 AND s.event_id=e.id
+          AND s.user_id=$2 AND s.status='ACTIVE' AND s.role IN ('EVENT_MANAGER','REVIEWER','STREAMER')))
+         ORDER BY e.start_date DESC,e.id`,
+          [org, actor.user.id, Boolean(role)],
+        )
+      ).rows;
+      if (!role && !events.length) throw notFound();
+      const packs = role
+        ? (
+            await c.query(
+              `SELECT p.id,p.name,p.purpose,p.brand,p.channels,
+          ARRAY(SELECT i.asset_id FROM fan_media_pack_items i JOIN fan_media_assets a ON a.id=i.asset_id
+            WHERE i.pack_id=p.id AND i.excluded_reason='' AND a.org_id=$1 AND a.purged_at IS NULL AND a.status<>'withdrawn') AS "assetIds"
+          FROM fan_media_packs p WHERE p.org_id=$1 AND p.event_id IS NULL
+            AND p.created_by=$2 AND p.status='draft' ORDER BY p.updated_at DESC,p.id`,
+              [org, actor.user.id],
+            )
+          ).rows
+        : [];
+      // A download audit proves that a transfer was requested, not that a local save finished.
+      const downloads = (
+        await c.query(
+          `SELECT d.asset_id AS "assetId",max(d.created_at) AS "requestedAt" FROM fan_media_downloads d
+         JOIN fan_media_assets a ON a.id=d.asset_id AND a.org_id=d.org_id
+         WHERE d.org_id=$1 AND d.actor_id=$2 AND a.purged_at IS NULL AND
+         ($3 OR EXISTS (SELECT 1 FROM event_staff s WHERE s.org_id=$1 AND s.event_id IN (a.event_id,a.assigned_event_id)
+           AND s.user_id=$2 AND s.status='ACTIVE' AND s.role IN ('EVENT_MANAGER','REVIEWER','STREAMER')))
+         GROUP BY d.asset_id ORDER BY max(d.created_at) DESC LIMIT 100`,
+          [org, actor.user.id, Boolean(role)],
+        )
+      ).rows;
+      await this.ensureFreshSession(c, actor);
+      return { events, packs, downloads };
+    });
+  }
+
   async library(cookie: string | undefined, orgId: string, raw: unknown) {
     const org = routeId(orgId);
     const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -1383,19 +1435,25 @@ export class FanMediaService extends StandingsService {
     );
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const role = await this.orgRole(c, org, actor.user.id);
-      const staff = await c.query(
-        `SELECT 1 FROM event_staff WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE' LIMIT 1`,
-        [org, actor.user.id],
+      const role = await this.libraryRole(c, org, actor);
+      const assignments = role
+        ? []
+        : (
+            await c.query<{ event_id: string; role: string }>(
+              `SELECT event_id,role FROM event_staff WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'
+         AND role IN ('EVENT_MANAGER','REVIEWER','STREAMER') FOR SHARE`,
+              [org, actor.user.id],
+            )
+          ).rows;
+      if (!role && !assignments.length) throw notFound();
+      const reviewers = new Set(
+        assignments.filter((s) => s.role !== 'STREAMER').map((s) => s.event_id),
       );
-      if (!role && !staff.rowCount) throw notFound();
       const values: unknown[] = [org];
       const filters = [`a.org_id=$1`, `a.status <> 'uploading'`, `a.purged_at IS NULL`];
       if (!role) {
-        values.push(actor.user.id);
-        filters.push(
-          `EXISTS (SELECT 1 FROM event_staff s WHERE s.org_id=a.org_id AND s.user_id=$${values.length} AND s.status='ACTIVE' AND s.event_id IN (a.event_id, a.assigned_event_id))`,
-        );
+        values.push(assignments.map((s) => s.event_id));
+        filters.push(`COALESCE(a.event_id,a.assigned_event_id) = ANY($2::uuid[])`);
       }
       if (query.source === 'DIRECT' || query.source === 'EVENT') {
         values.push(query.source);
@@ -1434,16 +1492,52 @@ export class FanMediaService extends StandingsService {
           `a.uploaded_at >= $${values.length - 1}::timestamptz AND a.uploaded_at < $${values.length}::timestamptz`,
         );
       }
+      if (query.before) {
+        values.push(routeId(query.before));
+        filters.push(`(COALESCE(a.uploaded_at,'-infinity'),a.id) <
+          (SELECT COALESCE(prev.uploaded_at,'-infinity'),prev.id FROM fan_media_assets prev
+            WHERE prev.id=$${values.length} AND prev.org_id=$1 AND prev.status<>'uploading' AND prev.purged_at IS NULL
+            ${role ? '' : 'AND COALESCE(prev.event_id,prev.assigned_event_id) = ANY($2::uuid[])'})`);
+      }
       const rows = (
         await c.query<Row>(
-          `${ASSET_COLS} ${ASSET_FROM} WHERE ${filters.join(' AND ')} ORDER BY a.uploaded_at DESC NULLS LAST, a.id DESC LIMIT 80`,
+          `${ASSET_COLS} ${ASSET_FROM} WHERE ${filters.join(' AND ')} ORDER BY a.uploaded_at DESC NULLS LAST, a.id DESC LIMIT 81`,
           values,
         )
       ).rows;
-      const items = [];
-      for (const row of rows) items.push(assetDto(mustRow(row), await this.consents(c, row.id)));
+      const page = rows.slice(0, 80);
+      const grants = (
+        await c.query<Row>(
+          'SELECT * FROM fan_media_consents WHERE org_id=$1 AND asset_id=ANY($2::uuid[])',
+          [org, page.map((r) => r.id)],
+        )
+      ).rows;
+      const now = new Date();
+      const items = page.map((row) => {
+        const consents = grants.filter((x) => x.asset_id === row.id);
+        const promo = consents.find((x) => x.purpose === 'promo');
+        const commercial = consents.find((x) => x.purpose === 'commercial');
+        return {
+          ...assetDto(row, consents),
+          canReview:
+            row.contributor_id !== actor.user.id &&
+            row.status !== 'withdrawn' &&
+            (role === 'admin' ||
+              role === 'review' ||
+              reviewers.has(row.event_id || row.assigned_event_id)),
+          promoUse: this.facts(row, promo, now),
+          commercialUse: this.facts(row, commercial, now, {
+            brand: commercial?.brand || '',
+            channels: commercial?.channels || [],
+          }),
+        };
+      });
       await this.ensureFreshSession(c, actor);
-      return { items, role: role || 'event' };
+      return {
+        items,
+        role: role || 'event',
+        nextCursor: rows.length > 80 ? page.at(-1)?.id : null,
+      };
     });
   }
 
@@ -1451,17 +1545,21 @@ export class FanMediaService extends StandingsService {
     c: PoolClient,
     org: string,
     assetId: string,
-    userId: string,
-    edit: boolean,
+    actor: Actor,
+    operation: 'read' | 'review' | 'assign',
   ) {
-    const role = await this.orgRole(c, org, userId);
-    if (role === 'edit' && edit) throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
+    const role = await this.libraryRole(c, org, actor);
+    if (operation === 'assign' && !role) throw notFound();
+    if (role === 'edit' && operation !== 'read')
+      throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
     const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2 FOR UPDATE OF a', [assetId, org]);
-    if (!row || row.purged_at) throw notFound();
+    if (!row || row.purged_at || row.status === 'uploading') throw notFound();
+    if (operation !== 'read' && row.status === 'withdrawn') throw notFound();
+    if (operation === 'review' && row.contributor_id === actor.user.id) throw notFound();
     if (!role) {
       const eventId = row.event_id || row.assigned_event_id;
       if (!eventId) throw notFound();
-      await this.requireEventStaff(c, org, eventId, userId, edit);
+      await this.requireEventStaff(c, org, eventId, actor.user.id, operation === 'read');
     }
     return row;
   }
@@ -1474,8 +1572,7 @@ export class FanMediaService extends StandingsService {
       invalid('请填写原因', { reason: '至少 2 个字，投稿人会看到' });
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.libraryAsset(c, org, id, actor.user.id, true);
-      if (row.status === 'uploading') throw notFound();
+      const row = await this.libraryAsset(c, org, id, actor, 'review');
       const result = await this.applyReview(c, actor.user.id, org, id, row, command, reason);
       await this.ensureFreshSession(c, actor);
       return result;
@@ -1532,8 +1629,8 @@ export class FanMediaService extends StandingsService {
     const id = routeId(assetId);
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.libraryAsset(c, org, id, actor.user.id, false);
-      if (!row.cos_key || row.status === 'uploading') throw notFound();
+      const row = await this.libraryAsset(c, org, id, actor, 'read');
+      if (!row.cos_key || row.status === 'withdrawn') throw notFound();
       const store = this.bound(await this.stores(c), row);
       const file = await this.deliver(store, row);
       await this.audit(c, actor.user.id, org, 'fan_media.preview', 'fan_media_asset', id, {});
@@ -1560,7 +1657,7 @@ export class FanMediaService extends StandingsService {
     const id = routeId(assetId);
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.libraryAsset(c, org, id, actor.user.id, false);
+      const row = await this.libraryAsset(c, org, id, actor, 'read');
       if (!row.cos_key) throw notFound();
       const consent = (await this.consents(c, id)).find((item) => item.purpose === purpose);
       const usable = this.facts(
@@ -1592,7 +1689,7 @@ export class FanMediaService extends StandingsService {
     const matchId = body.matchId ? routeId(String(body.matchId)) : null;
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.libraryAsset(c, org, id, actor.user.id, true);
+      const row = await this.libraryAsset(c, org, id, actor, 'assign');
       if (row.source !== 'DIRECT') invalid('赛事投稿已经关联赛事', { eventId: '不用再次绑定' });
       const event = await c.query(`SELECT id FROM events WHERE org_id=$1 AND id=$2`, [
         org,
@@ -1623,12 +1720,15 @@ export class FanMediaService extends StandingsService {
 
   async createLibraryPack(cookie: string | undefined, orgId: string, raw: unknown) {
     const org = routeId(orgId);
-    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    const { body } = parseFanCommand({ ...source, command: 'create' }, ['create']);
+    const source =
+      raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    const { packId: target, ...fields } = source;
+    const existing = target === undefined ? null : routeId(String(target));
+    const { body } = parseFanCommand({ ...fields, command: 'create' }, ['create']);
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const purpose = body.purpose === 'commercial' || body.purpose === 'promo' ? body.purpose : null;
     const assetIds = Array.isArray(body.assetIds)
-      ? body.assetIds.map((item) => routeId(String(item)))
+      ? [...new Set(body.assetIds.map((item) => routeId(String(item))))]
       : [];
     if (Array.from(name).length < 1 || Array.from(name).length > 40)
       invalid('请填写剪辑包名称', { name: '1–40 个字' });
@@ -1647,19 +1747,41 @@ export class FanMediaService extends StandingsService {
       invalid('商业广告剪辑包需要填写发布渠道', { channels: '至少 1 个' });
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const role = await this.orgRole(c, org, actor.user.id);
+      const role = await this.libraryRole(c, org, actor);
       if (!role) throw notFound();
-      const packId = randomUUID();
-      await c.query(
-        `INSERT INTO fan_media_packs(id,org_id,event_id,name,purpose,brand,channels,status,created_by)
+      const packId = existing || randomUUID();
+      if (existing) {
+        const pack = (
+          await c.query<Row>(
+            `SELECT purpose,brand,channels FROM fan_media_packs WHERE id=$1 AND org_id=$2
+           AND created_by=$3 AND event_id IS NULL AND status='draft' FOR UPDATE`,
+            [packId, org, actor.user.id],
+          )
+        ).rows[0];
+        if (!pack) throw notFound();
+        if (
+          pack.purpose !== purpose ||
+          pack.brand !== brand ||
+          JSON.stringify(pack.channels) !== JSON.stringify(channels)
+        )
+          invalid('请使用原剪辑包的用途、品牌和渠道');
+        await c.query('UPDATE fan_media_packs SET updated_at=clock_timestamp() WHERE id=$1', [
+          packId,
+        ]);
+      } else
+        await c.query(
+          `INSERT INTO fan_media_packs(id,org_id,event_id,name,purpose,brand,channels,status,created_by)
          VALUES($1,$2,NULL,$3,$4,$5,$6::jsonb,'draft',$7)`,
-        [packId, org, name, purpose, brand, JSON.stringify(channels), actor.user.id],
-      );
+          [packId, org, name, purpose, brand, JSON.stringify(channels), actor.user.id],
+        );
       const included: string[] = [];
       const excluded: { id: string; reason: string }[] = [];
       for (const assetId of assetIds) {
         const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2', [assetId, org]);
-        if (!row) continue;
+        if (!row) {
+          excluded.push({ id: assetId, reason: '素材不可用' });
+          continue;
+        }
         const consent = (await this.consents(c, assetId)).find((item) => item.purpose === purpose);
         const usable = this.facts(
           row,
@@ -1668,7 +1790,7 @@ export class FanMediaService extends StandingsService {
           this.useRequest(purpose, brand, channels),
         );
         await c.query(
-          `INSERT INTO fan_media_pack_items(pack_id,asset_id,excluded_reason) VALUES($1,$2,$3)`,
+          `INSERT INTO fan_media_pack_items(pack_id,asset_id,excluded_reason) VALUES($1,$2,$3) ON CONFLICT (pack_id,asset_id) DO UPDATE SET excluded_reason=EXCLUDED.excluded_reason`,
           [packId, assetId, usable.ok ? '' : usable.reason],
         );
         if (usable.ok) included.push(assetId);
