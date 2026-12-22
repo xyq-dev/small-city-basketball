@@ -15,6 +15,7 @@ import {
 import type { Response } from 'express';
 import type { ApiRequest } from './errors.js';
 import { FanMediaService } from './fan-media-service.js';
+import { sendLibraryMedia } from './fan-media-stream.js';
 
 export const SCB_FAN_MEDIA_SERVICE = 'SCB_FAN_MEDIA_SERVICE';
 const envelope = <T>(r: ApiRequest, data: T) => ({ data, meta: { requestId: r.requestId } });
@@ -149,6 +150,9 @@ export class FanMediaStaffController {
       await this.fan.resolveWithdrawal(r.headers.cookie, orgId, withdrawalId, raw),
     );
   }
+  @Get('fan-media/workbench') async workbench(@Req() r: ApiRequest, @Param('orgId') orgId: string) {
+    return envelope(r, await this.fan.workbench(r.headers.cookie, orgId));
+  }
   @Get('fan-media/library') async library(
     @Req() r: ApiRequest,
     @Param('orgId') orgId: string,
@@ -183,7 +187,11 @@ export class FanMediaStaffController {
     @Param('orgId') orgId: string,
     @Param('assetId') assetId: string,
   ) {
-    sendStored(response, await this.fan.previewLibrary(r.headers.cookie, orgId, assetId), false);
+    await sendLibraryMedia(
+      response,
+      await this.fan.previewLibrary(r.headers.cookie, orgId, assetId),
+      false,
+    );
   }
   @Get('fan-media/items/:assetId/original') async libraryOriginal(
     @Req() r: ApiRequest,
@@ -192,7 +200,7 @@ export class FanMediaStaffController {
     @Param('assetId') assetId: string,
     @Query() query: Record<string, unknown>,
   ) {
-    sendStored(
+    await sendLibraryMedia(
       response,
       await this.fan.originalLibrary(r.headers.cookie, orgId, assetId, query ?? {}),
       true,

@@ -56,6 +56,16 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 
 新任务首次调用 `PUT /v1/fan-media/assets/:assetId/parts/:partNumber` 必须先上传第 1 段。无上传会话时先传其他段会返回 422，错误字段为 `partNumber`，不初始化 COS。首段识别出的格式同时用于私有对象扩展名、COS Content-Type 和素材记录。已有会话继续沿用原键与 uploadId，根据 receivedParts 补传。对象路径、密钥不进入投稿响应。见[存储说明](operations/admin-object-storage.md#fanui05-控制台预览)。
 
+## FANUI06 · 机构选片工作台
+
+在 `/v1/orgs/:orgId/fan-media` 下，`GET /workbench` 返回有权查看的赛事、本人创建的机构草稿剪辑包（含可见素材 ID）和最近 100 份原片的本人下载请求时间。记录只证明发起过请求。工作台不返回 COS 地址。精选仅在本机浏览器按机构和账号保存素材 ID。
+
+`GET /library` 按上传时间、ID 倒序，每批最多 80 份。下一批传 `before=<nextCursor>`，末页返回 `nextCursor: null`。逐项返回 `canReview`、`promoUse` 和 `commercialUse`（后两项含 ok、reason）。赛事工作人员的可见范围取决于有效分工。纯剪辑或直播人员不能审核，投稿人不能自审。赛事目录只向机构所有者和管理员展示全部，其他人员仅见有效分工。赛事项含 canAssign。机构审核人员还需具有目标赛事的管理或审核分工，改绑时同时校验原赛事权限。
+
+`POST /packs` 可传 `packId` 追加到本人的机构草稿包，需保持原用途、品牌与渠道。后端逐份复核授权，返回 included 与 excluded。剪辑包不复制原片，也不授予新的使用许可。预览和下载按请求重新鉴权，原片请求必须带 purpose，商业用途还需 brand 和 channel。仅供审核、授权过期、已撤回或受限的原片不得用于剪辑。
+
+机构素材预览与原片下载直接回传文件流。全量 200，单段 Range 206，不可满足的范围 416。私有签名仅供服务端内部读取，响应禁缓存。浏览器兼容性影响 MOV 和特定视频编码的解码，不进行云端转码。
+
 ## FANUI03 · 首页直传与素材库
 
 已登录用户可以不带 `publicEventId` 调用 `GET /v1/fan-media/limits` 和 `POST /v1/fan-media/assets`。来源由服务端决定：没有公开赛事标识就是 `DIRECT`，接收机构只读 `fan_media_intake`。未配置时 409 `INTAKE_UNCONFIGURED`。普通用户不能在请求里指定机构。赛事深链仍走原来的 `EVENT` 路径。
@@ -68,8 +78,8 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 | ------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
 | GET     | `/v1/orgs/:orgId/fan-media/library`               | 当前机构已完成上传。可按 source、kind、status、consent、q、range 或 from/to 筛选 |
 | GET/PUT | `/v1/orgs/:orgId/fan-media/intake`                | 读取或设置接收机构。多机构只能由平台操作员指定                                   |
-| POST    | `/v1/orgs/:orgId/fan-media/items/:assetId/review` | 审核。非管理员 404                                                               |
-| GET     | `.../preview` 与 `.../original`                   | 预览或按授权下载。视频或大于 8MB 且存储能签名时返回 302 短期地址                 |
+| POST    | `/v1/orgs/:orgId/fan-media/items/:assetId/review` | 按机构或赛事审核角色校验，禁止自审                                                               |
+| GET     | `.../preview` 与 `.../original`                   | 预览或按授权下载。FANUI06 起通过同源文件流返回                 |
 | POST    | `.../assign`                                      | 把首页直传事后关联到本机构赛事，不改原始上传记录                                 |
 | POST    | `/v1/orgs/:orgId/fan-media/packs`                 | 按宣传或商业授权建剪辑包，不符合的文件排除                                       |
 
