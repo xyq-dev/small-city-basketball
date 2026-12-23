@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { Preview, Thumbnail } from './AssetPreview';
+import { PreviewSources } from './preview-source';
 import type { Asset } from './workbench';
 
 const asset: Asset = {
@@ -337,4 +338,218 @@ it('takes bounded, disposable preview frames at shot in-points and shows segment
   expect(decoders()[2].getAttribute('src')).toBe('/test/items/clip/preview#t=0');
   cleanup();
   expect(decoders().every((el) => !el.hasAttribute('src'))).toBe(true);
+});
+
+it('zooms the visible scale without changing stored millisecond coordinates', () => {
+  const { v, container, add } = setup({}, undefined, {
+    marks: [
+      { order: 1, startMs: 1000, endMs: 6000 },
+      { order: 2, startMs: 30000, endMs: null },
+    ],
+  });
+  const rail = container.querySelector('.fp-cut-frames') as HTMLElement;
+  const scale = container.querySelector('.fp-cut-rail') as HTMLElement;
+  expect(container.querySelectorAll('.fp-time-used')).toHaveLength(2);
+  fireEvent.click(button('放大时间轴'));
+  fireEvent.click(button('放大时间轴'));
+  expect(scale.style.width).toBe('400%');
+  vi.spyOn(rail, 'getBoundingClientRect').mockReturnValue({ width: 2400, left: -1200 } as DOMRect);
+  fireEvent.click(rail, { clientX: 300 });
+  expect(v.currentTime).toBe(30);
+  fireEvent.keyDown(document.body, { key: 'i' });
+  fireEvent.click(button('时间轴适应窗口'));
+  expect(scale.style.width).toBe('100%');
+  fireEvent.click(button('加入清单'));
+  expect(add).toHaveBeenCalledWith(30000, 48000);
+});
+
+it('retries a transient thumbnail failure at the same late in-point and disposes both decoders', () => {
+  vi.useFakeTimers();
+  try {
+    const create = vi.spyOn(document, 'createElement');
+    const draws = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: draws,
+    } as unknown as CanvasRenderingContext2D);
+    const videos = () =>
+      create.mock.results
+        .map((r) => r.value)
+        .filter((el) => el instanceof HTMLVideoElement) as HTMLVideoElement[];
+    render(
+      <Thumbnail
+        item={asset}
+        root="/test"
+        shot={{ assetId: asset.id, startMs: 39123, endMs: 47242, note: '' }}
+      />,
+    );
+    fireEvent.error(videos()[0]);
+    act(() => vi.advanceTimersByTime(900));
+    expect(videos()).toHaveLength(2);
+    const second = videos()[1];
+    Object.defineProperties(second, {
+      duration: { value: 48.4 },
+      readyState: { value: 2 },
+      videoWidth: { value: 720 },
+      videoHeight: { value: 1280 },
+    });
+    fireEvent.loadedMetadata(second);
+    expect(second.currentTime).toBe(39.123);
+    fireEvent.canPlay(second);
+    expect(draws).toHaveBeenCalledTimes(1);
+    expect(videos().every((v) => !v.hasAttribute('src'))).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+function mountCold() {
+  let draft: ComponentProps<typeof Preview>['draft'];
+  const noop = vi.fn();
+  const item = { ...asset, contentType: 'video/quicktime', byteLength: 50000000 };
+  const view = (
+    source:
+      | { status: 'pending' | 'denied' }
+      | { status: 'ready'; blob: Blob; proxy: boolean; url: string },
+  ) => (
+    <PreviewSources.Provider value={new Map([[item, source]])}>
+      <Preview
+        item={item}
+        draft={draft}
+        onDraftChange={(d) => {
+          draft = d;
+        }}
+        root="/test"
+        star={false}
+        index={0}
+        total={1}
+        move={noop}
+        toggle={noop}
+        pack={noop}
+        download={noop}
+        review={noop}
+        busy={false}
+        canAssign={false}
+        canReview={false}
+        canPack={false}
+        onAddShot={noop}
+        canAddShot
+      />
+    </PreviewSources.Provider>
+  );
+  const { container, rerender } = render(view({ status: 'pending' }));
+  const video = () => container.querySelector('video')!;
+  return {
+    video,
+    ready: () =>
+      rerender(view({ status: 'ready', blob: new Blob([]), proxy: true, url: 'blob:light' })),
+    refresh: () => rerender(view({ status: 'pending' })),
+    renewed: () =>
+      rerender(view({ status: 'ready', blob: new Blob([]), proxy: true, url: 'blob:renewed' })),
+    deny: () => rerender(view({ status: 'denied' })),
+  };
+}
+
+it('recovers when an unsupported original fails before its proxy is ready', () => {
+  const { video, ready, deny } = mountCold();
+  expect(video().getAttribute('src')).toBe('/test/items/clip/preview');
+  fireEvent.error(video());
+  expect(video().hasAttribute('src')).toBe(false);
+  ready();
+  expect(video().getAttribute('src')).toBe('blob:light');
+  deny();
+  expect(video()).toBeNull();
+});
+
+it('protects the current zoom and switches only on decode error after a late proxy arrives', () => {
+  const { video, ready } = mountCold();
+  Object.defineProperty(video(), 'duration', { value: 48 });
+  fireEvent.loadedMetadata(video());
+  fireEvent.pointerDown(button('放大时间轴'));
+  fireEvent.click(button('放大时间轴'));
+  ready();
+  expect(button('时间轴适应窗口')).toHaveTextContent('2×');
+  expect(video().getAttribute('src')).toBe('/test/items/clip/preview');
+  fireEvent.error(video());
+  expect(video().getAttribute('src')).toBe('blob:light');
+  fireEvent.error(video());
+  expect(button('重新加载')).toBeVisible();
+});
+
+it('keeps authorized covers across warmup eviction and clears them on refresh or denial', () => {
+  const create = vi.spyOn(document, 'createElement');
+  const draws = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: draws,
+  } as unknown as CanvasRenderingContext2D);
+  const videos = () =>
+    create.mock.results
+      .map((r) => r.value)
+      .filter((el) => el instanceof HTMLVideoElement) as HTMLVideoElement[];
+  const covers = (item: Asset, source: 'ready' | 'pending' | 'denied' | 'evicted', at = 39123) => {
+    const value =
+      source === 'ready'
+        ? ({ status: source, url: 'blob:prepared', blob: new Blob(), proxy: true } as const)
+        : ({ status: source } as const);
+    return (
+      <PreviewSources.Provider
+        value={value.status === 'evicted' ? new Map() : new Map([[item, value]])}
+      >
+        <Thumbnail
+          root="/test"
+          item={item}
+          shot={{ assetId: item.id, startMs: at, endMs: 47242, note: '' }}
+        />
+      </PreviewSources.Provider>
+    );
+  };
+  const { container, rerender } = render(covers(asset, 'ready'));
+  const decoder = videos()[0];
+  Object.defineProperties(decoder, {
+    duration: { value: 48.4 },
+    readyState: { value: 2 },
+    videoWidth: { value: 720 },
+    videoHeight: { value: 1280 },
+  });
+  fireEvent.loadedMetadata(decoder);
+  fireEvent.seeked(decoder);
+  const canvas = container.querySelector('canvas');
+  expect(canvas).toBeVisible();
+  for (const status of ['evicted', 'pending', 'ready'] as const) {
+    rerender(covers(asset, status));
+    expect(container.querySelector('canvas')).toBe(canvas);
+    expect(canvas).toBeVisible();
+    expect(videos()).toHaveLength(1);
+  }
+  const refreshed = { ...asset };
+  rerender(covers(refreshed, 'pending'));
+  expect(container.querySelector('canvas')).not.toBeVisible();
+  rerender(covers(refreshed, 'ready'));
+  expect(videos()).toHaveLength(2);
+  rerender(covers(refreshed, 'ready', 12000));
+  expect(videos()[2].getAttribute('src')).toBe('blob:prepared#t=12');
+  rerender(covers(refreshed, 'denied'));
+  expect(container.querySelector('canvas')).toBeNull();
+  expect(videos().every((el) => !el.hasAttribute('src'))).toBe(true);
+});
+
+it('restores the playhead and marks when a refreshed source has the same duration', () => {
+  const { video, ready, refresh, renewed } = mountCold();
+  ready();
+  const metadata = () => {
+    Object.defineProperty(video(), 'duration', { value: 48, configurable: true });
+    video().currentTime = 0;
+    fireEvent.loadedMetadata(video());
+  };
+  metadata();
+  video().currentTime = 37.5;
+  fireEvent.keyDown(document.body, { key: 'i' });
+  expect(slider('入点')).toHaveValue('37500');
+  refresh();
+  expect(slider('入点')).toBeDisabled();
+  renewed();
+  expect(button('加入清单')).toBeDisabled();
+  metadata();
+  expect(video().currentTime).toBe(37.5);
+  expect(slider('入点')).toHaveValue('37500');
+  expect(slider('入点')).toBeEnabled();
 });

@@ -1,26 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { X, Download, Folder, Check, Info, ImageOff } from 'lucide-react';
+import { X, Download, Folder, Check, Info, ImageOff, Minus } from 'lucide-react';
 import {
   allowed,
   blockedReason,
   categories,
   canEditOriginal,
   canTransfer,
-  original,
   size,
   statuses,
   title,
 } from './workbench';
-import type { Asset, Intake, Filters, DownloadScope, Workbench, Purpose } from './workbench';
-import {
-  downloadOriginals,
-  originalDownloadMode,
-  zipLimitMessage,
-  DownloadFailure,
-  type TransferMethod,
-} from './original-download';
+import type { Asset, Intake, Filters, Workbench, Purpose, Pack } from './workbench';
+import { originalDownloadMode, zipLimitMessage } from './original-download';
 import { Thumbnail } from './AssetPreview';
+import { useTransferQueue, useProgress, type Meter } from './transfer-queue';
 import './transfer.css';
 
 export function Dialog({
@@ -28,11 +22,13 @@ export function Dialog({
   close,
   children,
   busy = false,
+  minimize = false,
 }: {
   name: string;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
+  minimize?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -52,8 +48,8 @@ export function Dialog({
     >
       <header>
         <h2>{name}</h2>
-        <button disabled={busy} aria-label="关闭" onClick={close}>
-          <X />
+        <button disabled={busy} aria-label={minimize ? '最小化下载任务' : '关闭'} onClick={close}>
+          {minimize ? <Minus /> : <X />}
         </button>
       </header>
       {children}
@@ -396,56 +392,64 @@ export function ActionDialog({
     </Dialog>
   );
 }
-type Job = {
-  file: Asset;
-  url?: string;
-  scenes: string[];
-  received: number;
-  outcome?: 'saved' | 'started';
-  failure?: string;
-  method?: TransferMethod;
-};
 
-function pickerError(e: unknown, aborted: boolean) {
-  if (aborted || (e instanceof DOMException && e.name === 'AbortError'))
-    return '本次操作已取消，未完成的文件可重新下载。';
-  if (e instanceof DownloadFailure) return e.message;
-  if (e instanceof DOMException && e.name === 'NotAllowedError')
-    return '未获文件夹写入权限，请使用普通下载。';
-  return '无法使用文件夹保存，请改用普通下载。';
+function TransferProgress({ meter, compact }: { meter: Meter; compact?: boolean }) {
+  const value = useProgress(meter);
+  return (
+    <>
+      {value === undefined ? compact && '下载中' : value + '%'}
+      <progress aria-label="本次下载进度" max={100} value={value} />
+    </>
+  );
 }
 
-export function useTransfers(root: string, refresh: () => void) {
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [pack, setPack] = useState<DownloadScope>();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  function open(items: Asset[], scope?: DownloadScope, shots?: readonly { assetId: string }[]) {
-    if (controller.current || !items.length) return;
-    const unique = [...new Map(items.map((a) => [a.id, a])).values()];
-    setJobs(
-      unique.map((file) => ({
-        file,
-        received: 0,
-        url: original(file, root, scope)?.url,
-        scenes:
-          shots?.flatMap((s, i) =>
-            s.assetId === file.id ? [String(i + 1).padStart(2, '0')] : [],
-          ) ?? [],
-      })),
-    );
-    setPack(scope);
-    setError('');
+function FileProgress({ meter, file }: { meter: Meter; file: Asset }) {
+  const value = useProgress(meter, file.id);
+  return <progress aria-label={title(file)} max={file.byteLength} value={value} />;
+}
+
+export function useTransfers(
+  root: string,
+  refresh: () => void,
+  assets?: ReadonlyMap<string, Asset>,
+  packs?: readonly Pack[],
+) {
+  const {
+    batches,
+    current,
+    occupied,
+    select,
+    active,
+    meter,
+    next,
+    status,
+    open,
+    source,
+    run,
+    stop,
+    remove,
+  } = useTransferQueue(root, refresh, assets, packs);
+  if (!current) {
+    const state = next && status(next);
+    const label = '下载任务 · ' + state + ' · 共 ' + batches.length + ' 批';
+    const trigger = next ? (
+      <button
+        className="fp-transfer-trigger"
+        data-state={state}
+        aria-label={label}
+        title={label + '，点击查看'}
+        aria-haspopup="dialog"
+        onClick={() => select(next.id)}
+      >
+        <Download />
+        {meter ? <TransferProgress meter={meter} compact /> : state}
+      </button>
+    ) : null;
+    return { open, dialog: null, trigger };
   }
-  const close = () => setJobs([]);
-  // A grant may expire while this dialog is open. Never silently switch the
-  // purpose or scope shown to the operator.
-  function source(job: Job) {
-    const current = original(job.file, root, pack);
-    return current && current.url === job.url ? current : null;
-  }
+  const { jobs, scope: pack, error } = current;
+  const busy = !!active;
+  const close = () => select(undefined);
   const todo = jobs.filter((j) => !j.outcome && source(j));
   const remaining = todo.flatMap((j) => source(j) ?? []);
   const failed = todo.filter((j) => j.failure);
@@ -460,62 +464,39 @@ export function useTransfers(root: string, refresh: () => void) {
       return run('browser', failed);
     return run(folder ? 'folder' : 'zip', failed);
   }
-  const patch = (id: string, fields: Partial<Job>) =>
-    setJobs((prev) => prev.map((j) => (j.file.id === id ? { ...j, ...fields } : j)));
-  async function run(method: TransferMethod, batch = todo) {
-    if (controller.current || !batch.length) return;
-    const files = batch.flatMap((job) => source(job) ?? []);
-    if (files.length !== batch.length) {
-      setError('原片权限已变化，请刷新素材库。');
-      return;
-    }
-    const ctl = new AbortController();
-    controller.current = ctl;
-    setBusy(true);
-    setError('');
-    const ids = new Set(files.map((f) => f.id));
-    setJobs((prev) =>
-      prev.map((j) =>
-        ids.has(j.file.id)
-          ? { ...j, received: 0, failure: undefined, outcome: undefined, method }
-          : j,
-      ),
-    );
-    let attempted = false;
-    try {
-      await downloadOriginals(
-        files,
-        ctl.signal,
-        (id, received) => patch(id, { received }),
-        (id, failure) => {
-          attempted = true;
-          patch(id, failure ? { failure } : { outcome: method === 'folder' ? 'saved' : 'started' });
-        },
-        method,
-      );
-    } catch (e) {
-      setError(
-        method === 'folder' || ctl.signal.aborted || e instanceof DownloadFailure
-          ? pickerError(e, ctl.signal.aborted)
-          : '无法发起下载，请改用逐份下载或选择文件夹。',
-      );
-    } finally {
-      controller.current = null;
-      setBusy(false);
-      if (attempted && !ctl.signal.aborted) refresh();
-    }
-  }
-  const dialog = jobs.length ? (
-    <Dialog name="下载原片" busy={busy} close={close}>
+
+  const dialog = (
+    <Dialog name="下载原片" minimize={busy} close={close}>
       <section className="fp-transfer">
+        <div className="fp-transfer-batches">
+          {batches.length > 1 && (
+            <select
+              aria-label="切换下载批次"
+              value={current.id}
+              onChange={(e) => select(Number(e.target.value))}
+            >
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  第 {b.id} 批 · {status(b)} · {b.jobs.length} 份 · {title(b.jobs[0].file)}
+                </option>
+              ))}
+            </select>
+          )}
+          {active !== current && <button onClick={remove}>移除本批</button>}
+        </div>
         <h3>
           {sceneCount ? sceneCount + ' 个镜头，合并为 ' : ''}
           {jobs.length} 份原片{blocked > 0 && ' · ' + blocked + ' 份不可下载'}
         </h3>
-        <p>相同素材只下载一次。原片保留完整时长，选段时间请查看剪辑单。</p>
-        <div className="fp-jobs">
+        <p>原片保留完整时长，选段时间请查看剪辑单。</p>
+        {occupied.length > 1 && (
+          <p>所选原片已在第 {occupied.join('、')} 批，请切换批次查看，未重复添加。</p>
+        )}
+        {current.skipped > 0 && <p>已跳过其他批次中相同用途的 {current.skipped} 份待下载原片。</p>}
+        <div className="fp-jobs" key={current.id}>
           {jobs.map((j) => {
-            const { file, outcome, failure, scenes, received } = j;
+            const { outcome, failure, scenes } = j;
+            const file = assets?.get(j.file.id) ?? j.file;
             const src = source(j);
             const usage =
               !pack && canEditOriginal(file)
@@ -534,11 +515,19 @@ export function useTransfers(root: string, refresh: () => void) {
                     {scenes.length > 0 && ' · 镜头 ' + scenes.join('、')}
                   </small>
                   {!src ? (
-                    <small className="fp-transfer-error">{blockedReason(file, pack)}</small>
+                    <small className="fp-transfer-error">
+                      {assets && !assets.has(file.id)
+                        ? '素材尚未加载或已移除，请加载更多或刷新素材库。'
+                        : current.packId !== undefined && j.url
+                          ? '剪辑包、素材成员或授权已变化，请重新选择。'
+                          : j.url
+                            ? '原片权限或用途已变化，请重新核对。'
+                            : blockedReason(file, pack)}
+                    </small>
                   ) : failure ? (
                     <small className="fp-transfer-error">{failure}</small>
-                  ) : busy && !outcome && received > 0 ? (
-                    <progress aria-label={title(file)} max={file.byteLength} value={received} />
+                  ) : current === active && meter?.has(file.id) && !outcome ? (
+                    <FileProgress meter={meter} file={file} />
                   ) : null}
                 </div>
                 {outcome === 'saved' ? (
@@ -575,19 +564,29 @@ export function useTransfers(root: string, refresh: () => void) {
           <Info />
           <div>
             <strong>
-              {busy
-                ? '正在下载…'
-                : error ||
-                  (failed.length
-                    ? '有 ' + failed.length + ' 份原片未完成'
-                    : saved || started
-                      ? [saved && '已保存 ' + saved + ' 份', started && '已发起 ' + started + ' 份']
-                          .filter(Boolean)
-                          .join(' · ')
-                      : todo.length
-                        ? '请选择保存方式'
-                        : '清单中没有可下载的原片')}
+              {active ? (
+                active === current ? (
+                  <>正在下载… {meter && <TransferProgress meter={meter} />}</>
+                ) : (
+                  '第 ' +
+                  active.id +
+                  ' 批下载中' +
+                  (todo.length > 0 ? '，结束后请手动启动本批' : '')
+                )
+              ) : (
+                error ||
+                (failed.length
+                  ? '有 ' + failed.length + ' 份原片未完成'
+                  : saved || started
+                    ? [saved && '已保存 ' + saved + ' 份', started && '已发起 ' + started + ' 份']
+                        .filter(Boolean)
+                        .join(' · ')
+                    : todo.length
+                      ? '请选择保存方式'
+                      : '清单中没有可下载的原片')
+              )}
             </strong>
+            {busy && <p>最小化后可继续选片和连播。刷新或离开工作台会中断下载。</p>}
             {!busy && started > 0 && (
               <p>请在浏览器下载列表核对保存结果。若被拦截，可逐份重新下载。</p>
             )}
@@ -601,8 +600,17 @@ export function useTransfers(root: string, refresh: () => void) {
           </div>
         </div>
         <div className="fp-actions">
-          {busy ? (
-            <button onClick={() => controller.current?.abort()}>停止下载</button>
+          {active ? (
+            <>
+              {active === current ? (
+                <button onClick={stop}>停止下载</button>
+              ) : (
+                <button onClick={() => select(active.id)}>查看下载中</button>
+              )}
+              <button className="fp-primary" onClick={close}>
+                最小化
+              </button>
+            </>
           ) : (
             <>
               <button onClick={close}>关闭</button>
@@ -610,13 +618,13 @@ export function useTransfers(root: string, refresh: () => void) {
                 <small>待下载 {size(remaining.reduce((n, f) => n + f.byteLength, 0))}</small>
               )}
               {todo.length > 0 && folder && (
-                <button onClick={() => void run('folder')}>
+                <button onClick={() => void run('folder', todo)}>
                   <Folder />
                   {'showDirectoryPicker' in window ? '选择文件夹' : '选择保存位置'}
                 </button>
               )}
               {todo.length > 1 && !limit && (
-                <button className="fp-primary" onClick={() => void run('zip')}>
+                <button className="fp-primary" onClick={() => void run('zip', todo)}>
                   <Download />
                   {started || saved ? '下载剩余 · ZIP' : '普通下载全部 · ZIP'}
                 </button>
@@ -629,6 +637,6 @@ export function useTransfers(root: string, refresh: () => void) {
         </div>
       </section>
     </Dialog>
-  ) : null;
-  return { open, dialog };
+  );
+  return { open, dialog, trigger: null };
 }

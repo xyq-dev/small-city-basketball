@@ -1,5 +1,9 @@
 # 当前状态
 
+## FANUI10 · 选片预览、时间轴与下载
+
+以已合并的 [FANUI09 #105](https://github.com/xyq-dev/small-city-basketball/pull/105) 为基线。已接入临时预览、相邻镜头预载、封面重试、时间轴缩放与工作台内下载队列。本地隔离验证已完成。合并须通过 CI 和独立审查，生产部署另行安排。[任务卡](tasks/FANUI10.md) · [交接与验证](handoffs/FANUI10.md)
+
 ## FANUI09 · 选片工作台第二阶段
 
 素材库保留后台导航，增加专注模式、刷新恢复草稿、更新与连播镜头、普通下载和去重 ZIP。本地隔离验收记录见交接，生产环境尚未验收。[任务卡](tasks/FANUI09.md) · [交接与验证](handoffs/FANUI09.md)

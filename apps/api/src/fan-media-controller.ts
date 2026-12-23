@@ -13,7 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import type { ApiRequest } from './errors.js';
+import { ApiError, forbidden, type ApiRequest } from './errors.js';
 import { FanMediaService } from './fan-media-service.js';
 import { sendLibraryMedia } from './fan-media-stream.js';
 
@@ -203,6 +203,36 @@ export class FanMediaStaffController {
     await sendLibraryMedia(
       response,
       await this.fan.previewLibrary(r.headers.cookie, orgId, assetId),
+      false,
+    );
+  }
+  @Get('fan-media/items/:assetId/preview-proxy') async libraryPreviewProxy(
+    @Req() r: ApiRequest,
+    @Res() response: Response,
+    @Param('orgId') orgId: string,
+    @Param('assetId') assetId: string,
+  ) {
+    response.setHeader('X-Preview-Proxy', '1');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    const site = r.get('Sec-Fetch-Site');
+    if (
+      (site && site !== 'same-origin' && site !== 'none') ||
+      (r.headers.origin && r.headers.origin !== this.fan.options.appOrigin)
+    )
+      throw forbidden();
+    const body = await this.fan.previewProxy(r.headers.cookie, orgId, assetId).catch((error) => {
+      if (error instanceof ApiError && error.code === 'MEDIA_STORAGE_UNAVAILABLE') return 204;
+      throw error;
+    });
+    if (typeof body === 'number') {
+      if (body === 202) response.setHeader('Retry-After', '2');
+      response.status(body).end();
+      return;
+    }
+    await sendLibraryMedia(
+      response,
+      { filename: 'preview.mp4', contentType: 'video/mp4', body },
       false,
     );
   }

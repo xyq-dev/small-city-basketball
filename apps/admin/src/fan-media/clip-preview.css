@@ -247,6 +247,7 @@
   position: absolute;
   inset: 24px 14px 0;
   cursor: crosshair;
+  user-select: none;
   background: repeating-linear-gradient(to right, #ffffff22 0 1px, transparent 1px 12.5%) #253345;
 }
 .fp .fp-cut-frames canvas {
@@ -512,5 +513,99 @@
   }
   .fp .fp-cut .fp-cut-pop {
     --player-h: 260px;
+  }
+}
+
+.fp .fp-buffer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #0b1a30e6;
+  color: white;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  pointer-events: none;
+}
+.fp .fp-warm-frame {
+  font-size: 12px;
+  color: #cbd9e9;
+}
+.fp .fp-time-scroll {
+  margin: 0 10px 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7189a8 var(--video-bg);
+  direction: ltr;
+}
+.fp .fp-time-scroll .fp-cut-rail {
+  margin: 0;
+}
+.fp .fp-time-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #becfe3;
+  font-size: 12px;
+  margin: 0 14px 4px;
+}
+.fp .fp-time-bar span {
+  margin-right: auto;
+  color: #68e4ce;
+}
+.fp .fp-time-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: inherit;
+  min-height: 26px;
+  min-width: 30px;
+  padding: 2px 6px;
+  background: #233348;
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.fp .fp-time-bar button[aria-pressed='true'],
+.fp .fp-time-bar button:hover:enabled {
+  color: white;
+  background: #365673;
+}
+.fp .fp-time-bar button svg {
+  height: 16px;
+  width: 16px;
+}
+.fp .fp-time-used {
+  position: absolute;
+  top: 5px;
+  min-width: 2px;
+  height: 4px;
+  background: #68e4ce;
+  border-inline: 1px solid #174843;
+  box-shadow: 0 1px 2px #001c;
+  z-index: 1;
+}
+.fp .fp-wave {
+  position: absolute;
+  bottom: 3px;
+  background: #041528bc;
+  color: #c4f4ff;
+  pointer-events: none;
+  width: 100%;
+  height: 48%;
+  left: 0;
+}
+.fp .fp-time-scroll .fp-cut-span {
+  box-shadow: 0 0 0 20000px #07182c80;
+  clip-path: inset(0 -20000px);
+}
+@container cut (max-width:455px) {
+  .fp .fp-time-scroll {
+    margin-inline: 2px;
+  }
+  .fp .fp-time-bar {
+    margin-inline: 6px;
   }
 }

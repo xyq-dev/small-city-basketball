@@ -12,6 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { Timeline, type CutMark } from './Timeline';
 import { previewFrames } from './PreviewFrame';
 import { clock } from './workbench';
 
@@ -19,6 +20,7 @@ type Range = { startMs: number; endMs: number | null };
 export type ClipDraft = Range & { positionMs: number };
 export interface ClipOptions {
   initialRange?: Range;
+  marks?: CutMark[];
   draft?: ClipDraft;
   onDraftChange?: (draft: ClipDraft) => void;
   editingIndex?: number;
@@ -31,6 +33,7 @@ export interface ClipOptions {
 
 interface ClipProps extends ClipOptions {
   sampleUrl?: string;
+  sampleBlob?: Blob;
   video: RefObject<HTMLVideoElement | null>;
   fps?: number;
   duration: number;
@@ -43,25 +46,35 @@ function stamp(ms: number) {
   return (clock(ms) || '00:00') + '.' + String(part).padStart(3, '0');
 }
 
+const strips = new WeakMap<Blob, Map<number, HTMLCanvasElement>>();
 // Playback fills the strip for all files. On small visible clips, fill gaps at idle
 // using the preview queue without seeking the main player or downloading originals.
 function Filmstrip({
   video,
   duration,
   sampleUrl,
-}: Pick<ClipProps, 'video' | 'duration' | 'sampleUrl'>) {
+  sampleBlob,
+  zoom,
+}: Pick<ClipProps, 'video' | 'duration' | 'sampleUrl' | 'sampleBlob'> & { zoom: number }) {
+  const columns = sampleBlob ? 8 * zoom : 8;
+  const ticks = 6 * zoom;
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const player = video.current,
       canvasEl = canvas.current;
     if (!player || !canvasEl || !duration) return;
+    const cached = sampleBlob && strips.get(sampleBlob)?.get(columns);
+    if (cached) {
+      canvasEl.getContext('2d')?.drawImage(cached, 0, 0);
+      return;
+    }
     const filled = new Set<number>();
     function draw(player: HTMLVideoElement) {
       if (!canvasEl || player.seeking) return;
       const pos = Math.min(1, Math.max(0, (player.currentTime * 1000) / duration));
 
-      const index = Math.min(7, Math.floor(pos * 8));
+      const index = Math.min(columns - 1, Math.floor(pos * columns));
       const { videoWidth: w, videoHeight: h } = player;
       if (player.readyState < 2 || !w || !h || filled.has(index)) return;
       const scale = Math.max(144 / w, 128 / h);
@@ -72,6 +85,17 @@ function Filmstrip({
         if (!ctx) return;
         ctx.drawImage(player, (w - sw) / 2, (h - sh) / 2, sw, sh, index * 144, 0, 144, 128);
         filled.add(index);
+        if (sampleBlob && filled.size === columns) {
+          const copy = document.createElement('canvas');
+          copy.width = canvasEl.width;
+          copy.height = canvasEl.height;
+          const target = copy.getContext('2d');
+          if (!target) return;
+          target.drawImage(canvasEl, 0, 0);
+          const cache = strips.get(sampleBlob) ?? new Map<number, HTMLCanvasElement>();
+          cache.set(columns, copy);
+          strips.set(sampleBlob, cache);
+        }
       } catch {
         // Some native decoders do not allow reading frames. Keep the time ruler usable.
       }
@@ -81,15 +105,18 @@ function Filmstrip({
     let cancel: (() => void) | undefined;
     let timer: number | undefined;
     const io =
-      sampleUrl && duration >= 1000 && duration <= 90000 && window.IntersectionObserver
+      sampleUrl &&
+      duration >= 1000 &&
+      duration <= (sampleBlob ? 120000 : 90000) &&
+      window.IntersectionObserver
         ? new IntersectionObserver(([entry]) => {
             clearTimeout(timer);
             cancel?.();
             if (entry.isIntersecting && !document.hidden) {
               timer = window.setTimeout(() => {
-                const points = Array.from({ length: 8 }, (_, i) => i)
+                const points = Array.from({ length: columns }, (_, i) => i)
                   .filter((i) => !filled.has(i))
-                  .map((i) => Math.round(((i + 0.5) * duration) / 8));
+                  .map((i) => Math.round(((i + 0.5) * duration) / columns));
                 if (points.length) cancel = previewFrames(sampleUrl, points, draw);
               }, 500);
             }
@@ -104,14 +131,18 @@ function Filmstrip({
       cancel?.();
       for (const name of events) player.removeEventListener(name, sample);
     };
-  }, [video, duration, sampleUrl]);
+  }, [video, duration, sampleUrl, sampleBlob, columns]);
   return (
     <>
-      <canvas ref={canvas} width={1152} height={128} aria-hidden="true" />
+      <canvas key={sampleUrl} ref={canvas} width={144 * columns} height={128} aria-hidden="true" />
       {!!duration && (
         <div className="fp-cut-ruler" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <span key={i}>{clock(Math.floor((duration * i) / 6)) || '00:00'}</span>
+          {Array.from({ length: ticks + 1 }, (_, i) => i).map((i) => (
+            <span key={i}>
+              {duration < 1000 * ticks
+                ? stamp(Math.floor((duration * i) / ticks)).slice(0, -1)
+                : clock(Math.floor((duration * i) / ticks)) || '00:00'}
+            </span>
           ))}
         </div>
       )}
@@ -133,6 +164,8 @@ function valid(range: Range, duration: number) {
 export function ClipControls({
   video,
   sampleUrl,
+  sampleBlob,
+  marks,
   fps,
   duration,
   enabled,
@@ -444,19 +477,14 @@ export function ClipControls({
           </button>
         </div>
       </div>
-      <div className="fp-cut-rail" title="单击定位，拖动两端调整片段。播放或跳转后逐步填充缩略图。">
-        <div
-          className="fp-cut-frames"
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            if (box.width) seek((duration * (e.clientX - box.left)) / box.width);
-          }}
-        >
-          <Filmstrip video={video} duration={duration} sampleUrl={sampleUrl} />
-          <span className="fp-cut-cursor" style={{ left: pct(position) }} />
-          <span className="fp-cut-span" style={{ left: pct(start), right: pct(duration - end) }} />
-        </div>
-        {[false, true].map((out) => {
+      <Timeline
+        duration={duration}
+        position={position}
+        interactive={interactive}
+        marks={marks}
+        seek={seek}
+        blob={sampleBlob}
+        handles={[false, true].map((out) => {
           const value = out ? end : start;
           return (
             <input
@@ -478,7 +506,24 @@ export function ClipControls({
             />
           );
         })}
-      </div>
+      >
+        {(zoom) => (
+          <>
+            <Filmstrip
+              video={video}
+              duration={duration}
+              sampleUrl={sampleUrl}
+              sampleBlob={sampleBlob}
+              zoom={zoom}
+            />
+            <span className="fp-cut-cursor" style={{ left: pct(position) }} />
+            <span
+              className="fp-cut-span"
+              style={{ left: pct(start), right: pct(duration - end) }}
+            />
+          </>
+        )}
+      </Timeline>
       {warning && (
         <p className="fp-cut-warning" role="alert">
           {warning}
