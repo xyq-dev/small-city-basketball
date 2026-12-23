@@ -3171,7 +3171,7 @@
     "route": "pages/fan-upload/index",
     "figmaNode": "170:9001",
     "fixture": "fan-media-upload.json",
-    "expectText": ["上传素材", "拍摄信息", "只交给主办方审核，不会自动公开"]
+    "expectText": ["上传素材", "拍摄信息", "主办方可下载原片用于内部剪辑，不会自动公开"]
   },
   {
     "name": "fan-submissions",

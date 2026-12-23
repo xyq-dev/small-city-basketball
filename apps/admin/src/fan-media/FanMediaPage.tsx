@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import type { RegistrationWorkspace } from '../registration/shared';
 import { EventContextNav } from '../registration/EventContextNav';
+import { editingOriginal, canEditOriginal } from './workbench';
+import { downloadOriginals } from './original-download';
 import './fan-media.css';
 
 type Asset = {
@@ -13,6 +15,8 @@ type Asset = {
   category: string;
   status: string;
   byteLength: number;
+  contentType: string;
+  canDownloadForEditing?: boolean;
   creditName: string;
   caption: string;
   reviewNote: string;
@@ -175,6 +179,35 @@ function FanMediaWorkspace({
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
+  const [saving, setSaving] = useState<AbortController | null>(null);
+  useEffect(() => () => saving?.abort(), [saving]);
+  async function saveForEditing(item: Asset) {
+    const file = editingOriginal(item, '/v1/orgs/' + orgId + '/fan-media');
+    if (!file || saving) return;
+    const ctl = new AbortController();
+    setSaving(ctl);
+    setError('');
+    setNotice('');
+    let failure: string | null = null;
+    try {
+      const mode = await downloadOriginals(
+        [file],
+        ctl.signal,
+        () => {},
+        (_, reason) => {
+          failure = reason;
+        },
+      );
+      if (failure) setError(failure);
+      else setNotice(mode === 'saved' ? '原片已保存' : '已发起下载，请在浏览器确认');
+    } catch (e) {
+      if (!ctl.signal.aborted && !(e instanceof DOMException && e.name === 'AbortError'))
+        setError('无法保存原片，请检查写入权限后重试');
+    } finally {
+      setSaving(null);
+    }
+  }
+
   async function download(item: Asset) {
     const params = new URLSearchParams({ purpose });
     if (purpose === 'commercial') {
@@ -314,7 +347,7 @@ function FanMediaWorkspace({
             onChange={(event) =>
               setPurpose(event.target.value === 'commercial' ? 'commercial' : 'promo')
             }
-            aria-label="取用用途"
+            aria-label="对外取用用途"
           >
             <option value="promo">宣传取用</option>
             <option value="commercial">商业广告取用</option>
@@ -387,9 +420,24 @@ function FanMediaWorkspace({
                 <button type="button" onClick={() => preview(item.id)}>
                   预览
                 </button>
-                <button type="button" onClick={() => download(item)}>
-                  下载原片
-                </button>
+                {canEditOriginal(item) && (
+                  <button
+                    type="button"
+                    disabled={!!saving}
+                    onClick={() => void saveForEditing(item)}
+                  >
+                    下载原片（内部剪辑）
+                  </button>
+                )}
+                {(!canEditOriginal(item) || item[purpose]?.status === 'active') && (
+                  <button type="button" onClick={() => download(item)}>
+                    {canEditOriginal(item)
+                      ? purpose === 'promo'
+                        ? '宣传取用'
+                        : '商业取用'
+                      : '下载原片'}
+                  </button>
+                )}
               </div>
             </article>
           ))}

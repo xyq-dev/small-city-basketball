@@ -512,6 +512,15 @@ test('uses detected PNG and QuickTime formats for COS, even with misleading file
     expect(preview.status).toBe(200);
     expect(preview.headers['content-type']).toContain(type);
     expect(preview.body).toEqual(body);
+    const original = await binaryGet(
+      h,
+      `/v1/orgs/${h.owner.orgId}/fan-media/items/${created.id}/original?purpose=internal_edit`,
+      h.owner.cookie,
+    );
+    expect(original.status).toBe(200);
+    expect(original.headers['content-type']).toContain(type);
+    expect(original.headers['content-disposition']).toMatch(/^attachment;/);
+    expect(original.body).toEqual(body);
   }
 });
 
@@ -620,6 +629,15 @@ test('workbench respects per-event permissions, active membership, self-review a
   expect(items.find((x) => x.id === second)?.canReview).toBe(true);
   expect((await library(villager)).find((x) => x.id === first)?.canReview).toBe(false);
   error(await approve(first, villager), 404);
+  const internal = (id: string) => path(id) + '/original?purpose=internal_edit';
+  const eventCapability = async (user: User) =>
+    data<{ items: { id: string; canDownloadForEditing: boolean }[] }>(
+      await call(api, 'get', `/v1/orgs/${org}/events/${a.id}/fan-media`, { cookie: user.cookie }),
+    ).items.find((item) => item.id === first)?.canDownloadForEditing;
+  expect(await eventCapability(owner)).toBe(true);
+  expect(await eventCapability(stranger)).toBe(false);
+  error(await binaryGet(h, internal(first), stranger.cookie), 404);
+  error(await binaryGet(h, internal(second), stranger.cookie), 404);
   const legacy = '/v1/orgs/' + org + '/events/' + a.id + '/fan-media/' + first;
   error(
     await call(api, 'post', legacy + '/review', {
@@ -651,12 +669,14 @@ test('workbench respects per-event permissions, active membership, self-review a
   );
   error(await binaryGet(h, path(first) + '/preview', owner.cookie), 404);
   error(await binaryGet(h, legacy + '/preview', owner.cookie), 404);
+  error(await binaryGet(h, internal(first), owner.cookie), 404);
   await api.pool.query("UPDATE organizations SET status='DISABLED' WHERE id=$1", [org]);
   try {
     error(await call(api, 'get', root + '/workbench', { cookie: owner.cookie }), 404);
     error(await call(api, 'get', root + '/library', { cookie: owner.cookie }), 404);
     error(await binaryGet(h, path(second) + '/preview', owner.cookie), 404);
     error(await binaryGet(h, path(second) + '/original?purpose=promo', owner.cookie), 404);
+    error(await binaryGet(h, internal(second), owner.cookie), 404);
     error(
       await call(api, 'post', root + '/packs', {
         cookie: owner.cookie,
@@ -668,3 +688,130 @@ test('workbench respects per-event permissions, active membership, self-review a
     await api.pool.query("UPDATE organizations SET status='ACTIVE' WHERE id=$1", [org]);
   }
 }, 60000);
+
+test('administrator internal editing downloads are scoped, audited and independent from licenses', async () => {
+  const { api, owner, otherOwner, leader: admin } = h;
+  const org = owner.orgId;
+  await api.pool.query(
+    'UPDATE fan_media_intake SET org_id=$1,auto_when_single_org=false WHERE singleton=true',
+    [org],
+  );
+  await api.pool.query(
+    "INSERT INTO organization_memberships(org_id,user_id,role) VALUES ($1,$2,'ORG_ADMIN')",
+    [org, admin.id],
+  );
+  const bytes = await jpeg(157);
+  const { id } = await upload(h, villager, '无授权原片.jpg', bytes);
+  const root = `/v1/orgs/${org}/fan-media`;
+  const asset = root + '/items/' + id;
+  const path = asset + '/original?purpose=internal_edit';
+  const row = async (user: User) =>
+    data<{ items: { id: string; canDownloadForEditing: boolean }[] }>(
+      await call(api, 'get', root + '/library', { cookie: user.cookie }),
+    ).items.find((item) => item.id === id);
+  const resume = () =>
+    request(api.app.getHttpServer())
+      .get(path)
+      .set('Cookie', admin.cookie)
+      .set('Range', 'bytes=2-9');
+  error(await binaryGet(h, path, owner.cookie), 404);
+  data(await call(api, 'post', `/v1/fan-media/assets/${id}/complete`, { cookie: villager.cookie }));
+  expect(await row(admin)).toMatchObject({
+    canDownloadForEditing: true,
+    status: 'pending_review',
+    promo: null,
+    commercial: null,
+  });
+  // Other organization's owner is an event manager here, not a local administrator.
+  expect((await row(otherOwner))?.canDownloadForEditing).toBe(false);
+  error(await call(api, 'get', path), 401);
+  error(await binaryGet(h, path, otherOwner.cookie), 404);
+  error(await binaryGet(h, path.replace(org, otherOwner.orgId), otherOwner.cookie), 404);
+  for (const suffix of ['&brand=brand', '&channel=video', '&purpose=promo']) {
+    error(await binaryGet(h, path + suffix, owner.cookie), 422);
+  }
+  error(await binaryGet(h, asset + '/original?purpose=owner', owner.cookie), 422);
+  const part = await resume();
+  expect(part.status).toBe(206);
+  expect(part.headers['content-range']).toBe(`bytes 2-9/${bytes.length}`);
+  expect(part.body).toEqual(bytes.subarray(2, 10));
+  expect(
+    (
+      await api.pool.query(
+        'SELECT actor_id, purpose FROM fan_media_downloads WHERE org_id=$1 AND asset_id=$2',
+        [org, id],
+      )
+    ).rows,
+  ).toEqual([{ actor_id: admin.id, purpose: 'owner' }]);
+  expect(
+    (
+      await api.pool.query(
+        "SELECT actor_id,metadata->>'purpose' AS purpose FROM audit_logs WHERE org_id=$1 AND resource_id=$2 AND action='fan_media.downloaded'",
+        [org, id],
+      )
+    ).rows,
+  ).toEqual([{ actor_id: admin.id, purpose: 'internal_edit' }]);
+  // Recheck membership even for partial requests after a successful download.
+  await api.pool.query(
+    "UPDATE organization_memberships SET status='DISABLED' WHERE org_id=$1 AND user_id=$2",
+    [org, admin.id],
+  );
+  expect((await resume()).status).toBe(404);
+  const review = async (command: string) =>
+    data(
+      await call(api, 'post', asset + '/review', {
+        cookie: owner.cookie,
+        body: { command, reason: '合成审核' },
+      }),
+    );
+  for (const command of ['return', 'approve', 'adopt']) {
+    await review(command);
+    expect((await binaryGet(h, path, owner.cookie)).body).toEqual(bytes);
+  }
+  expect(await row(owner)).toMatchObject({
+    status: 'adopted',
+    promo: null,
+    commercial: null,
+    canDownloadForEditing: true,
+  });
+  for (const purpose of ['promo', 'commercial&brand=brand&channel=video']) {
+    error(await binaryGet(h, asset + '/original?purpose=' + purpose, owner.cookie), 403);
+  }
+  error(
+    await call(api, 'post', root + '/packs', {
+      cookie: owner.cookie,
+      body: { assetIds: [id], purpose: 'internal_edit', name: '内部' },
+    }),
+    422,
+  );
+  const pack = data<{ included: string[] }>(
+    await call(api, 'post', root + '/packs', {
+      cookie: owner.cookie,
+      body: { assetIds: [id], purpose: 'promo', name: '宣传' },
+    }),
+    201,
+  );
+  expect(pack.included).toEqual([]);
+  expect(
+    (await api.pool.query('SELECT 1 FROM fan_media_consents WHERE asset_id=$1', [id])).rowCount,
+  ).toBe(0);
+  await review('block_people');
+  expect((await row(owner))?.canDownloadForEditing).toBe(false);
+  error(await binaryGet(h, path, owner.cookie), 403);
+  await review('clear_people');
+  const rejected = await upload(h, villager, '退稿.jpg', await jpeg(232));
+  data(
+    await call(api, 'post', '/v1/fan-media/assets/' + rejected.id + '/complete', {
+      cookie: villager.cookie,
+    }),
+  );
+  data(
+    await call(api, 'post', root + '/items/' + rejected.id + '/review', {
+      cookie: owner.cookie,
+      body: { command: 'reject', reason: '合成退稿' },
+    }),
+  );
+  error(await binaryGet(h, path.replace(id, rejected.id), owner.cookie), 403);
+  await api.pool.query('UPDATE fan_media_assets SET purged_at=clock_timestamp() WHERE id=$1', [id]);
+  error(await binaryGet(h, path, owner.cookie), 404);
+});

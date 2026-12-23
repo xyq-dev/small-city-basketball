@@ -350,7 +350,7 @@ test('event upload keeps optional shooting info and submits without a usage-righ
   for (const width of [320, 390, 430]) {
     const html = buildPreview({ root, route, data: h.page.data, width, height: 844 }).phone;
     assert.match(html, /拍摄信息/);
-    assert.match(html, /只交给主办方审核，不会自动公开/);
+    assert.match(html, /主办方可下载原片用于内部剪辑，不会自动公开/);
     assert.match(html, /data-mini-bindtap="submit"/);
     assert.doesNotMatch(html, /使用授权|openConsent|商业广告|赛事宣传|能认出人脸|未成年人/);
   }

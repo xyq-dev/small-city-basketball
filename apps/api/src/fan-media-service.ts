@@ -28,6 +28,18 @@ type Row = Record<string, any>;
 type StoreResolver = (client: PoolClient) => Promise<FanObjectStore>;
 const REVIEW = ['approve', 'return', 'reject', 'adopt', 'clear_people', 'block_people'] as const;
 
+// Internal editing is an organization permission, never a grant for publication or a pack.
+function canDownloadForEditing(row: Row, role: string | null) {
+  return (
+    role === 'admin' &&
+    ['pending_review', 'needs_changes', 'accepted', 'adopted'].includes(row.status) &&
+    !row.purged_at &&
+    row.people_clearance !== 'blocked' &&
+    Boolean(row.cos_key && row.sha256) &&
+    Number(row.bytes_received) === Number(row.byte_length)
+  );
+}
+
 function settingsFrom(row?: Row) {
   const base = FAN_MEDIA_DEFAULTS;
   if (!row) return { ...base, configured: false };
@@ -673,7 +685,7 @@ export class FanMediaService extends StandingsService {
     );
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      await this.requireEventStaff(c, org, event, actor.user.id, true);
+      const role = await this.requireEventStaff(c, org, event, actor.user.id, true);
       const values: unknown[] = [org, event];
       const filters = [
         'a.org_id=$1',
@@ -720,7 +732,11 @@ export class FanMediaService extends StandingsService {
       ).rows;
       const page = rows.slice(0, 80);
       const items = [];
-      for (const row of page) items.push(assetDto(mustRow(row), await this.consents(c, row.id)));
+      for (const row of page)
+        items.push({
+          ...assetDto(mustRow(row), await this.consents(c, row.id)),
+          canDownloadForEditing: canDownloadForEditing(row, role),
+        });
       const last = page[page.length - 1];
       await this.ensureFreshSession(c, actor);
       return {
@@ -1521,6 +1537,7 @@ export class FanMediaService extends StandingsService {
         const commercial = consents.find((x) => x.purpose === 'commercial');
         return {
           ...assetDto(row, consents),
+          canDownloadForEditing: canDownloadForEditing(row, role),
           canReview:
             row.contributor_id !== actor.user.id &&
             row.status !== 'withdrawn' &&
@@ -1548,15 +1565,18 @@ export class FanMediaService extends StandingsService {
     org: string,
     assetId: string,
     actor: Actor,
-    operation: 'read' | 'review' | 'assign',
+    operation: 'read' | 'review' | 'assign' | 'internal_edit',
   ) {
     const role = await this.libraryRole(c, org, actor);
+    if (operation === 'internal_edit' && role !== 'admin') throw notFound();
     if (operation === 'assign' && !role) throw notFound();
     if (role === 'edit' && operation !== 'read')
       throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
     const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2 FOR UPDATE OF a', [assetId, org]);
     if (!row || row.purged_at || row.status === 'uploading') throw notFound();
     if (operation !== 'read' && row.status === 'withdrawn') throw notFound();
+    if (operation === 'internal_edit' && !canDownloadForEditing(row, role))
+      throw new ApiError(403, 'FORBIDDEN', '该素材当前不可下载剪辑');
     if (operation === 'review' && row.contributor_id === actor.user.id) throw notFound();
     if (!role) {
       const eventId = row.event_id || row.assigned_event_id;
@@ -1647,10 +1667,11 @@ export class FanMediaService extends StandingsService {
     assetId: string,
     query: Record<string, unknown>,
   ) {
-    const purposeRaw = typeof query.purpose === 'string' ? query.purpose : '';
-    const purpose =
-      purposeRaw === 'commercial' ? 'commercial' : purposeRaw === 'promo' ? 'promo' : null;
-    if (!purpose) invalid('请选择宣传或商业用途', { purpose: 'promo 或 commercial' });
+    const purpose = query.purpose;
+    if (purpose !== 'internal_edit' && purpose !== 'promo' && purpose !== 'commercial')
+      invalid('请选择原片取用用途', { purpose: 'internal_edit、promo 或 commercial' });
+    if (purpose === 'internal_edit' && Object.keys(query).some((key) => key !== 'purpose'))
+      invalid('内部剪辑下载不能同时指定对外用途');
     const brand = typeof query.brand === 'string' ? query.brand.trim() : '';
     const channels = (Array.isArray(query.channel) ? query.channel : [query.channel])
       .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
@@ -1659,21 +1680,30 @@ export class FanMediaService extends StandingsService {
     const id = routeId(assetId);
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.libraryAsset(c, org, id, actor, 'read');
-      if (!row.cos_key) throw notFound();
-      const consent = (await this.consents(c, id)).find((item) => item.purpose === purpose);
-      const usable = this.facts(
-        row,
-        consent,
-        new Date(),
-        this.useRequest(purpose, brand, channels),
+      const row = await this.libraryAsset(
+        c,
+        org,
+        id,
+        actor,
+        purpose === 'internal_edit' ? 'internal_edit' : 'read',
       );
-      if (!usable.ok) throw new ApiError(403, 'FAN_MEDIA_NOT_LICENSED', usable.reason);
+      if (!row.cos_key) throw notFound();
+      if (purpose !== 'internal_edit') {
+        const consent = (await this.consents(c, id)).find((item) => item.purpose === purpose);
+        const usable = this.facts(
+          row,
+          consent,
+          new Date(),
+          this.useRequest(purpose, brand, channels),
+        );
+        if (!usable.ok) throw new ApiError(403, 'FAN_MEDIA_NOT_LICENSED', usable.reason);
+      }
       const store = this.bound(await this.stores(c), row);
       const file = await this.deliver(store, row);
       await c.query(
         `INSERT INTO fan_media_downloads(id,org_id,asset_id,actor_id,purpose) VALUES($1,$2,$3,$4,$5)`,
-        [randomUUID(), org, id, actor.user.id, purpose],
+        // Use the existing owner code for organization retrieval, never as an upload grant.
+        [randomUUID(), org, id, actor.user.id, purpose === 'internal_edit' ? 'owner' : purpose],
       );
       await this.audit(c, actor.user.id, org, 'fan_media.downloaded', 'fan_media_asset', id, {
         purpose,

@@ -15,7 +15,17 @@ import {
   CheckCircle2,
   RotateCw,
 } from 'lucide-react';
-import { blockedReason, clock, geometry, size, statuses, time, title, useLabel } from './workbench';
+import {
+  blockedReason,
+  clock,
+  geometry,
+  original,
+  size,
+  statuses,
+  time,
+  title,
+  useLabel,
+} from './workbench';
 import type { Asset, Info, DownloadScope } from './workbench';
 
 export function Thumbnail({ item, root }: { item: Asset; root: string }) {
@@ -135,6 +145,7 @@ export function Preview({
   const url = root + '/items/' + a.id + '/preview';
   const g = geometry(a, info);
   const usage = useLabel(a, scope);
+  const downloadable = !!original(a, root, scope);
   const [actual, setActual] = useState<Info>({});
   const w = info?.width || actual.width || g.width,
     h = info?.height || actual.height || g.height;
@@ -273,8 +284,8 @@ export function Preview({
         <span className={['accepted', 'adopted'].includes(a.status) ? 'fp-ok' : ''}>
           ●　{statuses[a.status]}
         </span>
-        <span className={usage === '仅供审核' ? '' : 'fp-ok'}>
-          {usage !== '仅供审核' && <CheckCircle2 />}
+        <span className={!downloadable ? '' : 'fp-ok'}>
+          {downloadable && <CheckCircle2 />}
           {usage}
         </span>
         <small>{time(a.uploadedAt)}</small>
@@ -310,14 +321,14 @@ export function Preview({
         <button
           className="fp-primary"
           onClick={download}
-          disabled={busy || usage === '仅供审核'}
-          title={usage === '仅供审核' ? blockedReason(a, scope) : '保存到电脑'}
+          disabled={busy || !downloadable}
+          title={!downloadable ? blockedReason(a, scope) : '保存到电脑'}
         >
           <Download />
           下载原片
         </button>
       </div>
-      {usage === '仅供审核' && a.status !== 'withdrawn' && (
+      {!downloadable && a.status !== 'withdrawn' && (
         <div className="fp-hint">{blockedReason(a, scope)}，暂不可下载原片</div>
       )}
       {canAssign && a.source === 'DIRECT' && (

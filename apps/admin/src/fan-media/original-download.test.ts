@@ -194,3 +194,18 @@ describe('工作台原片下载', () => {
     ]);
   });
 });
+
+it('saves the internal editing original without a grant and rejects mixed purposes', async () => {
+  const { fetch, writer, run, result } = setup();
+  const file = asset(1);
+  file.url = file.url.replace('purpose=promo', 'purpose=internal_edit');
+  fetch.mockResolvedValueOnce(video());
+  await expect(run([file])).resolves.toBe('saved');
+  expect(fetch.mock.calls[0][0]).toBe(file.url);
+  expect(writer.close).toHaveBeenCalledOnce();
+  expect(result).toHaveBeenCalledWith(file.id, null);
+  for (const suffix of ['&brand=A', '&channel=B', '&purpose=promo', '?purpose=promo']) {
+    await expect(run([{ ...file, url: file.url + suffix }])).rejects.toThrow(/原片信息无效/);
+  }
+  expect(fetch).toHaveBeenCalledOnce();
+});
