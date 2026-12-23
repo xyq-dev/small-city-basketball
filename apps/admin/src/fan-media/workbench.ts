@@ -19,6 +19,15 @@ export interface Asset {
   id: string;
   filename: string;
   caption: string;
+  capturedAt?: string | null;
+  homeTeamName?: string;
+  awayTeamName?: string;
+  eventName?: string;
+  note?: string;
+  category?: string;
+  cosStored?: boolean;
+  peopleClearance?: string;
+  bytesReceived?: number;
   source: 'DIRECT' | 'EVENT';
   kind: 'image' | 'video';
   uploadedAt: string | null;
@@ -182,7 +191,22 @@ export function original(a: Asset, root: string, pack?: DownloadScope) {
 export function title(a: Asset) {
   return a.caption?.trim() || a.filename;
 }
+export const categories: Record<string, string> = {
+  goal: '进球',
+  drive: '突破',
+  three: '三分',
+  dunk: '扣篮',
+  defense: '防守',
+  cheer: '观众助威',
+  bts: '花絮',
+  team_photo: '合影',
+  award: '颁奖',
+  other: '其他',
+};
 export const initialFilters = {
+  team: '',
+  category: '',
+  dateBasis: 'upload',
   kind: '',
   event: '',
   search: '',
@@ -199,9 +223,13 @@ export const initialFilters = {
 };
 export type Filters = typeof initialFilters;
 
-export function matches(a: Asset, f: Filters, info?: Info) {
+export function matches(a: Asset, f: Filters, info?: Info, notes = '') {
   const g = geometry(a, info);
-  const date = time(a.uploadedAt).slice(0, 10);
+  const captured = f.dateBasis === 'capture';
+  if (captured && !a.capturedAt && (f.start || f.end || f.range)) return false;
+  const date = time(captured ? a.capturedAt : a.uploadedAt).slice(0, 10);
+  if (f.team && f.team !== a.homeTeamName && f.team !== a.awayTeamName) return false;
+  if (f.category && f.category !== a.category) return false;
   if (
     (f.kind && a.kind !== f.kind) ||
     (f.event && f.event !== (a.assignedEventId || a.eventId)) ||
@@ -231,8 +259,18 @@ export function matches(a: Asset, f: Filters, info?: Info) {
   const q = f.search.toLocaleLowerCase().trim();
   return (
     !q ||
-    [a.caption, a.filename, a.contributorName, a.creditName, a.id].some((s) =>
-      s?.toLocaleLowerCase().includes(q),
-    )
+    [
+      a.caption,
+      a.filename,
+      a.contributorName,
+      a.creditName,
+      a.id,
+      a.homeTeamName,
+      a.awayTeamName,
+      a.note,
+      a.eventName,
+      a.category && categories[a.category],
+      notes,
+    ].some((s) => s?.toLocaleLowerCase().includes(q))
   );
 }

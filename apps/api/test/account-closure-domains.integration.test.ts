@@ -94,6 +94,33 @@ describe('E07 real cross-domain closure hooks on PostgreSQL', { concurrent: fals
     return u;
   }
   const input = () => ({ clientRequestId: randomUUID(), password: PASSWORD });
+  test('erases the closing editor’s private project names, shot references and notes', async () => {
+    const editor = await user('project');
+    const org = randomUUID();
+    await api.pool.query("INSERT INTO organizations(id,name) VALUES($1,'合成选片机构')", [org]);
+    await api.pool.query(
+      "INSERT INTO organization_memberships(org_id,user_id,role) VALUES($1,$2,'STREAMER')",
+      [org, editor.id],
+    );
+    await api.pool.query(
+      `INSERT INTO fan_media_projects(org_id,user_id,id,name,shots) VALUES($1,$2,$3,'决赛剪辑',$4)`,
+      [
+        org,
+        editor.id,
+        randomUUID(),
+        JSON.stringify([{ assetId: randomUUID(), startMs: 0, endMs: null, note: '个人备注' }]),
+      ],
+    );
+    const request = await closure.request(editor.cookie, input());
+    expect(await closure.processOne(request.id)).toBe('CLOSED');
+    expect(
+      (
+        await api.pool.query('SELECT name,shots FROM fan_media_projects WHERE user_id=$1', [
+          editor.id,
+        ])
+      ).rows,
+    ).toEqual([{ name: '已注销', shots: [] }]);
+  });
   test('closes a real notification permission and its WX binding through all six actual helpers', async () => {
     const u = await user('notification'),
       appId = 'wx1234567890abcdef',

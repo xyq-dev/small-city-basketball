@@ -153,6 +153,19 @@ export class FanMediaStaffController {
   @Get('fan-media/workbench') async workbench(@Req() r: ApiRequest, @Param('orgId') orgId: string) {
     return envelope(r, await this.fan.workbench(r.headers.cookie, orgId));
   }
+  @Get('fan-media/projects') async projects(@Req() r: ApiRequest, @Param('orgId') orgId: string) {
+    return envelope(r, await this.fan.projects(r.headers.cookie, orgId, r.get('x-project-user')));
+  }
+  @Post('fan-media/projects') @HttpCode(200) async saveProject(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Body() raw: unknown,
+  ) {
+    return envelope(
+      r,
+      await this.fan.saveProject(r.headers.cookie, orgId, raw, r.get('x-project-user')),
+    );
+  }
   @Get('fan-media/library') async library(
     @Req() r: ApiRequest,
     @Param('orgId') orgId: string,

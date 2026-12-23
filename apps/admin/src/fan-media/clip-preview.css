@@ -1,0 +1,258 @@
+.fp .fp-preview {
+  container: cut / inline-size;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.fp-cut {
+  --mark: #ff6b2d;
+  padding: 0 16px 6px;
+  font-size: 14px;
+  color: #132c49;
+  font-variant-numeric: tabular-nums;
+}
+.fp-cut
+  :is(.fp-cut-head, .fp-cut-name, .fp-cut-meta, .fp-cut-tools, .fp-cut-actions, .fp-cut-commands) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fp-cut-head {
+  height: 52px;
+}
+.fp .fp-cut-head h2 {
+  font-size: 18px;
+  margin-right: auto;
+}
+.fp-cut-head span,
+.fp-cut-meta,
+.fp-cut-more,
+.fp-cut-tools span {
+  color: #64748b;
+  font-size: 13px;
+}
+.fp .fp-cut :is(.fp-cut-head, .fp-cut-actions, .fp-cut-tools, .fp-cut-name, .fp-cut-meta) button {
+  padding: 0 5px;
+  height: 32px;
+  gap: 4px;
+}
+.fp-cut-name {
+  margin-top: 8px;
+}
+.fp .fp-cut-name h2 {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp .fp-cut-name button {
+  flex: none;
+}
+.fp .fp-cut-name button[aria-pressed='true'] {
+  color: #eb6007;
+}
+.fp-cut-name span {
+  margin-left: auto;
+  background: #fff6e6;
+  color: #9a4b0b;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+.fp-cut-name span.is-allowed {
+  background: #e3f4ef;
+  color: #14634f;
+}
+.fp-cut-meta {
+  justify-content: space-between;
+}
+.fp .fp-cut .fp-cut-meta button {
+  height: 26px;
+}
+.fp .fp-cut-more,
+.fp .fp-cut-warning {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  background: #f5f7fa;
+  border-radius: 6px;
+}
+.fp .fp-cut-warning {
+  color: #91511f;
+  background: #fff6ec;
+}
+.fp-cut-rail {
+  position: relative;
+  height: clamp(44px, 7vh, 65px);
+  margin: 6px 0 10px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #30445a;
+}
+.fp-cut-frames {
+  position: absolute;
+  inset: 0 14px;
+  cursor: crosshair;
+  background: repeating-linear-gradient(to right, #ffffff30 0 1px, transparent 1px 12.5%);
+}
+.fp-cut-frames canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fp-cut-ruler {
+  position: absolute;
+  inset: auto 0 5px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  color: white;
+  font-size: 11px;
+  pointer-events: none;
+}
+.fp-cut-ruler span {
+  justify-self: start;
+  background: #10243699;
+  padding: 1px 3px;
+  border-radius: 3px;
+  margin-left: 4px;
+}
+.fp-cut-cursor,
+.fp-cut-span {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.fp-cut-cursor {
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 2px #132c49;
+}
+.fp-cut-span {
+  border-block: 3px solid var(--mark);
+  box-shadow: 0 0 0 1200px #07182c88;
+}
+/* Offset the handles outwards so adjacent in/out points remain separately draggable. */
+.fp .fp-cut-rail input[type='range'] {
+  position: absolute;
+  inset: 0 auto auto 0;
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: calc(100% - 14px);
+  background: transparent;
+  pointer-events: none;
+}
+.fp .fp-cut-rail input[type='range']:last-child {
+  left: 14px;
+}
+.fp-cut-rail input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: clamp(44px, 7vh, 65px);
+  cursor: ew-resize;
+  pointer-events: auto;
+  background: linear-gradient(#fff, #fff) center/2px 36% no-repeat var(--mark);
+  border-radius: 4px;
+}
+.fp-cut-rail input::-moz-range-thumb {
+  width: 14px;
+  height: clamp(44px, 7vh, 65px);
+  cursor: ew-resize;
+  pointer-events: auto;
+  border: 0;
+  background: linear-gradient(#fff, #fff) center/2px 36% no-repeat var(--mark);
+  border-radius: 4px;
+}
+.fp .fp-cut-rail input:focus-visible {
+  --mark: #2974d0;
+  outline: none;
+}
+.fp .fp-cut-commands button,
+.fp .fp-cut-add {
+  border: 1px solid #d6dee8;
+  height: 44px;
+  flex: 1;
+  font-weight: 600;
+}
+.fp .fp-cut-commands .fp-primary,
+.fp .fp-cut-add {
+  background: var(--mark);
+  color: #132c49;
+  border-color: transparent;
+  flex: 1.2;
+  font-weight: 700;
+}
+.fp .fp-cut button.fp-primary:hover:not(:disabled) {
+  background: #ff8654;
+}
+.fp .fp-cut-add {
+  width: 100%;
+  margin-top: 10px;
+}
+.fp .fp-cut-tools,
+.fp .fp-cut-actions {
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 13px;
+  gap: 4px;
+}
+.fp .fp-cut-tools select {
+  width: 72px;
+  font-size: 13px;
+  padding: 3px;
+}
+.fp .fp-cut-tools span {
+  margin-left: auto;
+}
+.fp .fp-cut-actions {
+  justify-content: flex-end;
+  border-top: 1px solid #e1e7ef;
+  padding-top: 4px;
+  margin-top: 4px;
+}
+.fp .fp-cut-actions button:last-child {
+  font-weight: 700;
+}
+@media (min-width: 761px) {
+  .fp .fp-preview {
+    container-type: size;
+  }
+  .fp .fp-cut .fp-player {
+    max-height: max(152px, calc(100cqh - 328px));
+  }
+}
+@container cut (max-height: 590px) {
+  .fp-cut-head {
+    height: 42px;
+  }
+  .fp .fp-cut .fp-player {
+    max-height: max(152px, calc(100cqh - 318px));
+  }
+}
+@container cut (max-width:510px) {
+  .fp-cut {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .fp-cut-head span {
+    display: none;
+  }
+  .fp .fp-cut-head h2,
+  .fp .fp-cut-name h2 {
+    font-size: 16px;
+  }
+  .fp .fp-cut-commands button {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .fp .fp-cut-commands button:not(.fp-primary) {
+    flex-direction: column;
+    line-height: 1.2;
+  }
+}

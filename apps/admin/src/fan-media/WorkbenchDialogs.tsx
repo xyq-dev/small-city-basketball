@@ -4,6 +4,7 @@ import { X, Download } from 'lucide-react';
 import {
   allowed,
   blockedReason,
+  categories,
   canEditOriginal,
   canTransfer,
   original,
@@ -54,11 +55,13 @@ export function Dialog({
 
 export function ExtraFilters({
   filters,
+  teams,
   set,
   clear,
   close,
 }: {
   filters: Filters;
+  teams: string[];
   set: (f: Filters) => void;
   clear: () => void;
   close: () => void;
@@ -73,6 +76,28 @@ export function ExtraFilters({
           close();
         }}
       >
+        <div className="fp-dates">
+          <label>
+            球队 / 村委
+            <select value={f.team} onChange={(e) => change({ ...f, team: e.target.value })}>
+              <option value="">全部球队</option>
+              {teams.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            素材分类
+            <select value={f.category} onChange={(e) => change({ ...f, category: e.target.value })}>
+              <option value="">全部分类</option>
+              {Object.entries(categories).map(([k, v]) => (
+                <option value={k} key={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label>
           来源
           <select value={f.source} onChange={(e) => change({ ...f, source: e.target.value })}>
@@ -101,18 +126,30 @@ export function ExtraFilters({
             <option value="commercial">可用于商业广告</option>
           </select>
         </label>
-        <label>
-          上传时间（北京时间）
-          <select
-            value={f.range}
-            onChange={(e) => change({ ...f, range: Number(e.target.value), start: '', end: '' })}
-          >
-            <option value="0">全部或自定义</option>
-            <option value="1">今天</option>
-            <option value="7">近 7 天</option>
-            <option value="30">近 30 天</option>
-          </select>
-        </label>
+        <div className="fp-dates">
+          <label>
+            日期依据
+            <select
+              value={f.dateBasis}
+              onChange={(e) => change({ ...f, dateBasis: e.target.value })}
+            >
+              <option value="upload">上传时间</option>
+              <option value="capture">拍摄时间</option>
+            </select>
+          </label>
+          <label>
+            时段（北京时间）
+            <select
+              value={f.range}
+              onChange={(e) => change({ ...f, range: Number(e.target.value), start: '', end: '' })}
+            >
+              <option value="0">全部或自定义</option>
+              <option value="1">今天</option>
+              <option value="7">近 7 天</option>
+              <option value="30">近 30 天</option>
+            </select>
+          </label>
+        </div>
         <div className="fp-dates">
           <label>
             起始日期

@@ -90,17 +90,18 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     ownerUrl.pathname = `/${database}`;
     ownerPool = new Pool({ connectionString: ownerUrl.toString() });
     const applied = await migrate(ownerPool);
-    expect(applied.slice(-6, -2)).toEqual([
+    expect(applied.slice(-7, -3)).toEqual([
       '064_fan_direct_upload.sql',
       '065_roster_personal_words.sql',
       '066_clubs.sql',
       '067_display_profiles.sql',
     ]);
-    expect(applied.slice(-2)).toEqual([
+    expect(applied.slice(-3)).toEqual([
       '068_club_member_avatars.sql',
       '069_roster_club_displays.sql',
+      '070_fan_media_projects.sql',
     ]);
-    expect(applied).toHaveLength(69);
+    expect(applied).toHaveLength(70);
     await ownerPool.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
     await ownerPool.query('GRANT USAGE ON SCHEMA public TO scb_runtime');
     await admin.query(`GRANT CONNECT ON DATABASE "${database}" TO scb_runtime`);
@@ -530,6 +531,41 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     const direct = await upload('现场.jpg', 'image', photo);
     expect(direct).toMatchObject({ source: 'DIRECT', eventId: null });
     await upload('现场.mp4', 'video', video);
+
+    const path = `/v1/orgs/${owner.orgId}/fan-media/projects`;
+    const draft = {
+      id: randomUUID(),
+      name: '选片项目',
+      version: 0,
+      shots: [{ assetId: direct.id, startMs: 0, endMs: null, note: '现场' }],
+    };
+    for (const version of [0, 1]) {
+      expect(
+        data(
+          await call(api, 'post', path, {
+            headers: { 'X-Project-User': owner.id },
+            cookie: owner.cookie,
+            body: { ...draft, version },
+          }),
+        ),
+      ).toEqual({ ...draft, version: version + 1 });
+    }
+    expect(
+      data(
+        await call(api, 'get', path, {
+          headers: { 'X-Project-User': owner.id },
+          cookie: owner.cookie,
+        }),
+      ),
+    ).toEqual({
+      projects: [{ ...draft, version: 2 }],
+    });
+    await expect(
+      runtime.query('UPDATE fan_media_projects SET user_id=user_id'),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(runtime.query('DELETE FROM fan_media_projects')).rejects.toMatchObject({
+      code: '42501',
+    });
 
     error(
       await call(api, 'post', '/v1/fan-media/assets', {

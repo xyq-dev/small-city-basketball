@@ -1,4 +1,13 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import {
   BrowserRouter,
@@ -25,6 +34,9 @@ import {
   Clock3,
   FileText,
   FolderOpen,
+  House,
+  Images,
+  Image as ImageIcon,
   Info,
   LayoutGrid,
   List,
@@ -1420,6 +1432,17 @@ function NotFoundPage() {
   );
 }
 
+const libraryNavIcons = {
+  home: House,
+  events: Trophy,
+  library: Images,
+  teams: UsersRound,
+  services: MapPin,
+  posters: ImageIcon,
+  applications: LayoutGrid,
+  system: Settings2,
+};
+
 function WorkspaceLayout() {
   const workspace = useWorkspace();
   const repository = useRepository();
@@ -1444,8 +1467,15 @@ function WorkspaceLayout() {
           STREAMER: '直播员',
         }[workspace.role]
       : '工作空间';
-  const currentLabel =
-    location.pathname === '/system'
+  const isLibrary = activeGroup === 'library' && !teamWorkspace && !!registration;
+  // Retain unsaved edits across internal links, never across users or organizations.
+  const selectionSession = useMemo(
+    () => ({}),
+    [registration?.organizationId, registration?.userId, teamWorkspace],
+  );
+  const currentLabel = isLibrary
+    ? '选片工作台'
+    : location.pathname === '/system'
       ? '系统管理'
       : location.pathname === '/applications'
         ? '更多应用'
@@ -1528,7 +1558,7 @@ function WorkspaceLayout() {
                                                                   ]?.title ?? '页面');
   useEffect(() => {
     setMenuOpen(false);
-    document.title = `${location.pathname.startsWith('/fan-library') ? '选片工作台' : currentLabel} · 小城市篮球`;
+    document.title = `${currentLabel} · 小城市篮球`;
     window.scrollTo(0, 0);
   }, [location.pathname, currentLabel]);
   useEffect(() => {
@@ -1577,19 +1607,10 @@ function WorkspaceLayout() {
       first?.focus();
     }
   }
-  if (location.pathname.replace(/\/$/, '') === '/fan-library' && registration && !teamWorkspace) {
-    return (
-      <Suspense fallback={standingsFallback}>
-        <FanLibraryPage
-          context={registration}
-          userName={workspace.userDisplayName}
-          roleLabel={roleLabel}
-        />
-      </Suspense>
-    );
-  }
   return (
-    <div className={`app-shell uir-shell ${api ? 'api-mode' : ''}`}>
+    <div
+      className={`app-shell uir-shell ${isLibrary ? 'library-shell' : ''} ${api ? 'api-mode' : ''}`}
+    >
       <a className="skip-link" href="#main-content">
         跳转至主要内容
       </a>
@@ -1625,6 +1646,16 @@ function WorkspaceLayout() {
             aria-label="小城市篮球工作总览"
             onClick={() => setMenuOpen(false)}
           >
+            {isLibrary && (
+              <svg className="library-ball" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                <circle cx="20" cy="20" r="18" fill="#ff6b2d" />
+                <path
+                  d="M5 10q20-3 23 26M8 33Q13 8 37 16M11 5Q19 20 35 29M5 28Q20 26 28 4"
+                  stroke="#132c49"
+                  strokeWidth="2.2"
+                />
+              </svg>
+            )}
             <span>
               <strong>小城市篮球</strong>
               <small>管理工作台</small>
@@ -1650,19 +1681,23 @@ function WorkspaceLayout() {
           {nav.some((item) => item.group === 'system') && (
             <span className="uir-nav-section uir-nav-platform-label">平台</span>
           )}
-          {nav.map(({ group, label, to, hint }) => (
-            <Link
-              key={group}
-              aria-label={label}
-              to={to}
-              onClick={() => setMenuOpen(false)}
-              aria-current={activeGroup === group ? 'page' : undefined}
-              className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
-            >
-              <span>{label}</span>
-              <small>{hint}</small>
-            </Link>
-          ))}
+          {nav.map(({ group, label, to, hint }) => {
+            const Icon = libraryNavIcons[group];
+            return (
+              <Link
+                key={group}
+                aria-label={label}
+                to={to}
+                onClick={() => setMenuOpen(false)}
+                aria-current={activeGroup === group ? 'page' : undefined}
+                className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
+              >
+                {isLibrary && <Icon size={20} aria-hidden="true" />}
+                <span>{label}</span>
+                <small>{hint}</small>
+              </Link>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <div className="uir-workspace-context">
@@ -1895,7 +1930,9 @@ function WorkspaceLayout() {
                     teamWorkspace ? (
                       <Navigate to="/my-team" replace />
                     ) : (
-                      <p className="fan-note">请先进入机构工作台。</p>
+                      <Suspense fallback={<p role="status">正在读取选片工作台…</p>}>
+                        <FanLibraryPage context={registration} session={selectionSession} />
+                      </Suspense>
                     )
                   }
                 />

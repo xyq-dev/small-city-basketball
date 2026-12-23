@@ -351,6 +351,10 @@ SE首轮比赛数n−nextPow2(n)/2，后轮只能精确同事务凭证追加全�
 
 球迷投稿不写入 `media_files` 或 `match_media`。新增 `fan_media_settings`、`fan_media_batches`、`fan_media_assets`、`fan_media_parts`、`fan_media_consents`、`fan_media_reviews`、`fan_media_packs`、`fan_media_pack_items`、`fan_media_downloads`、`fan_media_withdrawals`。原片只记私有 COS 位置，不保存长期密钥。runtime 对这些表 SELECT/INSERT，UPDATE 仅限清单中的列，没有 DELETE。`fan_media_guard()` 只作触发器，不授予 EXECUTE。同一机构内待审核、需修改、已入库、已采用的 sha256 唯一。审核通过只改为已入库，不自动公开。撤回把授权标为 withdrawn，并挡住新的剪辑包取用；已经下载到外部设备的副本不能由服务器删除。001–054 原文不改。本文件不表示生产已执行 055。
 
+## FANUI08 · 选片项目
+
+增量 `070_fan_media_projects.sql` 新建 `fan_media_projects`。主键为机构、账号及项目 UUID，机构与账号组合引用对应成员，按本人更新时间倒序索引。保存标题、版本、有序镜头 JSONB、更新时间。每条镜头仅保存素材引用、入出点和私人备注，重复引用表达不同区间。当前可见性由每次读取、写入重新判断，原片生命周期与项目独立。注销时在同一事务清空清单并将名称改为「已注销」。运行角色仅可 SELECT、INSERT 和更新 name、shots、version、updated_at，不可删除或改归属。迁移后需要同步运行权限清单，不能用旧 069 就绪检查代替。
+
 ## FANUI07 · 管理员内部剪辑
 
 复用 055 中 `fan_media_downloads.purpose` 允许的 `owner` 记录机构管理端内部取用，关联实际 actor_id、org_id 和 asset_id。对应 `fan_media.downloaded` 审计的 metadata.purpose 为 `internal_edit`。不接受客户端传 owner，不生成或更改 fan_media_consents，不回填旧数据，不新增表、列、权限或迁移。

@@ -46,18 +46,20 @@ const pending: Asset = {
 };
 function view(items: Asset[], userId = 'one', role = 'admin', organizationId = 'org') {
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
-    const data = String(url).endsWith('/library')
-      ? { items, role, nextCursor: null }
-      : String(url).endsWith('/workbench')
-        ? { packs: [], events: [], downloads: [] }
-        : {
-            receivesHere: false,
-            orgId: 'other',
-            orgName: '其他机构',
-            canEdit: true,
-            activeOrganizations: 2,
-            autoWhenSingleOrg: false,
-          };
+    const data = String(url).endsWith('/projects')
+      ? { projects: [] }
+      : String(url).endsWith('/library')
+        ? { items, role, nextCursor: null }
+        : String(url).endsWith('/workbench')
+          ? { packs: [], events: [], downloads: [] }
+          : {
+              receivesHere: false,
+              orgId: 'other',
+              orgName: '其他机构',
+              canEdit: true,
+              activeOrganizations: 2,
+              autoWhenSingleOrg: false,
+            };
     return Response.json({ data, meta: { requestId: 'test' } });
   });
   const context = {
@@ -66,7 +68,7 @@ function view(items: Asset[], userId = 'one', role = 'admin', organizationId = '
     organizationId,
     onSessionRefresh: async () => {},
   };
-  render(<FanLibraryPage context={context} roleLabel="管理员" userName="合成用户" />);
+  render(<FanLibraryPage context={context} />);
   return fetcher;
 }
 const button = (name: string) => screen.getByRole('button', { name });
@@ -126,7 +128,7 @@ it('separates selection, review and personal picks across organizations and acco
   fireEvent.click(button('选择 赛前热身'));
   expect(button('批量下载原片')).toBeEnabled();
   fireEvent.click(button('我的精选'));
-  expect(button('批量下载原片')).toBeDisabled();
+  expect(screen.queryByRole('button', { name: '批量下载原片' })).not.toBeInTheDocument();
   expect(screen.queryByText('赛前热身')).not.toBeInTheDocument();
   expect(JSON.stringify(localStorage)).not.toContain('全场航拍');
   for (const [user, org, count] of [
@@ -153,6 +155,11 @@ it('does not request withdrawn photos, and does not enable unauthorized approval
   fireEvent.click(getByRole('button', { name: '下一份' }));
   expect(screen.getByText('投稿已撤回，停止预览')).toBeInTheDocument();
   expect(document.querySelector('img[src*="' + uid + '"]')).toBeNull();
+  fireEvent.click(button('上一份'));
+  expect(screen.getByRole('heading', { name: '赛前热身' })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: 'ArrowRight' });
+  expect(screen.getByText('投稿已撤回，停止预览')).toBeInTheDocument();
+  expect(document.querySelector('[src*="' + uid + '"]')).toBeNull();
 });
 it('opens approval only on request and waits for explicit confirmation', async () => {
   const fetcher = view([pending]);
@@ -197,9 +204,9 @@ it('does not approve drafts hidden by a change of filters', async () => {
   view([item, pending]);
   fireEvent.click(await screen.findByRole('button', { name: '选择 赛前热身' }));
   expect(button('批量入库')).toBeEnabled();
-  fireEvent.click(button('视频'));
+  fireEvent.change(screen.getByLabelText('素材类型'), { target: { value: 'video' } });
   expect(screen.queryByRole('button', { name: '批量入库' })).not.toBeInTheDocument();
-  fireEvent.click(button('照片'));
+  fireEvent.change(screen.getByLabelText('素材类型'), { target: { value: 'image' } });
   expect(button('选择 赛前热身')).toHaveAttribute('aria-pressed', 'false');
 });
 
