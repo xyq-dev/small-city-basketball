@@ -815,3 +815,172 @@ test('administrator internal editing downloads are scoped, audited and independe
   await api.pool.query('UPDATE fan_media_assets SET purged_at=clock_timestamp() WHERE id=$1', [id]);
   error(await binaryGet(h, path, owner.cookie), 404);
 });
+
+const lostShot = { assetId: '', startMs: 0, endMs: null, note: '' };
+
+test('private shot lists support repeated cuts, optimistic revisions and reference withdrawal without grants', async () => {
+  const { api, owner, otherOwner } = h;
+  const path = '/v1/orgs/' + owner.orgId + '/fan-media/projects';
+  await api.pool.query(
+    'UPDATE fan_media_intake SET org_id=$1,auto_when_single_org=false WHERE singleton=true',
+    [owner.orgId],
+  );
+  const photo = await upload(h, villager, '合成合照.jpg', await jpeg(242));
+  const movie = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypmp42'), Buffer.alloc(128, 77)]);
+  const video = await upload(h, villager, '合成进球.mp4', movie, 'video');
+  const complete = (id: string) =>
+    call(api, 'post', '/v1/fan-media/assets/' + id + '/complete', { cookie: villager.cookie });
+  const save = (body: object, user = owner) =>
+    call(api, 'post', path, { cookie: user.cookie, headers: { 'X-Project-User': user.id }, body });
+  const list = async (user = owner) =>
+    data(
+      await call(api, 'get', path, { cookie: user.cookie, headers: { 'X-Project-User': user.id } }),
+    );
+  const still = { assetId: photo.id, startMs: 0, endMs: null, note: '合照' };
+  const cut = { assetId: video.id, startMs: 1300, endMs: 2200, note: '进球' };
+  const shots = [still, cut, { ...cut, startMs: 2500, endMs: null, note: '反应' }];
+  const draft = { id: randomUUID(), name: '渔网杯素材', version: 0, shots };
+  error(await call(api, 'get', path), 401);
+  error(await call(api, 'post', path, { body: draft }), 401);
+  error(await call(api, 'get', path, { cookie: owner.cookie }), 403);
+  const switched = { cookie: otherOwner.cookie, headers: { 'X-Project-User': owner.id } };
+  error(await call(api, 'get', path, switched), 403);
+  error(await call(api, 'post', path, { ...switched, body: { ...draft, shots: [] } }), 403);
+  error(await save(draft), 404);
+  data(await complete(photo.id));
+  data(await complete(video.id));
+  error(await save({ ...draft, shots: [{ ...still, startMs: 50 }] }), 422);
+  error(await save({ ...draft, shots: [{ ...still, endMs: 50 }] }), 422);
+  error(
+    await call(api, 'post', path.replace(owner.orgId, otherOwner.orgId), {
+      headers: { 'X-Project-User': otherOwner.id },
+      cookie: otherOwner.cookie,
+      body: draft,
+    }),
+    404,
+  );
+
+  const created = { ...draft, version: 1 };
+  expect(data(await save(draft))).toEqual(created);
+  expect(await list()).toEqual({ projects: [created] });
+  expect(await list(otherOwner)).toEqual({ projects: [] });
+  error(await save(created, otherOwner), 409);
+  error(await save(draft), 409);
+  // An independent editor can use the same client-generated ID without touching this list.
+  const independent = { ...draft, name: '另一位编辑', shots: [] };
+  expect(data(await save(independent, otherOwner))).toEqual({ ...independent, version: 1 });
+  const second = { ...draft, id: randomUUID(), name: '另一份', shots: [] };
+  data(await save(second));
+  const edits = ['甲', '乙'].map((name) => ({ ...created, name, shots: [...shots].reverse() }));
+  const attempts = await Promise.all(edits.map((edit) => save(edit)));
+  expect(attempts.map((a) => a.status).sort()).toEqual([200, 409]);
+  const winner = { ...edits[attempts.findIndex((a) => a.status === 200)], version: 2 };
+  expect(await list()).toEqual({ projects: [winner, { ...second, version: 1 }] });
+  expect(await list(otherOwner)).toEqual({ projects: [{ ...independent, version: 1 }] });
+
+  data(
+    await call(api, 'post', '/v1/fan-media/assets/' + video.id + '/commands', {
+      cookie: villager.cookie,
+      body: { command: 'withdraw', purpose: 'submission' },
+    }),
+  );
+  expect(await list()).toEqual({
+    projects: [
+      { ...winner, shots: [lostShot, lostShot, still] },
+      { ...second, version: 1 },
+    ],
+  });
+  error(await save(winner), 404);
+  expect(data(await save({ ...winner, shots: [still] }))).toEqual({
+    ...winner,
+    shots: [still],
+    version: 3,
+  });
+  const ids = [photo.id, video.id];
+  expect(
+    (await api.pool.query('SELECT 1 FROM fan_media_consents WHERE asset_id=ANY($1::uuid[])', [ids]))
+      .rowCount,
+  ).toBe(0);
+  expect(
+    (
+      await api.pool.query('SELECT 1 FROM fan_media_downloads WHERE asset_id=ANY($1::uuid[])', [
+        ids,
+      ])
+    ).rowCount,
+  ).toBe(0);
+}, 60000);
+
+test('project visibility follows active event assignments and never confers download rights', async () => {
+  const { api, owner } = h;
+  const org = owner.orgId;
+  const root = '/v1/orgs/' + org + '/fan-media';
+  const staff = await person(h, '选片员');
+  const a = await createEvent(api, owner, '选片草稿甲');
+  const b = await createEvent(api, owner, '选片草稿乙');
+  await api.pool.query(
+    'UPDATE fan_media_intake SET org_id=$1,auto_when_single_org=false WHERE singleton=true',
+    [org],
+  );
+  const photo = await upload(h, villager, '合成开场.jpg', await jpeg(193));
+  data(
+    await call(api, 'post', '/v1/fan-media/assets/' + photo.id + '/complete', {
+      cookie: villager.cookie,
+    }),
+  );
+  const shot = { assetId: photo.id, startMs: 0, endMs: null, note: '开场' };
+  const draft = { id: randomUUID(), version: 0, name: '开场草稿', shots: [shot] };
+  const save = () =>
+    call(api, 'post', root + '/projects', {
+      headers: { 'X-Project-User': staff.id },
+      cookie: staff.cookie,
+      body: draft,
+    });
+  const list = () =>
+    call(api, 'get', root + '/projects', {
+      headers: { 'X-Project-User': staff.id },
+      cookie: staff.cookie,
+    });
+  error(await list(), 404);
+  await api.pool.query(
+    "INSERT INTO organization_memberships(org_id,user_id,role) VALUES($1,$2,'SCORER')",
+    [org, staff.id],
+  );
+  error(await list(), 404);
+  error(await save(), 404);
+  await api.pool.query(
+    "INSERT INTO event_staff(org_id,event_id,user_id,role) VALUES($1,$2,$3,'STREAMER'),($1,$4,$3,'REVIEWER')",
+    [org, a.id, staff.id, b.id],
+  );
+  error(await save(), 404);
+  const item = root + '/items/' + photo.id;
+  data(
+    await call(api, 'post', item + '/assign', { cookie: owner.cookie, body: { eventId: a.id } }),
+  );
+  const created = { ...draft, version: 1 };
+  expect(data(await save())).toEqual(created);
+  expect(data(await list())).toEqual({ projects: [created] });
+  error(await binaryGet(h, item + '/original?purpose=internal_edit', staff.cookie), 404);
+  const hidden = { projects: [{ ...created, shots: [lostShot] }] };
+  const review = (command: string) =>
+    call(api, 'post', item + '/review', {
+      cookie: owner.cookie,
+      body: { command, reason: '合成审核' },
+    });
+  data(await review('block_people'));
+  expect(data(await list())).toEqual(hidden);
+  error(await save(), 404);
+  data(await review('clear_people'));
+  expect(data(await list())).toEqual({ projects: [created] });
+  await api.pool.query(
+    "UPDATE event_staff SET status='DISABLED' WHERE event_id=$1 AND user_id=$2",
+    [a.id, staff.id],
+  );
+  expect(data(await list())).toEqual(hidden);
+  error(await save(), 404);
+  await api.pool.query(
+    "UPDATE organization_memberships SET status='DISABLED' WHERE org_id=$1 AND user_id=$2",
+    [org, staff.id],
+  );
+  error(await list(), 404);
+  error(await save(), 404);
+}, 60000);

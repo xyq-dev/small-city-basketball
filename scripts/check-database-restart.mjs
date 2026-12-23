@@ -228,6 +228,16 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
     [assetId, batchId, orgId, eventId, userId, randomUUID(), sha],
   );
   await pool.query(
+    `INSERT INTO fan_media_projects(org_id,user_id,id,name,shots)
+     VALUES($1,$2,$3,'合成选片项目',$4)`,
+    [
+      orgId,
+      userId,
+      randomUUID(),
+      JSON.stringify([{ assetId, startMs: 0, endMs: null, note: '合成照片' }]),
+    ],
+  );
+  await pool.query(
     `INSERT INTO fan_media_parts(id,asset_id,part_number,sha256,byte_length,etag)
      VALUES($1,$2,1,$3,128,'"synthetic-part"')`,
     [randomUUID(), assetId, sha],

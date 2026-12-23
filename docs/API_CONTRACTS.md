@@ -56,6 +56,14 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 
 新任务首次调用 `PUT /v1/fan-media/assets/:assetId/parts/:partNumber` 必须先上传第 1 段。无上传会话时先传其他段会返回 422，错误字段为 `partNumber`，不初始化 COS。首段识别出的格式同时用于私有对象扩展名、COS Content-Type 和素材记录。已有会话继续沿用原键与 uploadId，根据 receivedParts 补传。对象路径、密钥不进入投稿响应。见[存储说明](operations/admin-object-storage.md#fanui05-控制台预览)。
 
+## FANUI08 · 个人选片项目
+
+在 `/v1/orgs/:orgId/fan-media/projects` 上读写。GET 与 POST 均要求当前会话、素材库访问权限和 `X-Project-User`（页面初始登录账号 ID）。该请求头只检测其他标签切换账号，缺失或和登录账号不符时返回 403 PROJECT_ACCOUNT_CHANGED，实际身份及范围始终取服务端会话与有效机构、赛事任职。
+
+- GET 返回 `data.projects`，只列本机构本人项目，按更新倒序。项目格式为 `{id, name, version, shots: [{assetId, startMs, endMs, note}]}`。失效、撤回、禁用、越权等素材返回空占位 `{assetId: "", startMs: 0, endMs: null, note: ""}`。保留位置，隐藏编号与备注。
+- POST 提交完整项目。新项目由客户端生成 UUID，version=0 创建，更新携带当前版本。成功 200，data 为版本加一的项目。过期版本或重复创建返回 409 VERSION_CONFLICT，编辑者可选择另存副本。标题 1–60 字，最多 100 镜头，备注最多 80 字。照片只允许 0 至 null，视频以整毫秒标记 0 至 86400000 以内的非空区间，null 表示片尾。媒体实际时长由解码后的播放器校验。每次保存逐项验证素材可见性及可用性，不可用返回 404，非法字段或区间返回 422。
+- 同一原片允许多段，CSV 保持镜头顺序。独立原片下载沿用 FANUI07 的逐条原片接口、权限和审计。项目不创建剪辑包、不更新审核和授权，不含对象地址。
+
 ## FANUI07 · 管理员下载原片
 
 机构素材库和赛事素材列表逐项返回 `canDownloadForEditing`。本机构有效的 ORG_OWNER 和 ORG_ADMIN 可直接下载已完成的首页或赛事投稿，包括历史无宣传许可的原片。可下载状态为 pending_review、needs_changes、accepted、adopted。已清理、人物许可 blocked、缺失原片键或校验摘要、未收齐字节均不可取用。小程序上传说明同步告知内部剪辑用途，保留原来的投稿撤回操作。

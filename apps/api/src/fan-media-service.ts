@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import type { Actor } from './service.js';
 import { ApiError, notFound } from './errors.js';
 import { invalid } from './validation.js';
+import { readProjects, parseProject, writeProject } from './fan-media-projects.js';
 import { StandingsService } from './standings-service.js';
 import { governanceOperator } from './city-operations-service.js';
 import { fanObjectKey, type FanObjectStore } from './fan-media-store.js';
@@ -1445,6 +1446,71 @@ export class FanMediaService extends StandingsService {
     });
   }
 
+  private async libraryScope(c: PoolClient, org: string, actor: Actor) {
+    const role = await this.libraryRole(c, org, actor);
+    const assignments = role
+      ? []
+      : (
+          await c.query<{ event_id: string; role: string }>(
+            `SELECT event_id,role FROM event_staff WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'
+         AND role IN ('EVENT_MANAGER','REVIEWER','STREAMER') FOR SHARE`,
+            [org, actor.user.id],
+          )
+        ).rows;
+    if (!role && !assignments.length) throw notFound();
+    return { role, assignments };
+  }
+
+  async projects(cookie: string | undefined, orgId: string, expectedUser: string | undefined) {
+    const org = routeId(orgId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      if (actor.user.id !== expectedUser)
+        throw new ApiError(
+          403,
+          'PROJECT_ACCOUNT_CHANGED',
+          '当前账号已切换，请确认登录身份后再操作',
+        );
+      const { role, assignments } = await this.libraryScope(c, org, actor);
+      const projects = await readProjects(
+        c,
+        org,
+        actor.user.id,
+        role ? null : assignments.map((s) => s.event_id),
+      );
+      await this.ensureFreshSession(c, actor);
+      return { projects };
+    });
+  }
+
+  async saveProject(
+    cookie: string | undefined,
+    orgId: string,
+    raw: unknown,
+    expectedUser: string | undefined,
+  ) {
+    const org = routeId(orgId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      if (actor.user.id !== expectedUser)
+        throw new ApiError(
+          403,
+          'PROJECT_ACCOUNT_CHANGED',
+          '当前账号已切换，请确认登录身份后再操作',
+        );
+      const { role, assignments } = await this.libraryScope(c, org, actor);
+      const project = await writeProject(
+        c,
+        org,
+        actor.user.id,
+        role ? null : assignments.map((s) => s.event_id),
+        parseProject(raw),
+      );
+      await this.ensureFreshSession(c, actor);
+      return project;
+    });
+  }
+
   async library(cookie: string | undefined, orgId: string, raw: unknown) {
     const org = routeId(orgId);
     const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -1453,17 +1519,7 @@ export class FanMediaService extends StandingsService {
     );
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const role = await this.libraryRole(c, org, actor);
-      const assignments = role
-        ? []
-        : (
-            await c.query<{ event_id: string; role: string }>(
-              `SELECT event_id,role FROM event_staff WHERE org_id=$1 AND user_id=$2 AND status='ACTIVE'
-         AND role IN ('EVENT_MANAGER','REVIEWER','STREAMER') FOR SHARE`,
-              [org, actor.user.id],
-            )
-          ).rows;
-      if (!role && !assignments.length) throw notFound();
+      const { role, assignments } = await this.libraryScope(c, org, actor);
       const reviewers = new Set(
         assignments.filter((s) => s.role !== 'STREAMER').map((s) => s.event_id),
       );

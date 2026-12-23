@@ -416,6 +416,10 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []
     },
+    "fan_media_projects": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["name", "shots", "updated_at", "version"]
+    },
     "fan_media_reviews": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []

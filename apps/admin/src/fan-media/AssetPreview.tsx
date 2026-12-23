@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
+  Plus,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -12,7 +11,7 @@ import {
   Play,
   Star,
   X,
-  CheckCircle2,
+  Info as About,
   RotateCw,
 } from 'lucide-react';
 import {
@@ -27,6 +26,9 @@ import {
   useLabel,
 } from './workbench';
 import type { Asset, Info, DownloadScope } from './workbench';
+
+import { ClipControls } from './ClipControls';
+import './clip-preview.css';
 
 export function Thumbnail({ item, root }: { item: Asset; root: string }) {
   const slot = useRef<HTMLSpanElement>(null);
@@ -119,6 +121,9 @@ interface PreviewProps {
   review: (cmd: 'approve' | 'return' | 'assign') => void;
   canReview: boolean;
   canAssign: boolean;
+  onAddShot: (startMs: number, endMs: number | null) => void;
+  canAddShot: boolean;
+  initialRange?: { startMs: number; endMs: number | null };
 }
 export function Preview({
   item: a,
@@ -137,89 +142,62 @@ export function Preview({
   review,
   canReview,
   canAssign,
+  onAddShot,
+  canAddShot,
+  initialRange,
 }: PreviewProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [zoom, setZoom] = useState(false),
-    [error, setError] = useState(false),
-    [retry, setRetry] = useState(0);
+    [error, setError] = useState(false);
   const url = root + '/items/' + a.id + '/preview';
-  const g = geometry(a, info);
   const usage = useLabel(a, scope);
   const downloadable = !!original(a, root, scope);
   const [actual, setActual] = useState<Info>({});
-  const w = info?.width || actual.width || g.width,
-    h = info?.height || actual.height || g.height;
+  const [showInfo, setShowInfo] = useState(false);
+  const { width, height, quality, direction } = geometry(a, {
+    ...info,
+    width: actual.width || info?.width,
+    height: actual.height || info?.height,
+  });
   const videoItem = a.kind === 'video';
   const name = title(a);
-  const fields = [
-    ['分辨率', w && h ? w + ' × ' + h : '未知'],
-    [
-      videoItem ? '平均帧率' : '像素',
-      videoItem
-        ? info?.fps
-          ? Number(info.fps.toFixed(2)) + ' fps'
-          : '未知'
-        : w && h
-          ? ((w * h) / 1e6).toFixed(1) + ' MP'
-          : '未知',
-    ],
-    ['文件大小', size(a.byteLength)],
-    [
-      '格式',
-      a.contentType === 'video/quicktime'
-        ? 'MOV'
-        : a.contentType.split('/')[1]?.toUpperCase() || '未知',
-    ],
-    ['画面方向', geometry(a, { width: w || undefined, height: h || undefined }).direction],
-    ['投稿人', a.contributorName || a.creditName || '未署名'],
-  ];
-  useEffect(() => {
-    function space(e: KeyboardEvent) {
-      if (
-        e.code !== 'Space' ||
-        !video.current ||
-        e.target instanceof HTMLButtonElement ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLSelectElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLVideoElement ||
-        document.querySelector('dialog[open]')
-      )
-        return;
-      e.preventDefault();
-      if (video.current.paused) void video.current.play().catch(() => {});
-      else video.current.pause();
-    }
-    document.addEventListener('keydown', space);
-    return () => document.removeEventListener('keydown', space);
-  }, []);
+  const canAdd = canAddShot && !busy && a.status !== 'withdrawn' && a.status !== 'rejected';
+  const details = [
+    quality,
+    videoItem && info?.fps ? Number(info.fps.toFixed(2)) + ' fps' : null,
+    direction === '未知' ? null : direction,
+    size(a.byteLength),
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+
   return (
-    <>
-      <div className="fp-preview-head">
+    <div className="fp-cut">
+      <div className="fp-cut-head">
         <h2>素材预览</h2>
-        <div className="fp-row">
-          <button
-            disabled={index <= 0}
-            onClick={() => move(-1)}
-            aria-label="上一份"
-            title="上一份（←）"
-          >
-            <ChevronLeft />
-          </button>
-          <span>
-            {index + 1} / {total}
-          </span>
-          <button
-            disabled={index + 1 >= total}
-            onClick={() => move(1)}
-            aria-label="下一份"
-            title="下一份（→）"
-          >
-            <ChevronRight />
-          </button>
-        </div>
+        <button
+          disabled={index <= 0}
+          aria-label="上一份"
+          title="上一份（←）"
+          onClick={() => move(-1)}
+        >
+          <ChevronLeft />
+          上一条
+        </button>
+        <span>
+          {index + 1} / {total}
+        </span>
+        <button
+          disabled={index + 1 >= total}
+          aria-label="下一份"
+          title="下一份（→）"
+          onClick={() => move(1)}
+        >
+          下一条
+          <ChevronRight />
+        </button>
       </div>
-      <div className="fp-player" key={retry}>
+      <div className="fp-player">
         {a.status === 'withdrawn' ? (
           <div>投稿已撤回，停止预览</div>
         ) : error ? (
@@ -229,7 +207,7 @@ export function Preview({
             <button
               onClick={() => {
                 setError(false);
-                setRetry(retry + 1);
+                setActual({});
               }}
             >
               <RotateCw />
@@ -246,9 +224,14 @@ export function Preview({
             ref={video}
             controlsList="nodownload"
             onError={() => setError(true)}
-            onLoadedMetadata={(e) =>
-              setActual({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })
-            }
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              const ms = Math.round(v.duration * 1000);
+              const durationMs = ms > 0 && ms <= 86_400_000 ? ms : undefined;
+              setActual({ width: v.videoWidth, height: v.videoHeight, durationMs });
+              if (durationMs && initialRange && initialRange.startMs < durationMs)
+                v.currentTime = initialRange.startMs / 1000;
+            }}
           />
         ) : (
           <button className="fp-photo" aria-label="放大照片" onClick={() => setZoom(true)}>
@@ -267,51 +250,80 @@ export function Preview({
           </button>
         )}
       </div>
-      {zoom && <Lightbox src={url} alt={name} onClose={() => setZoom(false)} />}
-      <div className="fp-title">
+      {zoom && a.status !== 'withdrawn' && (
+        <Lightbox src={url} alt={name} onClose={() => setZoom(false)} />
+      )}
+      <div className="fp-cut-name">
         <h2 title={a.filename}>{name}</h2>
         <button
           onClick={toggle}
+          aria-label={star ? '已精选' : '精选'}
           aria-pressed={star}
-          className={star ? 'fp-picked' : ''}
           title="本机精选（F）"
         >
           <Star fill={star ? 'currentColor' : 'none'} />
-          {star ? '已精选' : '精选'}
+        </button>
+        <span className={downloadable ? 'is-allowed' : ''}>{usage}</span>
+      </div>
+      <div className="fp-cut-meta">
+        <span>{details}</span>
+        <button
+          onClick={() => setShowInfo(!showInfo)}
+          aria-expanded={showInfo}
+          title="查看投稿与文件信息"
+        >
+          <About />
+          {statuses[a.status]}
         </button>
       </div>
-      <div className="fp-chips">
-        <span className={['accepted', 'adopted'].includes(a.status) ? 'fp-ok' : ''}>
-          ●　{statuses[a.status]}
-        </span>
-        <span className={!downloadable ? '' : 'fp-ok'}>
-          {downloadable && <CheckCircle2 />}
-          {usage}
-        </span>
-        <small>{time(a.uploadedAt)}</small>
-      </div>
+      {showInfo && (
+        <p className="fp-cut-more">
+          {a.filename} · {a.contentType} {width && height ? width + ' × ' + height : ''}
+          <br />
+          投稿人 {a.contributorName || a.creditName || '未署名'} · {time(a.uploadedAt)}
+        </p>
+      )}
       {a.reviewNote && ['needs_changes', 'rejected'].includes(a.status) && (
-        <p className="fp-reason">{a.reviewNote}</p>
+        <p className="fp-cut-warning">{a.reviewNote}</p>
       )}
-      {canReview && a.status === 'pending_review' && (
-        <div className="fp-review">
-          <button onClick={() => review('return')} disabled={busy}>
-            退回修改
+      {a.status !== 'withdrawn' &&
+        (videoItem && !error ? (
+          <ClipControls
+            key={actual.durationMs ?? 0}
+            video={video}
+            fps={info?.fps}
+            duration={actual.durationMs ?? 0}
+            enabled={canAdd}
+            add={onAddShot}
+            initialRange={initialRange}
+          />
+        ) : (
+          <button
+            className="fp-primary fp-cut-add"
+            aria-label="加入清单"
+            disabled={!canAdd}
+            onClick={() => onAddShot(0, null)}
+          >
+            <Plus />
+            {videoItem ? '整段加入清单' : '加入清单'}
           </button>
-          <button onClick={() => review('approve')} disabled={busy}>
-            审核入库
-          </button>
-        </div>
-      )}
-      <dl className="fp-facts">
-        {fields.map(([key, value]) => (
-          <div key={key}>
-            <dt>{key}</dt>
-            <dd title={value}>{value}</dd>
-          </div>
         ))}
-      </dl>
-      <div className="fp-actions">
+      <div className="fp-cut-actions">
+        {canReview && a.status === 'pending_review' && (
+          <>
+            <button onClick={() => review('return')} disabled={busy}>
+              退回修改
+            </button>
+            <button onClick={() => review('approve')} disabled={busy}>
+              审核入库
+            </button>
+          </>
+        )}
+        {canAssign && a.source === 'DIRECT' && (
+          <button onClick={() => review('assign')} disabled={busy}>
+            {a.assignedEventId ? '更改关联赛事' : '关联赛事'}
+          </button>
+        )}
         {canPack && (
           <button onClick={pack} disabled={busy}>
             <FolderPlus />
@@ -319,7 +331,6 @@ export function Preview({
           </button>
         )}
         <button
-          className="fp-primary"
           onClick={download}
           disabled={busy || !downloadable}
           title={!downloadable ? blockedReason(a, scope) : '保存到电脑'}
@@ -329,22 +340,8 @@ export function Preview({
         </button>
       </div>
       {!downloadable && a.status !== 'withdrawn' && (
-        <div className="fp-hint">{blockedReason(a, scope)}，暂不可下载原片</div>
+        <div className="fp-cut-warning">{blockedReason(a, scope)}，暂不可下载原片</div>
       )}
-      {canAssign && a.source === 'DIRECT' && (
-        <button className="fp-link" onClick={() => review('assign')}>
-          {a.assignedEventId ? '更改关联赛事' : '关联赛事'}
-        </button>
-      )}
-      <div className="fp-keys">
-        <ArrowLeft />
-        <ArrowRight /> 切换　<kbd>F</kbd> 精选{' '}
-        {videoItem && (
-          <>
-            　<kbd>空格</kbd> 播放 / 暂停
-          </>
-        )}
-      </div>
-    </>
+    </div>
   );
 }

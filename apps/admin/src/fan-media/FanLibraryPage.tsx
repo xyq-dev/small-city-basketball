@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Images,
-  ClipboardCheck,
   Download,
   Star,
-  Folder,
   Plus,
   Search,
   LayoutGrid,
@@ -15,10 +13,8 @@ import {
   Check,
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
-  ArrowLeft,
   FolderPlus,
   X,
-  Menu,
 } from 'lucide-react';
 import type { RegistrationWorkspace } from '../registration/shared';
 import { geometry, initialFilters, matches, size, statuses, time, title } from './workbench';
@@ -26,16 +22,25 @@ import type { Asset, Filters, DownloadScope } from './workbench';
 import { ActionDialog, ExtraFilters, useTransfers } from './WorkbenchDialogs';
 import type { Action } from './WorkbenchDialogs';
 import { Preview, Thumbnail } from './AssetPreview';
+import { ProjectPicker, ProjectTray } from './SelectionProject';
+import {
+  maxShots,
+  useProjects,
+  newProject,
+  projectAsset,
+  type ProjectSession,
+  type Shot,
+} from './selection-projects';
 import { useLibrary, useVideoInfo } from './useLibrary';
 import './workbench.css';
 
 const sections = [
-  ['all', '选片工作台', Images],
-  ['review', '待审核', ClipboardCheck],
-  ['favorites', '我的精选', Star],
-  ['history', '下载记录', Download],
+  ['all', '全部素材'],
+  ['favorites', '我的精选'],
+  ['review', '待审核'],
+  ['history', '下载记录'],
 ] as const;
-type Props = { context: RegistrationWorkspace; userName: string; roleLabel: string };
+type Props = { context: RegistrationWorkspace; session?: ProjectSession };
 export function FanLibraryPage(p: Props) {
   if (!p.context.organizationId) return <p>请先进入机构工作台。</p>;
   return (
@@ -56,12 +61,7 @@ function readStars(key: string): string[] {
   }
   return [];
 }
-function Library({
-  context: { client, userId },
-  org,
-  userName,
-  roleLabel,
-}: Props & { org: string }) {
+function Library({ context: { client, userId }, org, session }: Props & { org: string }) {
   const root = '/v1/orgs/' + org + '/fan-media';
   const { library, meta, intake, loading, error, sideError, more, reload, reloadMeta } = useLibrary(
     client,
@@ -70,7 +70,9 @@ function Library({
   const [section, setSection] = useState('all');
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [list, setList] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const projects = useProjects(client, root, userId, session);
+  const [location, setLocation] = useState<{ shot: Shot; revision: number; projectId?: string }>();
+  const [unusedOnly, setUnusedOnly] = useState(false);
   const [selected, select] = useState<string[]>([]);
   const [focus, focusId] = useState('');
   const [page, setPage] = useState(0);
@@ -82,6 +84,23 @@ function Library({
   const [stars, setStars] = useState(() => readStars(starKey));
   const grid = useRef<HTMLDivElement>(null);
   const { items, role } = library;
+  const shots = projects.project?.shots;
+  const used = useMemo(() => {
+    const notes = new Map<string, string>();
+    for (const s of shots ?? [])
+      notes.set(s.assetId, ((notes.get(s.assetId) ?? '') + ' ' + s.note).trim());
+    return notes;
+  }, [shots]);
+  const assets = useMemo(() => new Map(items.map((a) => [a.id, a])), [items]);
+  const teams = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          items.flatMap((a) => [a.homeTeamName, a.awayTeamName]).filter((v): v is string => !!v),
+        ),
+      ).sort((a, b) => a.localeCompare(b, 'zh-CN')),
+    [items],
+  );
   const canPack = role !== 'event',
     canReview = role !== 'edit';
   const pack = meta.packs.find((p) => p.id === section);
@@ -95,27 +114,28 @@ function Library({
     () =>
       items.filter(
         (a) =>
-          section === 'all' ||
-          (section === 'review' && a.status === 'pending_review') ||
-          (section === 'favorites' && stars.includes(a.id)) ||
-          (section === 'history' && downloaded.has(a.id)) ||
-          pack?.assetIds.includes(a.id),
+          (!unusedOnly || !used.has(a.id)) &&
+          (section === 'all' ||
+            (section === 'review' && a.status === 'pending_review') ||
+            (section === 'favorites' && stars.includes(a.id)) ||
+            (section === 'history' && downloaded.has(a.id)) ||
+            pack?.assetIds.includes(a.id)),
       ),
-    [items, section, stars, meta, pack],
+    [items, section, stars, meta, pack, unusedOnly, used],
   );
   const scan = !!(filters.quality || filters.direction || filters.fps);
   const candidates = useMemo(() => {
     const base = { ...filters, quality: 0, direction: '', fps: 0 };
-    const possible = scoped.filter((a) => matches(a, base));
+    const possible = scoped.filter((a) => matches(a, base, undefined, used.get(a.id)));
     if (section === 'history')
       possible.sort((a, b) =>
         (downloaded.get(b.id) || '').localeCompare(downloaded.get(a.id) || ''),
       );
     if (filters.oldest) possible.reverse();
     return scan ? possible : possible.slice(page * 9, page * 9 + 9);
-  }, [filters, scoped, page, scan, section]);
+  }, [filters, scoped, page, scan, section, used]);
   const { info, probing } = useVideoInfo(root, candidates, focus, items);
-  const matchesScope = scoped.filter((a) => matches(a, filters, info[a.id]));
+  const matchesScope = scoped.filter((a) => matches(a, filters, info[a.id], used.get(a.id)));
   if (section === 'history')
     matchesScope.sort((a, b) =>
       (downloaded.get(b.id) || '').localeCompare(downloaded.get(a.id) || ''),
@@ -125,11 +145,18 @@ function Library({
   const focused = matchesScope.findIndex((a) => a.id === focus);
   const index = focused >= 0 ? focused : Math.min(page, Math.max(pages - 1, 0)) * 9;
   const current = matchesScope[index];
+  const projectId = projects.project?.id;
+  useEffect(() => {
+    if (location && (location.shot.assetId !== current?.id || location.projectId !== projectId))
+      setLocation(undefined);
+  }, [location, current?.id, projectId]);
   const shown = Math.floor(index / 9);
   const tiles = matchesScope.slice(shown * 9, shown * 9 + 9);
   const chosen = matchesScope.filter((a) => selected.includes(a.id));
   const pending = items.filter((a) => a.status === 'pending_review').length;
   const hasExtra = !!(
+    filters.team ||
+    filters.category ||
     filters.start ||
     filters.end ||
     filters.range ||
@@ -161,7 +188,8 @@ function Library({
   }
   function switchSection(id: string) {
     setSection(id);
-    setDrawer(false);
+    setUnusedOnly(false);
+
     apply(initialFilters);
     select([]);
   }
@@ -195,11 +223,11 @@ function Library({
         e.metaKey ||
         e.ctrlKey ||
         (e.target instanceof Element &&
-          e.target.closest('input,video,select,textarea,dialog,[contenteditable]')) ||
-        document.querySelector('dialog[open]')
+          e.target.closest('nav,aside,input,video,select,textarea,dialog,[contenteditable]')) ||
+        document.querySelector('dialog[open],[role=dialog][aria-modal=true]')
       )
         return;
-      if (e.key === 'Escape') setDrawer(false);
+
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         jump(index + (e.key === 'ArrowRight' ? 1 : -1));
@@ -218,7 +246,7 @@ function Library({
       message('请先选择要加入剪辑包的素材');
       return;
     }
-    setDrawer(false);
+
     setAction({ mode: 'pack', items: batch });
   }
   async function submit({ mode, items: rows }: Action, values: Record<string, unknown>) {
@@ -288,142 +316,122 @@ function Library({
   function download(rows: Asset[]) {
     openDownloads(rows, scope);
   }
+  function addShots(next: Shot[]) {
+    const list = [...(shots ?? [])];
+    for (const shot of next) {
+      if (
+        !list.some(
+          (s) => s.assetId === shot.assetId && s.startMs === shot.startMs && s.endMs === shot.endMs,
+        )
+      )
+        list.push(shot);
+    }
+    if (!projects.ready || list.length === (shots?.length ?? 0))
+      return message('该镜头已在清单中或素材不可用');
+    if (list.length > maxShots) return message('每个项目最多保留 100 个镜头');
+    const p = projects.project ?? newProject('我的选片');
+    void projects.save({ ...p, shots: list });
+  }
   const reviewable = chosen.filter((a) => a.canReview && a.status === 'pending_review');
   return (
     <div className="fp" data-testid="fan-workbench">
-      {drawer && (
-        <button className="fp-overlay" aria-label="收起菜单" onClick={() => setDrawer(false)} />
-      )}
-      <aside className={drawer ? 'open' : ''}>
-        <a className="fp-brand" href="/" aria-label="小城市篮球，返回工作总览">
-          <svg
-            viewBox="0 0 40 40"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <circle cx="20" cy="20" r="18" />
-            <path d="M5 10q20-3 23 26M8 33Q13 8 37 16M20 2Q8 20 32 33M3 26Q13 27 35 10" />
-          </svg>
-          小城市篮球
-        </a>
-        <div className="fp-nav-scroll">
-          <div className="fp-nav-label">素材管理</div>
-          {sections.map(([id, label, Icon]) => (
+      <div className="fp-top">
+        <header className="fp-head">
+          <h1>选片工作台</h1>
+          <ProjectPicker state={projects} />
+          <label className="fp-search">
+            <Search />
+            <input
+              type="search"
+              placeholder="搜索素材、球队、投稿人、备注"
+              aria-label="搜索文件名、投稿人"
+              value={filters.search}
+              onChange={(e) => apply({ search: e.target.value })}
+            />
+          </label>
+          <button aria-label="刷新素材" title="刷新素材" onClick={reload}>
+            <RefreshCw />
+          </button>
+          {intake && (
+            <button
+              aria-label="首页直传设置"
+              title="首页直传设置"
+              onClick={() => setAction({ mode: 'intake', items: [] })}
+            >
+              <Settings2 />
+            </button>
+          )}
+        </header>
+        <div className="fp-tabs" role="group" aria-label="素材导航">
+          {sections.map(([id, label]) => (
             <button
               key={id}
-              className={section === id ? 'active' : ''}
+              aria-pressed={section === id}
+              aria-label={label}
               onClick={() => switchSection(id)}
             >
-              <Icon />
               {label}
-              {id === 'review' && pending > 0 && <small>{pending}</small>}
+              {id === 'review' && pending > 0 && (
+                <small>
+                  {pending}
+                  {library.nextCursor ? '+' : ''}
+                </small>
+              )}
             </button>
           ))}
           {canPack && (
-            <>
-              <div className="fp-nav-label fp-folders">
-                剪辑素材包
-                <button
-                  aria-label="新建剪辑包"
-                  title="将选中素材或当前素材加入剪辑包"
-                  onClick={() => openPack(chosen)}
-                >
-                  <Plus />
-                </button>
-              </div>
-              {meta.packs.map((p) => (
-                <button
-                  key={p.id}
-                  className={p === pack ? 'active' : ''}
-                  onClick={() => switchSection(p.id)}
-                >
-                  <Folder />
-                  <span title={p.name}>{p.name}</span>
-                </button>
-              ))}
-              {!meta.packs.length && <p>选中素材后可新建剪辑包</p>}
-            </>
-          )}
-        </div>
-        <a href="/" className="fp-account" title="返回工作总览">
-          <i>{userName.slice(0, 1)}</i>
-          <span>
-            {userName}
-            <small>{roleLabel}</small>
-          </span>
-          <ArrowLeft />
-        </a>
-      </aside>
-      <header className="fp-head">
-        <button className="fp-menu" aria-label="打开菜单" onClick={() => setDrawer(true)}>
-          <Menu />
-        </button>
-        <h1>{sections.find((s) => s[0] === section)?.[1] || pack?.name || '选片工作台'}</h1>
-        <select
-          aria-label="筛选赛事"
-          value={filters.event}
-          onChange={(e) => apply({ event: e.target.value })}
-        >
-          <option value="">全部赛事及直传</option>
-          {meta.events.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </select>
-        <label className="fp-search">
-          <Search />
-          <input
-            type="search"
-            placeholder="搜索文件名、投稿人"
-            aria-label="搜索文件名、投稿人"
-            value={filters.search}
-            onChange={(e) => apply({ search: e.target.value })}
-          />
-        </label>
-        <button aria-label="刷新素材" title="刷新素材" onClick={reload}>
-          <RefreshCw />
-        </button>
-        {intake && (
-          <button
-            aria-label="首页直传设置"
-            title="首页直传设置"
-            onClick={() => setAction({ mode: 'intake', items: [] })}
-          >
-            <Settings2 />
-          </button>
-        )}
-      </header>
-      <main>
-        <section className="fp-panel fp-browser" aria-label="浏览素材">
-          <div className="fp-tabs">
-            {['', 'video', 'image'].map((k, i) => (
-              <button
-                key={k}
-                aria-pressed={k === filters.kind}
-                onClick={() => apply({ kind: k, ...(k === 'image' ? { fps: 0 } : {}) })}
+            <div className={'fp-packs' + (pack ? ' active' : '')}>
+              <select
+                aria-label="剪辑包"
+                value={pack?.id ?? ''}
+                onChange={(e) => switchSection(e.target.value || 'all')}
               >
-                {['全部素材', '视频', '照片'][i]}{' '}
-                {i === 0 && (
-                  <small>
-                    {scoped.length}
-                    {library.nextCursor ? '+' : ''}
-                  </small>
-                )}
-              </button>
-            ))}
-            <div className="fp-view">
-              <button aria-pressed={!list} onClick={() => setList(false)} aria-label="网格视图">
-                <LayoutGrid />
-              </button>
-              <button aria-pressed={list} onClick={() => setList(true)} aria-label="列表视图">
-                <AlignJustify />
+                <option value="">剪辑包</option>
+                {meta.packs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                aria-label="新建剪辑包"
+                title="将所选素材或当前素材加入对外用途剪辑包"
+                disabled={!chosen.length && !current}
+                onClick={() => openPack(chosen)}
+              >
+                <Plus />
               </button>
             </div>
-          </div>
+          )}
+          <select
+            className="fp-events"
+            aria-label="筛选赛事"
+            value={filters.event}
+            onChange={(e) => apply({ event: e.target.value })}
+          >
+            <option value="">全部赛事及直传</option>
+            {meta.events.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="fp-main">
+        <section className="fp-panel fp-browser" aria-label="浏览素材">
           <div className="fp-filters">
+            <select
+              aria-label="素材类型"
+              value={filters.kind}
+              onChange={(e) =>
+                apply({ kind: e.target.value, ...(e.target.value === 'image' ? { fps: 0 } : {}) })
+              }
+            >
+              <option value="">全部类型</option>
+              <option value="video">视频</option>
+              <option value="image">照片</option>
+            </select>
             <select
               value={filters.quality}
               aria-label="清晰度"
@@ -468,11 +476,70 @@ function Library({
             <button
               className={hasExtra ? 'fp-picked' : ''}
               aria-label="更多筛选"
-              title="来源、审核、授权与日期"
+              title="球队、分类、来源、审核、授权与日期"
               onClick={() => showExtra(true)}
             >
               <SlidersHorizontal />
+              <span>更多筛选</span>
             </button>
+            <div className="fp-view">
+              <button aria-pressed={!list} onClick={() => setList(false)} aria-label="网格视图">
+                <LayoutGrid />
+              </button>
+              <button aria-pressed={list} onClick={() => setList(true)} aria-label="列表视图">
+                <AlignJustify />
+              </button>
+            </div>
+          </div>
+          <div className="fp-result">
+            <button
+              className="fp-select-page"
+              aria-label="选择当前页"
+              aria-pressed={!!tiles.length && tiles.every((a) => selected.includes(a.id))}
+              onClick={() => {
+                const visible = tiles.map((a) => a.id);
+                if (visible.every((id) => selected.includes(id)))
+                  select(selected.filter((id) => !visible.includes(id)));
+                else {
+                  const next = [...new Set([...selected, ...visible])];
+                  if (next.length > 100) return message('每次最多选择 100 份素材');
+                  select(next);
+                }
+              }}
+            >
+              <Check />
+            </button>
+            <span>
+              {matchesScope.length}
+              {library.nextCursor ? '+' : ''} 份
+            </span>
+            <button
+              className={unusedOnly ? 'fp-picked' : ''}
+              aria-pressed={unusedOnly}
+              onClick={() => {
+                setUnusedOnly(!unusedOnly);
+                apply({});
+                select([]);
+              }}
+            >
+              只看未选入
+            </button>
+            {(hasExtra ||
+              filters.kind ||
+              scan ||
+              filters.event ||
+              filters.search ||
+              unusedOnly) && (
+              <button
+                className="fp-reset"
+                onClick={() => {
+                  apply(initialFilters);
+                  setUnusedOnly(false);
+                }}
+              >
+                重置筛选
+              </button>
+            )}
             <button className="fp-sort" onClick={() => apply({ oldest: !filters.oldest })}>
               {filters.oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
               {filters.oldest ? '最早上传' : section === 'history' ? '最近下载' : '最新上传'}
@@ -560,6 +627,7 @@ function Library({
                       >
                         {checked && <Check />}
                       </button>
+                      {used.has(a.id) && <span className="fp-used">已选入</span>}
                       <button
                         className="fp-star"
                         aria-pressed={marked}
@@ -594,7 +662,21 @@ function Library({
         <section className="fp-panel fp-preview" aria-label="素材预览">
           {current ? (
             <Preview
-              key={current.id + current.status}
+              key={[current.id, current.status, projectId, location?.revision].join(':')}
+              initialRange={
+                location?.shot.assetId === current.id && location.projectId === projectId
+                  ? location.shot
+                  : undefined
+              }
+              canAddShot={
+                projects.ready &&
+                projectAsset(current) &&
+                !loading &&
+                !shots?.some((s) => !s.assetId)
+              }
+              onAddShot={(startMs, endMs) =>
+                addShots([{ assetId: current.id, startMs, endMs, note: '' }])
+              }
               item={current}
               scope={scope}
               info={info[current.id]}
@@ -627,53 +709,77 @@ function Library({
             </div>
           )}
         </section>
-      </main>
-      <footer className="fp-bar">
-        <button
-          className="fp-select-page"
-          aria-label="选择当前页"
-          aria-pressed={!!tiles.length && tiles.every((a) => selected.includes(a.id))}
-          onClick={() => {
-            const visible = tiles.map((a) => a.id);
-            if (visible.every((id) => selected.includes(id)))
-              select(selected.filter((id) => !visible.includes(id)));
-            else {
-              const next = [...new Set([...selected, ...visible])];
-              if (next.length > 100) return message('每次最多选择 100 份素材');
-              select(next);
-            }
-          }}
-        >
-          <Check />
-        </button>
-        <b>已选 {chosen.length} 份</b>
-        <span>共 {size(chosen.reduce((sum, a) => sum + a.byteLength, 0))}</span>
-        <button className="fp-cancel" disabled={!chosen.length} onClick={() => select([])}>
-          取消选择
-        </button>
-        <div className="fp-actions">
-          {canReview && reviewable.length > 0 && (
-            <>
-              <button onClick={() => setAction({ mode: 'return', items: reviewable })}>
-                退回 {reviewable.length} 份
-              </button>
-              <button onClick={() => setAction({ mode: 'approve', items: reviewable })}>
-                批量入库
-              </button>
-            </>
-          )}
-          {canPack && (
-            <button disabled={!chosen.length} onClick={() => openPack(chosen)}>
-              <FolderPlus />
-              批量加入剪辑包
+      </div>
+      <div className="fp-bottom">
+        {chosen.length > 0 && (
+          <div className="fp-bar">
+            <b>已选 {chosen.length} 份</b>
+            <span>共 {size(chosen.reduce((sum, a) => sum + a.byteLength, 0))}</span>
+            <button className="fp-cancel" disabled={!chosen.length} onClick={() => select([])}>
+              取消选择
             </button>
-          )}
-          <button disabled={!chosen.length} className="fp-primary" onClick={() => download(chosen)}>
-            <Download />
-            批量下载原片
-          </button>
-        </div>
-      </footer>
+            <div className="fp-actions">
+              <button
+                disabled={!projects.ready || !!shots?.some((s) => !s.assetId)}
+                onClick={() => {
+                  addShots(
+                    chosen
+                      .filter((a) => projectAsset(a))
+                      .map((a) => ({ assetId: a.id, startMs: 0, endMs: null, note: '' })),
+                  );
+                }}
+              >
+                整份加入清单
+              </button>
+              {canReview && reviewable.length > 0 && (
+                <>
+                  <button onClick={() => setAction({ mode: 'return', items: reviewable })}>
+                    退回 {reviewable.length} 份
+                  </button>
+                  <button onClick={() => setAction({ mode: 'approve', items: reviewable })}>
+                    批量入库
+                  </button>
+                </>
+              )}
+              {canPack && (
+                <button disabled={!chosen.length} onClick={() => openPack(chosen)}>
+                  <FolderPlus />
+                  批量加入剪辑包
+                </button>
+              )}
+              <button
+                disabled={!chosen.length}
+                className="fp-primary"
+                onClick={() => download(chosen)}
+              >
+                <Download />
+                批量下载原片
+              </button>
+            </div>
+          </div>
+        )}
+        <ProjectTray
+          key={projects.project?.id ?? 'new'}
+          root={root}
+          assets={assets}
+          state={projects}
+          editing={role === 'admin'}
+          more={library.nextCursor ? more : undefined}
+          loading={loading}
+          download={(files) => openDownloads(files)}
+          open={(a, shot) => {
+            switchSection('all');
+            focusId(a.id);
+            setLocation((previous) => ({
+              shot,
+              projectId,
+              revision: (previous?.revision ?? 0) + 1,
+            }));
+            if (window.innerWidth <= 760)
+              document.querySelector('.fp-preview')?.scrollIntoView({ block: 'start' });
+          }}
+        />
+      </div>
       {notice && (
         <div className="fp-notice" role="status">
           {notice}
@@ -684,6 +790,7 @@ function Library({
       )}
       {extra && (
         <ExtraFilters
+          teams={teams}
           filters={filters}
           set={apply}
           clear={() => apply(initialFilters)}

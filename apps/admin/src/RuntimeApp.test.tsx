@@ -56,6 +56,32 @@ afterEach(() => {
 });
 
 describe('API模式登录与机构边界', () => {
+  it('素材库深链保留机构主菜单与当前项，支持切到赛事中心再返回', async () => {
+    window.history.replaceState({}, '', '/fan-library');
+    const client = createApiClient({
+      fetcher: async (url) => {
+        if (url === '/v1/auth/session') return ok(session);
+        if (String(url).endsWith('/projects')) return ok({ projects: [] });
+        if (String(url).endsWith('/workbench')) return ok({ events: [], packs: [], downloads: [] });
+        if (String(url).endsWith('/library'))
+          return ok({ role: 'admin', items: [], nextCursor: null });
+        return ok([]);
+      },
+    });
+    render(<RuntimeApp mode="api" client={client} />);
+    expect(await screen.findByTestId('fan-workbench')).toBeVisible();
+    const library = () => screen.getByRole('link', { name: '素材库' });
+    const events = () => screen.getByRole('link', { name: '赛事中心' });
+    expect(library()).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('切换机构')).toBeVisible();
+    const user = userEvent.setup();
+    await user.click(events());
+    expect(events()).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByTestId('fan-workbench')).not.toBeInTheDocument();
+    await user.click(library());
+    expect(await screen.findByTestId('fan-workbench')).toBeVisible();
+    expect(library()).toHaveAttribute('aria-current', 'page');
+  });
   it('用户名可登录并保留email请求字段', async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
       if (url === '/v1/auth/session') return failed(401, '未登录');
