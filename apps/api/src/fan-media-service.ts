@@ -5,6 +5,7 @@ import type { Actor } from './service.js';
 import { ApiError, notFound } from './errors.js';
 import { invalid } from './validation.js';
 import { readProjects, parseProject, writeProject } from './fan-media-projects.js';
+import { FanPreviewProxy } from './fan-media-preview-proxy.js';
 import { StandingsService } from './standings-service.js';
 import { governanceOperator } from './city-operations-service.js';
 import { fanObjectKey, type FanObjectStore } from './fan-media-store.js';
@@ -127,6 +128,8 @@ const ASSET_FROM = `FROM fan_media_assets a
 const ASSET_COLS = `SELECT a.*, b.display_name, b.note, b.captured_at, b.home_team_name, b.away_team_name, b.public_event_id, b.public_match_id, e.name AS event_name, u.display_name AS contributor_name`;
 
 export class FanMediaService extends StandingsService {
+  private readonly previews = new FanPreviewProxy();
+
   constructor(
     pool: ConstructorParameters<typeof StandingsService>[0],
     options: ConstructorParameters<typeof StandingsService>[1],
@@ -1702,19 +1705,68 @@ export class FanMediaService extends StandingsService {
     return assetDto(mustRow(await this.one(c, 'WHERE a.id=$1', [id])), await this.consents(c, id));
   }
 
+  // A proxy fallback must never expose an asset that has lost preview access.
+  private async libraryPreviewAsset(c: PoolClient, org: string, id: string, actor: Actor) {
+    const row = await this.libraryAsset(c, org, id, actor, 'read');
+    if (
+      !['pending_review', 'needs_changes', 'accepted', 'adopted', 'rejected'].includes(
+        row.status,
+      ) ||
+      !['not_required', 'pending', 'cleared'].includes(row.people_clearance) ||
+      !row.cos_key ||
+      !row.sha256 ||
+      Number(row.bytes_received) !== Number(row.byte_length)
+    )
+      throw notFound();
+    return row;
+  }
+
   async previewLibrary(cookie: string | undefined, orgId: string, assetId: string) {
     const org = routeId(orgId);
     const id = routeId(assetId);
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.libraryAsset(c, org, id, actor, 'read');
-      if (!row.cos_key || row.status === 'withdrawn') throw notFound();
+      const row = await this.libraryPreviewAsset(c, org, id, actor);
       const store = this.bound(await this.stores(c), row);
       const file = await this.deliver(store, row);
       await this.audit(c, actor.user.id, org, 'fan_media.preview', 'fan_media_asset', id, {});
       await this.ensureFreshSession(c, actor);
       return file;
     });
+  }
+
+  async previewProxy(cookie: string | undefined, orgId: string, assetId: string) {
+    const org = routeId(orgId);
+    const id = routeId(assetId);
+    const source = await this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      const row = await this.libraryPreviewAsset(c, org, id, actor);
+      // Rejected submissions may still be inspected through the review preview.
+      if (row.status === 'rejected') throw notFound();
+      const byteLength = Number(row.byte_length);
+      const supported =
+        row.kind === 'video' && ['video/mp4', 'video/quicktime'].includes(row.content_type);
+      const store = supported ? this.bound(await this.stores(c), row) : null;
+      if (store)
+        await this.audit(c, actor.user.id, org, 'fan_media.preview', 'fan_media_asset', id, {
+          proxy: true,
+        });
+      await this.ensureFreshSession(c, actor);
+      return (
+        store && {
+          org,
+          id,
+          userId: actor.user.id,
+          sessionId: actor.sessionId,
+          store,
+          byteLength,
+          key: String(row.cos_key),
+          sha256: String(row.sha256),
+        }
+      );
+    });
+    // Never hold the asset lock or a pool connection while reading COS or encoding.
+    return source ? this.previews.get(source) : 204;
   }
 
   async originalLibrary(

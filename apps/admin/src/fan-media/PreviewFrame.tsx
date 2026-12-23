@@ -23,7 +23,14 @@ export function previewFrames(
   function load() {
     const player = document.createElement('video');
     let index = 0;
-    const timeout = window.setTimeout(() => finish(true), 15000);
+    // Deadlines measure a stalled seek, not the entire strip. The tail of
+    // an MP4 may need another range before it yields a frame.
+    let timeout: number;
+    function arm() {
+      clearTimeout(timeout);
+      timeout = window.setTimeout(() => finish(true), 20000);
+    }
+    arm();
     function finish(error: boolean) {
       if (!release) return;
       release();
@@ -34,6 +41,7 @@ export function previewFrames(
       if (!Number.isFinite(player.duration) || point < 0 || point >= player.duration * 1000)
         return finish(true);
       // preload=metadata does not guarantee a decoded frame, including at time zero.
+      arm();
       player.currentTime = point / 1000;
     }
     function render() {
@@ -41,7 +49,7 @@ export function previewFrames(
         !release ||
         player.seeking ||
         player.readyState < 2 ||
-        Math.abs(player.currentTime * 1000 - points[index]) > 1 ||
+        Math.abs(player.currentTime * 1000 - points[index]) > 40 ||
         !player.videoWidth ||
         !player.videoHeight
       )
@@ -57,7 +65,12 @@ export function previewFrames(
     release = () => {
       release = undefined;
       window.clearTimeout(timeout);
-      player.onloadedmetadata = player.onloadeddata = player.onseeked = player.onerror = null;
+      player.onloadedmetadata =
+        player.onloadeddata =
+        player.onseeked =
+        player.oncanplay =
+        player.onerror =
+          null;
       player.removeAttribute('src');
       player.load();
       running--;
@@ -67,7 +80,7 @@ export function previewFrames(
     player.playsInline = true;
     player.preload = 'metadata';
     player.onloadedmetadata = seek;
-    player.onloadeddata = player.onseeked = render;
+    player.onloadeddata = player.onseeked = player.oncanplay = render;
     player.onerror = () => finish(true);
     player.src = url + '#t=' + points[0] / 1000;
   }
@@ -78,27 +91,61 @@ export function previewFrames(
     release?.();
   };
 }
-export function PreviewFrame({ url, startMs }: { url: string; startMs: number }) {
+export function PreviewFrame({
+  url,
+  startMs,
+  fallbackUrl,
+}: {
+  url: string;
+  startMs: number;
+  fallbackUrl?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<'loading' | 'drawn' | 'failed'>('loading');
   useEffect(() => {
     const surface = canvas.current;
     if (!surface) return;
-    return previewFrames(
-      url,
-      [startMs],
-      (player) => {
-        const w = player.videoWidth,
-          h = player.videoHeight;
-        const scale = Math.min(1, 384 / Math.max(w, h));
-        surface.width = Math.max(1, Math.round(w * scale));
-        surface.height = Math.max(1, Math.round(h * scale));
-        const ctx = surface.getContext('2d');
-        if (!ctx) throw new Error('无法绘制视频封面');
-        ctx.drawImage(player, 0, 0, surface.width, surface.height);
-      },
-      () => setFailed(true),
-    );
-  }, [url, startMs]);
-  return failed ? <ImageOff /> : <canvas ref={canvas} aria-hidden="true" />;
+    const target = surface;
+    setState('loading');
+    let retry: number;
+    let cancel: () => void;
+    function load(remaining: number) {
+      cancel = previewFrames(
+        remaining ? url : (fallbackUrl ?? url),
+        [startMs],
+        (player) => {
+          const w = player.videoWidth,
+            h = player.videoHeight;
+          const scale = Math.min(1, 384 / Math.max(w, h));
+          target.width = Math.max(1, Math.round(w * scale));
+          target.height = Math.max(1, Math.round(h * scale));
+          const ctx = target.getContext('2d');
+          if (!ctx) throw new Error('无法绘制视频封面');
+          ctx.drawImage(player, 0, 0, target.width, target.height);
+          setState('drawn');
+        },
+        () => {
+          if (remaining) retry = window.setTimeout(() => load(remaining - 1), 900);
+          else setState('failed');
+        },
+      );
+    }
+    load(1);
+    return () => {
+      clearTimeout(retry);
+      cancel();
+    };
+  }, [url, startMs, fallbackUrl]);
+  return (
+    <>
+      <canvas ref={canvas} aria-hidden="true" hidden={state !== 'drawn'} />
+      {state === 'failed' ? (
+        <span title="该时点取帧失败，仍可点击预览">
+          <ImageOff />
+        </span>
+      ) : (
+        state === 'loading' && <span className="fp-warm-frame">取帧中</span>
+      )}
+    </>
+  );
 }

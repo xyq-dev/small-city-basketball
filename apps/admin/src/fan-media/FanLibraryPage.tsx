@@ -40,6 +40,7 @@ import {
   type Shot,
 } from './selection-projects';
 import { useLibrary, useVideoInfo } from './useLibrary';
+import { PreviewSources, usePreviewSources } from './preview-source';
 import './workbench.css';
 
 const sections = [
@@ -99,7 +100,6 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   const [page, setPage] = useState(0);
   const [extra, showExtra] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
-  const { open: openDownloads, dialog: transfer } = useTransfers(root, reloadMeta);
   const [notice, tell] = useState('');
   const starKey = 'scb:fan:stars:' + org + ':' + userId;
   const [stars, setStars] = useState(() => readStars(starKey));
@@ -113,6 +113,11 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     return notes;
   }, [shots]);
   const assets = useMemo(() => new Map(items.map((a) => [a.id, a])), [items]);
+  const {
+    open: openDownloads,
+    dialog: transfer,
+    trigger: transferTrigger,
+  } = useTransfers(root, reloadMeta, assets, meta.packs);
   const teams = useMemo(
     () =>
       Array.from(
@@ -266,6 +271,16 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
       pendingSource.target === (target ?? '')
     );
   const editingShot = shots?.[editingIndex];
+  const sources = usePreviewSources(
+    root,
+    current,
+    shots,
+    playback.playing?.index ?? editingIndex,
+    assets,
+    !!playback.playing,
+    !loading && !error,
+  );
+
   function onSaved(next: Project) {
     const intent = change.current;
     change.current = undefined;
@@ -560,13 +575,14 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
       </button>
     </div>
   );
-  return (
+  const workbench = (
     <div className={'fp fp-studio' + (studio ? ' is-focused' : '')} data-testid="fan-workbench">
       <div className="fp-top">
         <header className="fp-head">
           <h1>选片工作台</h1>
           <ProjectPicker state={projects} hasDraft={!!current && cuts.dirty(current.id)} />
           <span className="fp-spacer" />
+          {transferTrigger}
           <button className="fp-tools-btn" onClick={() => showTools(true)} aria-label="管理工具">
             <Settings2 />
             <span>管理工具</span>
@@ -1019,6 +1035,11 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
                 playback.playing?.index,
               ].join(':')}
               initialRange={playback.shot ?? editingShot}
+              marks={shots?.flatMap((shot, i) =>
+                shot.assetId === current.id
+                  ? [{ order: i + 1, startMs: shot.startMs, endMs: shot.endMs }]
+                  : [],
+              )}
               draft={draft}
               lockMarks={lockMarks}
               onDraftChange={(d) => {
@@ -1173,4 +1194,5 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
       {transfer}
     </div>
   );
+  return <PreviewSources.Provider value={sources}>{workbench}</PreviewSources.Provider>;
 }

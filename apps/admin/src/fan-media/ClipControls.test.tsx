@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { Preview, Thumbnail } from './AssetPreview';
+import { PreviewSources } from './preview-source';
 import type { Asset } from './workbench';
 
 const asset: Asset = {
@@ -337,4 +338,131 @@ it('takes bounded, disposable preview frames at shot in-points and shows segment
   expect(decoders()[2].getAttribute('src')).toBe('/test/items/clip/preview#t=0');
   cleanup();
   expect(decoders().every((el) => !el.hasAttribute('src'))).toBe(true);
+});
+
+it('zooms the visible scale without changing stored millisecond coordinates', () => {
+  const { v, container, add } = setup({}, undefined, {
+    marks: [
+      { order: 1, startMs: 1000, endMs: 6000 },
+      { order: 2, startMs: 30000, endMs: null },
+    ],
+  });
+  const rail = container.querySelector('.fp-cut-frames') as HTMLElement;
+  const scale = container.querySelector('.fp-cut-rail') as HTMLElement;
+  expect(container.querySelectorAll('.fp-time-used')).toHaveLength(2);
+  fireEvent.click(button('放大时间轴'));
+  fireEvent.click(button('放大时间轴'));
+  expect(scale.style.width).toBe('400%');
+  vi.spyOn(rail, 'getBoundingClientRect').mockReturnValue({ width: 2400, left: -1200 } as DOMRect);
+  fireEvent.click(rail, { clientX: 300 });
+  expect(v.currentTime).toBe(30);
+  fireEvent.keyDown(document.body, { key: 'i' });
+  fireEvent.click(button('时间轴适应窗口'));
+  expect(scale.style.width).toBe('100%');
+  fireEvent.click(button('加入清单'));
+  expect(add).toHaveBeenCalledWith(30000, 48000);
+});
+
+it('retries a transient thumbnail failure at the same late in-point and disposes both decoders', () => {
+  vi.useFakeTimers();
+  try {
+    const create = vi.spyOn(document, 'createElement');
+    const draws = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: draws,
+    } as unknown as CanvasRenderingContext2D);
+    const videos = () =>
+      create.mock.results
+        .map((r) => r.value)
+        .filter((el) => el instanceof HTMLVideoElement) as HTMLVideoElement[];
+    render(
+      <Thumbnail
+        item={asset}
+        root="/test"
+        shot={{ assetId: asset.id, startMs: 39123, endMs: 47242, note: '' }}
+      />,
+    );
+    fireEvent.error(videos()[0]);
+    act(() => vi.advanceTimersByTime(900));
+    expect(videos()).toHaveLength(2);
+    const second = videos()[1];
+    Object.defineProperties(second, {
+      duration: { value: 48.4 },
+      readyState: { value: 2 },
+      videoWidth: { value: 720 },
+      videoHeight: { value: 1280 },
+    });
+    fireEvent.loadedMetadata(second);
+    expect(second.currentTime).toBe(39.123);
+    fireEvent.canPlay(second);
+    expect(draws).toHaveBeenCalledTimes(1);
+    expect(videos().every((v) => !v.hasAttribute('src'))).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+function mountCold() {
+  const noop = vi.fn();
+  const item = { ...asset, contentType: 'video/quicktime', byteLength: 50000000 };
+  const view = (
+    source:
+      | { status: 'pending' | 'denied' }
+      | { status: 'ready'; blob: Blob; proxy: boolean; url: string },
+  ) => (
+    <PreviewSources.Provider value={new Map([[item, source]])}>
+      <Preview
+        item={item}
+        root="/test"
+        star={false}
+        index={0}
+        total={1}
+        move={noop}
+        toggle={noop}
+        pack={noop}
+        download={noop}
+        review={noop}
+        busy={false}
+        canAssign={false}
+        canReview={false}
+        canPack={false}
+        onAddShot={noop}
+        canAddShot
+      />
+    </PreviewSources.Provider>
+  );
+  const { container, rerender } = render(view({ status: 'pending' }));
+  const video = () => container.querySelector('video')!;
+  return {
+    video,
+    ready: () =>
+      rerender(view({ status: 'ready', blob: new Blob([]), proxy: true, url: 'blob:light' })),
+    deny: () => rerender(view({ status: 'denied' })),
+  };
+}
+
+it('recovers when an unsupported original fails before its proxy is ready', () => {
+  const { video, ready, deny } = mountCold();
+  expect(video().getAttribute('src')).toBe('/test/items/clip/preview');
+  fireEvent.error(video());
+  expect(video().hasAttribute('src')).toBe(false);
+  ready();
+  expect(video().getAttribute('src')).toBe('blob:light');
+  deny();
+  expect(video()).toBeNull();
+});
+
+it('protects the current zoom and switches only on decode error after a late proxy arrives', () => {
+  const { video, ready } = mountCold();
+  Object.defineProperty(video(), 'duration', { value: 48 });
+  fireEvent.loadedMetadata(video());
+  fireEvent.pointerDown(button('放大时间轴'));
+  fireEvent.click(button('放大时间轴'));
+  ready();
+  expect(button('时间轴适应窗口')).toHaveTextContent('2×');
+  expect(video().getAttribute('src')).toBe('/test/items/clip/preview');
+  fireEvent.error(video());
+  expect(video().getAttribute('src')).toBe('blob:light');
+  fireEvent.error(video());
+  expect(button('重新加载')).toBeVisible();
 });

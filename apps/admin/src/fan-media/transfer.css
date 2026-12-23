@@ -152,3 +152,74 @@
     min-height: 37px;
   }
 }
+
+.fp .fp-head .fp-transfer-trigger {
+  position: relative;
+  overflow: hidden;
+  height: 36px;
+  padding: 0 8px;
+  color: #335d86;
+  background: #eef5fb;
+  border: 1px solid #dbe7f0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.fp .fp-head .fp-transfer-trigger[data-state='已保存'],
+.fp .fp-head .fp-transfer-trigger[data-state='已发起'] {
+  color: #16734b;
+  background: #eaf7f1;
+  border-color: #cfe9dd;
+}
+.fp .fp-head .fp-transfer-trigger:is([data-state$='失败'], [data-state='不可下载']) {
+  color: #a04510;
+  background: #fff2e6;
+  border-color: #f8ddc2;
+}
+.fp-transfer-trigger progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  accent-color: currentColor;
+}
+.fp-transfer-note progress {
+  display: block;
+  margin-block: 6px;
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+.fp-transfer-batches {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fp-transfer-batches:has(select) {
+  margin-bottom: 14px;
+}
+.fp-transfer-batches:not(:has(select)) {
+  float: right;
+}
+.fp-transfer-batches select {
+  flex: 1;
+}
+.fp .fp-transfer-batches button {
+  flex: none;
+  color: var(--soft);
+  font-size: 13px;
+  padding: 4px;
+}
+@media (max-width: 1220px) {
+  .fp .fp-head .fp-transfer-trigger {
+    padding-inline: 5px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1020px) {
+  .fp .fp-head:has(.fp-transfer-trigger) h1 {
+    display: none;
+  }
+}
