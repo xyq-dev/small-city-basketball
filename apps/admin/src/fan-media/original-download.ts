@@ -28,6 +28,8 @@ class TemporaryFailure extends DownloadFailure {}
 
 function filenameFor(file: OriginalDownload) {
   const [path, query] = file.url.split('?', 2);
+  if (file.url.indexOf('?') !== file.url.lastIndexOf('?'))
+    throw new DownloadFailure('原片信息无效，请刷新素材库');
   const purposes = new URLSearchParams(query).getAll('purpose');
   const extension = extensions.get(file.contentType);
   if (
@@ -36,7 +38,7 @@ function filenameFor(file: OriginalDownload) {
     file.byteLength < 1 ||
     originalPath.exec(path)?.[1] !== file.id ||
     purposes.length !== 1 ||
-    !['promo', 'commercial'].includes(purposes[0])
+    (!['promo', 'commercial'].includes(purposes[0]) && query !== 'purpose=internal_edit')
   )
     throw new DownloadFailure('原片信息无效，请刷新素材库');
   const stem = Array.from(
@@ -107,6 +109,8 @@ async function request(file: OriginalDownload, offset: number, signal: AbortSign
     return response;
   await response.body?.cancel().catch(() => undefined);
   if (status === 401) throw new DownloadFailure('登录已失效，请重新登录');
+  if (status === 403 && file.url.endsWith('?purpose=internal_edit'))
+    throw new DownloadFailure('素材状态或管理员权限已变化，请刷新后重试');
   if (status === 403) throw new DownloadFailure('原片不可下载，请核对授权、人物许可和入库状态');
   if (status === 404) throw new DownloadFailure('原片不存在或无权访问');
   if ([408, 502, 503, 504].includes(status)) throw new TemporaryFailure('服务暂不可用，请稍后重试');

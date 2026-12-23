@@ -23,7 +23,7 @@ import {
 import type { RegistrationWorkspace } from '../registration/shared';
 import { geometry, initialFilters, matches, size, statuses, time, title } from './workbench';
 import type { Asset, Filters, DownloadScope } from './workbench';
-import { ActionDialog, ExtraFilters, Transfers } from './WorkbenchDialogs';
+import { ActionDialog, ExtraFilters, useTransfers } from './WorkbenchDialogs';
 import type { Action } from './WorkbenchDialogs';
 import { Preview, Thumbnail } from './AssetPreview';
 import { useLibrary, useVideoInfo } from './useLibrary';
@@ -76,7 +76,7 @@ function Library({
   const [page, setPage] = useState(0);
   const [extra, showExtra] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
-  const [transfer, setTransfer] = useState<{ items: Asset[]; pack?: DownloadScope } | null>(null);
+  const { open: openDownloads, dialog: transfer } = useTransfers(root, reloadMeta);
   const [notice, tell] = useState('');
   const starKey = 'scb:fan:stars:' + org + ':' + userId;
   const [stars, setStars] = useState(() => readStars(starKey));
@@ -286,7 +286,7 @@ function Library({
     reload();
   }
   function download(rows: Asset[]) {
-    setTransfer({ items: rows, pack: scope });
+    openDownloads(rows, scope);
   }
   const reviewable = chosen.filter((a) => a.canReview && a.status === 'pending_review');
   return (
@@ -700,9 +700,7 @@ function Library({
           close={() => setAction(null)}
         />
       )}
-      {transfer && (
-        <Transfers {...transfer} root={root} close={() => setTransfer(null)} refresh={reloadMeta} />
-      )}
+      {transfer}
     </div>
   );
 }

@@ -4,6 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createApiClient } from '../api/client';
 import { FanLibraryPage } from './FanLibraryPage';
+import { FanMediaPage } from './FanMediaPage';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import * as downloads from './original-download';
 import { allowed, geometry, initialFilters, matches, original } from './workbench';
 import type { Asset } from './workbench';
 
@@ -83,6 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -208,4 +212,85 @@ it('keeps the existing intake destination until a different option is explicitly
   });
   expect(button('确认保存')).toBeEnabled();
   expect(api.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(false);
+});
+
+it('starts internal downloads on the first click, skips blocked files and never approves a submission', async () => {
+  const org = '10000000-0000-4000-8000-000000000001';
+  const a = { ...pending, id: uid, canDownloadForEditing: true };
+  const b = { ...item, id: '20000000-0000-4000-8000-000000000002', canDownloadForEditing: true };
+  const save = vi
+    .spyOn(downloads, 'downloadOriginals')
+    .mockImplementation(async (files, _signal, _progress, result) => {
+      for (const file of files) result(file.id, null);
+      return 'saved';
+    });
+  const fetcher = view(
+    [a, b, { ...pending, caption: '已拒绝照片', status: 'rejected' }],
+    'one',
+    'admin',
+    org,
+  );
+  await screen.findByRole('button', { name: '预览 赛前热身' });
+  expect(screen.getByText('可下载用于内部剪辑')).toBeInTheDocument();
+  fireEvent.click(button('下载原片'));
+  expect(save).toHaveBeenCalledOnce();
+  expect(save.mock.calls[0][0].map((f) => f.url)).toEqual([
+    '/v1/orgs/' + org + '/fan-media/items/' + uid + '/original?purpose=internal_edit',
+  ]);
+  expect(screen.queryByText('开始下载')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText('关闭')).toBeEnabled());
+  fireEvent.click(screen.getByText('关闭'));
+  for (const title of ['赛前热身', '全场航拍', '已拒绝照片'])
+    fireEvent.click(button('选择 ' + title));
+  fireEvent.click(button('批量下载原片'));
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1][0].map((f) => f.id)).toEqual([a.id, b.id]);
+  expect(save.mock.calls[1][0].every((f) => f.url.endsWith('?purpose=internal_edit'))).toBe(true);
+  await waitFor(() => expect(screen.getByText('关闭')).toBeEnabled());
+  expect(fetcher.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
+});
+it('keeps internal downloads separate from explicit external scopes and fails closed on missing capability', () => {
+  const a = { ...pending, canDownloadForEditing: true };
+  expect(original(a, '/v1', { purpose: 'promo' })).toBeNull();
+  expect(original(a, '/v1', { purpose: 'commercial' })).toBeNull();
+  expect(
+    original({ ...item, canDownloadForEditing: true }, '/v1', { purpose: 'promo' })?.url,
+  ).toContain('?purpose=promo');
+  expect(matches(a, { ...initialFilters, use: 'none' })).toBe(true);
+  expect(original({ ...a, status: 'withdrawn' }, '/v1')).toBeNull();
+  expect(original({ ...a, status: 'rejected' }, '/v1')).toBeNull();
+  expect(original({ ...a, canDownloadForEditing: false }, '/v1')).toBeNull();
+  expect(original(pending, '/v1')).toBeNull();
+});
+
+it('labels internal editing in the event list independently of the external use selection', async () => {
+  const org = '10000000-0000-4000-8000-000000000001';
+  const save = vi.spyOn(downloads, 'downloadOriginals').mockResolvedValue('saved');
+  const context = {
+    client: createApiClient({
+      fetcher: async () =>
+        Response.json({
+          data: { items: [{ ...pending, id: uid, canDownloadForEditing: true }], nextCursor: null },
+          meta: { requestId: 'test' },
+        }),
+    }),
+    organizationId: org,
+    userId: 'one',
+    onSessionRefresh: async () => {},
+  };
+  render(
+    <MemoryRouter initialEntries={['/events/game/fan-media']}>
+      <Routes>
+        <Route path="/events/:eventId/fan-media" element={<FanMediaPage context={context} />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const editing = await screen.findByRole('button', { name: '下载原片（内部剪辑）' });
+  fireEvent.change(screen.getByLabelText('对外取用用途'), { target: { value: 'commercial' } });
+  expect(screen.queryByRole('button', { name: '商业取用' })).not.toBeInTheDocument();
+  fireEvent.click(editing);
+  await screen.findByText('原片已保存');
+  expect(save.mock.calls[0][0][0].url).toBe(
+    '/v1/orgs/' + org + '/fan-media/items/' + uid + '/original?purpose=internal_edit',
+  );
 });

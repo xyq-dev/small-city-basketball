@@ -349,7 +349,7 @@ test('FANUI04 native template binds each action, waits for final receipt and dis
   for (const width of [320, 390, 430]) {
     const form = render(width);
     assert.doesNotMatch(form, /使用授权|openConsent|商业广告|赛事宣传/);
-    assert.match(form, /仅交给工作人员审核，不会自动公开/);
+    assert.match(form, /主办方可下载原片用于内部剪辑，不会自动公开/);
     assert.match(form, /data-mini-bindtap="submit"/);
   }
   assert.doesNotMatch(selected, /tmp_clip/);

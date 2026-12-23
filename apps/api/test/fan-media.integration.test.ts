@@ -183,6 +183,9 @@ test('a fan can submit a photo and a video, and only event staff can review them
   const duplicate = await submit(h, contributor, publicEventId, 'image', 'goal-again.jpg', jpeg);
   expect(duplicate.status).toBe('rejected');
   expect(duplicate.duplicateOf).toBe(photo.id);
+  const forEditing = (id: string) =>
+    `/v1/orgs/${h.owner.orgId}/fan-media/items/${id}/original?purpose=internal_edit`;
+  error(await binaryGet(h, forEditing(duplicate.id), h.owner.cookie), 403);
 
   const clipFile = playableClip();
   const clip = clipFile.body;
@@ -193,6 +196,17 @@ test('a fan can submit a photo and a video, and only event staff can review them
 
   const previewPath = `/v1/orgs/${h.owner.orgId}/events/${eventId}/fan-media/${video.id}/preview`;
   const originalPath = `/v1/orgs/${h.owner.orgId}/events/${eventId}/fan-media/${video.id}/original?purpose=promo`;
+  const editing = await binaryGet(h, forEditing(video.id), h.owner.cookie);
+  expect(editing.status).toBe(200);
+  expect(sha256(editing.body)).toBe(sha256(clip));
+  error(
+    await binaryGet(
+      h,
+      originalPath.replace('purpose=promo', 'purpose=internal_edit'),
+      h.owner.cookie,
+    ),
+    422,
+  );
   const preview = await binaryGet(h, previewPath, h.owner.cookie);
   expect(preview.status).toBe(200);
   expect(preview.headers['content-type']).toMatch(/video\/mp4/);

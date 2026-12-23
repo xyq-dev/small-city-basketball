@@ -52,9 +52,15 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 
 ## FANUI05 · 微信投稿与原片格式
 
-小程序首页和赛事入口新建投稿时都发送 `promoConsent: false`、`commercialConsent: false`，品牌为空、渠道为空数组，不提交授权期限。只供工作人员审核，不产生宣传、商业许可。保留其他客户端已有的明确授权流程和已提交素材的撤回、下载权限校验。
+小程序首页和赛事入口新建投稿时都发送 `promoConsent: false`、`commercialConsent: false`，品牌为空、渠道为空数组，不提交授权期限。供主办方审核和本机构管理员内部剪辑，不产生宣传、商业许可。保留其他客户端已有的明确授权流程和已提交素材的撤回、下载权限校验。
 
 新任务首次调用 `PUT /v1/fan-media/assets/:assetId/parts/:partNumber` 必须先上传第 1 段。无上传会话时先传其他段会返回 422，错误字段为 `partNumber`，不初始化 COS。首段识别出的格式同时用于私有对象扩展名、COS Content-Type 和素材记录。已有会话继续沿用原键与 uploadId，根据 receivedParts 补传。对象路径、密钥不进入投稿响应。见[存储说明](operations/admin-object-storage.md#fanui05-控制台预览)。
+
+## FANUI07 · 管理员下载原片
+
+机构素材库和赛事素材列表逐项返回 `canDownloadForEditing`。本机构有效的 ORG_OWNER 和 ORG_ADMIN 可直接下载已完成的首页或赛事投稿，包括历史无宣传许可的原片。可下载状态为 pending_review、needs_changes、accepted、adopted。已清理、人物许可 blocked、缺失原片键或校验摘要、未收齐字节均不可取用。小程序上传说明同步告知内部剪辑用途，保留原来的投稿撤回操作。
+
+`GET /v1/orgs/:orgId/fan-media/items/:assetId/original?purpose=internal_edit` 仅接受该用途参数。每次请求含 Range 续传均基于当前登录、机构、角色和锁定的素材复核。无登录 401，无本机构管理员身份、跨机构、未传完、已清理或已撤回 404，退稿或人物禁用 403，混入其他参数或传 owner 为 422。返回同源原片文件流和原有 Range 响应。更新下载记录和审计，不改变审核结果或生成用途许可。历史客户端、宣传、广告、用途剪辑包和赛事原有对外取用接口仍按原规则校验。
 
 ## FANUI06 · 机构选片工作台
 
@@ -62,7 +68,7 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 
 `GET /library` 按上传时间、ID 倒序，每批最多 80 份。下一批传 `before=<nextCursor>`，末页返回 `nextCursor: null`。逐项返回 `canReview`、`promoUse` 和 `commercialUse`（后两项含 ok、reason）。赛事工作人员的可见范围取决于有效分工。纯剪辑或直播人员不能审核，投稿人不能自审。赛事目录只向机构所有者和管理员展示全部，其他人员仅见有效分工。赛事项含 canAssign。机构审核人员还需具有目标赛事的管理或审核分工，改绑时同时校验原赛事权限。
 
-`POST /packs` 可传 `packId` 追加到本人的机构草稿包，需保持原用途、品牌与渠道。后端逐份复核授权，返回 included 与 excluded。剪辑包不复制原片，也不授予新的使用许可。预览和下载按请求重新鉴权，原片请求必须带 purpose，商业用途还需 brand 和 channel。仅供审核、授权过期、已撤回或受限的原片不得用于剪辑。
+`POST /packs` 可传 `packId` 追加到本人的机构草稿包，需保持原用途、品牌与渠道。后端逐份复核授权，返回 included 与 excluded。剪辑包不复制原片，也不授予新的使用许可。预览和下载按请求重新鉴权，原片请求必须带 purpose，商业用途还需 brand 和 channel。无有效对外许可、已撤回或受限的原片不得用于对应宣传或商业剪辑包。
 
 机构素材预览与原片下载直接回传文件流。全量 200，单段 Range 206，不可满足的范围 416。私有签名仅供服务端内部读取，响应禁缓存。浏览器兼容性影响 MOV 和特定视频编码的解码，不进行云端转码。
 
@@ -79,7 +85,7 @@ ROSTER04 的邀请解析、工作台和本人参赛资料均返回有效 deadlin
 | GET     | `/v1/orgs/:orgId/fan-media/library`               | 当前机构已完成上传。可按 source、kind、status、consent、q、range 或 from/to 筛选 |
 | GET/PUT | `/v1/orgs/:orgId/fan-media/intake`                | 读取或设置接收机构。多机构只能由平台操作员指定                                   |
 | POST    | `/v1/orgs/:orgId/fan-media/items/:assetId/review` | 按机构或赛事审核角色校验，禁止自审                                                               |
-| GET     | `.../preview` 与 `.../original`                   | 预览或按授权下载。FANUI06 起通过同源文件流返回                 |
+| GET     | `.../preview` 与 `.../original`                   | 预览、管理员内部剪辑下载或按用途许可取用原片                 |
 | POST    | `.../assign`                                      | 把首页直传事后关联到本机构赛事，不改原始上传记录                                 |
 | POST    | `/v1/orgs/:orgId/fan-media/packs`                 | 按宣传或商业授权建剪辑包，不符合的文件排除                                       |
 

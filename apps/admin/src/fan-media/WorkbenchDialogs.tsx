@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { X, Download } from 'lucide-react';
-import { allowed, blockedReason, canTransfer, original, size, statuses, title } from './workbench';
+import {
+  allowed,
+  blockedReason,
+  canEditOriginal,
+  canTransfer,
+  original,
+  size,
+  statuses,
+  title,
+} from './workbench';
 import type { Asset, Intake, Filters, DownloadScope, Workbench, Purpose } from './workbench';
 import { downloadOriginals, originalDownloadMode } from './original-download';
 
@@ -87,7 +96,7 @@ export function ExtraFilters({
           使用范围
           <select value={f.use} onChange={(e) => change({ ...f, use: e.target.value })}>
             <option value="">全部范围</option>
-            <option value="none">仅供审核</option>
+            <option value="none">无对外使用许可</option>
             <option value="promo">可用于赛事宣传</option>
             <option value="commercial">可用于商业广告</option>
           </select>
@@ -343,20 +352,10 @@ export function ActionDialog({
   );
 }
 type Job = { file: Asset; received: number; result?: string | null };
-export function Transfers({
-  items,
-  root,
-  pack,
-  close,
-  refresh,
-}: {
-  items: Asset[];
-  root: string;
-  pack?: DownloadScope;
-  close: () => void;
-  refresh: () => void;
-}) {
-  const [jobs, setJobs] = useState<Job[]>(() => items.map((file) => ({ file, received: 0 })));
+export function useTransfers(root: string, refresh: () => void) {
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [pack, setPack] = useState<DownloadScope>();
+  const close = () => setJobs([]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const controller = useRef<AbortController | null>(null);
@@ -368,8 +367,19 @@ export function Transfers({
   const ok = jobs.filter((j) => j.result === null).length;
   const patch = (id: string, fields: Partial<Job>) =>
     setJobs((prev) => prev.map((j) => (j.file.id === id ? { ...j, ...fields } : j)));
-  async function run() {
-    if (busy || !todo.length) return;
+  function open(items: Asset[], scope?: DownloadScope) {
+    if (controller.current || !items.length) return;
+    const files = items.flatMap((a) => original(a, root, scope) ?? []);
+    setJobs(items.map((file) => ({ file, received: 0 })));
+    setPack(scope);
+    setMode(originalDownloadMode(files.length));
+    setError('');
+    // Invoke the native picker within the user gesture, before any render or async work.
+    if (!scope && files.length && items.every((a) => canEditOriginal(a) || !original(a, root)))
+      void run(files);
+  }
+  async function run(files = todo) {
+    if (controller.current || !files.length) return;
     const ctl = new AbortController();
     controller.current = ctl;
     setBusy(true);
@@ -378,7 +388,7 @@ export function Transfers({
     try {
       setMode(
         await downloadOriginals(
-          todo,
+          files,
           ctl.signal,
           (id, received) => patch(id, { received }),
           (id, result) => patch(id, { result }),
@@ -391,15 +401,17 @@ export function Transfers({
           : '无法开始下载，请检查文件夹写入权限',
       );
     } finally {
+      controller.current = null;
       setBusy(false);
       if (!ctl.signal.aborted) refresh();
     }
   }
-  return (
+  const dialog = jobs.length ? (
     <Dialog name="下载原片" busy={busy} close={close}>
       <p>
-        共 {items.length} 份 · {mode === 'saved' ? '已保存' : '已发起'} {ok} 份 · 可下载{' '}
-        {todo.length} 份
+        共 {jobs.length} 份 · {mode === 'saved' ? '已保存' : '已发起'} {ok} 份
+        {todo.length > 0 && <> · 待下载 {todo.length} 份</>}
+        {jobs.length > ok + todo.length && <> · 不可下载 {jobs.length - ok - todo.length} 份</>}
       </p>
       <div className="fp-jobs">
         {jobs.map(({ file, received, result }) => {
@@ -418,9 +430,11 @@ export function Transfers({
                     : result ||
                       (received
                         ? Math.floor((received * 100) / file.byteLength) + '%'
-                        : f.url.includes('purpose=promo')
-                          ? '赛事宣传'
-                          : '商业广告 · ' + file.commercial?.brand)}
+                        : !pack && canEditOriginal(file)
+                          ? '内部剪辑'
+                          : f.url.includes('purpose=promo')
+                            ? '赛事宣传'
+                            : '商业广告 · ' + file.commercial?.brand)}
               </small>
               {busy && !!received && result === undefined && (
                 <progress max={file.byteLength} value={received} />
@@ -429,11 +443,11 @@ export function Transfers({
           );
         })}
       </div>
-      <p>
-        {mode === 'saved'
-          ? '请选择本机保存位置。每份原片单独验证，网络中断后自动重试。'
-          : '浏览器可能要求允许下载多个文件。请在下载记录中确认保存结果。'}
-      </p>
+      {mode === 'saved' ? (
+        todo.length > 0 && <p>每份原片单独验证，网络中断后自动重试。</p>
+      ) : (
+        <p>浏览器可能要求允许下载多个文件。请在下载记录中确认保存结果。</p>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="fp-actions">
         {busy ? (
@@ -442,7 +456,7 @@ export function Transfers({
           <>
             <button onClick={close}>关闭</button>
             {todo.length > 0 && (
-              <button className="fp-primary" onClick={run}>
+              <button className="fp-primary" onClick={() => void run()}>
                 <Download />
                 {jobs.some((j) => j.result) ? '重试失败项' : '开始下载'}
               </button>
@@ -451,5 +465,6 @@ export function Transfers({
         )}
       </div>
     </Dialog>
-  );
+  ) : null;
+  return { open, dialog };
 }

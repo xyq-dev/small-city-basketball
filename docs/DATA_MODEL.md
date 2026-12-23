@@ -351,6 +351,10 @@ SE首轮比赛数n−nextPow2(n)/2，后轮只能精确同事务凭证追加全�
 
 球迷投稿不写入 `media_files` 或 `match_media`。新增 `fan_media_settings`、`fan_media_batches`、`fan_media_assets`、`fan_media_parts`、`fan_media_consents`、`fan_media_reviews`、`fan_media_packs`、`fan_media_pack_items`、`fan_media_downloads`、`fan_media_withdrawals`。原片只记私有 COS 位置，不保存长期密钥。runtime 对这些表 SELECT/INSERT，UPDATE 仅限清单中的列，没有 DELETE。`fan_media_guard()` 只作触发器，不授予 EXECUTE。同一机构内待审核、需修改、已入库、已采用的 sha256 唯一。审核通过只改为已入库，不自动公开。撤回把授权标为 withdrawn，并挡住新的剪辑包取用；已经下载到外部设备的副本不能由服务器删除。001–054 原文不改。本文件不表示生产已执行 055。
 
+## FANUI07 · 管理员内部剪辑
+
+复用 055 中 `fan_media_downloads.purpose` 允许的 `owner` 记录机构管理端内部取用，关联实际 actor_id、org_id 和 asset_id。对应 `fan_media.downloaded` 审计的 metadata.purpose 为 `internal_edit`。不接受客户端传 owner，不生成或更改 fan_media_consents，不回填旧数据，不新增表、列、权限或迁移。
+
 ## FANUI03 · 064_fan_direct_upload
 
 055 把 `fan_media_batches`、`fan_media_assets`、`fan_media_consents`、`fan_media_packs` 的 `event_id` 设为必填，列表用赛事内连接，所以没有赛事就看不到投稿。064 不改 001–063。`source` 为 `EVENT` 或 `DIRECT`，历史行默认 `EVENT`。`EVENT` 仍必须有 `event_id`。`DIRECT` 的赛事、比赛和公开赛事标识保持为空，接收机构只来自单行 `fan_media_intake`。已完成状态回填 `uploaded_at=updated_at`。之后 `uploaded_at` 只在 COS 校验通过、进入待审核时写入，拍到的 `captured_at` 仍可为空，审核写入 `reviewed_at`。`assigned_event_id` 只给事后整理，不改 `source` 和原始 `event_id`。复合外键允许空赛事，机构外键和来源、上传时间、整理约束保留。`fan_media_guard()` 继续锁定机构、赛事、投稿人和来源，已写入的上传时间不能再改。runtime 对 `fan_media_intake` 只有 SELECT 和列出的 UPDATE 列。本文件不表示生产已执行 064。

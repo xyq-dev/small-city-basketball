@@ -25,7 +25,7 @@
   <button wx:if="{{item.needReselect && blockedPicker==='media' && replaceId===item.clientAssetId}}" class="fan-link" data-id="{{item.clientAssetId}}" bindtap="chooseChat" disabled="{{busy}}">从聊天重选</button>
 </template>
 <template name="upload-privacy">
-  <view class="up-note"><image class="up-icon-sm" src="/assets/fan-upload/shield.svg" aria-hidden="true"/>仅交给工作人员审核，不会自动公开</view>
+  <view class="up-note"><image class="up-icon-sm" src="/assets/fan-upload/shield.svg" aria-hidden="true"/>主办方可下载原片用于内部剪辑，不会自动公开</view>
 </template>
 <template name="upload-help">
   <view wx:if="{{blockedPicker}}" class="fan-help">
@@ -287,7 +287,7 @@
         <view wx:if="{{message}}" class="fan-message" role="alert">{{message}}</view>
         <button wx:if="{{files.length}}" bindtap="submit" class="fan-primary" disabled="{{busy}}">提交 {{files.length}} 份</button>
         <button wx:else class="fan-primary" bindtap="choose" disabled="{{busy}}" aria-label="选照片或视频。照片每张不超过 {{imageLimit}}，视频每段不超过 {{videoLimit}}">选照片或视频</button>
-        <view class="fan-privacy">只交给主办方审核，不会自动公开</view>
+        <view class="fan-privacy">主办方可下载原片用于内部剪辑，不会自动公开</view>
       </block>
     </block>
     <template wx:if="{{stage==='partial' || (stage==='edit' && !loading && !loginRequired && !limitError && !choiceError && eventId && (!choosing || matchId))}}" is="upload-help" data="{{blockedPicker:blockedPicker,busy:busy,pickerHelp:pickerHelp,full:files.length>=maxFiles,stage:stage,direct:direct}}"/>

@@ -33,6 +33,7 @@ export interface Asset {
   byteLength: number;
   status: Status;
   canReview: boolean;
+  canDownloadForEditing?: boolean;
   reviewNote: string;
   promo: Grant | null;
   commercial: Grant | null;
@@ -133,13 +134,36 @@ export function blockedReason(a: Asset, scope?: DownloadScope) {
     return a.commercialUse?.reason || '商业授权已失效或品牌、渠道不匹配';
   return a.promoUse?.reason || '没有有效的使用授权';
 }
+type EditingAsset = Pick<
+  Asset,
+  'id' | 'filename' | 'contentType' | 'byteLength' | 'canDownloadForEditing'
+> & { status: string };
+export function canEditOriginal(a: EditingAsset) {
+  return (
+    a.canDownloadForEditing === true &&
+    ['pending_review', 'needs_changes', 'accepted', 'adopted'].includes(a.status)
+  );
+}
+
+export function editingOriginal(a: EditingAsset, root: string) {
+  if (!canEditOriginal(a)) return null;
+  return {
+    id: a.id,
+    filename: a.filename,
+    byteLength: a.byteLength,
+    contentType: a.contentType,
+    url: root + '/items/' + a.id + '/original?purpose=internal_edit',
+  };
+}
 export function useLabel(a: Asset, scope?: DownloadScope) {
+  if (!scope && canEditOriginal(a)) return '可下载用于内部剪辑';
   if (scope && !canTransfer(a, scope)) return '仅供审核';
   if (scope?.purpose !== 'commercial' && allowed(a, 'promo')) return '可用于赛事宣传';
   if (canTransfer(a, { purpose: 'commercial' })) return '可用于商业广告';
   return '仅供审核';
 }
 export function original(a: Asset, root: string, pack?: DownloadScope) {
+  if (!pack && canEditOriginal(a)) return editingOriginal(a, root);
   const purpose = pack?.purpose || (allowed(a, 'promo') ? 'promo' : 'commercial');
   if (!canTransfer(a, pack ?? { purpose })) return null;
   const params = new URLSearchParams({ purpose });
@@ -193,7 +217,7 @@ export function matches(a: Asset, f: Filters, info?: Info) {
   )
     return false;
   if (
-    (f.use === 'none' && useLabel(a) !== '仅供审核') ||
+    (f.use === 'none' && (allowed(a, 'promo') || canTransfer(a, { purpose: 'commercial' }))) ||
     (f.use === 'promo' && !allowed(a, 'promo')) ||
     (f.use === 'commercial' && !allowed(a, 'commercial'))
   )
