@@ -130,8 +130,12 @@ export function useCutSession(
   }
   // Carry forward only edits made in this tab after a successful, versioned write.
   function saved(next: Project, applied?: { assetId: string; target: string }) {
-    const before = cache.current.get(key);
-    const first = !project && version === 0 && next.version === 1;
+    // Retry renders a provisional project ID. Its drafts still belong to
+    // the last hydrated slot until the server confirms the first write.
+    const newKey = scope + ':new';
+    const first = last.current === newKey && version === 0 && next.version === 1;
+    const sourceKey = first ? newKey : key;
+    const before = cache.current.get(sourceKey);
     if (!before || before.version !== version || (!first && next.id !== project?.id)) return;
     const records = filterEntries(before.entries, next.shots, assets, partial).filter(
       (d) => !applied || d.assetId !== applied.assetId || d.target !== applied.target,
@@ -141,7 +145,7 @@ export function useCutSession(
       // from the shot the operator selected while the save was in flight.
       promoted.current = scope + ':' + next.id;
       write(promoted.current, { version: next.version, entries: records });
-      write(key, { version: 0, entries: [] });
+      write(sourceKey, { version: 0, entries: [] });
     } else write(key, { version: next.version, entries: records });
   }
   function dirty(id: string) {

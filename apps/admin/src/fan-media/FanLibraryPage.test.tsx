@@ -427,7 +427,7 @@ const declaredVideo: Asset = {
 const otherVideo: Asset = { ...declaredVideo, id: 'other', caption: '另一条视频' };
 function reviewFixture(
   shots: Shot[],
-  delay?: Promise<void>,
+  delay?: Promise<void> | 'fail-first',
   assets: Asset[] = [declaredVideo, otherVideo],
 ) {
   const writes: Project[] = [];
@@ -459,6 +459,11 @@ function reviewFixture(
         if (init?.method === 'POST') {
           const next = JSON.parse(String(init.body)) as Project;
           writes.push(next);
+          if (delay === 'fail-first' && writes.length === 1)
+            return Response.json(
+              { error: { code: 'SERVICE_UNAVAILABLE', message: '保存失败' } },
+              { status: 503 },
+            );
           await delay;
           data = { ...next, version: next.version + 1 };
         } else data = { projects: shots.length ? [project] : [] };
@@ -549,23 +554,30 @@ it('never replaces multiple API shots with identical intervals but different not
   expect(screen.getByText('首段')).toBeVisible();
   expect(page.writes).toHaveLength(0);
 });
-it('carries unconsumed drafts to the first saved project without stealing focus', async () => {
-  const page = reviewFixture([]);
-  await waitFor(() => expect(button('新建项目')).toBeEnabled());
-  await screen.findByRole('button', { name: '预览 全场航拍' });
-  markIn(3);
-  fireEvent.click(button('预览 另一条视频'));
-  markIn(7);
-  fireEvent.click(button('加入清单'));
-  await screen.findByRole('button', { name: '更新镜头 01' });
-  expect(screen.getByRole('heading', { name: '另一条视频' })).toBeVisible();
-  expect(sessionStorage.getItem('scb:fan:cuts:org:owner:new')).toBeNull();
-  expect(
-    JSON.parse(sessionStorage.getItem('scb:fan:cuts:org:owner:' + page.writes[0].id)!),
-  ).toMatchObject({ version: 1, entries: [{ assetId: uid, startMs: 3000 }] });
-  fireEvent.click(button('预览 全场航拍'));
-  expect(decodedVideo().currentTime).toBe(3);
-});
+it.each([false, true])(
+  'carries unconsumed drafts to the first saved project without stealing focus (retry=%s)',
+  async (retry) => {
+    const page = reviewFixture([], retry ? 'fail-first' : undefined);
+    await waitFor(() => expect(button('新建项目')).toBeEnabled());
+    await screen.findByRole('button', { name: '预览 全场航拍' });
+    markIn(3);
+    fireEvent.click(button('预览 另一条视频'));
+    markIn(7);
+    fireEvent.click(button('加入清单'));
+    if (retry) {
+      fireEvent.click(await screen.findByRole('button', { name: '重试保存' }));
+      await waitFor(() => expect(page.writes).toHaveLength(2));
+    }
+    await screen.findByRole('button', { name: '更新镜头 01' });
+    expect(screen.getByRole('heading', { name: '另一条视频' })).toBeVisible();
+    expect(sessionStorage.getItem('scb:fan:cuts:org:owner:new')).toBeNull();
+    expect(
+      JSON.parse(sessionStorage.getItem('scb:fan:cuts:org:owner:' + page.writes[0].id)!),
+    ).toMatchObject({ version: 1, entries: [{ assetId: uid, startMs: 3000 }] });
+    fireEvent.click(button('预览 全场航拍'));
+    expect(decodedVideo().currentTime).toBe(3);
+  },
+);
 it('clears checked originals instead of changing their purpose if a commercial pack disappears', async () => {
   const page = reviewFixture([firstCut]);
   await screen.findByRole('button', { name: '预览 全场航拍' });
