@@ -29,6 +29,7 @@ import { usePlayback } from './usePlayback';
 import { ProjectPicker, ProjectTray, ProjectDelivery } from './SelectionProject';
 import {
   maxShots,
+  uniqueShotIndex,
   identity,
   type Project,
   type ProjectState,
@@ -82,7 +83,9 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   const [advanced, showAdvanced] = useState(false);
   const [batchOpen, showBatch] = useState(false);
   const [history, setHistory] = useState<{ after: Project; before: Project }>();
+  const navigation = useRef(0);
   const change = useRef<{
+    navigation: number;
     before?: Project;
     next: Project;
     source?: { target: string; assetId: string };
@@ -122,6 +125,15 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   const canPack = role !== 'event',
     canReview = role !== 'edit';
   const pack = meta.packs.find((p) => p.id === section);
+  const missingPack = !pack && !sections.some(([id]) => id === section);
+  const selectionScope = JSON.stringify([
+    role,
+    filters.use,
+    pack?.id,
+    pack?.purpose,
+    pack?.brand,
+    pack?.channels,
+  ]);
   const scope: DownloadScope | undefined =
     pack ??
     (filters.use === 'promo' || filters.use === 'commercial'
@@ -171,25 +183,32 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   const current = playback.asset ?? matchesScope[index];
   const browseId = matchesScope[index]?.id;
   const projectId = projects.project?.id;
+  useLayoutEffect(() => {
+    navigation.current++;
+  }, [browseId, location]);
   useEffect(() => {
     if (location && (location.shot.assetId !== browseId || location.projectId !== projectId))
       setLocation(undefined);
   }, [location, browseId, projectId]);
   const shown = Math.floor(index / 9);
   const tiles = matchesScope.slice(shown * 9, shown * 9 + 9);
-  const chosen = selected.map((id) => assets.get(id)).filter((a): a is Asset => !!a);
+  const selectedInScope = (id: string) => !missingPack && (!pack || pack.assetIds.includes(id));
+  const chosen = selected
+    .filter(selectedInScope)
+    .map((id) => assets.get(id))
+    .filter((a): a is Asset => !!a);
   const visible = new Set(tiles.map((a) => a.id));
   const hidden = chosen.filter((a) => !visible.has(a.id)).length;
   useEffect(() => {
     if (!hidden) showBatch(false);
   }, [hidden]);
   useEffect(() => {
-    if (!loading) select((prev) => prev.filter((id) => assets.has(id)));
-  }, [assets, loading]);
-  useEffect(() => {
+    if (!loading) select((prev) => prev.filter((id) => assets.has(id) && selectedInScope(id)));
+  }, [assets, loading, pack, missingPack]);
+  useLayoutEffect(() => {
     select([]);
     showBatch(false);
-  }, [role]);
+  }, [selectionScope]);
   const pending = items.filter((a) => a.status === 'pending_review').length;
   const hasExtra = !!(
     filters.team ||
@@ -216,11 +235,12 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     if (browseId && focus !== browseId) focusId(browseId);
     if (page !== shown) setPage(shown);
   }, [browseId, focus, page, shown]);
+  const saving = projects.busy && !!projects.draft;
   const cuts = useCutSession(
     'scb:fan:cuts:' + org + ':' + userId,
     projects.project,
     assets,
-    projects.ready && !loading && !error,
+    (projects.ready || saving) && !loading && !error,
     !!library.nextCursor,
     focusId,
   );
@@ -236,7 +256,15 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
       ? cuts.latest(current.id, located ? identity(located) : undefined)
       : undefined;
   const target = located ? identity(located) : draft?.target;
-  const editingIndex = shots?.findIndex((s) => identity(s) === target) ?? -1;
+  const editingIndex = uniqueShotIndex(shots ?? [], target);
+  const pendingSource = saving ? change.current?.source : undefined;
+  const lockMarks =
+    (!projects.ready && !saving) ||
+    !!(
+      pendingSource &&
+      pendingSource.assetId === browseId &&
+      pendingSource.target === (target ?? '')
+    );
   const editingShot = shots?.[editingIndex];
   function onSaved(next: Project) {
     const intent = change.current;
@@ -250,11 +278,12 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     setHistory(matched && intent.before ? { before: intent.before, after: next } : undefined);
     const updated = matched && intent.updated;
     if (updated) {
-      setLocation((prev) => ({
-        shot: updated,
-        projectId: next.id,
-        revision: (prev?.revision ?? 0) + 1,
-      }));
+      if (navigation.current === intent.navigation)
+        setLocation((prev) => ({
+          shot: updated,
+          projectId: next.id,
+          revision: (prev?.revision ?? 0) + 1,
+        }));
       message(
         intent.before?.shots.length === next.shots.length
           ? '已更新镜头，顺序和备注已保留'
@@ -264,7 +293,13 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   }
   function saveEdit(next: Project, source?: { target: string; assetId: string }, updated?: Shot) {
     if (!projects.ready) return;
-    change.current = { before: projects.project, next, source, updated };
+    change.current = {
+      before: projects.project,
+      next,
+      source,
+      updated,
+      navigation: navigation.current,
+    };
     return projects.save(next);
   }
   const previous =
@@ -281,13 +316,13 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
       !editingShot ||
       current.id !== editingShot.assetId ||
       !projects.ready ||
-      !validCut({ startMs, endMs, positionMs: startMs }, current.durationMs)
+      !validCut({ startMs, endMs, positionMs: startMs })
     )
       return message('镜头不可用或区间已失效，请重新选择');
     const updated = { ...editingShot, startMs, endMs };
     if (project.shots.some((s) => identity(s) === identity(updated)))
       return message('该镜头已在清单中');
-    const next = project.shots.map((s) => (identity(s) === identity(editingShot) ? updated : s));
+    const next = project.shots.map((s, i) => (i === editingIndex ? updated : s));
     void saveEdit(
       { ...project, shots: next },
       { assetId: current.id, target: identity(editingShot) },
@@ -448,6 +483,8 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     reload();
   }
   function download(rows: Asset[]) {
+    if (missingPack || rows.some((a) => !selectedInScope(a.id)))
+      return message('剪辑包已变化，请重新选择素材');
     openDownloads(rows, scope);
   }
   function addShots(next: Shot[], single = false) {
@@ -852,6 +889,11 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
           {section === 'history' && (
             <div className="fp-hint">最近 100 份下载请求，保存结果以本机为准</div>
           )}
+          {missingPack && (
+            <button className="fp-hint" onClick={() => switchSection('all')}>
+              当前剪辑包不可用，已清空勾选 · 返回全部素材
+            </button>
+          )}
           {sideError && (
             <div role="alert" className="fp-hint">
               {sideError}
@@ -978,6 +1020,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
               ].join(':')}
               initialRange={playback.shot ?? editingShot}
               draft={draft}
+              lockMarks={lockMarks}
               onDraftChange={(d) => {
                 if (!playback.playing) cuts.record(current.id, editingShot, d);
               }}
@@ -1086,6 +1129,8 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
           loading={loading}
           open={(a, shot) => {
             playback.stop();
+            if (uniqueShotIndex(shots ?? [], identity(shot)) < 0)
+              return message('该区间有重复镜头，请通过镜头菜单核对备注并移除重复项后再更新');
             if (!matchesScope.some((f) => f.id === a.id)) switchSection('all');
             focusId(a.id);
             setLocation((previous) => ({

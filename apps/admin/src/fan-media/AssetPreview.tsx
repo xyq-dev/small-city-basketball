@@ -18,6 +18,7 @@ import {
 import {
   blockedReason,
   clock,
+  canPreview,
   geometry,
   original,
   size,
@@ -32,15 +33,6 @@ import { ClipControls, type ClipOptions } from './ClipControls';
 import { PreviewFrame } from './PreviewFrame';
 import { projectAsset, type Shot } from './selection-projects';
 import './clip-preview.css';
-
-function canPreview(a: Asset) {
-  return (
-    a.status !== 'withdrawn' &&
-    a.peopleClearance !== 'blocked' &&
-    a.cosStored !== false &&
-    (a.bytesReceived === undefined || a.bytesReceived === a.byteLength)
-  );
-}
 
 export function Thumbnail({
   item,

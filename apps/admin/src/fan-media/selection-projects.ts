@@ -36,8 +36,19 @@ export function moveShot(shots: Shot[], from: number, to: number) {
   return next;
 }
 export function identity(s: Shot) {
-  // The API rejects identical ranges. Keep the target stable when the order or note changes.
+  // Notes and ordering are mutable. The API may return multiple copies of a range.
   return JSON.stringify([s.assetId, s.startMs, s.endMs]);
+}
+// Only address a range when it still identifies exactly one shot.
+export function uniqueShotIndex(shots: Shot[], target?: string) {
+  if (!target) return -1;
+  let found = -1;
+  for (let i = 0; i < shots.length; i++) {
+    if (identity(shots[i]) !== target) continue;
+    if (found >= 0) return -1;
+    found = i;
+  }
+  return found;
 }
 export function compactTime(ms: number) {
   const t = timecode(ms);
@@ -123,7 +134,10 @@ export function useProjects(
   const [conflict, setConflict] = useState(false);
   const [revision, bump] = useState(0);
   const writing = useRef(false);
-  const project = draft ?? projects.find((p) => p.id === active) ?? projects[0];
+  // Keep the last confirmed timeline visible during POST. Swapping to the
+  // tentative timeline unmounts the editor before the write is acknowledged.
+  const confirmed = projects.find((p) => p.id === active) ?? projects[0];
+  const project = busy ? confirmed : (draft ?? confirmed);
   // Restore only the project ID and only after verifying membership and fetching this account’s projects.
   useEffect(() => {
     const ctl = new AbortController();

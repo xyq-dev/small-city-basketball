@@ -269,7 +269,7 @@ export function ProjectTray({
     if (project && next !== shots && !disabled) void save({ ...project, shots: next });
     close();
   };
-  const activeIdx = active ? shots.findIndex((s) => identity(s) === identity(active)) : -1;
+  const activeIdx = active ? shots.indexOf(active) : -1;
   useEffect(() => {
     const container = strip.current,
       el = container?.querySelector<HTMLElement>('.is-editing');

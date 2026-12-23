@@ -23,6 +23,7 @@ export interface ClipOptions {
   onDraftChange?: (draft: ClipDraft) => void;
   editingIndex?: number;
   onUpdateShot?: (startMs: number, endMs: number | null) => void;
+  lockMarks?: boolean;
   playingSequence?: boolean;
   onSequenceEnd?: () => void;
   onSequenceStop?: (message?: string) => void;
@@ -141,6 +142,7 @@ export function ClipControls({
   onDraftChange,
   editingIndex,
   onUpdateShot,
+  lockMarks = false,
   playingSequence = false,
   onSequenceEnd,
   onSequenceStop,
@@ -164,7 +166,7 @@ export function ClipControls({
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(false);
   const [muted, setMuted] = useState(false);
-  const interactive = duration > 0 && !playingSequence;
+  const interactive = duration > 0 && !playingSequence && !lockMarks;
   const step = fps && fps > 0 ? 1000 / fps : 40;
   const marked = start > 0 || end < duration;
   const editing = editingIndex !== undefined;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import type { Asset, Info, Intake, Library, Workbench } from './workbench';
+import { canPreview } from './workbench';
 import { probeVideo } from './video-info';
 
 const empty: Workbench = { events: [], packs: [], downloads: [] };
@@ -95,9 +96,7 @@ export function useVideoInfo(root: string, items: Asset[], priority: string, rev
   const [probing, setProbing] = useState(false);
   useEffect(() => {
     const ctl = new AbortController();
-    const queue = items.filter(
-      (a) => a.kind === 'video' && a.status !== 'withdrawn' && !(a.id in info),
-    );
+    const queue = items.filter((a) => a.kind === 'video' && canPreview(a) && !(a.id in info));
     if (priority) queue.sort((a, b) => Number(b.id === priority) - Number(a.id === priority));
     setProbing(!!queue.length);
     async function worker() {

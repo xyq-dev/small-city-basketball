@@ -1,17 +1,26 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { Asset } from './workbench';
-import { identity, projectAsset, type Project, type Shot } from './selection-projects';
+import {
+  identity,
+  projectAsset,
+  uniqueShotIndex,
+  type Project,
+  type Shot,
+} from './selection-projects';
 
 export type Cut = { startMs: number; endMs: number | null; positionMs: number };
 type Entry = Cut & { assetId: string; target: string };
 type Snapshot = { version: number; entries: Entry[] };
 const limit = 200;
-export function validCut(d: Cut, duration?: number | null) {
-  const valid = (n: number) => Number.isSafeInteger(n) && n >= 0 && (!duration || n <= duration);
+// An upload's duration is only an estimate. Persist the API's time domain;
+// ClipControls checks each restored range against decoded metadata before use.
+export function validCut(d: Cut) {
+  const duration = 86_400_000;
+  const valid = (n: number) => Number.isSafeInteger(n) && n >= 0 && n <= duration;
   return (
     valid(d.startMs) &&
     valid(d.positionMs) &&
-    (d.endMs === null ? !duration || d.startMs < duration : valid(d.endMs) && d.endMs > d.startMs)
+    (d.endMs === null ? d.startMs < duration : valid(d.endMs) && d.endMs > d.startMs)
   );
 }
 function filterEntries(
@@ -20,14 +29,11 @@ function filterEntries(
   assets: Map<string, Asset>,
   partial: boolean,
 ) {
-  const keys = new Set(shots.map(identity));
   return entries.filter((d) => {
     const asset = assets.get(d.assetId);
     return (
-      (asset
-        ? projectAsset(asset) && asset.kind === 'video' && validCut(d, asset.durationMs)
-        : partial) &&
-      (!d.target || keys.has(d.target))
+      (asset ? projectAsset(asset) && asset.kind === 'video' && validCut(d) : partial) &&
+      (!d.target || shots[uniqueShotIndex(shots, d.target)]?.assetId === d.assetId)
     );
   });
 }
@@ -57,6 +63,7 @@ export function useCutSession(
     key = scope + ':' + (project?.id ?? 'new');
   const cache = useRef(new Map<string, Snapshot>());
   const last = useRef('');
+  const promoted = useRef('');
   const [entries, show] = useState<Entry[]>([]);
   const [restored, setRestored] = useState('');
   const write = useCallback((path: string, data: Snapshot) => {
@@ -85,6 +92,11 @@ export function useCutSession(
     const records = filterEntries(data.entries, project?.shots ?? [], assets, partial);
     write(key, { version, entries: records });
     if (!changed) return;
+    if (promoted.current === key) {
+      promoted.current = '';
+      setRestored('');
+      return;
+    }
     const entry = records.findLast((d) => assets.has(d.assetId));
     setRestored(entry?.assetId ?? '');
     if (entry) restoreFocus(entry.assetId);
@@ -105,7 +117,8 @@ export function useCutSession(
       !before ||
       before.version !== version ||
       !projectAsset(file) ||
-      !validCut(d, file.durationMs)
+      file.kind !== 'video' ||
+      !validCut(d)
     )
       return;
     const target = shot ? identity(shot) : '';
@@ -118,11 +131,18 @@ export function useCutSession(
   // Carry forward only edits made in this tab after a successful, versioned write.
   function saved(next: Project, applied?: { assetId: string; target: string }) {
     const before = cache.current.get(key);
-    if (!before || before.version !== version || next.id !== project?.id) return;
+    const first = !project && version === 0 && next.version === 1;
+    if (!before || before.version !== version || (!first && next.id !== project?.id)) return;
     const records = filterEntries(before.entries, next.shots, assets, partial).filter(
       (d) => !applied || d.assetId !== applied.assetId || d.target !== applied.target,
     );
-    write(key, { version: next.version, entries: records });
+    if (first) {
+      // Move unconsumed drafts with the first project, without navigating away
+      // from the shot the operator selected while the save was in flight.
+      promoted.current = scope + ':' + next.id;
+      write(promoted.current, { version: next.version, entries: records });
+      write(key, { version: 0, entries: [] });
+    } else write(key, { version: next.version, entries: records });
   }
   function dirty(id: string) {
     return current.some((d) => {

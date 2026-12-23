@@ -7,3 +7,5 @@
 本地集成、功能回归和截图对照已完成，测试结果与限制见 [交接记录](../handoffs/FANUI09.md)。
 
 本次授权覆盖提交、普通推送、开 PR、CI 及独立审查通过后合并 main。未授权生产发布、迁移或删除分支。集成人同步本任务卡、交接及看板入口。合并提交和 CI 以 GitHub 记录为准。
+
+首轮已推送至 PR [#105](https://github.com/xyq-dev/small-city-basketball/pull/105)，integration 为 BRANCH_ONLY。独立审查要求修复五项边界问题，复验记录见交接。补充使用现有素材预览权限约束视频参数探测。修复后须针对最新版本重跑检查并复审。

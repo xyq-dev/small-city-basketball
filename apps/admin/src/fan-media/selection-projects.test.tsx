@@ -278,7 +278,7 @@ it('drops revoked and obsolete cuts, rejects invalid ranges and falls back to me
     { initialProps: { assets: map, p: saved } },
   );
   act(() => {
-    result.current.record('a', clip, { ...d, endMs: 7500 });
+    result.current.record('a', clip, { ...d, endMs: 86_400_001 });
     result.current.record('a', second, { ...d, startMs: 1350 });
   });
   expect(result.current.latest('a')).toBeUndefined();

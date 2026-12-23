@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createApiClient } from '../api/client';
 import { FanLibraryPage } from './FanLibraryPage';
 import { FanMediaPage } from './FanMediaPage';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { Project, Shot } from './selection-projects';
+import * as probes from './video-info';
 import * as downloads from './original-download';
 import { allowed, geometry, initialFilters, matches, original } from './workbench';
 import type { Asset } from './workbench';
@@ -410,4 +412,186 @@ it('restores the exact third cut after switching assets and reloading, then upda
     version: 6,
     shots: [opening, { ...closing, startMs: 42000 }, still],
   });
+});
+
+const closingCut = { assetId: uid, startMs: 39123, endMs: 48400, note: '第二段' };
+const firstCut = { assetId: uid, startMs: 1000, endMs: 8000, note: '首段' };
+const declaredVideo: Asset = {
+  ...item,
+  filename: '全场航拍.mp4',
+  kind: 'video',
+  durationMs: 48000,
+  contentType: 'video/mp4',
+  canDownloadForEditing: true,
+};
+const otherVideo: Asset = { ...declaredVideo, id: 'other', caption: '另一条视频' };
+function reviewFixture(
+  shots: Shot[],
+  delay?: Promise<void>,
+  assets: Asset[] = [declaredVideo, otherVideo],
+) {
+  const writes: Project[] = [];
+  let includePack = true;
+  const project = { id: 'review', name: '复验', version: 1, shots };
+  const client = createApiClient({
+    fetcher: async (url, init) => {
+      let data: unknown = null;
+      if (String(url).endsWith('/library'))
+        data = { items: assets, role: 'admin', nextCursor: null };
+      if (String(url).endsWith('/workbench'))
+        data = {
+          packs: includePack
+            ? [
+                {
+                  id: 'old',
+                  name: '品牌用片',
+                  purpose: 'commercial',
+                  brand: '测试',
+                  channels: ['屏幕'],
+                  assetIds: [uid],
+                },
+              ]
+            : [],
+          events: [],
+          downloads: [],
+        };
+      if (String(url).endsWith('/projects')) {
+        if (init?.method === 'POST') {
+          const next = JSON.parse(String(init.body)) as Project;
+          writes.push(next);
+          await delay;
+          data = { ...next, version: next.version + 1 };
+        } else data = { projects: shots.length ? [project] : [] };
+      }
+      return Response.json({ data, meta: { requestId: 'verified' } });
+    },
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const mount = () =>
+    render(
+      <FanLibraryPage
+        context={{
+          client,
+          organizationId: 'org',
+          userId: 'owner',
+          onSessionRefresh: async () => {},
+        }}
+      />,
+    );
+  const mounted = mount();
+  return {
+    writes,
+    unmount: mounted.unmount,
+    mount,
+    removePack: () => {
+      includePack = false;
+    },
+  };
+}
+function decodedVideo() {
+  const player = document.querySelector('video')!;
+  Object.defineProperty(player, 'duration', { value: 48.4, configurable: true });
+  fireEvent.loadedMetadata(player);
+  return player;
+}
+function markIn(seconds: number) {
+  decodedVideo().currentTime = seconds;
+  fireEvent.keyDown(document.body, { key: 'i' });
+}
+it('uses decoded duration when restoring and updating a clip past the rounded upload duration', async () => {
+  const page = reviewFixture([closingCut]);
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 1 · 全场航拍' }));
+  markIn(40);
+  page.unmount();
+  page.mount();
+  await screen.findByRole('button', { name: '更新镜头 01' });
+  expect(decodedVideo().currentTime).toBe(40);
+  expect(screen.getByRole('slider', { name: '出点' })).toHaveValue('48400');
+  fireEvent.click(button('更新镜头 01'));
+  await waitFor(() => expect(button('撤销清单操作')).toBeEnabled());
+  expect(page.writes[0].shots).toEqual([{ ...closingCut, startMs: 40000 }]);
+});
+it('keeps the new selection and its draft when an earlier change to the same video finishes', async () => {
+  let release!: () => void;
+  const page = reviewFixture(
+    [firstCut, closingCut],
+    new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 1 · 全场航拍' }));
+  markIn(3);
+  fireEvent.click(button('更新镜头 01'));
+  await waitFor(() => expect(page.writes).toHaveLength(1));
+  expect(screen.getByRole('slider', { name: '入点' })).toBeDisabled();
+  fireEvent.click(button('镜头 2 · 全场航拍'));
+  markIn(40);
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('40000');
+  await act(async () => release());
+  await waitFor(() => expect(button('更新镜头 02')).toBeEnabled());
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('40000');
+  fireEvent.click(button('预览 另一条视频'));
+  fireEvent.click(button('预览 全场航拍'));
+  expect(decodedVideo().currentTime).toBe(40);
+  fireEvent.click(button('更新镜头 02'));
+  await waitFor(() => expect(page.writes).toHaveLength(2));
+  expect(page.writes[1].shots).toEqual([
+    { ...firstCut, startMs: 3000 },
+    { ...closingCut, startMs: 40000 },
+  ]);
+});
+it('never replaces multiple API shots with identical intervals but different notes', async () => {
+  const page = reviewFixture([firstCut, { ...firstCut, note: '同区间另一备注' }]);
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 2 · 全场航拍' }));
+  expect(screen.getByText(/该区间有重复镜头/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /更新镜头/ })).toBeNull();
+  expect(screen.getByText('同区间另一备注')).toBeVisible();
+  expect(screen.getByText('首段')).toBeVisible();
+  expect(page.writes).toHaveLength(0);
+});
+it('carries unconsumed drafts to the first saved project without stealing focus', async () => {
+  const page = reviewFixture([]);
+  await waitFor(() => expect(button('新建项目')).toBeEnabled());
+  await screen.findByRole('button', { name: '预览 全场航拍' });
+  markIn(3);
+  fireEvent.click(button('预览 另一条视频'));
+  markIn(7);
+  fireEvent.click(button('加入清单'));
+  await screen.findByRole('button', { name: '更新镜头 01' });
+  expect(screen.getByRole('heading', { name: '另一条视频' })).toBeVisible();
+  expect(sessionStorage.getItem('scb:fan:cuts:org:owner:new')).toBeNull();
+  expect(
+    JSON.parse(sessionStorage.getItem('scb:fan:cuts:org:owner:' + page.writes[0].id)!),
+  ).toMatchObject({ version: 1, entries: [{ assetId: uid, startMs: 3000 }] });
+  fireEvent.click(button('预览 全场航拍'));
+  expect(decodedVideo().currentTime).toBe(3);
+});
+it('clears checked originals instead of changing their purpose if a commercial pack disappears', async () => {
+  const page = reviewFixture([firstCut]);
+  await screen.findByRole('button', { name: '预览 全场航拍' });
+  fireEvent.click(button('管理工具'));
+  fireEvent.change(screen.getByLabelText('剪辑包'), { target: { value: 'old' } });
+  fireEvent.click(button('选择 全场航拍'));
+  expect(button('批量下载原片')).toBeEnabled();
+  page.removePack();
+  fireEvent.click(button('管理工具'));
+  fireEvent.click(button('刷新素材'));
+  await screen.findByText(/当前剪辑包不可用/);
+  expect(screen.queryByRole('button', { name: '查看全部已选' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '批量下载原片' })).toBeNull();
+  fireEvent.click(screen.getByText(/当前剪辑包不可用/));
+  expect(button('选择 全场航拍')).toHaveAttribute('aria-pressed', 'false');
+  expect(page.writes).toHaveLength(0);
+});
+it('does not probe withdrawn, blocked, purged or incomplete videos', async () => {
+  const probe = vi.spyOn(probes, 'probeVideo').mockResolvedValue({});
+  reviewFixture([], undefined, [
+    { ...declaredVideo, peopleClearance: 'blocked' },
+    { ...otherVideo, cosStored: false },
+    { ...otherVideo, id: 'gone', status: 'withdrawn' },
+    { ...otherVideo, id: 'half', bytesReceived: 3 },
+  ]);
+  await screen.findByRole('button', { name: '预览 全场航拍' });
+  expect(probe).not.toHaveBeenCalled();
+  expect(document.querySelector('video')).toBeNull();
 });
