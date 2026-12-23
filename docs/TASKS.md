@@ -1,5 +1,9 @@
 # 任务看板
 
+## FANUI09 · 选片工作台第二阶段
+
+本阶段沿用现有项目和原片接口。提交审查后须通过 CI 和独立审查才能合并，部署另行安排。[任务卡](tasks/FANUI09.md) · [交接与验证](handoffs/FANUI09.md)
+
 ## FANUI08 · 统一后台与选片项目
 
 FANUI08 仅覆盖第一阶段。服务器发布、生产 070 迁移和生产账号验收均为独立操作。[任务卡](tasks/FANUI08.md) · [交接与验证](handoffs/FANUI08.md) · [对应 PR 和 CI](https://github.com/xyq-dev/small-city-basketball/pulls?q=is%3Apr+head%3Afeat%2Ffan-selection-projects)。

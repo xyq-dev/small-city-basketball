@@ -35,6 +35,25 @@ export function moveShot(shots: Shot[], from: number, to: number) {
   next.splice(to, 0, shots[from]);
   return next;
 }
+export function identity(s: Shot) {
+  // Notes and ordering are mutable. The API may return multiple copies of a range.
+  return JSON.stringify([s.assetId, s.startMs, s.endMs]);
+}
+// Only address a range when it still identifies exactly one shot.
+export function uniqueShotIndex(shots: Shot[], target?: string) {
+  if (!target) return -1;
+  let found = -1;
+  for (let i = 0; i < shots.length; i++) {
+    if (identity(shots[i]) !== target) continue;
+    if (found >= 0) return -1;
+    found = i;
+  }
+  return found;
+}
+export function compactTime(ms: number) {
+  const t = timecode(ms);
+  return ms >= 3600000 ? t : t.slice(3);
+}
 export function timecode(ms: number) {
   return (
     [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60]
@@ -92,13 +111,20 @@ export function useProjects(
   root: string,
   userId: string,
   store?: ProjectSession,
+  onSaved?: (project: Project) => void,
 ) {
   const local = useRef<ProjectSession>({});
   const session = store ?? local.current;
   const url = root + '/projects';
   const [projects, setProjects] = useState<Project[]>([]);
+  const activeKey = 'scb:fan:active:' + root + ':' + userId;
   const [active, setActive] = useState(session.active);
   function choose(id: string) {
+    try {
+      sessionStorage.setItem(activeKey, id);
+    } catch {
+      /* The shell still remembers this project. */
+    }
     session.active = id;
     setActive(id);
   }
@@ -108,8 +134,11 @@ export function useProjects(
   const [conflict, setConflict] = useState(false);
   const [revision, bump] = useState(0);
   const writing = useRef(false);
-  const project = draft ?? projects.find((p) => p.id === active) ?? projects[0];
-  // Library is remounted on identity change. Never cache edits, names or media URLs on disk.
+  // Keep the last confirmed timeline visible during POST. Swapping to the
+  // tentative timeline unmounts the editor before the write is acknowledged.
+  const confirmed = projects.find((p) => p.id === active) ?? projects[0];
+  const project = busy ? confirmed : (draft ?? confirmed);
+  // Restore only the project ID and only after verifying membership and fetching this account’s projects.
   useEffect(() => {
     const ctl = new AbortController();
     setBusy(true);
@@ -125,7 +154,13 @@ export function useProjects(
         if (!Array.isArray(data.projects)) throw new Error();
         setProjects(data.projects);
         // A previous route may have unmounted while awaiting a POST.
-        setActive(session.active);
+        let preferred = session.active;
+        try {
+          preferred ??= sessionStorage.getItem(activeKey) ?? undefined;
+        } catch {
+          /* Memory only. */
+        }
+        setActive(data.projects.find((p) => p.id === preferred)?.id);
         const edit = session.draft;
         const remote = data.projects.find((p) => p.id === edit?.id);
         const stale = !!edit && (remote?.version ?? 0) !== edit.version;
@@ -145,7 +180,7 @@ export function useProjects(
         if (!ctl.signal.aborted) setBusy(false);
       });
     return () => ctl.abort();
-  }, [url, client, userId, revision, session]);
+  }, [url, client, userId, revision, session, activeKey]);
   useEffect(() => {
     if (!draft) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -177,6 +212,7 @@ export function useProjects(
       if (data.id !== next.id || data.version !== next.version + 1 || !Array.isArray(data.shots))
         throw new Error('保存结果不完整，请重新核对');
       session.draft = undefined;
+      onSaved?.(data);
       choose(data.id);
       setProjects((prev) => [data, ...prev.filter((p) => p.id !== data.id)]);
       setDraft(undefined);

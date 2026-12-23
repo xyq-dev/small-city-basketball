@@ -147,6 +147,15 @@ type EditingAsset = Pick<
   Asset,
   'id' | 'filename' | 'contentType' | 'byteLength' | 'canDownloadForEditing'
 > & { status: string };
+export function canPreview(a: Asset) {
+  return (
+    a.status !== 'withdrawn' &&
+    a.peopleClearance !== 'blocked' &&
+    a.cosStored !== false &&
+    (a.bytesReceived === undefined || a.bytesReceived === a.byteLength)
+  );
+}
+
 export function canEditOriginal(a: EditingAsset) {
   return (
     a.canDownloadForEditing === true &&

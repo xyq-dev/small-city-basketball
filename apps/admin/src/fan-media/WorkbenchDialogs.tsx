@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { X, Download } from 'lucide-react';
+import { X, Download, Folder, Check, Info, ImageOff } from 'lucide-react';
 import {
   allowed,
   blockedReason,
@@ -13,7 +13,15 @@ import {
   title,
 } from './workbench';
 import type { Asset, Intake, Filters, DownloadScope, Workbench, Purpose } from './workbench';
-import { downloadOriginals, originalDownloadMode } from './original-download';
+import {
+  downloadOriginals,
+  originalDownloadMode,
+  zipLimitMessage,
+  DownloadFailure,
+  type TransferMethod,
+} from './original-download';
+import { Thumbnail } from './AssetPreview';
+import './transfer.css';
 
 export function Dialog({
   name,
@@ -388,119 +396,238 @@ export function ActionDialog({
     </Dialog>
   );
 }
-type Job = { file: Asset; received: number; result?: string | null };
+type Job = {
+  file: Asset;
+  url?: string;
+  scenes: string[];
+  received: number;
+  outcome?: 'saved' | 'started';
+  failure?: string;
+  method?: TransferMethod;
+};
+
+function pickerError(e: unknown, aborted: boolean) {
+  if (aborted || (e instanceof DOMException && e.name === 'AbortError'))
+    return '本次操作已取消，未完成的文件可重新下载。';
+  if (e instanceof DownloadFailure) return e.message;
+  if (e instanceof DOMException && e.name === 'NotAllowedError')
+    return '未获文件夹写入权限，请使用普通下载。';
+  return '无法使用文件夹保存，请改用普通下载。';
+}
+
 export function useTransfers(root: string, refresh: () => void) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [pack, setPack] = useState<DownloadScope>();
-  const close = () => setJobs([]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const todo = jobs
-    .filter((j) => j.result !== null)
-    .flatMap((j) => original(j.file, root, pack) ?? []);
-  const [mode, setMode] = useState(originalDownloadMode(todo.length));
-  const ok = jobs.filter((j) => j.result === null).length;
+  function open(items: Asset[], scope?: DownloadScope, shots?: readonly { assetId: string }[]) {
+    if (controller.current || !items.length) return;
+    const unique = [...new Map(items.map((a) => [a.id, a])).values()];
+    setJobs(
+      unique.map((file) => ({
+        file,
+        received: 0,
+        url: original(file, root, scope)?.url,
+        scenes:
+          shots?.flatMap((s, i) =>
+            s.assetId === file.id ? [String(i + 1).padStart(2, '0')] : [],
+          ) ?? [],
+      })),
+    );
+    setPack(scope);
+    setError('');
+  }
+  const close = () => setJobs([]);
+  // A grant may expire while this dialog is open. Never silently switch the
+  // purpose or scope shown to the operator.
+  function source(job: Job) {
+    const current = original(job.file, root, pack);
+    return current && current.url === job.url ? current : null;
+  }
+  const todo = jobs.filter((j) => !j.outcome && source(j));
+  const remaining = todo.flatMap((j) => source(j) ?? []);
+  const failed = todo.filter((j) => j.failure);
+  const started = jobs.filter((j) => j.outcome === 'started').length;
+  const saved = jobs.filter((j) => j.outcome === 'saved').length;
+  const blocked = jobs.length - todo.length - started - saved;
+  const sceneCount = jobs.reduce((n, j) => n + j.scenes.length, 0);
+  const folder = originalDownloadMode(todo.length) === 'saved';
+  const limit = remaining.length > 1 ? zipLimitMessage(remaining) : '';
+  function retry() {
+    if (failed.length === 1 && (failed[0].method !== 'folder' || !folder))
+      return run('browser', failed);
+    return run(folder ? 'folder' : 'zip', failed);
+  }
   const patch = (id: string, fields: Partial<Job>) =>
     setJobs((prev) => prev.map((j) => (j.file.id === id ? { ...j, ...fields } : j)));
-  function open(items: Asset[], scope?: DownloadScope) {
-    if (controller.current || !items.length) return;
-    const files = items.flatMap((a) => original(a, root, scope) ?? []);
-    setJobs(items.map((file) => ({ file, received: 0 })));
-    setPack(scope);
-    setMode(originalDownloadMode(files.length));
-    setError('');
-    // Invoke the native picker within the user gesture, before any render or async work.
-    if (!scope && files.length && items.every((a) => canEditOriginal(a) || !original(a, root)))
-      void run(files);
-  }
-  async function run(files = todo) {
-    if (controller.current || !files.length) return;
+  async function run(method: TransferMethod, batch = todo) {
+    if (controller.current || !batch.length) return;
+    const files = batch.flatMap((job) => source(job) ?? []);
+    if (files.length !== batch.length) {
+      setError('原片权限已变化，请刷新素材库。');
+      return;
+    }
     const ctl = new AbortController();
     controller.current = ctl;
     setBusy(true);
     setError('');
-    setJobs((prev) => prev.map((j) => (j.result === null ? j : { file: j.file, received: 0 })));
+    const ids = new Set(files.map((f) => f.id));
+    setJobs((prev) =>
+      prev.map((j) =>
+        ids.has(j.file.id)
+          ? { ...j, received: 0, failure: undefined, outcome: undefined, method }
+          : j,
+      ),
+    );
+    let attempted = false;
     try {
-      setMode(
-        await downloadOriginals(
-          files,
-          ctl.signal,
-          (id, received) => patch(id, { received }),
-          (id, result) => patch(id, { result }),
-        ),
+      await downloadOriginals(
+        files,
+        ctl.signal,
+        (id, received) => patch(id, { received }),
+        (id, failure) => {
+          attempted = true;
+          patch(id, failure ? { failure } : { outcome: method === 'folder' ? 'saved' : 'started' });
+        },
+        method,
       );
     } catch (e) {
       setError(
-        ctl.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')
-          ? '本次操作已取消'
-          : '无法开始下载，请检查文件夹写入权限',
+        method === 'folder' || ctl.signal.aborted || e instanceof DownloadFailure
+          ? pickerError(e, ctl.signal.aborted)
+          : '无法发起下载，请改用逐份下载或选择文件夹。',
       );
     } finally {
       controller.current = null;
       setBusy(false);
-      if (!ctl.signal.aborted) refresh();
+      if (attempted && !ctl.signal.aborted) refresh();
     }
   }
   const dialog = jobs.length ? (
     <Dialog name="下载原片" busy={busy} close={close}>
-      <p>
-        共 {jobs.length} 份 · {mode === 'saved' ? '已保存' : '已发起'} {ok} 份
-        {todo.length > 0 && <> · 待下载 {todo.length} 份</>}
-        {jobs.length > ok + todo.length && <> · 不可下载 {jobs.length - ok - todo.length} 份</>}
-      </p>
-      <div className="fp-jobs">
-        {jobs.map(({ file, received, result }) => {
-          const f = original(file, root, pack);
-          return (
-            <div key={file.id}>
-              <strong>{title(file)}</strong>
-              <small>
-                {size(file.byteLength)} ·{' '}
-                {result === null
-                  ? mode === 'saved'
-                    ? '已保存'
-                    : '已发起，请在浏览器确认'
-                  : !f
-                    ? blockedReason(file, pack)
-                    : result ||
-                      (received
-                        ? Math.floor((received * 100) / file.byteLength) + '%'
-                        : !pack && canEditOriginal(file)
-                          ? '内部剪辑'
-                          : f.url.includes('purpose=promo')
-                            ? '赛事宣传'
-                            : '商业广告 · ' + file.commercial?.brand)}
-              </small>
-              {busy && !!received && result === undefined && (
-                <progress max={file.byteLength} value={received} />
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {mode === 'saved' ? (
-        todo.length > 0 && <p>每份原片单独验证，网络中断后自动重试。</p>
-      ) : (
-        <p>浏览器可能要求允许下载多个文件。请在下载记录中确认保存结果。</p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="fp-actions">
-        {busy ? (
-          <button onClick={() => controller.current?.abort()}>停止下载</button>
-        ) : (
-          <>
-            <button onClick={close}>关闭</button>
-            {todo.length > 0 && (
-              <button className="fp-primary" onClick={() => void run()}>
-                <Download />
-                {jobs.some((j) => j.result) ? '重试失败项' : '开始下载'}
-              </button>
+      <section className="fp-transfer">
+        <h3>
+          {sceneCount ? sceneCount + ' 个镜头，合并为 ' : ''}
+          {jobs.length} 份原片{blocked > 0 && ' · ' + blocked + ' 份不可下载'}
+        </h3>
+        <p>相同素材只下载一次。原片保留完整时长，选段时间请查看剪辑单。</p>
+        <div className="fp-jobs">
+          {jobs.map((j) => {
+            const { file, outcome, failure, scenes, received } = j;
+            const src = source(j);
+            const usage =
+              !pack && canEditOriginal(file)
+                ? '内部剪辑'
+                : src?.url.includes('purpose=promo')
+                  ? '赛事宣传'
+                  : '商业广告 · ' + (file.commercial?.brand ?? '');
+            return (
+              <div key={file.id} className="fp-transfer-row">
+                {src ? <Thumbnail item={file} root={root} /> : <ImageOff />}
+                <div className="fp-transfer-info">
+                  <strong title={title(file)}>{title(file)}</strong>
+                  <small>
+                    {file.contentType.split('/')[1]?.toUpperCase()} · {size(file.byteLength)}
+                    {src && ' · ' + usage}
+                    {scenes.length > 0 && ' · 镜头 ' + scenes.join('、')}
+                  </small>
+                  {!src ? (
+                    <small className="fp-transfer-error">{blockedReason(file, pack)}</small>
+                  ) : failure ? (
+                    <small className="fp-transfer-error">{failure}</small>
+                  ) : busy && !outcome && received > 0 ? (
+                    <progress aria-label={title(file)} max={file.byteLength} value={received} />
+                  ) : null}
+                </div>
+                {outcome === 'saved' ? (
+                  <span className="fp-transfer-done">
+                    <Check />
+                    已保存
+                  </span>
+                ) : src ? (
+                  <div className="fp-transfer-single">
+                    {outcome === 'started' && (
+                      <span className="fp-transfer-done">
+                        <Check />
+                        已发起
+                      </span>
+                    )}
+                    {started > 0 && !outcome && !failure && !busy && <small>未发起</small>}
+                    <button disabled={busy} onClick={() => void run('browser', [j])}>
+                      <Download />
+                      {outcome === 'started' ? '重新下载' : '普通下载'}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <div
+          className={
+            'fp-transfer-note ' +
+            (error || failed.length ? 'warning' : saved || started ? 'success' : '')
+          }
+          role={error || failed.length ? 'alert' : 'status'}
+        >
+          <Info />
+          <div>
+            <strong>
+              {busy
+                ? '正在下载…'
+                : error ||
+                  (failed.length
+                    ? '有 ' + failed.length + ' 份原片未完成'
+                    : saved || started
+                      ? [saved && '已保存 ' + saved + ' 份', started && '已发起 ' + started + ' 份']
+                          .filter(Boolean)
+                          .join(' · ')
+                      : todo.length
+                        ? '请选择保存方式'
+                        : '清单中没有可下载的原片')}
+            </strong>
+            {!busy && started > 0 && (
+              <p>请在浏览器下载列表核对保存结果。若被拦截，可逐份重新下载。</p>
             )}
-          </>
-        )}
-      </div>
+            {!busy && todo.length > 0 && (
+              <p>
+                {limit ||
+                  (folder ? '可选择保存位置，也可' : '当前浏览器不支持选择文件夹，可') +
+                    (todo.length > 1 ? '下载 ZIP 或逐份普通下载。' : '点击原片旁的普通下载。')}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="fp-actions">
+          {busy ? (
+            <button onClick={() => controller.current?.abort()}>停止下载</button>
+          ) : (
+            <>
+              <button onClick={close}>关闭</button>
+              {todo.length > 0 && (
+                <small>待下载 {size(remaining.reduce((n, f) => n + f.byteLength, 0))}</small>
+              )}
+              {todo.length > 0 && folder && (
+                <button onClick={() => void run('folder')}>
+                  <Folder />
+                  {'showDirectoryPicker' in window ? '选择文件夹' : '选择保存位置'}
+                </button>
+              )}
+              {todo.length > 1 && !limit && (
+                <button className="fp-primary" onClick={() => void run('zip')}>
+                  <Download />
+                  {started || saved ? '下载剩余 · ZIP' : '普通下载全部 · ZIP'}
+                </button>
+              )}
+              {failed.length > 0 && (failed.length === 1 || folder || !limit) && (
+                <button onClick={() => void retry()}>重试失败项</button>
+              )}
+            </>
+          )}
+        </div>
+      </section>
     </Dialog>
   ) : null;
   return { open, dialog };

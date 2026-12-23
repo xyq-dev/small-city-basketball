@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createApiClient } from '../api/client';
 import { FanLibraryPage } from './FanLibraryPage';
 import { FanMediaPage } from './FanMediaPage';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { Project, Shot } from './selection-projects';
+import * as probes from './video-info';
 import * as downloads from './original-download';
 import { allowed, geometry, initialFilters, matches, original } from './workbench';
 import type { Asset } from './workbench';
@@ -73,6 +75,7 @@ function view(items: Asset[], userId = 'one', role = 'admin', organizationId = '
 }
 const button = (name: string) => screen.getByRole('button', { name });
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value: function (this: HTMLDialogElement) {
@@ -90,6 +93,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 it('filters portrait 4K and NTSC rate from measured values, distinguishes missing metadata and Beijing dates', () => {
@@ -204,14 +208,19 @@ it('does not approve drafts hidden by a change of filters', async () => {
   view([item, pending]);
   fireEvent.click(await screen.findByRole('button', { name: '选择 赛前热身' }));
   expect(button('批量入库')).toBeEnabled();
-  fireEvent.change(screen.getByLabelText('素材类型'), { target: { value: 'video' } });
+  fireEvent.click(button('视频'));
+  expect(screen.getByText('隐藏 1 份')).toBeVisible();
   expect(screen.queryByRole('button', { name: '批量入库' })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('素材类型'), { target: { value: 'image' } });
-  expect(button('选择 赛前热身')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(button('查看全部已选'));
+  expect(screen.queryByRole('button', { name: '批量入库' })).not.toBeInTheDocument();
+  fireEvent.click(button('关闭'));
+  fireEvent.click(button('照片'));
+  expect(button('选择 赛前热身')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('keeps the existing intake destination until a different option is explicitly selected', async () => {
   const api = view([item]);
+  fireEvent.click(await screen.findByRole('button', { name: '管理工具' }));
   fireEvent.click(await screen.findByRole('button', { name: '首页直传设置' }));
   expect(button('确认保存')).toBeDisabled();
   fireEvent.change(screen.getByRole('combobox', { name: '接收方式' }), {
@@ -221,7 +230,7 @@ it('keeps the existing intake destination until a different option is explicitly
   expect(api.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(false);
 });
 
-it('starts internal downloads on the first click, skips blocked files and never approves a submission', async () => {
+it('waits for an explicit download method, skips blocked files and never approves a submission', async () => {
   const org = '10000000-0000-4000-8000-000000000001';
   const a = { ...pending, id: uid, canDownloadForEditing: true };
   const b = { ...item, id: '20000000-0000-4000-8000-000000000002', canDownloadForEditing: true };
@@ -240,6 +249,8 @@ it('starts internal downloads on the first click, skips blocked files and never 
   await screen.findByRole('button', { name: '预览 赛前热身' });
   expect(screen.getByText('可下载用于内部剪辑')).toBeInTheDocument();
   fireEvent.click(button('下载原片'));
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(button('普通下载'));
   expect(save).toHaveBeenCalledOnce();
   expect(save.mock.calls[0][0].map((f) => f.url)).toEqual([
     '/v1/orgs/' + org + '/fan-media/items/' + uid + '/original?purpose=internal_edit',
@@ -250,6 +261,8 @@ it('starts internal downloads on the first click, skips blocked files and never 
   for (const title of ['赛前热身', '全场航拍', '已拒绝照片'])
     fireEvent.click(button('选择 ' + title));
   fireEvent.click(button('批量下载原片'));
+  expect(save).toHaveBeenCalledOnce();
+  fireEvent.click(button('普通下载全部 · ZIP'));
   expect(save).toHaveBeenCalledTimes(2);
   expect(save.mock.calls[1][0].map((f) => f.id)).toEqual([a.id, b.id]);
   expect(save.mock.calls[1][0].every((f) => f.url.endsWith('?purpose=internal_edit'))).toBe(true);
@@ -300,4 +313,297 @@ it('labels internal editing in the event list independently of the external use 
   expect(save.mock.calls[0][0][0].url).toBe(
     '/v1/orgs/' + org + '/fan-media/items/' + uid + '/original?purpose=internal_edit',
   );
+});
+
+it('restores the exact third cut after switching assets and reloading, then updates and undoes against the correct version', async () => {
+  const video: Asset = {
+    ...item,
+    kind: 'video',
+    contentType: 'video/mp4',
+    filename: '主片.mp4',
+    durationMs: 48400,
+    canDownloadForEditing: true,
+  };
+  const photo = { ...pending, canDownloadForEditing: true };
+  const opening = { assetId: uid, startMs: 2297, endMs: 8000, note: '开篇' };
+  const still = { assetId: photo.id, startMs: 0, endMs: null, note: '观众' };
+  const closing = { ...opening, startMs: 39123, endMs: 47242, note: '结尾' };
+  let stored = { id: 'test-project', name: '开幕式', version: 3, shots: [opening, still, closing] };
+  const writes: (typeof stored)[] = [];
+  const client = createApiClient({
+    fetcher: async (url, init) => {
+      let data: unknown = { packs: [], events: [], downloads: [] };
+      if (String(url).endsWith('/library'))
+        data = { role: 'admin', items: [video, photo], nextCursor: null };
+      if (String(url).endsWith('/projects')) {
+        if (init?.method === 'POST') {
+          const p = JSON.parse(String(init.body));
+          writes.push(p);
+          stored = { ...p, version: p.version + 1 };
+          data = stored;
+        } else data = { projects: [stored] };
+      }
+      if (String(url).endsWith('/intake')) data = null;
+      return Response.json({ data, meta: { requestId: 'test' } });
+    },
+  });
+  const mount = () =>
+    render(
+      <FanLibraryPage
+        context={{ client, userId: 'one', organizationId: 'org', onSessionRefresh: async () => {} }}
+      />,
+    );
+  const loadVideo = () => {
+    const v = document.querySelector('video')!;
+    Object.defineProperty(v, 'duration', { value: 48.4, configurable: true });
+    fireEvent.loadedMetadata(v);
+    return v;
+  };
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const first = mount();
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 3 · 全场航拍' }));
+  const v = loadVideo();
+  expect(v.currentTime).toBe(39.123);
+  v.currentTime = 41.1;
+  fireEvent.keyDown(document.body, { key: 'i', isComposing: true });
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('39123');
+  fireEvent.keyDown(document.body, { key: 'i' });
+  fireEvent.click(button('预览 赛前热身'));
+  fireEvent.click(button('预览 全场航拍'));
+  expect(loadVideo().currentTime).toBe(41.1);
+  expect(button('更新镜头 03')).toBeEnabled();
+  first.unmount();
+  mount();
+  await screen.findByRole('button', { name: '更新镜头 03' });
+  expect(loadVideo().currentTime).toBe(41.1);
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('41100');
+  expect(screen.getByText(/2 份原片.*13.82/)).toBeVisible();
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'z' });
+  expect(button('专注模式')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.keyDown(document.body, { key: 'z' });
+  expect(button('退出专注')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(button('专注模式')).toBeVisible();
+  expect(writes).toHaveLength(0);
+  fireEvent.click(button('更新镜头 03'));
+  await waitFor(() => expect(button('撤销清单操作')).toBeEnabled());
+  expect(writes).toHaveLength(1);
+  expect(writes[0].version).toBe(3);
+  expect(writes[0].shots).toEqual([opening, still, { ...closing, startMs: 41100 }]);
+  expect(screen.getByText(/2 份原片.*11.85/)).toBeVisible();
+  loadVideo();
+  fireEvent.click(button('另存新镜头'));
+  expect(screen.getByText(/该镜头已在清单中/)).toBeVisible();
+  expect(writes).toHaveLength(1);
+  fireEvent.click(button('撤销清单操作'));
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1]).toMatchObject({ version: 4, shots: [opening, still, closing] });
+  await waitFor(() => expect(button('撤销清单操作')).toBeDisabled());
+  fireEvent.click(button('镜头 3 · 全场航拍'));
+  const returned = loadVideo();
+  returned.currentTime = 42;
+  fireEvent.keyDown(document.body, { key: 'i' });
+  fireEvent.click(button('编辑镜头 3'));
+  fireEvent.click(button('前移'));
+  await waitFor(() => expect(button('更新镜头 02')).toBeEnabled());
+  fireEvent.click(button('更新镜头 02'));
+  await waitFor(() => expect(writes).toHaveLength(4));
+  expect(writes[3]).toMatchObject({
+    version: 6,
+    shots: [opening, { ...closing, startMs: 42000 }, still],
+  });
+});
+
+const closingCut = { assetId: uid, startMs: 39123, endMs: 48400, note: '第二段' };
+const firstCut = { assetId: uid, startMs: 1000, endMs: 8000, note: '首段' };
+const declaredVideo: Asset = {
+  ...item,
+  filename: '全场航拍.mp4',
+  kind: 'video',
+  durationMs: 48000,
+  contentType: 'video/mp4',
+  canDownloadForEditing: true,
+};
+const otherVideo: Asset = { ...declaredVideo, id: 'other', caption: '另一条视频' };
+function reviewFixture(
+  shots: Shot[],
+  delay?: Promise<void> | 'fail-first',
+  assets: Asset[] = [declaredVideo, otherVideo],
+) {
+  const writes: Project[] = [];
+  let includePack = true;
+  const project = { id: 'review', name: '复验', version: 1, shots };
+  const client = createApiClient({
+    fetcher: async (url, init) => {
+      let data: unknown = null;
+      if (String(url).endsWith('/library'))
+        data = { items: assets, role: 'admin', nextCursor: null };
+      if (String(url).endsWith('/workbench'))
+        data = {
+          packs: includePack
+            ? [
+                {
+                  id: 'old',
+                  name: '品牌用片',
+                  purpose: 'commercial',
+                  brand: '测试',
+                  channels: ['屏幕'],
+                  assetIds: [uid],
+                },
+              ]
+            : [],
+          events: [],
+          downloads: [],
+        };
+      if (String(url).endsWith('/projects')) {
+        if (init?.method === 'POST') {
+          const next = JSON.parse(String(init.body)) as Project;
+          writes.push(next);
+          if (delay === 'fail-first' && writes.length === 1)
+            return Response.json(
+              { error: { code: 'SERVICE_UNAVAILABLE', message: '保存失败' } },
+              { status: 503 },
+            );
+          await delay;
+          data = { ...next, version: next.version + 1 };
+        } else data = { projects: shots.length ? [project] : [] };
+      }
+      return Response.json({ data, meta: { requestId: 'verified' } });
+    },
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const mount = () =>
+    render(
+      <FanLibraryPage
+        context={{
+          client,
+          organizationId: 'org',
+          userId: 'owner',
+          onSessionRefresh: async () => {},
+        }}
+      />,
+    );
+  const mounted = mount();
+  return {
+    writes,
+    unmount: mounted.unmount,
+    mount,
+    removePack: () => {
+      includePack = false;
+    },
+  };
+}
+function decodedVideo() {
+  const player = document.querySelector('video')!;
+  Object.defineProperty(player, 'duration', { value: 48.4, configurable: true });
+  fireEvent.loadedMetadata(player);
+  return player;
+}
+function markIn(seconds: number) {
+  decodedVideo().currentTime = seconds;
+  fireEvent.keyDown(document.body, { key: 'i' });
+}
+it('uses decoded duration when restoring and updating a clip past the rounded upload duration', async () => {
+  const page = reviewFixture([closingCut]);
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 1 · 全场航拍' }));
+  markIn(40);
+  page.unmount();
+  page.mount();
+  await screen.findByRole('button', { name: '更新镜头 01' });
+  expect(decodedVideo().currentTime).toBe(40);
+  expect(screen.getByRole('slider', { name: '出点' })).toHaveValue('48400');
+  fireEvent.click(button('更新镜头 01'));
+  await waitFor(() => expect(button('撤销清单操作')).toBeEnabled());
+  expect(page.writes[0].shots).toEqual([{ ...closingCut, startMs: 40000 }]);
+});
+it('keeps the new selection and its draft when an earlier change to the same video finishes', async () => {
+  let release!: () => void;
+  const page = reviewFixture(
+    [firstCut, closingCut],
+    new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 1 · 全场航拍' }));
+  markIn(3);
+  fireEvent.click(button('更新镜头 01'));
+  await waitFor(() => expect(page.writes).toHaveLength(1));
+  expect(screen.getByRole('slider', { name: '入点' })).toBeDisabled();
+  fireEvent.click(button('镜头 2 · 全场航拍'));
+  markIn(40);
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('40000');
+  await act(async () => release());
+  await waitFor(() => expect(button('更新镜头 02')).toBeEnabled());
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('40000');
+  fireEvent.click(button('预览 另一条视频'));
+  fireEvent.click(button('预览 全场航拍'));
+  expect(decodedVideo().currentTime).toBe(40);
+  fireEvent.click(button('更新镜头 02'));
+  await waitFor(() => expect(page.writes).toHaveLength(2));
+  expect(page.writes[1].shots).toEqual([
+    { ...firstCut, startMs: 3000 },
+    { ...closingCut, startMs: 40000 },
+  ]);
+});
+it('never replaces multiple API shots with identical intervals but different notes', async () => {
+  const page = reviewFixture([firstCut, { ...firstCut, note: '同区间另一备注' }]);
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 2 · 全场航拍' }));
+  expect(screen.getByText(/该区间有重复镜头/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /更新镜头/ })).toBeNull();
+  expect(screen.getByText('同区间另一备注')).toBeVisible();
+  expect(screen.getByText('首段')).toBeVisible();
+  expect(page.writes).toHaveLength(0);
+});
+it.each([false, true])(
+  'carries unconsumed drafts to the first saved project without stealing focus (retry=%s)',
+  async (retry) => {
+    const page = reviewFixture([], retry ? 'fail-first' : undefined);
+    await waitFor(() => expect(button('新建项目')).toBeEnabled());
+    await screen.findByRole('button', { name: '预览 全场航拍' });
+    markIn(3);
+    fireEvent.click(button('预览 另一条视频'));
+    markIn(7);
+    fireEvent.click(button('加入清单'));
+    if (retry) {
+      fireEvent.click(await screen.findByRole('button', { name: '重试保存' }));
+      await waitFor(() => expect(page.writes).toHaveLength(2));
+    }
+    await screen.findByRole('button', { name: '更新镜头 01' });
+    expect(screen.getByRole('heading', { name: '另一条视频' })).toBeVisible();
+    expect(sessionStorage.getItem('scb:fan:cuts:org:owner:new')).toBeNull();
+    expect(
+      JSON.parse(sessionStorage.getItem('scb:fan:cuts:org:owner:' + page.writes[0].id)!),
+    ).toMatchObject({ version: 1, entries: [{ assetId: uid, startMs: 3000 }] });
+    fireEvent.click(button('预览 全场航拍'));
+    expect(decodedVideo().currentTime).toBe(3);
+  },
+);
+it('clears checked originals instead of changing their purpose if a commercial pack disappears', async () => {
+  const page = reviewFixture([firstCut]);
+  await screen.findByRole('button', { name: '预览 全场航拍' });
+  fireEvent.click(button('管理工具'));
+  fireEvent.change(screen.getByLabelText('剪辑包'), { target: { value: 'old' } });
+  fireEvent.click(button('选择 全场航拍'));
+  expect(button('批量下载原片')).toBeEnabled();
+  page.removePack();
+  fireEvent.click(button('管理工具'));
+  fireEvent.click(button('刷新素材'));
+  await screen.findByText(/当前剪辑包不可用/);
+  expect(screen.queryByRole('button', { name: '查看全部已选' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '批量下载原片' })).toBeNull();
+  fireEvent.click(screen.getByText(/当前剪辑包不可用/));
+  expect(button('选择 全场航拍')).toHaveAttribute('aria-pressed', 'false');
+  expect(page.writes).toHaveLength(0);
+});
+it('does not probe withdrawn, blocked, purged or incomplete videos', async () => {
+  const probe = vi.spyOn(probes, 'probeVideo').mockResolvedValue({});
+  reviewFixture([], undefined, [
+    { ...declaredVideo, peopleClearance: 'blocked' },
+    { ...otherVideo, cosStored: false },
+    { ...otherVideo, id: 'gone', status: 'withdrawn' },
+    { ...otherVideo, id: 'half', bytesReceived: 3 },
+  ]);
+  await screen.findByRole('button', { name: '预览 全场航拍' });
+  expect(probe).not.toHaveBeenCalled();
+  expect(document.querySelector('video')).toBeNull();
 });
