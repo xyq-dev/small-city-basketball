@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Images,
   Download,
@@ -173,7 +173,9 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     const id = setTimeout(() => tell(''), 5500);
     return () => clearTimeout(id);
   }, [notice]);
-  useEffect(() => {
+  // Reconcile fallback selection before the grid can receive navigation. A passive
+  // effect from the first render could otherwise undo the user's first Next click.
+  useLayoutEffect(() => {
     if (current && focus !== current.id) focusId(current.id);
     if (page !== shown) setPage(shown);
   }, [current, focus, page, shown]);
@@ -212,7 +214,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     focusId(matchesScope[i].id);
     setPage(Math.floor(i / 9));
     requestAnimationFrame(() =>
-      grid.current?.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' }),
+      grid.current?.querySelector('.is-current')?.scrollIntoView?.({ block: 'nearest' }),
     );
   }
   useEffect(() => {
@@ -599,7 +601,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
                           if (window.innerWidth <= 760)
                             document
                               .querySelector('.fp-preview')
-                              ?.scrollIntoView({ block: 'start' });
+                              ?.scrollIntoView?.({ block: 'start' });
                         }}
                         title={title(a) + ' · ' + statuses[a.status]}
                         aria-label={'预览 ' + title(a)}
@@ -776,7 +778,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
               revision: (previous?.revision ?? 0) + 1,
             }));
             if (window.innerWidth <= 760)
-              document.querySelector('.fp-preview')?.scrollIntoView({ block: 'start' });
+              document.querySelector('.fp-preview')?.scrollIntoView?.({ block: 'start' });
           }}
         />
       </div>

@@ -155,6 +155,11 @@ it('does not request withdrawn photos, and does not enable unauthorized approval
   fireEvent.click(getByRole('button', { name: '下一份' }));
   expect(screen.getByText('投稿已撤回，停止预览')).toBeInTheDocument();
   expect(document.querySelector('img[src*="' + uid + '"]')).toBeNull();
+  fireEvent.click(button('上一份'));
+  expect(screen.getByRole('heading', { name: '赛前热身' })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: 'ArrowRight' });
+  expect(screen.getByText('投稿已撤回，停止预览')).toBeInTheDocument();
+  expect(document.querySelector('[src*="' + uid + '"]')).toBeNull();
 });
 it('opens approval only on request and waits for explicit confirmation', async () => {
   const fetcher = view([pending]);
