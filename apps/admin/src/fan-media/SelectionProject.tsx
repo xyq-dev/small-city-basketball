@@ -1,5 +1,21 @@
-import { useRef, useState } from 'react';
-import { Download, FileDown, Folder, GripVertical, Pencil, Plus, X, ImageOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Download,
+  Ellipsis,
+  Play,
+  Square,
+  Undo2,
+  Image as ImageIcon,
+  Film,
+  CloudCheck,
+  FileDown,
+  Folder,
+  GripVertical,
+  Pencil,
+  Plus,
+  X,
+  ImageOff,
+} from 'lucide-react';
 import { Thumbnail } from './AssetPreview';
 import { Dialog } from './WorkbenchDialogs';
 import { type Asset, canEditOriginal, title } from './workbench';
@@ -8,12 +24,14 @@ import {
   type Shot,
   exportSheet,
   moveShot,
+  identity,
+  compactTime,
   newProject,
   projectAsset,
   timecode,
 } from './selection-projects';
 
-export function ProjectPicker({ state }: { state: ProjectState }) {
+export function ProjectPicker({ state, hasDraft }: { state: ProjectState; hasDraft?: boolean }) {
   const { projects, project, choose, save, ready, busy, draft } = state;
   const [mode, setMode] = useState<'create' | 'rename' | 'copy'>();
   const close = () => setMode(undefined);
@@ -58,8 +76,9 @@ export function ProjectPicker({ state }: { state: ProjectState }) {
         </button>
       )}
       {project && !state.problem && (
-        <small className="fp-saved" role="status">
-          {busy ? '保存中…' : '已保存'}
+        <small className={'fp-saved' + (hasDraft ? ' draft' : '')} role="status">
+          {hasDraft ? <Pencil /> : <CloudCheck />}
+          {busy ? '保存中…' : hasDraft ? '选段草稿 · 未更新' : '项目已保存'}
         </small>
       )}
       {state.problem && (
@@ -137,89 +156,218 @@ export function ProjectPicker({ state }: { state: ProjectState }) {
   );
 }
 
+type DeliveryProps = Pick<TrayProps, 'state' | 'assets' | 'loading' | 'editing' | 'more'> & {
+  download: (files: Asset[]) => void;
+};
+function originals(shots: Shot[], assets: Map<string, Asset>) {
+  const files = [...new Set(shots.map((s) => s.assetId))].map((id) => assets.get(id));
+  const available = files.filter(projectAsset);
+  return {
+    files,
+    missing: files.length !== available.length,
+    downloadable: available.filter(canEditOriginal),
+    unlisted: shots.some((s) => s.assetId && !assets.has(s.assetId)),
+  };
+}
+export function ProjectDelivery({
+  state,
+  assets,
+  loading,
+  editing,
+  more,
+  download,
+}: DeliveryProps) {
+  const { project, ready } = state,
+    shots = project?.shots ?? [];
+  const { missing, downloadable, unlisted } = originals(shots, assets);
+  return (
+    <div className="fp-delivery">
+      <button
+        aria-label="导出剪辑单"
+        title="导出 CSV 剪辑单"
+        disabled={!ready || !shots.length || missing || loading}
+        onClick={() => project && exportSheet(project, assets)}
+      >
+        <FileDown />
+        导出剪辑单
+      </button>
+      {editing && (
+        <button
+          className="fp-primary"
+          aria-label="下载清单原片"
+          title={'下载 ' + downloadable.length + ' 份可用原片，同一文件只下载一次'}
+          disabled={!ready || !downloadable.length || loading || (unlisted && !!more)}
+          onClick={() => download(downloadable)}
+        >
+          <Download />
+          <span>下载原片</span>
+          <b>{downloadable.length}</b>
+        </button>
+      )}
+    </div>
+  );
+}
 interface TrayProps {
   state: ProjectState;
   assets: Map<string, Asset>;
   root: string;
   open: (a: Asset, s: Shot) => void;
-  download: (files: Asset[]) => void;
   more?: () => void;
   loading: boolean;
   editing: boolean;
+  active?: Shot;
+  playing?: boolean;
+  playable?: boolean;
+  toggle?: () => void;
+  undo?: () => void;
 }
-
+function asDuration(a?: Asset, cut?: Shot) {
+  if (!projectAsset(a) || a.kind !== 'video' || !cut) return null;
+  const end = cut.endMs ?? a.durationMs;
+  return end === null || end <= cut.startMs ? null : end - cut.startMs;
+}
 export function ProjectTray({
   state,
   assets,
   root,
   open,
-  download,
   more,
   loading,
   editing,
+  active,
+  playing,
+  playable,
+  toggle,
+  undo,
 }: TrayProps) {
   const { project, ready, save, busy, conflict } = state;
   const shots = project?.shots ?? [];
-  const [index, inspect] = useState<number>();
-  const drag = useRef<number | null>(null);
+  const [inspected, inspect] = useState<Shot>();
+  const index = inspected ? shots.indexOf(inspected) : -1;
+  const shot = shots[index],
+    file = shot ? assets.get(shot.assetId) : undefined;
+  const drag = useRef<Shot | null>(null),
+    strip = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<number>();
   const close = () => inspect(undefined);
-  const shot = index === undefined ? undefined : shots[index];
-  const file = shot ? assets.get(shot.assetId) : undefined;
-  const files = [...new Set(shots.map((s) => s.assetId))].map((id) => assets.get(id));
-  const available = files.filter(projectAsset);
-  const missing = files.some((a) => !projectAsset(a));
-  const unlisted = shots.some((s) => s.assetId && !assets.has(s.assetId));
-  const downloadable = available.filter(canEditOriginal);
-  const lost = shots.filter((s) => !s.assetId).length;
-  const unavailable = lost > 0;
+  const { files, missing, unlisted } = originals(shots, assets);
+  const lost = shots.filter((s) => !s.assetId).length,
+    unavailable = lost > 0;
   const skipped = shots.filter((s) => {
-    const item = assets.get(s.assetId);
-    return !projectAsset(item) || !canEditOriginal(item);
+    const a = assets.get(s.assetId);
+    return !projectAsset(a) || !canEditOriginal(a);
   }).length;
-  const disabled = busy || conflict || loading;
+  const lengths = shots
+    .filter((s) => assets.get(s.assetId)?.kind === 'video')
+    .map((s) => asDuration(assets.get(s.assetId), s));
+  const seconds =
+    lengths.length && !missing && !lengths.includes(null)
+      ? (lengths.reduce<number>((sum, v) => sum + (v ?? 0), 0) / 1000).toFixed(2)
+      : undefined;
+  const disabled = busy || conflict || loading || !ready || playing;
   const change = (next: Shot[]) => {
     if (project && next !== shots && !disabled) void save({ ...project, shots: next });
     close();
   };
-  const canExport = !!project && shots.length > 0 && !missing && !loading;
+  const activeIdx = active ? shots.findIndex((s) => identity(s) === identity(active)) : -1;
+  useEffect(() => {
+    const container = strip.current,
+      el = container?.querySelector<HTMLElement>('.is-editing');
+    if (!el || !container) return;
+    const r = el.getBoundingClientRect(),
+      b = container.getBoundingClientRect();
+    if (r.left < b.left || r.right > b.right) container.scrollLeft += r.left - b.left;
+    if (r.top < b.top || r.bottom > b.bottom) container.scrollTop += r.top - b.top;
+  }, [activeIdx, playing]);
   return (
     <section className="fp-project-tray fp-panel" aria-label="本片清单">
       <div className="fp-tray-title">
-        <h2>本片清单</h2>
+        <h2>镜头清单</h2>
         <small>{shots.length} 个镜头</small>
+        <span className="fp-summary">
+          {files.filter(Boolean).length} 份原片{seconds && ' · 视频共 ' + seconds + ' 秒'}
+        </span>
+        <span className="fp-spacer" />
+        {shots.length > 1 && (
+          <span className="fp-drag-hint">
+            <GripVertical />
+            拖动排序
+          </span>
+        )}
+        <button
+          className="fp-undo"
+          aria-label="撤销清单操作"
+          title="撤销上一步清单编辑"
+          disabled={!undo || disabled}
+          onClick={undo}
+        >
+          <Undo2 />
+        </button>
+        <button className="fp-playlist" disabled={!playing && !playable} onClick={toggle}>
+          {playing ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
+          {playing ? '停止连播' : '连播清单'}
+        </button>
       </div>
-      {shots.length === 0 ? (
+      {missing || (editing && skipped > 0) ? (
+        <div className="fp-actions fp-tray-actions">
+          {unavailable && (
+            <button
+              disabled={disabled}
+              onClick={() => {
+                if (window.confirm('从本片清单移除 ' + lost + ' 个已失效镜头？其他镜头保持不变。'))
+                  change(shots.filter((s) => !!s.assetId));
+              }}
+            >
+              移除失效镜头（{lost}）
+            </button>
+          )}
+          {unlisted && more ? (
+            <button onClick={more} disabled={loading}>
+              加载更多素材
+            </button>
+          ) : editing && skipped ? (
+            <small>下载将跳过 {skipped} 个不可用镜头</small>
+          ) : (
+            missing && <small>有不可用素材，请移除</small>
+          )}
+        </div>
+      ) : null}
+      {!shots.length ? (
         <p className="fp-tray-help">
-          {loading || busy ? '正在读取…' : '在右侧标记精彩片段或选择整份素材，加入后可拖动排序。'}
+          {loading || busy
+            ? '正在读取…'
+            : '选择照片或用 I / O 标记视频片段，加入清单后可拖动排序。'}
         </p>
       ) : (
-        <div className="fp-shot-strip">
+        <div className="fp-shot-strip" ref={strip}>
           {shots.map((s, i) => {
-            const a = assets.get(s.assetId);
-            const name = projectAsset(a) ? title(a) : s.assetId && more ? '尚未加载' : '素材不可用';
+            const a = assets.get(s.assetId),
+              valid = projectAsset(a),
+              name = valid ? title(a) : s.assetId && more ? '尚未加载' : '素材不可用';
+            const selected = i === activeIdx,
+              length = asDuration(a, s);
             return (
-              <button
-                key={i + ':' + s.assetId + ':' + s.startMs}
-                aria-label={'镜头 ' + (i + 1) + ' · ' + name}
-                title={name + ' ' + s.note + ' · 点击编辑或拖动排序'}
-                className={'fp-shot' + (over === i ? ' drop' : '')}
-                draggable={ready && !missing}
-                onClick={() => inspect(i)}
+              <article
+                key={identity(s) + ':' + i}
+                className={
+                  'fp-take' + (over === i ? ' drop' : '') + (selected ? ' is-editing' : '')
+                }
+                draggable={!disabled && !missing}
                 onDragStart={(e) => {
-                  drag.current = i;
+                  drag.current = s;
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(i + 1));
                 }}
                 onDragOver={(e) => {
-                  if (drag.current !== null) {
+                  if (drag.current) {
                     e.preventDefault();
                     setOver(i);
                   }
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  if (drag.current !== null && ready) change(moveShot(shots, drag.current, i));
+                  if (drag.current && ready && !missing)
+                    change(moveShot(shots, shots.indexOf(drag.current), i));
                   drag.current = null;
                   setOver(undefined);
                 }}
@@ -228,54 +376,75 @@ export function ProjectTray({
                   setOver(undefined);
                 }}
               >
-                <GripVertical />
-                {projectAsset(a) ? <Thumbnail item={a} root={root} /> : <ImageOff />}
-                <b>{String(i + 1).padStart(2, '0')}</b>
-                {s.note && <span className="fp-shot-tag">{s.note}</span>}
-              </button>
+                <button
+                  aria-label={'镜头 ' + (i + 1) + ' · ' + name}
+                  title={name + ' · 点击定位，拖动排序'}
+                  aria-pressed={selected}
+                  className="fp-locate"
+                  onClick={() => (valid ? open(a, s) : inspect(s))}
+                >
+                  <GripVertical className="fp-dragger" />
+                  <span className="fp-shot-image">
+                    {valid ? <Thumbnail item={a} root={root} bare shot={s} /> : <ImageOff />}
+                    <b>{String(i + 1).padStart(2, '0')}</b>
+                    {valid && (
+                      <small>
+                        {a.kind === 'image'
+                          ? '照片'
+                          : length !== null
+                            ? (length / 1000).toFixed(2) + 's'
+                            : '至片尾'}
+                      </small>
+                    )}
+                  </span>
+                  <span className="fp-shot-copy">
+                    <strong>{valid ? s.note || name : name}</strong>
+                    {valid && (
+                      <>
+                        <time>
+                          {a.kind === 'image'
+                            ? '整张照片'
+                            : compactTime(s.startMs) +
+                              ' – ' +
+                              (s.endMs === null ? '片尾' : compactTime(s.endMs))}
+                        </time>
+                        <span>
+                          {a.kind === 'image' ? <ImageIcon /> : <Film />}
+                          {name}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                </button>
+                <button
+                  className="fp-edit-take"
+                  disabled={playing}
+                  title="修改备注、排序或移除"
+                  aria-label={'编辑镜头 ' + (i + 1)}
+                  onClick={() => inspect(s)}
+                >
+                  <Ellipsis />
+                </button>
+              </article>
             );
           })}
         </div>
       )}
-      <div className="fp-actions fp-tray-actions">
-        {unavailable && (
-          <button
-            disabled={disabled}
-            onClick={() => {
-              if (window.confirm('从本片清单移除 ' + lost + ' 个已失效镜头？其他镜头保持不变。'))
-                change(shots.filter((s) => !!s.assetId));
-            }}
-          >
-            移除失效镜头（{lost}）
-          </button>
-        )}
-        {unlisted && more ? (
-          <button onClick={more} disabled={loading}>
-            加载更多素材
-          </button>
-        ) : editing && skipped ? (
-          <small>下载将跳过 {skipped} 个不可用镜头</small>
-        ) : (
-          missing && <small>有不可用素材，请移除</small>
-        )}
-        <button disabled={!canExport} onClick={() => project && exportSheet(project, assets)}>
-          <FileDown />
-          导出剪辑单
-        </button>
-        {editing && (
-          <button
-            className="fp-primary"
-            aria-label="下载清单原片"
-            title={'下载 ' + downloadable.length + ' 份可用原片，同一文件只下载一次'}
-            disabled={!downloadable.length || loading || (unlisted && !!more)}
-            onClick={() => download(downloadable)}
-          >
-            <Download />
-            下载原片
-          </button>
+      <div className="fp-guide">
+        {['播放 / 暂停', '设置入点 / 出点', '前一帧 / 后一帧', '上一份 / 下一份', '退出专注'].map(
+          (label, i) => (
+            <div key={label}>
+              {label}
+              <span>
+                {[['空格'], ['I', 'O'], [',', '.'], ['←', '→'], ['Esc']][i].map((k) => (
+                  <kbd key={k}>{k}</kbd>
+                ))}
+              </span>
+            </div>
+          ),
         )}
       </div>
-      {index !== undefined && shot && (
+      {shot && (
         <Dialog name={'镜头 ' + (index + 1)} close={close}>
           <form
             onSubmit={(e) => {

@@ -10,11 +10,14 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { usePlayback } from './usePlayback';
+import { useCutSession } from './cut-session';
 import { createApiClient } from '../api/client';
-import { ProjectTray } from './SelectionProject';
+import { ProjectTray, ProjectDelivery } from './SelectionProject';
 import { initialFilters, matches, type Asset } from './workbench';
 import {
   moveShot,
+  identity,
   newProject,
   selectionCSV,
   timecode,
@@ -58,6 +61,8 @@ const later = { ...missing, assetId: 'b' };
 const map = new Map([['a', item]]);
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -189,16 +194,25 @@ function mount(shots: typeof saved.shots, more?: () => void) {
     reload: vi.fn(),
   };
   render(
-    <ProjectTray
-      state={state}
-      root="/v1/orgs/org/fan-media"
-      editing
-      assets={map}
-      open={vi.fn()}
-      loading={false}
-      more={more}
-      download={download}
-    />,
+    <>
+      <ProjectDelivery
+        state={state}
+        assets={map}
+        editing
+        more={more}
+        loading={false}
+        download={download}
+      />
+      <ProjectTray
+        state={state}
+        root="/v1/orgs/org/fan-media"
+        editing
+        assets={map}
+        open={vi.fn()}
+        loading={false}
+        more={more}
+      />
+    </>,
   );
   return { save, download };
 }
@@ -221,4 +235,95 @@ it('shows skipped shots and only sends one available original per id', () => {
   fireEvent.click(screen.getByRole('button', { name: '下载清单原片' }));
   expect(download).toHaveBeenCalledWith([item]);
   expect(screen.getByText('导出剪辑单')).toBeDisabled();
+});
+
+it('restores validated cut points by account, project, version and individual shot, with no stored URLs or notes', () => {
+  const restore = vi.fn();
+  const make = (account: string, project = saved, assets = map) =>
+    renderHook(() => useCutSession('qa:' + account, project, assets, true, false, restore));
+  const first = make('one');
+  const d = { startMs: 350, endMs: 1050, positionMs: 476 };
+  act(() => {
+    first.result.current.record('a', undefined, { ...d, startMs: 50 });
+    first.result.current.record('a', clip, d);
+    first.result.current.record('a', second, {
+      ...d,
+      startMs: 3000,
+      endMs: null,
+      positionMs: 3000,
+    });
+  });
+  expect(first.result.current.latest('a', identity(clip))).toMatchObject(d);
+  expect(first.result.current.latest('a', '')?.startMs).toBe(50);
+  expect(first.result.current.dirty('a')).toBe(true);
+  first.unmount();
+  const raw = sessionStorage.getItem('qa:one:' + saved.id)!;
+  expect(JSON.parse(raw).entries).toHaveLength(3);
+  expect(raw).not.toMatch(/进球|投篮|basketball|preview|orgs|filename|http/);
+  expect(make('two').result.current.latest('a')).toBeUndefined();
+  expect(make('one', { ...saved, id: 'other' }).result.current.latest('a')).toBeUndefined();
+  const restored = make('one');
+  expect(restore).toHaveBeenCalledWith('a');
+  expect(restored.result.current.latest('a')?.startMs).toBe(3000);
+  expect(restored.result.current.latest('a', identity(clip))).toMatchObject(d);
+  restored.unmount();
+  expect(make('one', { ...saved, version: 4 }).result.current.latest('a')).toBeUndefined();
+  expect(sessionStorage.getItem('qa:one:' + saved.id)).toBeNull();
+});
+it('drops revoked and obsolete cuts, rejects invalid ranges and falls back to memory if storage is blocked', () => {
+  const restore = vi.fn(),
+    d = { startMs: 340, endMs: 1350, positionMs: 425 };
+  const { result, rerender } = renderHook(
+    ({ assets, p }) => useCutSession('qa', p, assets, true, false, restore),
+    { initialProps: { assets: map, p: saved } },
+  );
+  act(() => {
+    result.current.record('a', clip, { ...d, endMs: 7500 });
+    result.current.record('a', second, { ...d, startMs: 1350 });
+  });
+  expect(result.current.latest('a')).toBeUndefined();
+  act(() => {
+    result.current.record('a', clip, d);
+    result.current.record('a', second, d);
+  });
+  const next = { ...saved, shots: [second], version: 4 };
+  act(() => result.current.saved(next));
+  rerender({ assets: map, p: next });
+  expect(result.current.latest('a', identity(clip))).toBeUndefined();
+  expect(result.current.latest('a', identity(second))).toMatchObject(d);
+  rerender({ assets: new Map([['a', { ...item, peopleClearance: 'blocked' }]]), p: next });
+  expect(result.current.latest('a')).toBeUndefined();
+  expect(sessionStorage.getItem('qa:' + saved.id)).toBeNull();
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('denied');
+  });
+  rerender({ assets: map, p: next });
+  act(() => result.current.record('a', second, d));
+  expect(result.current.temporary).toBe(true);
+  expect(result.current.latest('a')).toMatchObject(d);
+});
+it('waits for actual photo load, advances once after two seconds, and releases sequence timers on permission loss', () => {
+  vi.useFakeTimers();
+  const photos = new Map([['a', { ...item, kind: 'image' as const }]]);
+  const { result, rerender, unmount } = renderHook(
+    (enabled: boolean) => usePlayback(saved, photos, enabled, vi.fn()),
+    { initialProps: true },
+  );
+  act(() => result.current.toggle());
+  act(() => vi.advanceTimersByTime(3900));
+  expect(result.current.playing?.index).toBe(0);
+  act(() => result.current.photoReady());
+  act(() => vi.advanceTimersByTime(1999));
+  expect(result.current.playing?.index).toBe(0);
+  act(() => vi.advanceTimersByTime(1));
+  expect(result.current.playing?.index).toBe(1);
+  act(() => result.current.photoReady());
+  rerender(false);
+  expect(result.current.asset).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+  rerender(true);
+  expect(result.current.playing).toBeUndefined();
+  act(() => result.current.toggle());
+  unmount();
+  expect(vi.getTimerCount()).toBe(0);
 });

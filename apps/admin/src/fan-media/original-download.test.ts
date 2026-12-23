@@ -176,9 +176,13 @@ describe('工作台原片下载', () => {
   });
   it('降级时只回报已发起，不将错误响应保存为原片', async () => {
     const { run, fetch, result } = setup();
-    const link = { click: vi.fn(), href: '', download: '' };
+    const link = { click: vi.fn(), remove: vi.fn(), href: '', download: '' };
     vi.stubGlobal('window', { setTimeout: (callback: () => void) => callback() });
-    vi.stubGlobal('document', { createElement: () => link });
+    vi.stubGlobal('document', {
+      createElement: () => link,
+      querySelector: () => null,
+      body: { append: vi.fn() },
+    });
     fetch
       .mockResolvedValueOnce(video())
       .mockResolvedValueOnce(new Response('no', { status: 401 }))
@@ -208,4 +212,147 @@ it('saves the internal editing original without a grant and rejects mixed purpos
     await expect(run([{ ...file, url: file.url + suffix }])).rejects.toThrow(/原片信息无效/);
   }
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+function webDownloads() {
+  const blobs: Blob[] = [];
+  const link = { href: '', download: '', click: vi.fn(), remove: vi.fn() };
+  const append = vi.fn();
+  const revoke = vi.fn();
+  vi.stubGlobal('document', { createElement: () => link, querySelector: () => ({ append }) });
+  vi.stubGlobal('URL', {
+    createObjectURL: (b: Blob) => {
+      blobs.push(b);
+      return 'blob:browser';
+    },
+    revokeObjectURL: revoke,
+  });
+  vi.stubGlobal('window', { ...window, setTimeout: (callback: () => void) => callback() });
+  return { link, append, revoke, blobs };
+}
+
+describe('显式普通下载和受限 ZIP', () => {
+  it('选择器存在也可明确选择普通下载，保留核验过的原始字节，释放链接', async () => {
+    const { fetch, picker, aborter, progress, result } = setup();
+    const { link, append, revoke, blobs } = webDownloads();
+    fetch.mockResolvedValueOnce(video());
+    expect(await downloadOriginals([asset(1)], aborter.signal, progress, result, 'browser')).toBe(
+      'started',
+    );
+    expect(picker.showSaveFilePicker).not.toHaveBeenCalled();
+    expect(picker.showDirectoryPicker).not.toHaveBeenCalled();
+    expect(append).toHaveBeenCalledWith(link);
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(link.remove).toHaveBeenCalledOnce();
+    expect(revoke).toHaveBeenCalledWith('blob:browser');
+    expect(Array.from(new Uint8Array(await blobs[0].arrayBuffer()))).toEqual([1, 2, 3, 4]);
+    expect(result).toHaveBeenCalledWith(asset(1).id, null);
+  });
+
+  it('相同素材去重，中文重名文件安全编号，ZIP 目录、CRC 和逐份字节一致', async () => {
+    const { fetch, picker, aborter, progress, result } = setup();
+    const { link, blobs } = webDownloads();
+    fetch
+      .mockResolvedValueOnce(video([1, 2]))
+      .mockResolvedValueOnce(video([3, 4], 'bytes 2-3/4'))
+      .mockResolvedValueOnce(video([5, 6, 7, 8]));
+    await downloadOriginals(
+      [asset(1), asset(1), asset(2)],
+      aborter.signal,
+      progress,
+      result,
+      'zip',
+    );
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      asset(1).url,
+      asset(1).url,
+      asset(2).url,
+    ]);
+    expect(fetch.mock.calls[1][1]?.headers).toEqual({ Range: 'bytes=2-' });
+    expect(link.download).toEqual('剪辑原片.zip');
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(result.mock.calls).toEqual([
+      [asset(1).id, null],
+      [asset(2).id, null],
+    ]);
+    expect(picker.showDirectoryPicker).not.toHaveBeenCalled();
+    const b = await blobs[0].arrayBuffer();
+    const zip = new DataView(b);
+    const trailer = b.byteLength - 22;
+    const u16 = (p: number) => zip.getUint16(p, true);
+    const u32 = (p: number) => zip.getUint32(p, true);
+    const name = (pos: number, n: number) => new TextDecoder().decode(new Uint8Array(b, pos, n));
+    expect(u32(trailer)).toBe(0x06054b50);
+    expect(u16(trailer + 10)).toBe(2);
+    let dir = u32(trailer + 16);
+    expect(dir + u32(trailer + 12)).toBe(trailer);
+    for (const [i, expected] of ['精彩上篮.mp4', '精彩上篮 (1).mp4'].entries()) {
+      expect(u32(dir)).toBe(0x02014b50);
+      const off = u32(dir + 42),
+        len = u16(dir + 28);
+      expect(u32(off)).toBe(0x04034b50);
+      expect(u16(off + 6)).toBe(0x800);
+      expect(u16(off + 8)).toBe(0);
+      expect(u32(off + 14)).toBe([0xb63cfbcd, 0x538d4d69][i]);
+      expect(u32(dir + 16)).toEqual(u32(off + 14));
+      expect(u32(dir + 20)).toEqual(4);
+      expect(u32(off + 22)).toEqual(4);
+      expect(name(dir + 46, len)).toBe(expected);
+      expect(name(off + 30, len)).toBe(expected);
+      expect(Array.from(new Uint8Array(b, off + 30 + len, 4))).toEqual(
+        i === 0 ? [1, 2, 3, 4] : [5, 6, 7, 8],
+      );
+      dir += 46 + len;
+    }
+    expect(dir).toBe(trailer);
+  });
+
+  it('文件夹不可用或用户拒绝时不自动回退，不发取片请求', async () => {
+    const { fetch, picker, aborter, progress, result } = setup();
+    picker.showDirectoryPicker.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    await expect(
+      downloadOriginals([asset(1)], aborter.signal, progress, result, 'folder'),
+    ).rejects.toMatchObject({ name: 'NotAllowedError' });
+    vi.stubGlobal('window', {});
+    await expect(
+      downloadOriginals([asset(1)], aborter.signal, progress, result, 'folder'),
+    ).rejects.toThrow('不支持');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('ZIP 受体积和文件数量限制，提前拒绝过大或错误来源的包', async () => {
+    const { fetch, aborter, progress, result } = setup();
+    const run = (files: OriginalDownload[]) =>
+      downloadOriginals(files, aborter.signal, progress, result, 'zip');
+    await expect(run([asset(1), { ...asset(2), byteLength: 128 * 1024 * 1024 }])).rejects.toThrow(
+      /分批/,
+    );
+    await expect(run(Array.from({ length: 1001 }, (_, i) => asset(i)))).rejects.toThrow(/分批/);
+    await expect(run([asset(1), { ...asset(2), url: 'https://example.com' }])).rejects.toThrow(
+      /无效/,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('单项权限变化时不导出半包，不伪报已发起', async () => {
+    const { fetch, aborter, progress, result } = setup();
+    const { link, blobs } = webDownloads();
+    fetch.mockResolvedValueOnce(video()).mockResolvedValueOnce(new Response('', { status: 403 }));
+    await expect(
+      downloadOriginals([asset(1), asset(2)], aborter.signal, progress, result, 'zip'),
+    ).rejects.toThrow(/未生成 ZIP/);
+    expect(link.click).not.toHaveBeenCalled();
+    expect(blobs).toEqual([]);
+    expect(result.mock.calls).toEqual([[asset(2).id, expect.stringContaining('授权')]]);
+  });
+  it('取消 ZIP 后不请求下一份，不发起浏览器下载', async () => {
+    const { fetch, aborter, progress, result } = setup();
+    const { link } = webDownloads();
+    fetch.mockResolvedValueOnce(video());
+    progress.mockImplementation(() => aborter.abort());
+    await expect(
+      downloadOriginals([asset(1), asset(2)], aborter.signal, progress, result, 'zip'),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(result).not.toHaveBeenCalled();
+    expect(link.click).not.toHaveBeenCalled();
+  });
 });

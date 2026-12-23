@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, expect, it, vi } from 'vitest';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
-import { Preview } from './AssetPreview';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { Preview, Thumbnail } from './AssetPreview';
 import type { Asset } from './workbench';
 
 const asset: Asset = {
@@ -33,6 +34,7 @@ const asset: Asset = {
 function setup(
   changes: Partial<Asset> = {},
   initialRange?: { startMs: number; endMs: number | null },
+  options: Partial<ComponentProps<typeof Preview>> = {},
 ) {
   const add = vi.fn();
   const noop = vi.fn();
@@ -56,6 +58,7 @@ function setup(
       onAddShot={add}
       canAddShot
       initialRange={initialRange}
+      {...options}
     />,
   );
   const v = container.querySelector('video')!;
@@ -68,6 +71,9 @@ function setup(
 }
 const button = (name: string) => screen.getByRole('button', { name });
 const slider = (name: string) => screen.getByRole('slider', { name });
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -151,4 +157,184 @@ it('adds images whole, and does not allow rejected or withdrawn selections', () 
   cleanup();
   setup({ status: 'withdrawn' });
   expect(screen.queryByRole('button', { name: '加入清单' })).not.toBeInTheDocument();
+});
+
+it('restores the selected shot draft without writing on mount, separates update and append', () => {
+  const onDraftChange = vi.fn(),
+    onUpdateShot = vi.fn();
+  const range = { startMs: 39123, endMs: 47242 };
+  const draft = { ...range, positionMs: 41100 };
+  const { v, add } = setup({}, range, { editingIndex: 2, draft, onDraftChange, onUpdateShot });
+  expect(v.currentTime).toBe(41.1);
+  expect(slider('入点')).toHaveValue('39123');
+  expect(onDraftChange).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.body, { key: 'i' });
+  expect(onDraftChange).toHaveBeenCalledWith({ ...draft, startMs: 41100 });
+  fireEvent.click(button('更新镜头 03'));
+  expect(onUpdateShot).toHaveBeenCalledWith(41100, 47242);
+  expect(add).not.toHaveBeenCalled();
+  fireEvent.click(button('另存新镜头'));
+  expect(add).toHaveBeenCalledWith(41100, 47242);
+  expect(onUpdateShot).toHaveBeenCalledTimes(1);
+  cleanup();
+  expect(onDraftChange).toHaveBeenCalledTimes(1);
+  expect(v.hasAttribute('src')).toBe(false);
+});
+
+it('ignores an out-of-bounds draft, shortcuts while composing, and full-screen keystrokes', () => {
+  const { v } = setup(
+    {},
+    { startMs: 2000, endMs: 8000 },
+    { draft: { startMs: 3000, endMs: 50000, positionMs: 40400 }, info: {} },
+  );
+  expect(v.currentTime).toBe(2);
+  expect(screen.getByText('约 40 ms/步')).toBeVisible();
+  v.currentTime = 6;
+  fireEvent.keyDown(document.body, { key: 'i', isComposing: true });
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: v });
+  try {
+    fireEvent.keyDown(document.body, { key: 'o' });
+    fireEvent.keyDown(document.body, { key: '.' });
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenElement');
+  }
+  expect(slider('入点')).toHaveValue('2000');
+  expect(slider('出点')).toHaveValue('8000');
+  expect(v.currentTime).toBe(6);
+  fireEvent.keyDown(document.body, { key: ',' });
+  expect(v.currentTime).toBeCloseTo(5.96);
+});
+
+it('does not write the manual draft during autoplay, stops at the saved out point exactly once', () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  const onSequenceEnd = vi.fn(),
+    onSequenceStop = vi.fn(),
+    onDraftChange = vi.fn();
+  const { v } = setup(
+    {},
+    { startMs: 2297, endMs: 8000 },
+    {
+      playingSequence: true,
+      draft: { startMs: 4000, endMs: 10000, positionMs: 7200 },
+      onDraftChange,
+      onSequenceEnd,
+      onSequenceStop,
+    },
+  );
+  expect(v.currentTime).toBe(2.297);
+  expect(play).toHaveBeenCalledTimes(1);
+  expect(slider('入点')).toBeDisabled();
+  expect(button('加入清单')).toBeDisabled();
+  fireEvent.keyDown(document.body, { key: 'i' });
+  Object.defineProperty(v, 'paused', { value: false });
+  v.currentTime = 7.98;
+  fireEvent.timeUpdate(v);
+  expect(onSequenceEnd).not.toHaveBeenCalled();
+  v.currentTime = 8.04;
+  fireEvent.timeUpdate(v);
+  fireEvent.ended(v);
+  expect(v.pause).toHaveBeenCalled();
+  expect(v.currentTime).toBe(8);
+  expect(onSequenceEnd).toHaveBeenCalledTimes(1);
+  expect(onSequenceStop).not.toHaveBeenCalled();
+  expect(onDraftChange).not.toHaveBeenCalled();
+});
+
+it('aborts on an invalid clip, failed play or preview error and ignores stale promises', async () => {
+  const play = vi
+    .spyOn(HTMLMediaElement.prototype, 'play')
+    .mockRejectedValue(new Error('unsupported'));
+  const onSequenceEnd = vi.fn(),
+    onSequenceStop = vi.fn();
+  const options = { playingSequence: true, onSequenceEnd, onSequenceStop };
+  setup({}, { startMs: 100, endMs: 55000 }, options);
+  expect(onSequenceStop).toHaveBeenCalledTimes(1);
+  expect(play).not.toHaveBeenCalled();
+  cleanup();
+  setup({}, undefined, options);
+  await act(async () => {});
+  expect(onSequenceStop).toHaveBeenCalledTimes(2);
+  cleanup();
+  const { v } = setup({}, undefined, options);
+  fireEvent.error(v);
+  expect(onSequenceStop).toHaveBeenCalledTimes(3);
+  cleanup();
+  const { v: stale } = setup({}, undefined, options);
+  cleanup();
+  await act(async () => {});
+  fireEvent.timeUpdate(stale);
+  expect(onSequenceStop).toHaveBeenCalledTimes(3);
+  expect(onSequenceEnd).not.toHaveBeenCalled();
+});
+
+it('starts the photo interval only when the image has loaded and refuses blocked content', () => {
+  const onSequencePhotoReady = vi.fn(),
+    onSequenceStop = vi.fn();
+  const { container } = setup({ kind: 'image' }, undefined, {
+    playingSequence: true,
+    onSequencePhotoReady,
+    onSequenceStop,
+  });
+  expect(onSequencePhotoReady).not.toHaveBeenCalled();
+  fireEvent.load(container.querySelector('img')!);
+  expect(onSequencePhotoReady).toHaveBeenCalledTimes(1);
+  cleanup();
+  for (const changes of [
+    { peopleClearance: 'blocked' },
+    { cosStored: false },
+    { bytesReceived: 0 },
+  ]) {
+    const blocked = setup(changes, undefined, { playingSequence: true, onSequenceStop });
+    expect(blocked.container.querySelector('[src]')).toBeNull();
+    cleanup();
+  }
+  expect(onSequenceStop).toHaveBeenCalledTimes(3);
+});
+
+it('takes bounded, disposable preview frames at shot in-points and shows segment durations', () => {
+  const create = vi.spyOn(document, 'createElement');
+  const draws = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: draws,
+  } as unknown as CanvasRenderingContext2D);
+  const decoders = () =>
+    create.mock.results
+      .map((entry) => entry.value)
+      .filter((node) => node instanceof HTMLVideoElement) as HTMLVideoElement[];
+  render(
+    <>
+      <Thumbnail
+        root="/test"
+        item={asset}
+        shot={{ assetId: asset.id, startMs: 39123, endMs: 47242, note: '' }}
+      />
+      <Thumbnail
+        root="/test"
+        item={asset}
+        shot={{ assetId: asset.id, startMs: 2297, endMs: 8000, note: '' }}
+      />
+      <Thumbnail root="/test" item={asset} bare />
+    </>,
+  );
+  expect(screen.getByText('8.12s')).toBeVisible();
+  expect(screen.getByText('5.70s')).toBeVisible();
+  expect(decoders()).toHaveLength(2);
+  const [first, second] = decoders();
+  expect(first.getAttribute('src')).toBe('/test/items/clip/preview#t=39.123');
+  expect(second.getAttribute('src')).toBe('/test/items/clip/preview#t=2.297');
+  Object.defineProperties(first, {
+    duration: { value: 48 },
+    readyState: { value: 2 },
+    videoHeight: { value: 1920 },
+    videoWidth: { value: 1080 },
+  });
+  fireEvent.loadedMetadata(first);
+  expect(first.currentTime).toBe(39.123);
+  fireEvent.seeked(first);
+  expect(draws).toHaveBeenCalledTimes(1);
+  expect(first.hasAttribute('src')).toBe(false);
+  expect(decoders()).toHaveLength(3);
+  expect(decoders()[2].getAttribute('src')).toBe('/test/items/clip/preview#t=0');
+  cleanup();
+  expect(decoders().every((el) => !el.hasAttribute('src'))).toBe(true);
 });

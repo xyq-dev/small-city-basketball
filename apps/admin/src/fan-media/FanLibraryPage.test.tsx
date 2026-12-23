@@ -73,6 +73,7 @@ function view(items: Asset[], userId = 'one', role = 'admin', organizationId = '
 }
 const button = (name: string) => screen.getByRole('button', { name });
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value: function (this: HTMLDialogElement) {
@@ -90,6 +91,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 it('filters portrait 4K and NTSC rate from measured values, distinguishes missing metadata and Beijing dates', () => {
@@ -204,14 +206,19 @@ it('does not approve drafts hidden by a change of filters', async () => {
   view([item, pending]);
   fireEvent.click(await screen.findByRole('button', { name: '选择 赛前热身' }));
   expect(button('批量入库')).toBeEnabled();
-  fireEvent.change(screen.getByLabelText('素材类型'), { target: { value: 'video' } });
+  fireEvent.click(button('视频'));
+  expect(screen.getByText('隐藏 1 份')).toBeVisible();
   expect(screen.queryByRole('button', { name: '批量入库' })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('素材类型'), { target: { value: 'image' } });
-  expect(button('选择 赛前热身')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(button('查看全部已选'));
+  expect(screen.queryByRole('button', { name: '批量入库' })).not.toBeInTheDocument();
+  fireEvent.click(button('关闭'));
+  fireEvent.click(button('照片'));
+  expect(button('选择 赛前热身')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('keeps the existing intake destination until a different option is explicitly selected', async () => {
   const api = view([item]);
+  fireEvent.click(await screen.findByRole('button', { name: '管理工具' }));
   fireEvent.click(await screen.findByRole('button', { name: '首页直传设置' }));
   expect(button('确认保存')).toBeDisabled();
   fireEvent.change(screen.getByRole('combobox', { name: '接收方式' }), {
@@ -221,7 +228,7 @@ it('keeps the existing intake destination until a different option is explicitly
   expect(api.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(false);
 });
 
-it('starts internal downloads on the first click, skips blocked files and never approves a submission', async () => {
+it('waits for an explicit download method, skips blocked files and never approves a submission', async () => {
   const org = '10000000-0000-4000-8000-000000000001';
   const a = { ...pending, id: uid, canDownloadForEditing: true };
   const b = { ...item, id: '20000000-0000-4000-8000-000000000002', canDownloadForEditing: true };
@@ -240,6 +247,8 @@ it('starts internal downloads on the first click, skips blocked files and never 
   await screen.findByRole('button', { name: '预览 赛前热身' });
   expect(screen.getByText('可下载用于内部剪辑')).toBeInTheDocument();
   fireEvent.click(button('下载原片'));
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(button('普通下载'));
   expect(save).toHaveBeenCalledOnce();
   expect(save.mock.calls[0][0].map((f) => f.url)).toEqual([
     '/v1/orgs/' + org + '/fan-media/items/' + uid + '/original?purpose=internal_edit',
@@ -250,6 +259,8 @@ it('starts internal downloads on the first click, skips blocked files and never 
   for (const title of ['赛前热身', '全场航拍', '已拒绝照片'])
     fireEvent.click(button('选择 ' + title));
   fireEvent.click(button('批量下载原片'));
+  expect(save).toHaveBeenCalledOnce();
+  fireEvent.click(button('普通下载全部 · ZIP'));
   expect(save).toHaveBeenCalledTimes(2);
   expect(save.mock.calls[1][0].map((f) => f.id)).toEqual([a.id, b.id]);
   expect(save.mock.calls[1][0].every((f) => f.url.endsWith('?purpose=internal_edit'))).toBe(true);
@@ -300,4 +311,103 @@ it('labels internal editing in the event list independently of the external use 
   expect(save.mock.calls[0][0][0].url).toBe(
     '/v1/orgs/' + org + '/fan-media/items/' + uid + '/original?purpose=internal_edit',
   );
+});
+
+it('restores the exact third cut after switching assets and reloading, then updates and undoes against the correct version', async () => {
+  const video: Asset = {
+    ...item,
+    kind: 'video',
+    contentType: 'video/mp4',
+    filename: '主片.mp4',
+    durationMs: 48400,
+    canDownloadForEditing: true,
+  };
+  const photo = { ...pending, canDownloadForEditing: true };
+  const opening = { assetId: uid, startMs: 2297, endMs: 8000, note: '开篇' };
+  const still = { assetId: photo.id, startMs: 0, endMs: null, note: '观众' };
+  const closing = { ...opening, startMs: 39123, endMs: 47242, note: '结尾' };
+  let stored = { id: 'test-project', name: '开幕式', version: 3, shots: [opening, still, closing] };
+  const writes: (typeof stored)[] = [];
+  const client = createApiClient({
+    fetcher: async (url, init) => {
+      let data: unknown = { packs: [], events: [], downloads: [] };
+      if (String(url).endsWith('/library'))
+        data = { role: 'admin', items: [video, photo], nextCursor: null };
+      if (String(url).endsWith('/projects')) {
+        if (init?.method === 'POST') {
+          const p = JSON.parse(String(init.body));
+          writes.push(p);
+          stored = { ...p, version: p.version + 1 };
+          data = stored;
+        } else data = { projects: [stored] };
+      }
+      if (String(url).endsWith('/intake')) data = null;
+      return Response.json({ data, meta: { requestId: 'test' } });
+    },
+  });
+  const mount = () =>
+    render(
+      <FanLibraryPage
+        context={{ client, userId: 'one', organizationId: 'org', onSessionRefresh: async () => {} }}
+      />,
+    );
+  const loadVideo = () => {
+    const v = document.querySelector('video')!;
+    Object.defineProperty(v, 'duration', { value: 48.4, configurable: true });
+    fireEvent.loadedMetadata(v);
+    return v;
+  };
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const first = mount();
+  fireEvent.click(await screen.findByRole('button', { name: '镜头 3 · 全场航拍' }));
+  const v = loadVideo();
+  expect(v.currentTime).toBe(39.123);
+  v.currentTime = 41.1;
+  fireEvent.keyDown(document.body, { key: 'i', isComposing: true });
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('39123');
+  fireEvent.keyDown(document.body, { key: 'i' });
+  fireEvent.click(button('预览 赛前热身'));
+  fireEvent.click(button('预览 全场航拍'));
+  expect(loadVideo().currentTime).toBe(41.1);
+  expect(button('更新镜头 03')).toBeEnabled();
+  first.unmount();
+  mount();
+  await screen.findByRole('button', { name: '更新镜头 03' });
+  expect(loadVideo().currentTime).toBe(41.1);
+  expect(screen.getByRole('slider', { name: '入点' })).toHaveValue('41100');
+  expect(screen.getByText(/2 份原片.*13.82/)).toBeVisible();
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'z' });
+  expect(button('专注模式')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.keyDown(document.body, { key: 'z' });
+  expect(button('退出专注')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(button('专注模式')).toBeVisible();
+  expect(writes).toHaveLength(0);
+  fireEvent.click(button('更新镜头 03'));
+  await waitFor(() => expect(button('撤销清单操作')).toBeEnabled());
+  expect(writes).toHaveLength(1);
+  expect(writes[0].version).toBe(3);
+  expect(writes[0].shots).toEqual([opening, still, { ...closing, startMs: 41100 }]);
+  expect(screen.getByText(/2 份原片.*11.85/)).toBeVisible();
+  loadVideo();
+  fireEvent.click(button('另存新镜头'));
+  expect(screen.getByText(/该镜头已在清单中/)).toBeVisible();
+  expect(writes).toHaveLength(1);
+  fireEvent.click(button('撤销清单操作'));
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1]).toMatchObject({ version: 4, shots: [opening, still, closing] });
+  await waitFor(() => expect(button('撤销清单操作')).toBeDisabled());
+  fireEvent.click(button('镜头 3 · 全场航拍'));
+  const returned = loadVideo();
+  returned.currentTime = 42;
+  fireEvent.keyDown(document.body, { key: 'i' });
+  fireEvent.click(button('编辑镜头 3'));
+  fireEvent.click(button('前移'));
+  await waitFor(() => expect(button('更新镜头 02')).toBeEnabled());
+  fireEvent.click(button('更新镜头 02'));
+  await waitFor(() => expect(writes).toHaveLength(4));
+  expect(writes[3]).toMatchObject({
+    version: 6,
+    shots: [opening, { ...closing, startMs: 42000 }, still],
+  });
 });

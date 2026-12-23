@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Images,
+  Maximize2,
+  Minimize2,
   Download,
   Star,
   Plus,
@@ -19,12 +21,17 @@ import {
 import type { RegistrationWorkspace } from '../registration/shared';
 import { geometry, initialFilters, matches, size, statuses, time, title } from './workbench';
 import type { Asset, Filters, DownloadScope } from './workbench';
-import { ActionDialog, ExtraFilters, useTransfers } from './WorkbenchDialogs';
+import { Dialog, ActionDialog, ExtraFilters, useTransfers } from './WorkbenchDialogs';
 import type { Action } from './WorkbenchDialogs';
 import { Preview, Thumbnail } from './AssetPreview';
-import { ProjectPicker, ProjectTray } from './SelectionProject';
+import { useCutSession, validCut } from './cut-session';
+import { usePlayback } from './usePlayback';
+import { ProjectPicker, ProjectTray, ProjectDelivery } from './SelectionProject';
 import {
   maxShots,
+  identity,
+  type Project,
+  type ProjectState,
   useProjects,
   newProject,
   projectAsset,
@@ -70,7 +77,18 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   const [section, setSection] = useState('all');
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [list, setList] = useState(false);
-  const projects = useProjects(client, root, userId, session);
+  const [studio, focusMode] = useState(false);
+  const [tools, showTools] = useState(false);
+  const [advanced, showAdvanced] = useState(false);
+  const [batchOpen, showBatch] = useState(false);
+  const [history, setHistory] = useState<{ after: Project; before: Project }>();
+  const change = useRef<{
+    before?: Project;
+    next: Project;
+    source?: { target: string; assetId: string };
+    updated?: Shot;
+  }>(undefined);
+  const projects: ProjectState = useProjects(client, root, userId, session, onSaved);
   const [location, setLocation] = useState<{ shot: Shot; revision: number; projectId?: string }>();
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [selected, select] = useState<string[]>([]);
@@ -144,15 +162,34 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   const pages = Math.ceil(matchesScope.length / 9);
   const focused = matchesScope.findIndex((a) => a.id === focus);
   const index = focused >= 0 ? focused : Math.min(page, Math.max(pages - 1, 0)) * 9;
-  const current = matchesScope[index];
+  const playback = usePlayback(
+    projects.project,
+    assets,
+    projects.ready && !loading && !error && !tools && !extra && !transfer && !action && !batchOpen,
+    message,
+  );
+  const current = playback.asset ?? matchesScope[index];
+  const browseId = matchesScope[index]?.id;
   const projectId = projects.project?.id;
   useEffect(() => {
-    if (location && (location.shot.assetId !== current?.id || location.projectId !== projectId))
+    if (location && (location.shot.assetId !== browseId || location.projectId !== projectId))
       setLocation(undefined);
-  }, [location, current?.id, projectId]);
+  }, [location, browseId, projectId]);
   const shown = Math.floor(index / 9);
   const tiles = matchesScope.slice(shown * 9, shown * 9 + 9);
-  const chosen = matchesScope.filter((a) => selected.includes(a.id));
+  const chosen = selected.map((id) => assets.get(id)).filter((a): a is Asset => !!a);
+  const visible = new Set(tiles.map((a) => a.id));
+  const hidden = chosen.filter((a) => !visible.has(a.id)).length;
+  useEffect(() => {
+    if (!hidden) showBatch(false);
+  }, [hidden]);
+  useEffect(() => {
+    if (!loading) select((prev) => prev.filter((id) => assets.has(id)));
+  }, [assets, loading]);
+  useEffect(() => {
+    select([]);
+    showBatch(false);
+  }, [role]);
   const pending = items.filter((a) => a.status === 'pending_review').length;
   const hasExtra = !!(
     filters.team ||
@@ -176,14 +213,93 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   // Reconcile fallback selection before the grid can receive navigation. A passive
   // effect from the first render could otherwise undo the user's first Next click.
   useLayoutEffect(() => {
-    if (current && focus !== current.id) focusId(current.id);
+    if (browseId && focus !== browseId) focusId(browseId);
     if (page !== shown) setPage(shown);
-  }, [current, focus, page, shown]);
+  }, [browseId, focus, page, shown]);
+  const cuts = useCutSession(
+    'scb:fan:cuts:' + org + ':' + userId,
+    projects.project,
+    assets,
+    projects.ready && !loading && !error,
+    !!library.nextCursor,
+    focusId,
+  );
+  useEffect(() => {
+    if (cuts.restored) message('已恢复此页面的本地标记和播放位置');
+  }, [cuts.restored]);
+  const located =
+    location?.projectId === projectId && location?.shot.assetId === browseId
+      ? location?.shot
+      : undefined;
+  const draft =
+    current && !playback.playing && projectAsset(current)
+      ? cuts.latest(current.id, located ? identity(located) : undefined)
+      : undefined;
+  const target = located ? identity(located) : draft?.target;
+  const editingIndex = shots?.findIndex((s) => identity(s) === target) ?? -1;
+  const editingShot = shots?.[editingIndex];
+  function onSaved(next: Project) {
+    const intent = change.current;
+    change.current = undefined;
+    const matched =
+      intent?.next.id === next.id &&
+      intent.next.version + 1 === next.version &&
+      intent.next.shots.length === next.shots.length &&
+      intent.next.shots.every((s, i) => identity(s) === identity(next.shots[i]));
+    cuts.saved(next, matched ? intent.source : undefined);
+    setHistory(matched && intent.before ? { before: intent.before, after: next } : undefined);
+    const updated = matched && intent.updated;
+    if (updated) {
+      setLocation((prev) => ({
+        shot: updated,
+        projectId: next.id,
+        revision: (prev?.revision ?? 0) + 1,
+      }));
+      message(
+        intent.before?.shots.length === next.shots.length
+          ? '已更新镜头，顺序和备注已保留'
+          : '已加入镜头清单',
+      );
+    }
+  }
+  function saveEdit(next: Project, source?: { target: string; assetId: string }, updated?: Shot) {
+    if (!projects.ready) return;
+    change.current = { before: projects.project, next, source, updated };
+    return projects.save(next);
+  }
+  const previous =
+    history?.after === projects.project &&
+    history?.before.shots.every((s) => projectAsset(assets.get(s.assetId)))
+      ? history.before
+      : undefined;
+  function updateShot(startMs: number, endMs: number | null) {
+    const project = projects.project;
+    if (
+      !current ||
+      !project ||
+      !projectAsset(current) ||
+      !editingShot ||
+      current.id !== editingShot.assetId ||
+      !projects.ready ||
+      !validCut({ startMs, endMs, positionMs: startMs }, current.durationMs)
+    )
+      return message('镜头不可用或区间已失效，请重新选择');
+    const updated = { ...editingShot, startMs, endMs };
+    if (project.shots.some((s) => identity(s) === identity(updated)))
+      return message('该镜头已在清单中');
+    const next = project.shots.map((s) => (identity(s) === identity(editingShot) ? updated : s));
+    void saveEdit(
+      { ...project, shots: next },
+      { assetId: current.id, target: identity(editingShot) },
+      updated,
+    );
+  }
   useEffect(() => {
     if (grid.current) grid.current.scrollTop = 0;
   }, [shown, section, filters]);
   function apply(f: Partial<Filters>) {
-    if (Object.keys(f).some((key) => key !== 'oldest')) select([]);
+    playback.stop();
+    if (f.use !== undefined && f.use !== filters.use) select([]);
     setFilters({ ...filters, ...f });
     setPage(0);
     focusId('');
@@ -193,7 +309,8 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     setUnusedOnly(false);
 
     apply(initialFilters);
-    select([]);
+    if (pack || meta.packs.some((p) => p.id === id)) select([]);
+    showTools(false);
   }
   function toggleStar(id: string) {
     const next = stars.includes(id) ? stars.filter((x) => x !== id) : [...stars, id];
@@ -211,6 +328,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   }
   function jump(i: number) {
     if (i < 0 || !matchesScope[i]) return;
+    playback.stop();
     focusId(matchesScope[i].id);
     setPage(Math.floor(i / 9));
     requestAnimationFrame(() =>
@@ -220,16 +338,30 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
-        !current ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        document.fullscreenElement ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
         (e.target instanceof Element &&
           e.target.closest('nav,aside,input,video,select,textarea,dialog,[contenteditable]')) ||
-        document.querySelector('dialog[open],[role=dialog][aria-modal=true]')
+        document.querySelector('dialog[open],[role=dialog][aria-modal=true],.fp-cut details[open]')
       )
         return;
 
+      if (!e.repeat && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        focusMode((v) => !v);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (playback.playing) playback.stop();
+        else focusMode(false);
+        return;
+      }
+      if (!current) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         jump(index + (e.key === 'ArrowRight' ? 1 : -1));
@@ -318,7 +450,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
   function download(rows: Asset[]) {
     openDownloads(rows, scope);
   }
-  function addShots(next: Shot[]) {
+  function addShots(next: Shot[], single = false) {
     const list = [...(shots ?? [])];
     for (const shot of next) {
       if (
@@ -332,158 +464,191 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
       return message('该镜头已在清单中或素材不可用');
     if (list.length > maxShots) return message('每个项目最多保留 100 个镜头');
     const p = projects.project ?? newProject('我的选片');
-    void projects.save({ ...p, shots: list });
+    void saveEdit(
+      { ...p, shots: list },
+      single && current
+        ? { assetId: current.id, target: editingShot ? identity(editingShot) : '' }
+        : undefined,
+      single ? next[0] : undefined,
+    );
   }
   const reviewable = chosen.filter((a) => a.canReview && a.status === 'pending_review');
+  const batchActions = (
+    <div className="fp-actions">
+      <button
+        disabled={!projects.ready || !!shots?.some((s) => !s.assetId)}
+        onClick={() => {
+          showBatch(false);
+          addShots(
+            chosen
+              .filter((a) => projectAsset(a))
+              .map((a) => ({ assetId: a.id, startMs: 0, endMs: null, note: '' })),
+          );
+        }}
+      >
+        整份加入清单
+      </button>
+      {!hidden && canReview && reviewable.length > 0 && (
+        <>
+          <button onClick={() => setAction({ mode: 'return', items: reviewable })}>
+            退回 {reviewable.length} 份
+          </button>
+          <button onClick={() => setAction({ mode: 'approve', items: reviewable })}>
+            批量入库
+          </button>
+        </>
+      )}
+      {canPack && (
+        <button
+          disabled={!chosen.length}
+          onClick={() => {
+            showBatch(false);
+            openPack(chosen);
+          }}
+        >
+          <FolderPlus />
+          批量加入剪辑包
+        </button>
+      )}
+      <button
+        disabled={!chosen.length}
+        className="fp-primary"
+        onClick={() => {
+          showBatch(false);
+          download(chosen);
+        }}
+      >
+        <Download />
+        批量下载原片
+      </button>
+    </div>
+  );
   return (
-    <div className="fp" data-testid="fan-workbench">
+    <div className={'fp fp-studio' + (studio ? ' is-focused' : '')} data-testid="fan-workbench">
       <div className="fp-top">
         <header className="fp-head">
           <h1>选片工作台</h1>
-          <ProjectPicker state={projects} />
-          <label className="fp-search">
-            <Search />
-            <input
-              type="search"
-              placeholder="搜索素材、球队、投稿人、备注"
-              aria-label="搜索文件名、投稿人"
-              value={filters.search}
-              onChange={(e) => apply({ search: e.target.value })}
-            />
-          </label>
-          <button aria-label="刷新素材" title="刷新素材" onClick={reload}>
-            <RefreshCw />
+          <ProjectPicker state={projects} hasDraft={!!current && cuts.dirty(current.id)} />
+          <span className="fp-spacer" />
+          <button className="fp-tools-btn" onClick={() => showTools(true)} aria-label="管理工具">
+            <Settings2 />
+            <span>管理工具</span>
           </button>
-          {intake && (
-            <button
-              aria-label="首页直传设置"
-              title="首页直传设置"
-              onClick={() => setAction({ mode: 'intake', items: [] })}
-            >
-              <Settings2 />
-            </button>
-          )}
-        </header>
-        <div className="fp-tabs" role="group" aria-label="素材导航">
-          {sections.map(([id, label]) => (
-            <button
-              key={id}
-              aria-pressed={section === id}
-              aria-label={label}
-              onClick={() => switchSection(id)}
-            >
-              {label}
-              {id === 'review' && pending > 0 && (
-                <small>
-                  {pending}
-                  {library.nextCursor ? '+' : ''}
-                </small>
-              )}
-            </button>
-          ))}
-          {canPack && (
-            <div className={'fp-packs' + (pack ? ' active' : '')}>
-              <select
-                aria-label="剪辑包"
-                value={pack?.id ?? ''}
-                onChange={(e) => switchSection(e.target.value || 'all')}
-              >
-                <option value="">剪辑包</option>
-                {meta.packs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                aria-label="新建剪辑包"
-                title="将所选素材或当前素材加入对外用途剪辑包"
-                disabled={!chosen.length && !current}
-                onClick={() => openPack(chosen)}
-              >
-                <Plus />
-              </button>
-            </div>
-          )}
-          <select
-            className="fp-events"
-            aria-label="筛选赛事"
-            value={filters.event}
-            onChange={(e) => apply({ event: e.target.value })}
+          <button
+            className="fp-studio-btn"
+            title="切换专注模式 (Z)"
+            aria-pressed={studio}
+            onClick={() => focusMode(!studio)}
           >
-            <option value="">全部赛事及直传</option>
-            {meta.events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
-        </div>
+            {studio ? <Minimize2 /> : <Maximize2 />}
+            {studio ? '退出专注' : '专注模式'}
+          </button>
+          <ProjectDelivery
+            state={projects}
+            assets={assets}
+            more={library.nextCursor ? more : undefined}
+            loading={loading}
+            editing={role === 'admin'}
+            download={(files) => openDownloads(files, undefined, shots)}
+          />
+        </header>
+        {tools && (
+          <Dialog name="管理工具" close={() => showTools(false)}>
+            <div className="fp-actions">
+              {' '}
+              <button
+                aria-label="刷新素材"
+                title="刷新素材"
+                onClick={() => {
+                  showTools(false);
+                  reload();
+                }}
+              >
+                <RefreshCw />
+                刷新素材
+              </button>
+              {intake && (
+                <button
+                  aria-label="首页直传设置"
+                  title="首页直传设置"
+                  onClick={() => {
+                    showTools(false);
+                    setAction({ mode: 'intake', items: [] });
+                  }}
+                >
+                  <Settings2 />
+                  首页直传设置
+                </button>
+              )}
+            </div>{' '}
+            <div className="fp-tabs" role="group" aria-label="素材导航">
+              {sections.map(([id, label]) => (
+                <button
+                  key={id}
+                  aria-pressed={section === id}
+                  aria-label={label}
+                  onClick={() => switchSection(id)}
+                >
+                  {label}
+                  {id === 'review' && pending > 0 && (
+                    <small>
+                      {pending}
+                      {library.nextCursor ? '+' : ''}
+                    </small>
+                  )}
+                </button>
+              ))}
+              {canPack && (
+                <div className={'fp-packs' + (pack ? ' active' : '')}>
+                  <select
+                    aria-label="剪辑包"
+                    value={pack?.id ?? ''}
+                    onChange={(e) => switchSection(e.target.value || 'all')}
+                  >
+                    <option value="">剪辑包</option>
+                    {meta.packs.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    aria-label="新建剪辑包"
+                    title="将所选素材或当前素材加入对外用途剪辑包"
+                    disabled={!!hidden || (!chosen.length && !current)}
+                    onClick={() => {
+                      showTools(false);
+                      openPack(chosen);
+                    }}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+              )}
+            </div>
+          </Dialog>
+        )}
+        {cuts.temporary && (
+          <div role="status" className="fp-session">
+            浏览器存储不可用，标记仅在本页面有效
+          </div>
+        )}
       </div>
       <div className="fp-main">
         <section className="fp-panel fp-browser" aria-label="浏览素材">
-          <div className="fp-filters">
-            <select
-              aria-label="素材类型"
-              value={filters.kind}
-              onChange={(e) =>
-                apply({ kind: e.target.value, ...(e.target.value === 'image' ? { fps: 0 } : {}) })
-              }
-            >
-              <option value="">全部类型</option>
-              <option value="video">视频</option>
-              <option value="image">照片</option>
-            </select>
-            <select
-              value={filters.quality}
-              aria-label="清晰度"
-              onChange={(e) => apply({ quality: Number(e.target.value) })}
-            >
-              {[
-                [0, '清晰度'],
-                [720, '720P+'],
-                [1080, '1080P+'],
-                [1440, '2K+'],
-                [2160, '4K'],
-              ].map(([n, v]) => (
-                <option value={n} key={n}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filters.direction}
-              aria-label="横竖屏"
-              onChange={(e) => apply({ direction: e.target.value })}
-            >
-              <option value="">横竖屏</option>
-              {['横屏', '竖屏', '方形'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <select
-              value={filters.fps}
-              aria-label="帧率"
-              onChange={(e) =>
-                apply({
-                  fps: Number(e.target.value),
-                  kind: e.target.value === '0' ? filters.kind : 'video',
-                })
-              }
-            >
-              <option value={0}>帧率</option>
-              <option value={30}>30 fps+</option>
-              <option value={60}>60 fps+</option>
-            </select>
-            <button
-              className={hasExtra ? 'fp-picked' : ''}
-              aria-label="更多筛选"
-              title="球队、分类、来源、审核、授权与日期"
-              onClick={() => showExtra(true)}
-            >
-              <SlidersHorizontal />
-              <span>更多筛选</span>
-            </button>
+          <div className="fp-lib-title">
+            <h2>
+              {pack?.name ??
+                (section === 'review' ? '待审核' : section === 'history' ? '下载记录' : '素材库')}
+            </h2>
+            <small>
+              {matchesScope.length}
+              {library.nextCursor ? '+' : ''}
+            </small>
+            <span className="fp-spacer" />
+            {(pack || section === 'history' || section === 'review') && (
+              <button onClick={() => switchSection('all')}>返回全部</button>
+            )}{' '}
             <div className="fp-view">
               <button aria-pressed={!list} onClick={() => setList(false)} aria-label="网格视图">
                 <LayoutGrid />
@@ -493,60 +658,189 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
               </button>
             </div>
           </div>
-          <div className="fp-result">
+          <div className="fp-lib-search">
+            {' '}
+            <label className="fp-search">
+              <Search />
+              <input
+                type="search"
+                placeholder="搜索素材、球队、投稿人、备注"
+                aria-label="搜索文件名、投稿人"
+                value={filters.search}
+                onChange={(e) => apply({ search: e.target.value })}
+              />
+            </label>
             <button
-              className="fp-select-page"
-              aria-label="选择当前页"
-              aria-pressed={!!tiles.length && tiles.every((a) => selected.includes(a.id))}
-              onClick={() => {
-                const visible = tiles.map((a) => a.id);
-                if (visible.every((id) => selected.includes(id)))
-                  select(selected.filter((id) => !visible.includes(id)));
-                else {
-                  const next = [...new Set([...selected, ...visible])];
-                  if (next.length > 100) return message('每次最多选择 100 份素材');
-                  select(next);
-                }
-              }}
+              className={
+                advanced || hasExtra || filters.event || scan || unusedOnly ? 'fp-picked' : ''
+              }
+              aria-expanded={advanced}
+              aria-label="筛选"
+              title="筛选及全选当前页"
+              onClick={() => showAdvanced(!advanced)}
             >
-              <Check />
+              <SlidersHorizontal />
+              筛选
             </button>
-            <span>
-              {matchesScope.length}
-              {library.nextCursor ? '+' : ''} 份
-            </span>
-            <button
-              className={unusedOnly ? 'fp-picked' : ''}
-              aria-pressed={unusedOnly}
-              onClick={() => {
-                setUnusedOnly(!unusedOnly);
-                apply({});
-                select([]);
-              }}
-            >
-              只看未选入
-            </button>
-            {(hasExtra ||
-              filters.kind ||
-              scan ||
-              filters.event ||
-              filters.search ||
-              unusedOnly) && (
+          </div>
+          <div className="fp-kinds">
+            {['', 'video', 'image'].map((kind, i) => (
               <button
-                className="fp-reset"
+                key={kind}
+                aria-pressed={filters.kind === kind && section !== 'favorites'}
                 onClick={() => {
-                  apply(initialFilters);
-                  setUnusedOnly(false);
+                  if (section === 'favorites') setSection('all');
+                  apply({ kind, ...(kind === 'image' ? { fps: 0 } : {}) });
                 }}
               >
-                重置筛选
+                {['全部', '视频', '照片'][i]}
               </button>
-            )}
+            ))}
+            <button
+              aria-label="我的精选"
+              aria-pressed={section === 'favorites'}
+              onClick={() => switchSection(section === 'favorites' ? 'all' : 'favorites')}
+            >
+              <Star />
+              精选
+            </button>
             <button className="fp-sort" onClick={() => apply({ oldest: !filters.oldest })}>
               {filters.oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
               {filters.oldest ? '最早上传' : section === 'history' ? '最近下载' : '最新上传'}
             </button>
           </div>
+          {advanced && (
+            <>
+              <div className="fp-filters">
+                <select
+                  className="fp-events"
+                  aria-label="筛选赛事"
+                  value={filters.event}
+                  onChange={(e) => apply({ event: e.target.value })}
+                >
+                  <option value="">全部赛事及直传</option>
+                  {meta.events.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="素材类型"
+                  value={filters.kind}
+                  onChange={(e) =>
+                    apply({
+                      kind: e.target.value,
+                      ...(e.target.value === 'image' ? { fps: 0 } : {}),
+                    })
+                  }
+                >
+                  <option value="">全部类型</option>
+                  <option value="video">视频</option>
+                  <option value="image">照片</option>
+                </select>
+                <select
+                  value={filters.quality}
+                  aria-label="清晰度"
+                  onChange={(e) => apply({ quality: Number(e.target.value) })}
+                >
+                  {[
+                    [0, '清晰度'],
+                    [720, '720P+'],
+                    [1080, '1080P+'],
+                    [1440, '2K+'],
+                    [2160, '4K'],
+                  ].map(([n, v]) => (
+                    <option value={n} key={n}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filters.direction}
+                  aria-label="横竖屏"
+                  onChange={(e) => apply({ direction: e.target.value })}
+                >
+                  <option value="">横竖屏</option>
+                  {['横屏', '竖屏', '方形'].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <select
+                  value={filters.fps}
+                  aria-label="帧率"
+                  onChange={(e) =>
+                    apply({
+                      fps: Number(e.target.value),
+                      kind: e.target.value === '0' ? filters.kind : 'video',
+                    })
+                  }
+                >
+                  <option value={0}>帧率</option>
+                  <option value={30}>30 fps+</option>
+                  <option value={60}>60 fps+</option>
+                </select>
+                <button
+                  className={hasExtra ? 'fp-picked' : ''}
+                  aria-label="更多筛选"
+                  title="球队、分类、来源、审核、授权与日期"
+                  onClick={() => showExtra(true)}
+                >
+                  <SlidersHorizontal />
+                  <span>更多筛选</span>
+                </button>
+              </div>
+              <div className="fp-result">
+                <button
+                  className="fp-select-page"
+                  aria-label="选择当前页"
+                  aria-pressed={!!tiles.length && tiles.every((a) => selected.includes(a.id))}
+                  onClick={() => {
+                    const visible = tiles.map((a) => a.id);
+                    if (visible.every((id) => selected.includes(id)))
+                      select(selected.filter((id) => !visible.includes(id)));
+                    else {
+                      const next = [...new Set([...selected, ...visible])];
+                      if (next.length > 100) return message('每次最多选择 100 份素材');
+                      select(next);
+                    }
+                  }}
+                >
+                  <Check />
+                </button>
+                <span>
+                  {matchesScope.length}
+                  {library.nextCursor ? '+' : ''} 份
+                </span>
+                <button
+                  className={unusedOnly ? 'fp-picked' : ''}
+                  aria-pressed={unusedOnly}
+                  onClick={() => {
+                    setUnusedOnly(!unusedOnly);
+                    apply({});
+                  }}
+                >
+                  只看未选入
+                </button>
+                {(hasExtra ||
+                  filters.kind ||
+                  scan ||
+                  filters.event ||
+                  filters.search ||
+                  unusedOnly) && (
+                  <button
+                    className="fp-reset"
+                    onClick={() => {
+                      apply(initialFilters);
+                      setUnusedOnly(false);
+                    }}
+                  >
+                    重置筛选
+                  </button>
+                )}
+              </div>
+            </>
+          )}
           {intake && !intake.receivesHere && (
             <button className="fp-hint" onClick={() => setAction({ mode: 'intake', items: [] })}>
               首页直传尚未指向当前机构 · 查看设置
@@ -597,6 +891,8 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
                       <button
                         className="fp-open"
                         onClick={() => {
+                          playback.stop();
+                          setLocation(undefined);
                           focusId(a.id);
                           if (window.innerWidth <= 760)
                             document
@@ -629,7 +925,13 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
                       >
                         {checked && <Check />}
                       </button>
-                      {used.has(a.id) && <span className="fp-used">已选入</span>}
+                      {(cuts.dirty(a.id) || used.has(a.id)) && (
+                        <span className={'fp-used' + (cuts.dirty(a.id) ? ' draft' : '')}>
+                          {cuts.dirty(a.id)
+                            ? '有草稿'
+                            : '已选入 ×' + shots?.filter((x) => x.assetId === a.id).length}
+                        </span>
+                      )}
                       <button
                         className="fp-star"
                         aria-pressed={marked}
@@ -664,12 +966,27 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
         <section className="fp-panel fp-preview" aria-label="素材预览">
           {current ? (
             <Preview
-              key={[current.id, current.status, projectId, location?.revision].join(':')}
-              initialRange={
-                location?.shot.assetId === current.id && location.projectId === projectId
-                  ? location.shot
-                  : undefined
-              }
+              key={[
+                current.id,
+                current.status,
+                projectId,
+                cuts.hydrated,
+                editingShot && identity(editingShot),
+                location?.revision,
+                playback.playing?.session,
+                playback.playing?.index,
+              ].join(':')}
+              initialRange={playback.shot ?? editingShot}
+              draft={draft}
+              onDraftChange={(d) => {
+                if (!playback.playing) cuts.record(current.id, editingShot, d);
+              }}
+              editingIndex={!playback.playing && editingShot ? editingIndex : undefined}
+              onUpdateShot={updateShot}
+              playingSequence={!!playback.playing}
+              onSequenceEnd={playback.next}
+              onSequenceStop={playback.stop}
+              onSequencePhotoReady={playback.photoReady}
               canAddShot={
                 projects.ready &&
                 projectAsset(current) &&
@@ -677,7 +994,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
                 !shots?.some((s) => !s.assetId)
               }
               onAddShot={(startMs, endMs) =>
-                addShots([{ assetId: current.id, startMs, endMs, note: '' }])
+                addShots([{ assetId: current.id, startMs, endMs, note: '' }], true)
               }
               item={current}
               scope={scope}
@@ -720,57 +1037,56 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
             <button className="fp-cancel" disabled={!chosen.length} onClick={() => select([])}>
               取消选择
             </button>
-            <div className="fp-actions">
-              <button
-                disabled={!projects.ready || !!shots?.some((s) => !s.assetId)}
-                onClick={() => {
-                  addShots(
-                    chosen
-                      .filter((a) => projectAsset(a))
-                      .map((a) => ({ assetId: a.id, startMs: 0, endMs: null, note: '' })),
-                  );
-                }}
-              >
-                整份加入清单
-              </button>
-              {canReview && reviewable.length > 0 && (
-                <>
-                  <button onClick={() => setAction({ mode: 'return', items: reviewable })}>
-                    退回 {reviewable.length} 份
-                  </button>
-                  <button onClick={() => setAction({ mode: 'approve', items: reviewable })}>
-                    批量入库
-                  </button>
-                </>
-              )}
-              {canPack && (
-                <button disabled={!chosen.length} onClick={() => openPack(chosen)}>
-                  <FolderPlus />
-                  批量加入剪辑包
-                </button>
-              )}
-              <button
-                disabled={!chosen.length}
-                className="fp-primary"
-                onClick={() => download(chosen)}
-              >
-                <Download />
-                批量下载原片
-              </button>
-            </div>
+            {hidden ? (
+              <>
+                <span>隐藏 {hidden} 份</span>
+                <button onClick={() => showBatch(true)}>查看全部已选</button>
+              </>
+            ) : (
+              batchActions
+            )}
           </div>
+        )}
+        {batchOpen && hidden > 0 && (
+          <Dialog name="确认已选素材" close={() => showBatch(false)}>
+            <p>当前页隐藏 {hidden} 份，以下操作将包含全部勾选项。审核请返回相应素材页。</p>
+            <div className="fp-batch-files">
+              {chosen.map((a) => (
+                <label key={a.id}>
+                  <input type="checkbox" checked onChange={() => toggle(a.id)} />
+                  {title(a)}
+                  {!visible.has(a.id) && ' · 已隐藏'}
+                </label>
+              ))}
+            </div>
+            {batchActions}
+          </Dialog>
         )}
         <ProjectTray
           key={projects.project?.id ?? 'new'}
           root={root}
           assets={assets}
-          state={projects}
+          state={{ ...projects, save: (p) => saveEdit(p) }}
+          active={playback.shot ?? editingShot}
+          playing={!!playback.playing}
+          playable={playback.available}
+          toggle={playback.toggle}
+          undo={
+            previous
+              ? () => {
+                  if (projects.project) {
+                    change.current = undefined;
+                    void projects.save({ ...projects.project, shots: previous.shots });
+                  }
+                }
+              : undefined
+          }
           editing={role === 'admin'}
           more={library.nextCursor ? more : undefined}
           loading={loading}
-          download={(files) => openDownloads(files)}
           open={(a, shot) => {
-            switchSection('all');
+            playback.stop();
+            if (!matchesScope.some((f) => f.id === a.id)) switchSection('all');
             focusId(a.id);
             setLocation((previous) => ({
               shot,

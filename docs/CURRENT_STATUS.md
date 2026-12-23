@@ -1,5 +1,9 @@
 # 当前状态
 
+## FANUI09 · 选片工作台第二阶段
+
+素材库保留后台导航，增加专注模式、刷新恢复草稿、更新与连播镜头、普通下载和去重 ZIP。本地隔离验收记录见交接，生产环境尚未验收。[任务卡](tasks/FANUI09.md) · [交接与验证](handoffs/FANUI09.md)
+
 ## FANUI08 · 统一后台与选片项目
 
 配合现有机构侧栏，在素材库内选片、标记区间、保存个人项目、导出 CSV 和按现有权限下载原片。代码与本地验收见下方链接，线上版本另行核对。[任务卡](tasks/FANUI08.md) · [交接与验证](handoffs/FANUI08.md) · [对应 PR 和 CI](https://github.com/xyq-dev/small-city-basketball/pulls?q=is%3Apr+head%3Afeat%2Ffan-selection-projects)。

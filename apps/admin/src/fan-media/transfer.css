@@ -1,0 +1,154 @@
+.fp .fp-dialog:has(.fp-transfer) {
+  width: min(633px, 95vw);
+  padding: 22px 26px;
+  background: white;
+}
+.fp .fp-dialog:has(.fp-transfer) header {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.fp-transfer h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+  font-weight: 680;
+}
+.fp-transfer .fp-jobs {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 16px 0;
+  max-height: 40dvh;
+}
+.fp-transfer-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 75px;
+  border: 1px solid var(--line);
+  background: #fafbfd;
+  padding: 9px 11px;
+  border-radius: 9px;
+}
+.fp-transfer-row .fp-thumb {
+  flex: none;
+  width: 82px;
+  height: 57px;
+  border-radius: 6px;
+}
+.fp-transfer .fp-runtime {
+  display: none;
+}
+.fp-transfer-info {
+  flex: 1;
+  min-width: 0;
+}
+.fp-transfer-info strong {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.fp-transfer .fp-jobs small,
+.fp-transfer .fp-actions small {
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.fp-transfer .fp-jobs .fp-transfer-error {
+  color: #b53333;
+}
+.fp-transfer-info progress {
+  height: 7px;
+  accent-color: var(--accent);
+  margin-top: 4px;
+}
+.fp-transfer-single {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+}
+.fp-transfer-single small {
+  text-align: center;
+}
+.fp-transfer-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #16734b;
+}
+.fp .fp-transfer-single button {
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 35px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.fp-transfer-note {
+  display: flex;
+  gap: 9px;
+  padding: 12px 15px;
+  background: #f2f5f9;
+  border-radius: 9px;
+  min-height: 56px;
+  align-items: baseline;
+}
+.fp-transfer-note > svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.fp-transfer-note.warning {
+  background: #fff2e6;
+  color: #a04510;
+}
+.fp-transfer-note.success {
+  background: #eaf7f1;
+  color: #16734b;
+}
+.fp .fp-transfer-note p {
+  color: inherit;
+  margin-top: 4px;
+}
+.fp .fp-transfer .fp-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.fp .fp-transfer .fp-actions small {
+  margin-right: auto;
+}
+.fp .fp-transfer .fp-actions button {
+  flex: none;
+  padding: 0 12px;
+}
+@media (max-width: 620px) {
+  .fp .fp-dialog:has(.fp-transfer) {
+    padding: 16px;
+  }
+  .fp-transfer-row {
+    gap: 9px;
+    padding: 8px;
+  }
+  .fp-transfer-row .fp-thumb {
+    width: 53px;
+    height: 50px;
+  }
+  .fp .fp-transfer-single button {
+    padding: 0 8px;
+  }
+  .fp-transfer-single button svg {
+    display: none;
+  }
+  .fp-transfer .fp-jobs small {
+    font-size: 12px;
+  }
+  .fp .fp-transfer .fp-actions small {
+    width: 100%;
+    order: -1;
+  }
+  .fp .fp-transfer .fp-actions button {
+    font-size: 13px;
+    padding: 0 9px;
+    min-height: 37px;
+  }
+}
