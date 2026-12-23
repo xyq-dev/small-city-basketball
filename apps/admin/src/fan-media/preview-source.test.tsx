@@ -91,7 +91,9 @@ it('uses preview for a small neighboring photo', async () => {
 });
 it.each([401, 403, 404])('never falls back on authoritative rejection %i', async (status) => {
   get.mockResolvedValueOnce(new Response(null, { status, headers: { 'X-Preview-Proxy': '1' } }));
-  expect((await prepareSource(root, asset, new AbortController().signal)).status).toEqual('denied');
+  expect((await prepareSource(root, asset, new AbortController().signal)).status).toEqual(
+    status === 401 ? 'expired' : 'denied',
+  );
   expect(make).not.toHaveBeenCalled();
 });
 it('rejects foreign routes and incomplete or invalid responses, and handles an old server', async () => {
@@ -167,4 +169,34 @@ it('combines channel peaks and preserves silence when drawing the envelope', () 
     getChannelData: (c: number) => (c ? [0, 0, -1] : [0, 0.5, 0]),
   } as unknown as AudioBuffer);
   expect(path).toBe('M0 50v0M682 26v48M1365 2v96');
+});
+
+it('a neighboring 401 drops all prepared URLs and interrupts pending requests', async () => {
+  const next = { ...asset, id: 'next' };
+  const assets = new Map([asset, photo, next].map((a) => [a.id, a]));
+  const shots = [asset, photo, next].map((a) => ({
+    assetId: a.id,
+    startMs: 0,
+    endMs: null,
+    note: '',
+  }));
+  const expired = vi.fn();
+  let deny!: (r: Response) => void;
+  get
+    .mockResolvedValueOnce(video())
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        deny = resolve;
+      }),
+    );
+  const { result } = renderHook(() =>
+    usePreviewSources(root, asset, shots, 0, assets, true, true, expired),
+  );
+  await waitFor(() => expect(result.current.get(asset)?.status).toBe('ready'));
+  await act(async () => deny(new Response(null, { status: 401 })));
+  expect(expired).toHaveBeenCalledTimes(1);
+  expect(get.mock.calls[1][1].signal.aborted).toBe(true);
+  expect(revoke).toHaveBeenCalledWith('blob:temporary');
+  expect([...result.current.values()].every((s) => s.status === 'denied')).toBe(true);
 });

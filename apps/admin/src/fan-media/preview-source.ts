@@ -1,4 +1,4 @@
-import { createContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { projectAsset, type Shot } from './selection-projects';
 import type { Asset } from './workbench';
 
@@ -13,6 +13,7 @@ type Source =
 const pending = { status: 'pending' } as const;
 const fallback = { status: 'fallback' } as const;
 const denied = { status: 'denied' } as const;
+const expired = { status: 'expired' } as const;
 
 export const PreviewSources = createContext<ReadonlyMap<Asset, Source>>(new Map());
 
@@ -61,7 +62,7 @@ export async function prepareSource(
   asset: Asset,
   signal: AbortSignal,
   progress?: (nearlyReady: boolean) => void,
-): Promise<Source> {
+): Promise<Source | typeof expired> {
   if (
     !projectAsset(asset) ||
     !/^\/v1\/orgs\/[\w-]+\/fan-media$/.test(root) ||
@@ -81,12 +82,12 @@ export async function prepareSource(
       mode: 'same-origin',
       redirect: 'error',
     });
-    const reject = async (reason: Source) => {
+    const reject = async (reason: Source | typeof expired) => {
       await res.body?.cancel().catch(() => {});
       return reason;
     };
+    if (res.status === 401) return reject(expired);
     if (
-      res.status === 401 ||
       res.status === 403 ||
       (res.status === 404 && (!proxy || res.headers.get('x-preview-proxy') === '1'))
     )
@@ -160,7 +161,9 @@ export function usePreviewSources(
   assets: Map<string, Asset>,
   playing: boolean,
   enabled: boolean,
+  onExpired?: () => void,
 ) {
+  const invalidate = useEffectEvent(() => onExpired?.());
   const plan = useMemo(
     () =>
       enabled &&
@@ -221,6 +224,13 @@ export function usePreviewSources(
             if (source.status === 'ready') URL.revokeObjectURL(source.url);
             if (slots.get(a) !== slot) return;
             source = fallback;
+          }
+          if (source.status === 'expired') {
+            slots.forEach(dispose);
+            slots.clear();
+            publish(new Map(plan.map((item) => [item, denied])));
+            invalidate();
+            return;
           }
           slot.source = source;
           notify();

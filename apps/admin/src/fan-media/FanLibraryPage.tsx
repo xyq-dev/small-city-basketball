@@ -53,10 +53,26 @@ type Props = { context: RegistrationWorkspace; session?: ProjectSession };
 export function FanLibraryPage(p: Props) {
   if (!p.context.organizationId) return <p>请先进入机构工作台。</p>;
   return (
-    <Library
+    <LibrarySession
       {...p}
       key={p.context.organizationId + ':' + p.context.userId}
       org={p.context.organizationId}
+    />
+  );
+}
+
+function LibrarySession(p: Props & { org: string }) {
+  const [expired, expire] = useState(false);
+  if (expired) return <p role="alert">登录状态已失效，请重新登录或刷新页面。</p>;
+  return (
+    <Library
+      {...p}
+      onExpired={() => {
+        // Drop the whole library, including the queue and any painted frames,
+        // before asking the shell to reconcile its current session.
+        expire(true);
+        void p.context.onSessionRefresh().catch(() => {});
+      }}
     />
   );
 }
@@ -70,7 +86,12 @@ function readStars(key: string): string[] {
   }
   return [];
 }
-function Library({ context: { client, userId }, org, session }: Props & { org: string }) {
+function Library({
+  context: { client, userId },
+  org,
+  session,
+  onExpired,
+}: Props & { org: string; onExpired: () => void }) {
   const root = '/v1/orgs/' + org + '/fan-media';
   const { library, meta, intake, loading, error, sideError, more, reload, reloadMeta } = useLibrary(
     client,
@@ -279,6 +300,7 @@ function Library({ context: { client, userId }, org, session }: Props & { org: s
     assets,
     !!playback.playing,
     !loading && !error,
+    onExpired,
   );
 
   function onSaved(next: Project) {

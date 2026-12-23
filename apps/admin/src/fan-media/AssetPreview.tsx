@@ -86,12 +86,11 @@ export function Thumbnail({
         <ImageOff />
       ) : (
         visible &&
-        (item.kind === 'video' && source?.status === 'pending' && !source.showDirectCover ? (
-          <span className="fp-warm-frame">取帧中</span>
-        ) : item.kind === 'video' ? (
+        (item.kind === 'video' ? (
           <PreviewFrame
-            key={url + ':' + (shot?.startMs ?? 0)}
-            url={url}
+            key={root + ':' + item.id + ':' + (shot?.startMs ?? 0)}
+            item={item}
+            url={source?.status === 'pending' && !source.showDirectCover ? undefined : url}
             fallbackUrl={
               source?.status === 'ready' ? root + '/items/' + item.id + '/preview' : undefined
             }
@@ -300,6 +299,9 @@ function Player({
   }, [playingSequence, available]);
   useLayoutEffect(() => {
     const v = video.current;
+    // Two sources often have identical durations. Never apply the old
+    // source's coordinates until metadata from the new one restores the draft.
+    setActual({});
     if (!v || !playUrl) return;
     // Strict Mode can attach twice to the same video element.
     if (!v.hasAttribute('src')) v.src = playUrl;
@@ -422,6 +424,7 @@ function Player({
           </div>
         ) : videoItem ? (
           <video
+            key={playUrl}
             src={playUrl}
             style={
               playingSequence && clip.initialRange?.startMs && presented !== playUrl
@@ -613,7 +616,7 @@ function Player({
             video={video}
             fps={info?.fps}
             duration={actual.durationMs ?? 0}
-            enabled={canAdd && !waiting}
+            enabled={canAdd && !waiting && !!actual.durationMs}
             add={onAddShot}
             {...clip}
             onSequenceStop={stop}

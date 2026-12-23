@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Asset } from './workbench';
 import { ImageOff } from 'lucide-react';
 
 // Shared by covers and filmstrips. Every job reuses one decoder and is cancellable.
@@ -92,26 +93,33 @@ export function previewFrames(
   };
 }
 export function PreviewFrame({
+  item,
   url,
   startMs,
   fallbackUrl,
 }: {
-  url: string;
+  item: Asset;
+  url?: string;
   startMs: number;
   fallbackUrl?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [state, setState] = useState<'loading' | 'drawn' | 'failed'>('loading');
+  // The parent keys by scope, asset ID and in-point. A finished canvas
+  // survives a URL change only while the authorized object is unchanged.
+  const [state, setState] = useState<'loading' | Asset | 'failed'>('loading');
+  const painted = state === item;
   useEffect(() => {
     const surface = canvas.current;
-    if (!surface) return;
+    if (!surface || painted) return;
     const target = surface;
     setState('loading');
+    if (!url) return;
+    const primary = url;
     let retry: number;
     let cancel: () => void;
     function load(remaining: number) {
       cancel = previewFrames(
-        remaining ? url : (fallbackUrl ?? url),
+        remaining ? primary : (fallbackUrl ?? primary),
         [startMs],
         (player) => {
           const w = player.videoWidth,
@@ -122,7 +130,7 @@ export function PreviewFrame({
           const ctx = target.getContext('2d');
           if (!ctx) throw new Error('无法绘制视频封面');
           ctx.drawImage(player, 0, 0, target.width, target.height);
-          setState('drawn');
+          setState(item);
         },
         () => {
           if (remaining) retry = window.setTimeout(() => load(remaining - 1), 900);
@@ -135,10 +143,10 @@ export function PreviewFrame({
       clearTimeout(retry);
       cancel();
     };
-  }, [url, startMs, fallbackUrl]);
+  }, [url, startMs, fallbackUrl, item, painted]);
   return (
     <>
-      <canvas ref={canvas} aria-hidden="true" hidden={state !== 'drawn'} />
+      <canvas ref={canvas} aria-hidden="true" hidden={!painted} />
       {state === 'failed' ? (
         <span title="该时点取帧失败，仍可点击预览">
           <ImageOff />
