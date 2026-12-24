@@ -120,6 +120,14 @@ async function fixture(
       };
     else if (path === '/v1/auth/capabilities')
       data = { canRegisterOrganization: false, canRegisterParticipant: false };
+    else if (path === '/v1/orgs/org-a/fan-media/library')
+      data = { role: 'admin', items: [], nextCursor: null };
+    else if (path === '/v1/orgs/org-a/fan-media/projects')
+      data = { projects: [{ id: 'project-a', version: 1, name: '剪辑验收', shots: [] }] };
+    else if (path === '/v1/orgs/org-a/fan-media/workbench')
+      data = { packs: [], events: [], downloads: [] };
+    else if (path === '/v1/orgs/org-a/fan-media/intake')
+      data = { receivesHere: true, canEdit: false };
     else if (path === '/v1/orgs/org-a/events') {
       if (state === 'loading') return;
       if (state === 'error') {
@@ -262,6 +270,49 @@ test('B01 裁定赛程四宽可见性与待确认边界', async ({ page }, info)
     fullPage: true,
     animations: 'disabled',
   });
+});
+
+test('素材库沿用工作台导航，专注模式退出后恢复相同菜单', async ({ page }, info) => {
+  await fixture(page);
+  await page.goto('/');
+  const mobile = page.viewportSize()!.width <= 860;
+  const sidebar = page.locator('#workspace-navigation');
+  const nav = sidebar.getByRole('navigation', { name: '主要导航' });
+  const library = nav.getByRole('link', { name: '素材库', exact: true });
+  const openMenu = async () => {
+    if (mobile) await page.getByRole('button', { name: '打开导航' }).click();
+    await expect.poll(async () => (await sidebar.boundingBox())?.x).toBe(0);
+  };
+  await openMenu();
+  await expect(library).toBeVisible();
+  const dimensions = async () => [
+    (await sidebar.boundingBox())!.width,
+    (await library.boundingBox())!.width,
+    (await library.boundingBox())!.height,
+  ];
+  const standard = await dimensions();
+  await library.click();
+  await expect(page.getByTestId('fan-workbench')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '切换项目' })).toHaveValue('project-a');
+  if (!mobile) {
+    await sidebar.locator('.sidebar-bottom').hover();
+    expect(await dimensions()).toEqual(standard);
+  }
+  await page.getByRole('button', { name: '专注模式' }).click();
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button', { name: '退出专注' }).click();
+  await openMenu();
+  await expect(library).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link')).toHaveCount(8);
+  expect(await dimensions()).toEqual(standard);
+  await expect(sidebar.locator('.sidebar-brand svg, nav svg')).toHaveCount(0);
+  if (!mobile) {
+    await expect(sidebar.getByText('管理工作台', { exact: true })).toBeVisible();
+    expect((await page.getByTestId('fan-workbench').boundingBox())!.x).toBe(standard[0]);
+  }
+  await capture(page, info, 'library-navigation');
+  await nav.getByRole('link', { name: '工作台', exact: true }).click();
+  await expect(page.getByLabel('待审核报名：3')).toBeVisible();
 });
 
 test('B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环', async ({ page }, info) => {

@@ -140,7 +140,7 @@
 }
 .fp-main {
   display: grid;
-  grid-template-columns: clamp(305px, 29.8vw, 510px) minmax(0, 1fr);
+  grid-template-columns: clamp(305px, 31.5cqw, 510px) minmax(0, 1fr);
   gap: 16px;
   padding: 16px 18px;
   min-height: 0;
@@ -636,23 +636,17 @@
 }
 /* Host the editor inside the existing organization shell, including its mobile drawer. */
 .uir-shell.library-shell .main-content {
+  container: library / inline-size;
   padding: 0;
   min-width: 0;
 }
-.uir-shell.library-shell .library-ball {
-  width: 39px;
-  flex: none;
-}
-.uir-shell.library-shell .sidebar-brand strong {
-  font-size: 21px;
-  line-height: 1.35;
-}
-.uir-shell.library-shell .sidebar nav svg {
-  flex: none;
-}
 @media (min-width: 861px) {
-  .uir-shell.library-shell .topbar {
+  .uir-shell.library-shell .topbar,
+  .uir-shell.library-shell:has(.fp.is-focused) .sidebar {
     display: none;
+  }
+  .uir-shell.library-shell:has(.fp.is-focused) .workspace {
+    margin-left: 0;
   }
 }
 .fp-top {
@@ -827,78 +821,6 @@
 }
 .fp-dialog form strong {
   overflow-wrap: anywhere;
-}
-/* The compact rail is exclusive to the library. All existing route links and the org switch remain accessible. */
-@media (min-width: 861px) {
-  .uir-shell.library-shell .sidebar {
-    width: 78px;
-    padding: 0 8px 14px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .uir-shell.library-shell .workspace {
-    margin-left: 78px;
-  }
-  .uir-shell.library-shell .sidebar-brand {
-    align-items: center;
-    justify-content: center;
-    min-height: 72px;
-    margin: 0 0 12px;
-  }
-  .uir-shell.library-shell .sidebar-brand a {
-    padding: 0;
-    display: flex;
-    justify-content: center;
-  }
-  .uir-shell.library-shell .sidebar-brand a > span,
-  .uir-shell.library-shell .uir-nav-section {
-    display: none;
-  }
-  .uir-shell.library-shell .sidebar nav {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .uir-shell.library-shell .sidebar .nav-item {
-    position: static;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    font-size: 12px;
-    line-height: 16px;
-    padding: 0;
-    height: 56px;
-    min-height: 56px;
-    text-align: center;
-    color: #d8e3f0;
-  }
-  .uir-shell.library-shell .sidebar .nav-item.active {
-    color: white;
-  }
-  .uir-shell.library-shell .sidebar-bottom {
-    padding-top: 12px;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .uir-shell.library-shell .uir-account-links {
-    justify-content: center;
-    gap: 0;
-  }
-  .uir-shell.library-shell .uir-workspace-context {
-    margin-bottom: 6px;
-  }
-  .uir-shell.library-shell .sidebar-bottom :is(.runtime-org, .button) {
-    max-width: 100%;
-    white-space: normal;
-  }
-  .uir-shell.library-shell:has(.fp.is-focused) .sidebar {
-    display: none;
-  }
-  .uir-shell.library-shell:has(.fp.is-focused) .workspace {
-    margin-left: 0;
-  }
 }
 .fp-spacer {
   flex: 1;
@@ -1364,7 +1286,7 @@
     font-size: 12px;
   }
 }
-@media (max-width: 1150px) {
+@container library (max-width: 1080px) {
   .fp-head h1 {
     font-size: 18px;
     padding: 0;
@@ -1405,7 +1327,7 @@
     padding-inline: 10px;
   }
 }
-@media (max-width: 980px) {
+@container library (max-width: 910px) {
   .fp-head h1 {
     display: none;
   }
@@ -1422,6 +1344,19 @@
     font-size: 13px;
   }
 }
+@container library (max-width: 800px) {
+  .fp .fp-head {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .fp-project-picker {
+    flex-basis: 145px;
+  }
+  .fp-head .fp-delivery {
+    margin-left: auto;
+    gap: 5px;
+  }
+}
 @media (max-width: 860px) {
   .fp {
     height: calc(100dvh - 72px);
@@ -1435,10 +1370,6 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-  }
-  .fp .fp-head {
-    flex-wrap: wrap;
-    padding-block: 8px;
   }
   .fp .fp-main {
     display: contents;
@@ -1463,10 +1394,6 @@
   }
   .fp-head > .fp-spacer {
     display: none;
-  }
-  .fp-head .fp-delivery {
-    margin-left: auto;
-    gap: 5px;
   }
   .fp .fp-head .fp-tools-btn {
     order: -1;
@@ -1537,22 +1464,5 @@
   }
   .fp-shot-copy {
     gap: 2px;
-  }
-}
-@media (min-width: 861px) {
-  .uir-shell.library-shell .sidebar-bottom:focus-within,
-  .uir-shell.library-shell .sidebar-bottom:hover {
-    background: #132c49;
-    position: relative;
-    z-index: 5;
-    width: 100%;
-  }
-  .uir-shell.library-shell .sidebar:has(.sidebar-bottom:hover),
-  .uir-shell.library-shell .sidebar:has(.sidebar-bottom:focus-within) {
-    width: 190px;
-    box-shadow: 8px 0 20px #132c4926;
-  }
-  .uir-shell.library-shell .sidebar-bottom :is(select, .button) {
-    cursor: pointer;
   }
 }

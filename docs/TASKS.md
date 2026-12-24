@@ -1,4 +1,7 @@
 # 任务看板
+## FANUI11 · 素材库统一后台导航
+
+基线为 2026-12-24 核对的 [FANUI10 #106](https://github.com/xyq-dev/small-city-basketball/pull/106) 合并提交 `4e82b693e8700f0b208447fc95a62e79f801bc26`。素材库复用管理后台文字侧栏和手机抽屉，桌面专注模式仍可隐藏导航。隔离验证见[任务卡](tasks/FANUI11.md)和[交接记录](handoffs/FANUI11.md)。发布范围仅管理后台 Web，线上验收另行记录。
 
 ## FANUI10 · 选片预览、时间轴与下载
 
