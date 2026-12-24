@@ -34,9 +34,6 @@ import {
   Clock3,
   FileText,
   FolderOpen,
-  House,
-  Images,
-  Image as ImageIcon,
   Info,
   LayoutGrid,
   List,
@@ -1432,17 +1429,6 @@ function NotFoundPage() {
   );
 }
 
-const libraryNavIcons = {
-  home: House,
-  events: Trophy,
-  library: Images,
-  teams: UsersRound,
-  services: MapPin,
-  posters: ImageIcon,
-  applications: LayoutGrid,
-  system: Settings2,
-};
-
 function WorkspaceLayout() {
   const workspace = useWorkspace();
   const repository = useRepository();
@@ -1646,16 +1632,6 @@ function WorkspaceLayout() {
             aria-label="小城市篮球工作总览"
             onClick={() => setMenuOpen(false)}
           >
-            {isLibrary && (
-              <svg className="library-ball" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                <circle cx="20" cy="20" r="18" fill="#ff6b2d" />
-                <path
-                  d="M5 10q20-3 23 26M8 33Q13 8 37 16M11 5Q19 20 35 29M5 28Q20 26 28 4"
-                  stroke="#132c49"
-                  strokeWidth="2.2"
-                />
-              </svg>
-            )}
             <span>
               <strong>小城市篮球</strong>
               <small>管理工作台</small>
@@ -1681,23 +1657,19 @@ function WorkspaceLayout() {
           {nav.some((item) => item.group === 'system') && (
             <span className="uir-nav-section uir-nav-platform-label">平台</span>
           )}
-          {nav.map(({ group, label, to, hint }) => {
-            const Icon = libraryNavIcons[group];
-            return (
-              <Link
-                key={group}
-                aria-label={label}
-                to={to}
-                onClick={() => setMenuOpen(false)}
-                aria-current={activeGroup === group ? 'page' : undefined}
-                className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
-              >
-                {isLibrary && <Icon size={20} aria-hidden="true" />}
-                <span>{label}</span>
-                <small>{hint}</small>
-              </Link>
-            );
-          })}
+          {nav.map(({ group, label, to, hint }) => (
+            <Link
+              key={group}
+              aria-label={label}
+              to={to}
+              onClick={() => setMenuOpen(false)}
+              aria-current={activeGroup === group ? 'page' : undefined}
+              className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
+            >
+              <span>{label}</span>
+              <small>{hint}</small>
+            </Link>
+          ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="uir-workspace-context">

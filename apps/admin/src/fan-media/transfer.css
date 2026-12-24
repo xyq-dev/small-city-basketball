@@ -211,14 +211,14 @@
   font-size: 13px;
   padding: 4px;
 }
-@media (max-width: 1220px) {
+@container library (max-width: 1150px) {
   .fp .fp-head .fp-transfer-trigger {
     padding-inline: 5px;
     gap: 4px;
     font-size: 12px;
   }
 }
-@media (min-width: 761px) and (max-width: 1020px) {
+@container library (max-width: 950px) {
   .fp .fp-head:has(.fp-transfer-trigger) h1 {
     display: none;
   }
