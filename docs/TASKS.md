@@ -1,5 +1,11 @@
 # 任务看板
 
+## LIVEUI03 · 小程序直播菜单
+
+基线 [FANUI13 #110](https://github.com/xyq-dev/small-city-basketball/pull/110) `59491fd5`。直播看台接通已核验平台、现场计时、单场日历预约、回放和集锦，首页区分直播与比分。仅扩展公开赛程的直播视图。合并与 CI 以对应 PR 记录为准，未部署、未上传体验版、未真实推流。
+
+[设计与三宽对照](design/LIVEUI03/README.md) · [任务卡](tasks/LIVEUI03.md) · [验证与交接](handoffs/LIVEUI03.md)
+
 ## FANUI13 · 单页素材库
 
 基线 [FANUI12 #109](https://github.com/xyq-dev/small-city-basketball/pull/109) `7eead3fe`。本次交付限管理后台 Web。按比赛日看图、筛选、预览和批量下载，按原权限管理素材，回收站保留 30 天。群众上传、API 与数据库不变。仅代码集成，生产发布和登录后验收另记。

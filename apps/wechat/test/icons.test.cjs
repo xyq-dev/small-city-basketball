@@ -127,7 +127,7 @@ test('every literal icon name/tone in native templates resolves to an approved a
   }
 });
 
-test('Four destinations use the V4 runtime images and exactly one active item', () => {
+test('Four destinations use V4 or the LIVEUI03 spectator icons and exactly one active item', () => {
   for (const active of ['Home', 'Events', 'Live', 'Account']) {
     const nav = loadComponent({
       root,
@@ -153,22 +153,35 @@ test('Four destinations use the V4 runtime images and exactly one active item', 
     const selected = names[keys.indexOf(active)];
     for (const name of names) {
       const icon =
-        simple && name !== selected
-          ? 'assets/simple/tab-' + name + '.svg'
-          : 'assets/icon-v4/' + name + '.png';
+        active === 'Live'
+          ? 'assets/live03/' + name + '.svg'
+          : simple && name !== selected
+            ? 'assets/simple/tab-' + name + '.svg'
+            : 'assets/icon-v4/' + name + '.png';
       assert.ok(files.includes(icon), route + ': ' + icon);
     }
-    const tabs = preview.components
-      .filter((component) => component.tag === 'figma-icon')
-      .slice(simple ? -1 : -4);
-    assert.deepEqual(
-      tabs.map((item) => item.properties.name),
-      simple ? [selected] : names,
-    );
-    assert.deepEqual(
-      tabs.map((item) => item.properties.size),
-      simple ? [26] : keys.map((key) => (key === active ? 30 : 26)),
-    );
+    if (active === 'Live') {
+      assert.equal(
+        (preview.phone.split('<body>')[1].match(/class="figma-nav__camera"/g) || []).length,
+        1,
+      );
+      assert.equal(
+        (preview.phone.split('<body>')[1].match(/class="figma-nav__muted"/g) || []).length,
+        3,
+      );
+    } else {
+      const tabs = preview.components
+        .filter((component) => component.tag === 'figma-icon')
+        .slice(simple ? -1 : -4);
+      assert.deepEqual(
+        tabs.map((item) => item.properties.name),
+        simple ? [selected] : names,
+      );
+      assert.deepEqual(
+        tabs.map((item) => item.properties.size),
+        simple ? [26] : keys.map((key) => (key === active ? 30 : 26)),
+      );
+    }
     const current = preview.phone.matchAll(
       /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,
     );

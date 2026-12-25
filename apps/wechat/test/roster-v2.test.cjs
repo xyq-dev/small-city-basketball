@@ -457,11 +457,18 @@ test('published highlights drop untitled rows and live board separates preview, 
     data: {
       media: [
         {
-          publicMediaId: 'media1',
+          publicMediaId: 'v'.repeat(43),
           title: '合成回放',
           kind: 'VIDEO',
           contentType: 'video/mp4',
-          contentPath: '/published/synthetic',
+          contentPath:
+            '/v1/public/events/' +
+            eventId +
+            '/matches/' +
+            doneId +
+            '/media/' +
+            'v'.repeat(43) +
+            '/content',
         },
         {
           publicMediaId: 'photo',

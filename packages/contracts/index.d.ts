@@ -887,6 +887,12 @@ export interface PublicTeamData {
 }
 export type PublicResultStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REQUIRES_RECONFIRMATION';
 export interface PublicScheduleMatchData {
+  /** Only view=live, for non-adjudicated LIVE matches. Same anchor as match detail. */
+  clock?: ScoringClock | null;
+  serverTime?: string;
+  regulationPeriods?: number;
+  /** Only view=live, for non-adjudicated FINAL matches. Recheck via public media. */
+  hasPublicVideo?: boolean;
   groupKey?: string;
   liveChannels?: {
     platform: 'DOUYIN' | 'WECHAT_CHANNELS';

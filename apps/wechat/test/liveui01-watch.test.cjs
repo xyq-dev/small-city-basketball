@@ -272,7 +272,7 @@ test('LIVEUI01 signed-in users poll anonymously, lose withdrawn channels and sto
   assert.deepEqual(
     calls.map((c) => new URL(c.url).pathname),
     [
-      '/v1/public/directory',
+      ...Array(3).fill('/v1/public/directory'),
       ...Array(3).fill('/v1/public/events/' + event.publicEventId + '/schedule'),
     ],
   );

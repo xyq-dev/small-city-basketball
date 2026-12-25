@@ -2,8 +2,8 @@
   "name": "wxpair01-channels",
   "route": "pages/watch/index",
   "state": "channels",
-  "designSource": "WXPAIR01 250:5062 · synthetic verified channel accounts for layout only",
-  "figmaNode": "250:5062",
+  "designSource": "LIVEUI03 · synthetic offline layout. Native verification separate.",
+  "figmaNode": "452:8757",
   "static": true,
   "data": {
     "liveOnly": true,
@@ -57,10 +57,10 @@
           "status": "LIVE",
           "statusLabel": "进行中",
           "home": {
-            "teamName": "甘竹"
+            "teamName": "黄坡"
           },
           "away": {
-            "teamName": "黄坡"
+            "teamName": "甘竹"
           },
           "score": {
             "home": 58,
@@ -69,9 +69,11 @@
           "startLabel": "12/15 18:00",
           "watchLabel": "看比分",
           "scoreLabel": "58 : 54",
-          "label": "甘竹 VS 黄坡",
+          "label": "黄坡 VS 甘竹",
           "stageLabel": "小组赛 · A 组",
-          "platformLabel": "微信视频号 · 抖音"
+          "platformLabel": "微信视频号 · 抖音",
+          "periodLabel": "第3节",
+          "clockLabel": "06:28"
         }
       ],
       "preview": [
@@ -79,7 +81,7 @@
           "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "eventName": "石鼓镇渔网杯",
           "publicMatchId": "ddddddddddddddddddddddddddddddddddddddddddd",
-          "startLabel": "12/15 19:30",
+          "startLabel": "12/31 20:30",
           "home": {
             "teamName": "尖山"
           },
@@ -87,15 +89,15 @@
             "teamName": "沙田"
           },
           "label": "尖山 VS 沙田",
-          "timeLabel": "19:30",
+          "timeLabel": "20:30",
           "dayLabel": "今天",
-          "metaLabel": "B 组 · 石鼓文化体育中心"
+          "metaLabel": "B组 · 石鼓文化体育中心"
         },
         {
           "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "eventName": "石鼓镇渔网杯",
           "publicMatchId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-          "startLabel": "12/16 20:15",
+          "startLabel": "01/01 19:30",
           "home": {
             "teamName": "石鼓"
           },
@@ -103,9 +105,10 @@
             "teamName": "青锋"
           },
           "label": "石鼓 VS 青锋",
-          "timeLabel": "20:15",
+          "timeLabel": "19:30",
           "dayLabel": "明天",
-          "metaLabel": "C 组 · 石鼓文化体育中心"
+          "metaLabel": "C组 · 石鼓文化体育中心",
+          "reserved": true
         }
       ],
       "replays": [
@@ -115,15 +118,21 @@
           "publicMediaId": "ggggggggggggggggggggggggggggggggggggggggggg",
           "kind": "VIDEO",
           "title": "全场回放",
-          "label": "黄坡 VS 尖山"
+          "label": "黄坡 VS 尖山",
+          "key": "fffffffffffffffffffffffffffffffffffffffffff:ggggggggggggggggggggggggggggggggggggggggggg",
+          "durationLabel": "01:12:36",
+          "publicMarkerId": ""
         },
         {
           "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "publicMatchId": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
           "publicMediaId": "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
           "kind": "VIDEO",
-          "title": "精彩集锦",
-          "label": "沙田 VS 甘竹"
+          "title": "全场回放",
+          "label": "沙田 VS 甘竹",
+          "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk:jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+          "durationLabel": "58:42",
+          "publicMarkerId": ""
         }
       ],
       "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -150,7 +159,23 @@
         "H 组"
       ],
       "groupIndex": 0,
-      "activeGroup": ""
+      "activeGroup": "",
+      "dateOptions": [
+        "全部日期",
+        "2026-12-31",
+        "2027-01-01"
+      ],
+      "teamOptions": [
+        "全部球队",
+        "黄坡",
+        "甘竹",
+        "尖山",
+        "石鼓"
+      ],
+      "teamIndex": 0,
+      "dateIndex": 0,
+      "hasMedia": true,
+      "moreMedia": true
     },
     "channelMatch": "ccccccccccccccccccccccccccccccccccccccccccc",
     "channelRows": [
@@ -175,7 +200,8 @@
     "小城市篮球",
     "微信视频号",
     "抖音",
-    "12/16 18:56 核验"
+    "12/16 18:56 核验",
+    "复制"
   ],
   "expectAbsentText": [
     "仅比分",
