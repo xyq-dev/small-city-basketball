@@ -65,3 +65,7 @@ button.figma-header__uir01-city { display:flex; flex:none; align-items:center; j
 .figma-header__city-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .figma-header__pin { width:16px; height:16px; flex:none; }
 .figma-header__expand { width:14px; height:14px; transform:rotate(90deg); flex:none; }
+
+.figma-header--spectator .figma-header__uir01-row { padding-left:14px; gap:10px; }
+.figma-header--spectator .figma-header__uir01-title { font-size:29px; color:#0e2039; }
+.figma-header--spectator button.figma-header__uir01-city { color:#10243d; font-size:15px; font-weight:600; }

@@ -309,9 +309,12 @@ test('Live is public, kept separate from Events and opens the selected schedule'
   assert.equal(h.page.data.liveOnly, true);
   const directoryCalls = h.calls.filter((call) => call.url.pathname === '/v1/public/directory');
   const scheduleCalls = h.calls.filter((call) => /\/schedule$/.test(call.url.pathname));
-  assert.equal(directoryCalls.length, 1);
-  assert.equal(directoryCalls[0].url.searchParams.get('status'), 'LIVE');
-  assert.equal(directoryCalls[0].options.method, 'GET');
+  assert.deepEqual(directoryCalls.map(({ url }) => url.searchParams.get('status')).sort(), [
+    'HISTORY',
+    'LIVE',
+    'UPCOMING',
+  ]);
+  for (const call of directoryCalls) assert.equal(call.options.method, 'GET');
   assert.equal(scheduleCalls.length, 1);
   assert.equal(scheduleCalls[0].url.pathname, '/v1/public/events/' + 'l'.repeat(43) + '/schedule');
   assert.equal(scheduleCalls[0].url.searchParams.get('limit'), '50');

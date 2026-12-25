@@ -471,6 +471,9 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     'wxicon04-live': 'live',
     'wxicon04-live-empty': 'live',
     'wxpair01-channels': 'live',
+    'liveui03-score': 'live',
+    'liveui03-highlights': 'live',
+    'liveui03-filters': 'live',
     'c10-account-login': 'account',
     'c19-account-manager': 'account',
     'wxicon04-account': 'account',
@@ -501,12 +504,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   const uir01Nodes: Record<string, string> = {
     home: '194:4262',
     watch: '194:4263',
-    live:
-      scenario.name === 'wxicon04-live-empty'
-        ? '250:5058'
-        : scenario.data.channelMatch
-          ? '250:5062'
-          : '250:5054',
+    live: scenario.figmaNode || '450:8296',
     local: '92:489',
     teams: '92:576',
     account: scenario.data.navigationMoreOpen
@@ -564,6 +562,8 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       createTeam: measure('.entry-actions [data-action="create"]'),
       scanTeam: measure('.entry-actions [data-action="scan"]'),
       overlay: measure('.watch-platforms, .account-sheet'),
+      reserve: measure('.watch-remind'),
+      mediaTab: measure('.watch-media-tab.is-current'),
       overlayCoversNav: !!document
         .elementFromPoint(100, 780)
         ?.closest('.watch-platforms, .account-sheet'),
@@ -586,7 +586,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       accountProfile: measure('.account-profile'),
       accountName: measure('.account-profile__name'),
       navItems: document.querySelectorAll('.figma-nav > button').length,
-      navIcon: measure('.figma-nav__item.is-active .figma-icon--duotone'),
+      navIcon: measure('.figma-nav__item.is-active .figma-icon--duotone,.figma-nav__camera'),
       navLabel: measure('.figma-nav__label'),
       navActiveLabel: measure('.figma-nav__item.is-active .figma-nav__label'),
       homeNav: measure('.figma-nav'),
@@ -628,12 +628,14 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     expect(metrics.header?.height).toBe(94);
     expect(metrics.header?.background).toBe('rgb(243, 246, 250)');
     expect(metrics.uir01Title?.fontSize).toBe(
-      group === 'home' ? (width <= 360 ? 17 : 21) : simple ? 25 : 23,
+      group === 'home' ? (width <= 360 ? 17 : 21) : group === 'live' ? 29 : simple ? 25 : 23,
     );
     expect(metrics.uir01Title?.lineHeight).toBe(32);
-    expect(metrics.uir01Title?.color).toBe(simple ? 'rgb(19, 44, 73)' : 'rgb(20, 43, 68)');
+    expect(metrics.uir01Title?.color).toBe(
+      group === 'live' ? 'rgb(14, 32, 57)' : simple ? 'rgb(19, 44, 73)' : 'rgb(20, 43, 68)',
+    );
     expect(metrics.uir01Root?.background).toBe('rgb(243, 246, 250)');
-    expect(metrics.uir01Content?.padding).toBe(16);
+    expect(metrics.uir01Content?.padding).toBe(group === 'live' ? 8 : 16);
     if (v4Root) {
       expect(metrics.homeNav?.x).toBe(0);
       expect(metrics.homeNav?.y).toBe(844 - 76);
@@ -642,11 +644,13 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.navItems).toBe(4);
       expect(metrics.homeSelectedNav?.height).toBe(64);
       expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 255, 255)');
-      expect(metrics.navActiveLabel?.color).toBe('rgb(201, 75, 27)');
+      expect(metrics.navActiveLabel?.color).toBe(
+        group === 'live' ? 'rgb(222, 80, 11)' : 'rgb(201, 75, 27)',
+      );
       expect(metrics.mutedTabs).toBe(simple ? 3 : 0);
       expect(metrics.navIcon?.width).toBe(simple ? 26 : 30);
       expect(metrics.navIcon?.height).toBe(simple ? 26 : 30);
-      expect(metrics.navLabel?.fontSize).toBe(11);
+      expect(metrics.navLabel?.fontSize).toBe(group === 'live' ? 12 : 11);
       expect(metrics.navLabel?.lineHeight).toBe(17);
     } else {
       expect(metrics.navItems).toBe(0);
@@ -705,15 +709,17 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.localSearch?.radius).toBe(24);
     }
     if (group === 'live' && scenario.name === 'wxicon04-live') {
-      expect(metrics.scoreboard?.x).toBe(16);
-      expect(metrics.scoreboard?.width).toBe(width - 32);
+      expect(metrics.scoreboard?.x).toBe(8);
+      expect(metrics.scoreboard?.width).toBe(width - 16);
       expect(metrics.uir01Tabs).toBeNull();
       expect(metrics.liveFilters?.height).toBeGreaterThanOrEqual(44);
-      expect(metrics.liveJersey?.width).toBeGreaterThanOrEqual(40);
-      expect(metrics.liveReplay?.width).toBeCloseTo((width - 44) / 2, 0);
-      expect(metrics.scoreboard?.radius).toBe(18);
+      expect(metrics.liveJersey?.width).toBe(width <= 360 ? 52 : 64);
+      expect(metrics.reserve?.height).toBeGreaterThanOrEqual(44);
+      expect(metrics.mediaTab?.height).toBeGreaterThanOrEqual(44);
+      expect(metrics.liveReplay?.width).toBeCloseTo((width - 24) / 2, 0);
+      expect(metrics.scoreboard?.radius).toBe(16);
       expect(metrics.scoreboard?.background).toBe('rgb(16, 42, 69)');
-      expect(metrics.scoreboard?.height).toBeGreaterThanOrEqual(216);
+      expect(metrics.scoreboard?.height).toBeGreaterThanOrEqual(234);
       expect(metrics.scoreAction?.height).toBeGreaterThanOrEqual(44);
       expect(metrics.homeSearch).toBeNull();
     }
