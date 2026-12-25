@@ -429,6 +429,9 @@ export function useTransfers(
     stop,
     remove,
   } = useTransferQueue(root, refresh, assets, packs);
+  const pendingIds = new Set(
+    batches.flatMap((b) => b.jobs.filter((j) => !j.outcome && j.url).map((j) => j.file.id)),
+  );
   if (!current) {
     const state = next && status(next);
     const label = '下载任务 · ' + state + ' · 共 ' + batches.length + ' 批';
@@ -445,7 +448,7 @@ export function useTransfers(
         {meter ? <TransferProgress meter={meter} compact /> : state}
       </button>
     ) : null;
-    return { open, dialog: null, trigger };
+    return { open, dialog: null, trigger, pendingIds };
   }
   const { jobs, scope: pack, error } = current;
   const busy = !!active;
@@ -638,5 +641,5 @@ export function useTransfers(
       </section>
     </Dialog>
   );
-  return { open, dialog, trigger: null };
+  return { open, dialog, trigger: null, pendingIds };
 }
