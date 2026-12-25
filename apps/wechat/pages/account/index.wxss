@@ -143,7 +143,7 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 .mobile-profile { display:flex; align-items:center; gap:12px; margin:0 0 20px; }
 .mobile-profile .mobile-avatar { flex:none; width:48px; height:48px; padding:0; margin:0; border-radius:50%; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#eaf1f7; color:#36526d; }
 .mobile-profile .mobile-avatar image { display:block; width:100%; height:100%; }
-.mobile-profile input { flex:1; min-width:0; height:44px; border:0; border-radius:10px; background:#eff4f8; color:#102a45; padding:0 12px; font-size:15px; text-align:left; }
+.mobile-profile input { flex:1; min-width:0; height:44px; border:0; border-radius:10px; background:#eff4f8; color:#102a45; padding:0 12px; font-size:16px; text-align:left; }
 .mobile-placeholder { color:#627487; }
 .mobile-notice { margin-top:8px; }
 .mobile-notice .account-row__subtitle, .mobile-notice .account-pill { margin-top:8px; }

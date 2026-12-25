@@ -6,7 +6,7 @@ const nativeRoot = path.resolve('apps/wechat');
 const { buildPreview } = createRequire(path.resolve('package.json'))(
   './apps/wechat/test/helpers/native-preview.cjs',
 );
-const { openData } = createRequire(path.resolve('package.json'))(
+const { openData, consentData } = createRequire(path.resolve('package.json'))(
   './apps/wechat/test/helpers/mobile-fixture.cjs',
 );
 const event = {
@@ -147,7 +147,12 @@ for (const width of [320, 390, 430]) {
       }
       if (key === 'account') {
         await expect(page.locator('.mobile-lead .entry-heading')).toHaveText('小城市篮球');
-        await expect(page.locator('.mobile-lead .entry-ball')).toBeVisible();
+        const court = page.locator('.mobile-lead .mobile-court');
+        await expect(court).toBeVisible();
+        await expect
+          .poll(() => court.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+        await expect(page.locator('.mobile-guest-link')).toHaveText(['公开赛事', '球队广场']);
         await expect(page.locator('.mobile-welcome')).toHaveText('欢迎来到主场');
         await expect(page.locator('.mobile-welcome')).toBeVisible();
         await expect(page.locator('.mobile-auth-action')).toHaveText([
@@ -181,6 +186,18 @@ for (const width of [320, 390, 430]) {
         height: 844,
         data: { contentHeight: 674, ...data },
       }).phone;
+    await page.setContent(account(consentData));
+    await expect(page.locator('.mobile-tick')).toHaveClass(/is-checked/);
+    await expect(page.locator('.mobile-avatar')).toBeVisible();
+    await expect(page.locator('input[type=nickname]')).toBeVisible();
+    for (const button of await page.locator('.mobile-auth-action').all()) {
+      await expect(button).toBeEnabled();
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    for (const guest of await page.locator('.mobile-guest-link').all()) {
+      await guest.click({ trial: true });
+    }
+
     await page.setContent(account({ ...openData, phoneAvailable: false }));
     await expect(page.locator('.mobile-auth-action')).toHaveText(['微信一键登录']);
     await expect(page.locator('.mobile-auth-action')).toBeDisabled();
