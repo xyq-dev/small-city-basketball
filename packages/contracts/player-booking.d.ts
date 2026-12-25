@@ -188,6 +188,26 @@ export interface BookingSettingsData {
   feeBps: number;
   version: number;
 }
+/** Current Asia/Shanghai match month. Only the signed-in player's agreed services. */
+export interface BookingMonthlySummaryData {
+  viewerUserId: string;
+  month: string;
+  acceptedCount: number;
+  serviceFen: number;
+  disputedCount: number;
+  hasMore: boolean;
+  /** Newest 100 by start time, including disputes. Totals above cover all appearances. */
+  appearances: {
+    id: string;
+    orderId: string;
+    teamName: string;
+    venue: string;
+    startAt: string;
+    endAt: string;
+    status: Extract<BookingAppearanceStatus, 'ACCEPTED' | 'ARRIVED' | 'COMPLETED' | 'DISPUTED'>;
+    serviceFen: number;
+  }[];
+}
 export interface BookingWorkspaceData {
   viewerUserId: string;
   isPlatformOperator: boolean;

@@ -9,6 +9,9 @@ export class PlayerBookingController {
   @Get('workspace') async workspace(@Req() r: ApiRequest) {
     return envelope(r, await this.service.workspace(r.headers.cookie));
   }
+  @Get('me/monthly-summary') async monthlySummary(@Req() r: ApiRequest) {
+    return envelope(r, await this.service.monthlySummary(r.headers.cookie));
+  }
   @Get('orders/:id') async getOrder(@Req() r: ApiRequest, @Param('id') id: string) {
     return envelope(r, await this.service.getOrder(r.headers.cookie, id));
   }

@@ -155,7 +155,8 @@ function pathAllowed(path, method = 'GET') {
       uuidRegex.test(query.teamId || '') &&
       uuidRegex.test(query.eventId || '')
     );
-  if (base === root + '/workspace') return noQuery && method === 'GET';
+  if (base === root + '/workspace' || base === root + '/me/monthly-summary')
+    return noQuery && method === 'GET';
   if ([root + '/profile', root + '/settings'].includes(base)) return noQuery && method === 'PUT';
   if (base === root + '/orders') return noQuery && method === 'POST';
   if (matches(root + '/orders/' + uuidPattern)) return noQuery && method === 'GET';

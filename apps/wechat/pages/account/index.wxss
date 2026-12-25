@@ -227,3 +227,11 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
   .mobile-guest-link .account-menu-arrow { width:16px; height:16px; }
   .account-sheet .account-shortcuts { margin:0 12px; }
 }
+
+.account-rebuild .account-personal button.account-take {
+  display:flex; width:100%; min-height:62px; padding:12px 14px; gap:9px; align-items:center; margin:0;
+  border:0; border-radius:18px; background:#fff; color:#142b44; text-align:left; line-height:22px;
+}
+.account-take .take-label { font-size:16px; font-weight:700; }
+.account-take .take-note { margin-left:auto; font-size:13px; color:#53667d; }
+@media (max-width:350px) { .account-take .take-note { font-size:11px; } }

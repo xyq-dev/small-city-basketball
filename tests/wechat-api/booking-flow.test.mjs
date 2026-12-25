@@ -63,6 +63,9 @@ async function playerProfile(d, name, price) {
   await d.settle(center);
   assert.equal(center.page.data.profile?.status ?? 'PENDING', 'PENDING', center.page.data.error);
   assert.equal(center.page.data.error, '');
+  // Exercise the native transport allowlist and the actual private response contract.
+  assert.equal(center.page.data.summary?.acceptedCount, 0);
+  assert.equal(center.page.data.summary.service, '¥0.00');
   return center;
 }
 
@@ -222,6 +225,16 @@ test('booking extension runs from selection to per-appearance completion on the 
   assert.equal(done.status, 'COMPLETED', sent.page.data.error);
   const final = (await leaderDevice.client.request('/v1/player-bookings/orders/' + orderId)).data;
   assert.equal(final.appearances[0].paymentStatus, 'UNAVAILABLE');
+
+  const desk = playerA.open('pages/player-center/index');
+  await playerA.settle(desk);
+  const month = desk.page.data.summary;
+  assert.ok(month, desk.page.data.error);
+  // Around midnight the real fixture can finish in the next calendar month.
+  const inMonth = start.date.slice(0, 7) === month.month;
+  assert.equal(month.acceptedCount, inMonth ? 1 : 0);
+  assert.equal(month.service, inMonth ? '¥' + (done.serviceFen / 100).toFixed(2) : '¥0.00');
+  if (inMonth) assert.equal(month.appearances[0].orderId, orderId);
 
   // Account switch: the leader's private order page clears.
   const account = leaderDevice.open('pages/account/index');

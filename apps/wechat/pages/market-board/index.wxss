@@ -54,3 +54,9 @@ input.mb-input{height:46px}
 .mb-poster-end{margin-top:18px;font-size:13px;color:#dfecfa}
 .mb-share button{margin-bottom:10px}
 @media(max-width:350px){.mb-filter{gap:3px}.mb-card{padding:14px}.mb .mb-short{padding:8px}.mb-seat .mb-flex{gap:6px}}
+.mb-pricing .mb-bid{width:120px;padding:10px;text-align:right;font-weight:700;background:#f3f6fa}
+.mb-pricing .mb-line .mb-caption{margin-top:6px}
+.mb-pricing .mb-summary{background:#e9f0f7;font-size:14px}
+.mb-pricing .mb-price{color:#bd420f;font-size:20px}
+.mb-pricing button.mb-primary:not([disabled]){background:#d84b14;border-radius:12px}
+@media(max-width:350px){.mb-pricing .mb-bid{width:101px;padding:8px 5px}.mb-pricing .mb-summary{font-size:13px;padding:10px}}

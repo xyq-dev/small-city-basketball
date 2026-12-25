@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>小城市篮球 · 球员市场三期</title>
+  <link rel="stylesheet" href="pm03.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo" id="logo"></span>小城市篮球<span class="divider"></span>球员市场</div>
+    <div class="hint">PM03　·　交互原型　/　所有信息均为示例</div>
+    <button id="reset">重置演示</button>
+  </header>
+  <nav aria-label="切换预览页面">
+    <button data-view="0">我要接单</button>
+    <button data-view="1">挂牌报价</button>
+    <button data-view="2">球员市场</button>
+  </nav>
+  <main>
+    <section class="phone active" aria-label="球员接单" id="desk"></section>
+    <section class="phone" aria-label="球员维护报价" id="price"></section>
+    <section class="phone" aria-label="领队选人" id="market"></section>
+  </main>
+  <dialog aria-labelledby="title" id="sheet"></dialog>
+  <div role="status" id="toast"></div>
+  <script src="pm03.js"></script>
+</body>
+</html>

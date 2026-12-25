@@ -71,6 +71,11 @@
               <text>待处理的入队申请</text><text class="entry-pending">{{firstClub.pendingCount}} 人</text>
             </button>
           </view>
+          <button class="account-take" data-page="player-center" bindtap="go" disabled="{{uiPreview || busy}}">
+            <figma-icon mode="uir01" name="calendar" size="32"/>
+            <text class="take-label">我要接单</text><text class="take-note">报价、档期和邀约</text>
+            <image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+          </button>
           <view class="account-shortcuts">
             <button class="account-quick-item" data-page="roster-profile" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="player" size="38"/><text>球员档案</text></button>
             <button class="account-quick-item" data-page="roster-apply" bindtap="go" disabled="{{uiPreview || busy}}"><figma-icon mode="uir01" name="registration" size="38"/><text>赛事报名</text></button>

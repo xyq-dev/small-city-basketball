@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import type {
   BookingAppearanceData,
   BookingChangeData,
+  BookingMonthlySummaryData,
   BookingOrderData,
   BookingPlayerData,
   BookingSettingsData,
@@ -526,6 +527,57 @@ export class PlayerBookingService extends ApplicationService {
       },
     };
   }
+  async monthlySummary(cookie: string | undefined): Promise<BookingMonthlySummaryData> {
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      // Use one database snapshot for the entire month, including the empty case. A
+      // buyer or operator must not see other players' work via their broader order access.
+      const { rows } = await c.query<Row>(
+        `WITH calendar AS (
+           SELECT date_trunc('month', statement_timestamp() AT TIME ZONE 'Asia/Shanghai') AS local_month
+         ), own AS (
+           SELECT a.id, a.order_id, a.start_at, a.end_at, a.venue, a.status, a.service_fen, o.team_name
+           FROM booking_appearances a
+           JOIN booking_orders o ON o.id=a.order_id AND o.status <> 'CANCELLED'
+           JOIN organizations org ON org.id=o.org_id AND org.status='ACTIVE'
+           WHERE a.player_user_id=$1 AND a.status IN ('ACCEPTED','ARRIVED','COMPLETED','DISPUTED')
+         )
+         SELECT to_char(local_month,'YYYY-MM') AS month, own.*,
+           count(*) FILTER (WHERE status <> 'DISPUTED') OVER () AS accepted_count,
+           count(*) FILTER (WHERE status = 'DISPUTED') OVER () AS disputed_count,
+           coalesce(sum(service_fen) FILTER (WHERE status <> 'DISPUTED') OVER (),0) AS service_total
+         FROM calendar LEFT JOIN own
+           ON start_at >= (local_month AT TIME ZONE 'Asia/Shanghai')
+          AND start_at < ((local_month + interval '1 month') AT TIME ZONE 'Asia/Shanghai')
+         ORDER BY start_at DESC, id DESC LIMIT 100`,
+        [actor.user.id],
+      );
+      await this.ensureFreshSession(c, actor);
+      const summary = rows[0]!;
+      const acceptedCount = Number(summary.accepted_count);
+      const disputedCount = Number(summary.disputed_count);
+      return {
+        viewerUserId: actor.user.id,
+        month: summary.month,
+        acceptedCount,
+        serviceFen: Number(summary.service_total),
+        disputedCount,
+        hasMore: acceptedCount + disputedCount > rows.length,
+        appearances: rows
+          .filter((row) => row.id !== null)
+          .map((row) => ({
+            id: row.id,
+            orderId: row.order_id,
+            teamName: row.team_name,
+            venue: row.venue,
+            startAt: iso(row.start_at)!,
+            endAt: iso(row.end_at)!,
+            status: row.status,
+            serviceFen: row.service_fen,
+          })),
+      };
+    });
+  }
   async workspace(cookie: string | undefined): Promise<BookingWorkspaceData> {
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
@@ -638,6 +690,8 @@ export class PlayerBookingService extends ApplicationService {
       ).rows[0];
       if (replay) return this.profileDto(profile!, true);
       checkVersion(profile?.version ?? 0, input.expectedVersion);
+      if (profile?.status === 'DISABLED')
+        bookingFail('BOOKING_PROFILE_DISABLED', '服务档案已停用，请联系平台复核');
       const values = [
         input.displayName,
         input.position,
