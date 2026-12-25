@@ -139,6 +139,10 @@ Page({
         pendingInFlight: !!(this._pending && this._pending.inFlight),
         busy: false,
       });
+      // Hidden requests use a previous lifecycle. Resume reads without replacing the draft
+      // or submitting a pending command on the player's behalf.
+      if (this._profile && (this.data.monthLoading || this.data.marketLoading))
+        await this.reloadDesk();
       return;
     }
     const token = ui.begin(this);
@@ -184,6 +188,15 @@ Page({
         });
       }
     }
+  },
+  reloadDesk() {
+    this.setData({ ...emptyDesk(), requests: this.data.requests });
+    return this.readDesk({
+      viewerUserId: this._actor,
+      ownProfile: this._profile,
+      settings: this._settings,
+      ordersHasMore: this._ordersHasMore,
+    });
   },
   async readDesk(workspace) {
     const actor = this._actor;
@@ -564,14 +577,9 @@ Page({
         message: '本人资料已保存。公开状态以当前审核结果为准。',
       });
       this.updateQuote(form);
-      this.setData({ ...emptyDesk(), requests: this.data.requests, busy: false });
+      this.setData({ busy: false });
       top();
-      await this.readDesk({
-        viewerUserId: actor,
-        ownProfile: saved,
-        settings: this._settings,
-        ordersHasMore: this._ordersHasMore,
-      });
+      await this.reloadDesk();
     } catch (error) {
       if (this.active(token) && this._actor === actor) {
         top();

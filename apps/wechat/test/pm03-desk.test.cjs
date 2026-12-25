@@ -30,6 +30,7 @@ const month = {
 function setup({
   status = 'APPROVED',
   summary = month,
+  pauseRead,
   failOnce = false,
   answers = [true, true],
 } = {}) {
@@ -102,6 +103,7 @@ function setup({
       return () => {};
     },
     async request(url, method, body) {
+      if (pauseRead) await pauseRead(url);
       if (url === '/v1/auth/session')
         return { data: { user: { id: viewerUserId }, organizations: [], teamContexts: [] } };
       if (url === '/v1/player-bookings/me/monthly-summary') return { data: await summary };
@@ -304,4 +306,42 @@ test('PM03 完整月报可大于当前显示的 100 场，伪造截断标记不�
   const invalid = setup({ summary: { ...summary, appearances: [match] } }).page;
   await invalid.load();
   assert.equal(invalid.data.summary, null);
+});
+
+test('PM03 切到后台后保留改价草稿，重启两项在途读取并丢弃旧响应', async () => {
+  const paused = [];
+  let suspend = true;
+  const { page, commands } = setup({
+    pauseRead(url) {
+      if (
+        suspend &&
+        ['/v1/player-bookings/me/monthly-summary', '/v1/player-bookings/market'].includes(url)
+      ) {
+        return new Promise((_, reject) => paused.push(reject));
+      }
+    },
+  });
+  const stale = page.load();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(paused.length, 2);
+  page.edit(evt({ section: 'FEES' }));
+  page.input(evt({ field: 'price' }, '561.23'));
+  page.onHide();
+  suspend = false;
+  page.onShow();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.data.form.price, '561.23');
+  assert.equal(page.data.editorSection, 'FEES');
+  assert.equal(page.data.dirty, true);
+  for (const reject of paused) reject(new Error('过期请求'));
+  await stale;
+  await page.cancelEdit();
+  assert.equal(page.data.editing, false);
+  assert.equal(page.data.monthLoading, false);
+  assert.equal(page.data.marketLoading, false);
+  assert.equal(page.data.marketError, false);
+  assert.equal(page.data.summary?.service, '¥280.00');
+  assert.equal(page.data.invited.length, 1);
+  assert.equal(page.data.requests.length, 1);
+  assert.equal(commands.length, 0);
 });
