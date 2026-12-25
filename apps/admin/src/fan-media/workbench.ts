@@ -64,6 +64,7 @@ export type Library = {
   nextCursor: string | null;
 };
 export type Workbench = {
+  archiveEnabled?: boolean;
   events: { id: string; name: string; canAssign: boolean }[];
   packs: Pack[];
   downloads: { assetId: string; requestedAt: string }[];

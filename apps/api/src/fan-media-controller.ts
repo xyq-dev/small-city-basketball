@@ -166,6 +166,41 @@ export class FanMediaStaffController {
       await this.fan.saveProject(r.headers.cookie, orgId, raw, r.get('x-project-user')),
     );
   }
+  @Get('fan-media/archive') async archiveList(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Query() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.archiveList(r.headers.cookie, orgId, raw));
+  }
+  @Post('fan-media/archive') @HttpCode(200) async archiveCommand(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Body() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.archiveCommand(r.headers.cookie, orgId, raw));
+  }
+  @Get('fan-media/archive/history') async archiveHistory(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Query() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.archiveHistory(r.headers.cookie, orgId, raw));
+  }
+  @Get('fan-media/trash') async trashList(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Query() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.trashList(r.headers.cookie, orgId, raw));
+  }
+  @Post('fan-media/trash') @HttpCode(200) async trashCommand(
+    @Req() r: ApiRequest,
+    @Param('orgId') orgId: string,
+    @Body() raw: unknown,
+  ) {
+    return envelope(r, await this.fan.trashCommand(r.headers.cookie, orgId, raw));
+  }
   @Get('fan-media/library') async library(
     @Req() r: ApiRequest,
     @Param('orgId') orgId: string,

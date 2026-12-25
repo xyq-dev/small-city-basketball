@@ -1460,7 +1460,7 @@ function WorkspaceLayout() {
     [registration?.organizationId, registration?.userId, teamWorkspace],
   );
   const currentLabel = isLibrary
-    ? '选片工作台'
+    ? '素材库'
     : location.pathname === '/system'
       ? '系统管理'
       : location.pathname === '/applications'

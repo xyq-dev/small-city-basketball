@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
 import type { LocalBookingData, ScoringMatchSummary } from '@small-city-basketball/contracts';
@@ -395,3 +396,151 @@ for (const state of ['empty', 'error', 'loading', 'restricted'] as const)
     }
     await capture(page, info, `dashboard-${state}`);
   });
+
+test('FANUI12 按比赛日筛选、播放、批量选择和回收站确认', async ({ page }, info) => {
+  await fixture(page);
+  // Isolated playback fixture. No real uploads, COS requests or production mutations.
+  const video = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=size=320x180:rate=10:duration=2',
+    '-c:v',
+    'libvpx',
+    '-threads',
+    '1',
+    '-deadline',
+    'realtime',
+    '-f',
+    'webm',
+    'pipe:1',
+  ]);
+  const day = '2026-12-31';
+  const items = ['突破上篮', '三分远投', '快攻反击', '开幕式现场', '赛前动员', '全场视角'].map(
+    (name, i) => ({
+      id: String(i),
+      filename: name + '.mp4',
+      archiveName: name + '.mp4',
+      day,
+      basis: 'capture',
+      pending: i === 3,
+      duplicate: false,
+      inUse: i === 2,
+      archiveEventId: 'event-a',
+      archiveMatchId: i === 3 ? null : i < 3 ? 'm1' : 'm2',
+      tags: [],
+      kind: 'video',
+      uploadedAt: '2027-01-01T01:12Z',
+      capturedAt: new Date(Date.parse('2026-12-31T11:36Z') + i * 600000).toISOString(),
+      contributorName: ['阿杰', '小林', '阿强', '小陈', '晓东', '大伟'][i],
+      source: 'DIRECT',
+      status: i === 3 ? 'pending_review' : 'accepted',
+      cosStored: true,
+      canReview: true,
+      width: 1920,
+      height: 1080,
+      durationMs: 2000,
+      byteLength: video.length,
+      contentType: 'video/webm',
+      homeTeamName: i < 3 ? '黄坡' : i > 3 ? '泗水' : '',
+      awayTeamName: i < 3 ? '金塘' : i > 3 ? '青锋' : '',
+      canDownloadForEditing: true,
+    }),
+  );
+  const writes: unknown[] = [];
+  await page.route('**/fan-media/**', async (route) => {
+    const req = route.request(),
+      u = new URL(req.url()),
+      path = u.pathname.split('/').at(-1);
+    const ok = (data: unknown) => route.fulfill({ json: { data, meta: { requestId: 'fanui12' } } });
+    if (path === 'workbench')
+      return ok({ archiveEnabled: true, events: [], downloads: [], packs: [] });
+    if (path === 'preview' || path === 'preview-proxy')
+      return route.fulfill({ body: video, contentType: 'video/webm' });
+    if (path === 'trash' && req.method() === 'POST') {
+      writes.push(req.postDataJSON());
+      return ok({ action: 'trash', count: 2 });
+    }
+    if (path === 'trash') return ok({ items: [], total: 0 });
+    if (path !== 'archive') return route.fallback();
+    const author = u.searchParams.get('contributor');
+    const rows = author ? items.filter((a) => a.id === author) : items;
+    return ok({
+      items: rows,
+      total: rows.length,
+      day,
+      globalPending: 1,
+      counts: { all: 6, pending: 1, review: 1, duplicate: 0, accepted: 5, trash: 0 },
+      days: [{ day, count: 6, videos: 6, matches: 2 }],
+      events: [{ id: 'event-a', name: '第三届石鼓镇渔网杯' }],
+      teams: ['黄坡', '金塘', '泗水', '青锋'],
+      matches: [
+        {
+          id: 'm1',
+          eventId: 'event-a',
+          day,
+          home: '黄坡',
+          away: '金塘',
+          startsAt: '2026-12-31T11:30Z',
+        },
+      ],
+      contributors: items.map((a) => ({ id: a.id, name: a.contributorName })),
+    });
+  });
+  await page.goto('/fan-library');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const select = (name: string) =>
+    page.getByRole('checkbox', { name: '选择 ' + name + '.mp4', exact: true });
+  await expect(button('比赛日归档')).toHaveAttribute('aria-pressed', 'true');
+  await expect(select('突破上篮')).toBeVisible();
+  const player = page.getByLabel('原片预览').locator('video');
+  await expect
+    .poll(() => player.evaluate((el: HTMLVideoElement) => el.readyState))
+    .toBeGreaterThanOrEqual(1);
+  await player.evaluate(async (el: HTMLVideoElement) => {
+    el.muted = true;
+    await el.play();
+  });
+  await expect
+    .poll(() => player.evaluate((el: HTMLVideoElement) => el.currentTime))
+    .toBeGreaterThan(0);
+  await player.evaluate((el: HTMLVideoElement) => el.pause());
+  await select('突破上篮').check();
+  await select('三分远投').check();
+  await expect(button('批量下载原片')).toBeEnabled();
+  await capture(page, info, 'fanui12-archive');
+  const choose = async (name: string, value: string) => {
+    const request = page.waitForRequest(
+      (req) =>
+        req.url().includes('/fan-media/archive?') &&
+        Array.from(new URL(req.url()).searchParams.values()).includes(value),
+    );
+    await page.getByRole('combobox', { name }).selectOption(value);
+    await request;
+  };
+  await choose('筛选球队', '黄坡');
+  await expect(select('突破上篮')).not.toBeChecked();
+  await choose('筛选场次', 'm1');
+  await choose('筛选投稿人', '1');
+  await expect(select('突破上篮')).toHaveCount(0);
+  await expect(select('三分远投')).toBeVisible();
+  await button('素材管理').click();
+  await select('突破上篮').check();
+  await select('三分远投').check();
+  await button('移入回收站').click();
+  const modal = page.getByRole('dialog', { name: '移入回收站' });
+  await expect(modal.getByText(/保留 30 天/)).toBeVisible();
+  await expect(button('确认移入')).toBeDisabled();
+  await modal.getByRole('combobox', { name: '移入原因' }).selectOption('重复投稿');
+  await capture(page, info, 'fanui12-trash');
+  await modal.getByText('取消', { exact: true }).click();
+  expect(writes).toHaveLength(0);
+  await button('移入回收站').click();
+  await modal.getByRole('combobox', { name: '移入原因' }).selectOption('重复投稿');
+  await button('确认移入').click();
+  await expect(modal).toHaveCount(0);
+  expect(writes).toEqual([{ action: 'trash', ids: ['0', '1'], reason: '重复投稿' }]);
+  await page.goto('about:blank');
+});

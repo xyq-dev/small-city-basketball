@@ -202,7 +202,7 @@ async function captureLocationConfiguration(pool, actorId) {
     ],
   );
 }
-async function captureFanMedia(pool, { orgId, eventId, userId }) {
+async function captureFanMedia(pool, { orgId, eventId, userId, cookie }) {
   const batchId = randomUUID();
   const assetId = randomUUID();
   const consentId = randomUUID();
@@ -227,6 +227,15 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
      VALUES($1,$2,$3,$4,$5,$6,'image','cheer','tip.jpg',128,$7,'现场观众','not_required','accepted',128,clock_timestamp())`,
     [assetId, batchId, orgId, eventId, userId, randomUUID(), sha],
   );
+  // Exercise real admin authorization and both audit writes on the synthetic
+  // submission. The all-table fingerprint must include a nonempty history.
+  const edit = await call(`/v1/orgs/${orgId}/fan-media/archive`, {
+    method: 'POST',
+    cookie,
+    body: { action: 'edit', ids: [assetId], name: '恢复样例照片', note: '观众席', tags: ['助威'] },
+  });
+  assert.deepEqual(edit.data, { action: 'edit', count: 1 });
+  await verifyFanMediaArchive(orgId);
   await pool.query(
     `INSERT INTO fan_media_projects(org_id,user_id,id,name,shots)
      VALUES($1,$2,$3,'合成选片项目',$4)`,
@@ -272,6 +281,23 @@ async function captureFanMedia(pool, { orgId, eventId, userId }) {
      VALUES($1,$2,$3,$4,$5,'promo','合成撤回记录','resolved')`,
     [randomUUID(), assetId, consentId, userId, orgId],
   );
+}
+async function verifyFanMediaArchive(orgId) {
+  const row = await readPool.query(
+    `SELECT a.archive_name, a.archive_tags, a.filename, a.trashed_at, o.action
+     FROM fan_media_operations o JOIN fan_media_assets a ON a.org_id=o.org_id AND a.id=o.asset_id
+     WHERE o.org_id=$1 AND a.filename='tip.jpg' AND o.action='fan_media.archive_edit'`,
+    [orgId],
+  );
+  assert.deepEqual(row.rows, [
+    {
+      archive_name: '恢复样例照片',
+      archive_tags: ['助威'],
+      filename: 'tip.jpg',
+      trashed_at: null,
+      action: 'fan_media.archive_edit',
+    },
+  ]);
 }
 // Pre-encoded solid 3:4 JPEG. The recovery tools need no native image decoder.
 const rosterPortrait =
@@ -2634,6 +2660,7 @@ try {
       completionTableCounts: await (async () => {
         await captureLocationConfiguration(instance.pool, registration.data.user.id);
         await captureFanMedia(instance.pool, {
+          cookie,
           orgId,
           eventId: created.data.id,
           userId: registration.data.user.id,
@@ -2663,6 +2690,7 @@ try {
     await verifyParticipantQuarantine({ readPool, saved: state.participantMaterials });
     await verifyClubRecovery(state.club, true);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
+    await verifyFanMediaArchive(state.orgId);
     await verifyX08ArchiveQuarantine({ readPool, saved: state.x08, assertPublicMissing });
     await verifyX05RecruitmentQuarantine({ readPool, saved: state.x05, assertPublicMissing });
     await verifyX18GovernanceQuarantine({ readPool, saved: state.x18, assertPublicMissing });
@@ -2884,6 +2912,7 @@ try {
     assert.deepEqual(await completionTableCounts(), state.completionTableCounts);
     await verifyClubRecovery(state.club);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
+    await verifyFanMediaArchive(state.orgId);
     await verifyX02Adjudication({ readPool, saved: state.x02 });
     await verifyX12Local({ call, state, readPool, saved: state.x12, assertPublicMissing });
     await verifyParticipantMaterials({

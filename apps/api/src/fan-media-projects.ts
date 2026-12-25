@@ -69,7 +69,7 @@ async function availableAssets(
      WHERE org_id=$1 AND id=ANY($2::uuid[])
        AND ($3::uuid[] IS NULL OR coalesce(event_id,assigned_event_id)=ANY($3::uuid[]))
        AND status IN ('pending_review','needs_changes','accepted','adopted')
-       AND purged_at IS NULL AND people_clearance<>'blocked' AND bytes_received=byte_length
+       AND purged_at IS NULL AND trashed_at IS NULL AND people_clearance<>'blocked' AND bytes_received=byte_length
        AND cos_key <> '' AND sha256 <> ''
      ORDER BY id FOR SHARE`,
     [org, ids, eventIds],
