@@ -1519,6 +1519,15 @@ export class FanMediaService extends StandingsService {
         values.push(assignments.map((s) => s.event_id));
         filters.push(`COALESCE(a.event_id,a.assigned_event_id) = ANY($2::uuid[])`);
       }
+      // Refresh selected originals beyond the bounded workbench window.
+      // Intersect with all visibility filters and current grants below.
+      if (Object.hasOwn(source, 'ids')) {
+        if (role !== 'admin') throw forbidden();
+        const ids = query.ids?.split(',') ?? [];
+        if (!query.ids || ids.length > 80) invalid('每次请核验 1 至 80 份原片');
+        values.push(ids.map((id) => routeId(id)));
+        filters.push(`a.id = ANY($${values.length}::uuid[])`);
+      }
       if (query.source === 'DIRECT' || query.source === 'EVENT') {
         values.push(query.source);
         filters.push(`a.source=$${values.length}`);

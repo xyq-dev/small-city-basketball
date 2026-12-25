@@ -4,6 +4,8 @@
 
 基线 [FANUI11 #107](https://github.com/xyq-dev/small-city-basketball/pull/107)。包含管理端归档、筛选、批量下载、素材整理、30 天回收站及服务端清理。群众直传不增加步骤。发布须按 071、072 升级并同步授权，再更新 API 和管理 Web。代码验收与线上验收分开，合并不代表上线。[设计与截图](design/FANUI12/README.md) · [任务卡](tasks/FANUI12.md) · [交接](handoffs/FANUI12.md)
 
+[FANUI12 #108](https://github.com/xyq-dev/small-city-basketball/pull/108) 已合并。后续补充工作台首 400 条以外的原片下载队列刷新核验，沿用 071、072，无额外迁移。
+
 ## FANUI11 · 素材库统一后台导航
 
 基线为 2026-12-24 核对的 [FANUI10 #106](https://github.com/xyq-dev/small-city-basketball/pull/106) 合并提交 `4e82b693e8700f0b208447fc95a62e79f801bc26`。素材库复用管理后台文字侧栏和手机抽屉，桌面专注模式仍可隐藏导航。隔离验证见[任务卡](tasks/FANUI11.md)和[交接记录](handoffs/FANUI11.md)。发布范围仅管理后台 Web，线上验收另行记录。

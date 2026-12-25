@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { RegistrationWorkspace } from '../registration/shared';
 import { geometry, initialFilters, matches, size, statuses, time, title } from './workbench';
-import type { Asset, Filters, DownloadScope } from './workbench';
+import type { Asset, Filters, Library as LibraryResponse, DownloadScope } from './workbench';
 import { Dialog, ActionDialog, ExtraFilters, useTransfers } from './WorkbenchDialogs';
 import type { Action } from './WorkbenchDialogs';
 import { Preview, Thumbnail } from './AssetPreview';
@@ -147,7 +147,6 @@ function Library({
     [archiveEnabled, assets, queueExtras],
   );
   function updateLibrary() {
-    keepExtras(new Map());
     refreshArchive((n) => n + 1);
     reload();
   }
@@ -155,7 +154,42 @@ function Library({
     open: openDownloads,
     dialog: transfer,
     trigger: transferTrigger,
+    pendingIds,
   } = useTransfers(root, reloadMeta, transferAssets, meta.packs);
+  // A reload can evict even a previously visible file from the first 400.
+  // Keep the IDs of unfinished jobs, never reuse old grants after refresh.
+  const queuedIdsRef = useRef(pendingIds);
+  useLayoutEffect(() => {
+    queuedIdsRef.current = pendingIds;
+  }, [pendingIds]);
+  useEffect(() => {
+    keepExtras(new Map());
+    if (!archiveEnabled || loading) return;
+    const missing = [...queuedIdsRef.current].filter((id) => !assets.has(id));
+    if (!missing.length) return;
+    const ctl = new AbortController();
+    (async () => {
+      for (let i = 0; i < missing.length; i += 80) {
+        const group = missing.slice(i, i + 80);
+        const { data } = await client.request<LibraryResponse>(
+          root + '/library?ids=' + group.map(encodeURIComponent).join(','),
+          { signal: ctl.signal },
+        );
+        if (ctl.signal.aborted || data.role !== 'admin') return;
+        keepExtras((prev) => {
+          const next = new Map(prev);
+          for (const id of group) next.delete(id);
+          for (const item of data.items)
+            if (group.includes(item.id) && queuedIdsRef.current.has(item.id))
+              next.set(item.id, item);
+          return next;
+        });
+      }
+    })().catch(() => {
+      if (!ctl.signal.aborted) tell('部分原片权限核验失败，请刷新素材后重试');
+    });
+    return () => ctl.abort();
+  }, [archiveEnabled, assets, client, loading, root]);
   const teams = useMemo(
     () =>
       Array.from(

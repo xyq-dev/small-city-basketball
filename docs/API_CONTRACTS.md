@@ -6,6 +6,7 @@
 
 | 方法 | 路径 | 契约 |
 | --- | --- | --- |
+| GET | /library?ids=… | 仅管理员。逗号分隔 1–80 个 UUID，返回现有工作台响应。用于刷新排队原片，服务端重新核验机构、可见性和用途授权。已入回收站或不可见的文件不返回，原片下载仍须独立鉴权。 |
 | GET | /archive | eventId、day（北京时间 YYYY-MM-DD / latest / 省略为所有日期）、kind（video / image）、team（任一方名称）、matchId、contributor（投稿人 ID）、q、tab（all / pending / review / accepted / duplicate）、sort（capture / upload / oldest）。按筛选返回 items、total、当前 day、日期卡 days、events、matches、teams、contributors、当日 counts、全库 globalPending。 |
 | POST | /archive | edit 单件，name 1–120 字，note 0–200 字，tags 最多 10 个、各 1–20 字。assign 传 day、eventId 和 matchId，后两项可空，指定场次必须匹配本机构赛事与比赛日。unassign 移出归档到待确认。 |
 | GET | /archive/history | 分页返回本机构操作记录、文件名、操作人、时间和原因。 |

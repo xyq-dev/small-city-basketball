@@ -52,6 +52,8 @@ const trashedAt = '2026-12-24T06:00Z';
 function view(role = 'admin', enabled = true, clip: ArchiveAsset = asset) {
   const queries: URLSearchParams[] = [];
   const posts: ArchiveCommand[] = [];
+  const lookups: string[] = [];
+  const available = [clip];
   const fetcher: typeof fetch = async (url, init) => {
     const parsed = new URL(String(url), 'https://example.test');
     const path = parsed.pathname.split('/').at(-1);
@@ -85,8 +87,11 @@ function view(role = 'admin', enabled = true, clip: ArchiveAsset = asset) {
         contributors: [{ id: 'author-1', name: '阿杰' }],
       };
       data = page;
-    } else if (path === 'library') data = { role, items: [], nextCursor: null };
-    else if (path === 'workbench')
+    } else if (path === 'library') {
+      const ids = parsed.searchParams.get('ids');
+      if (ids) lookups.push(ids);
+      data = { role, items: ids ? [...available] : [], nextCursor: null };
+    } else if (path === 'workbench')
       data = { archiveEnabled: enabled, packs: [], events: [], downloads: [] };
     else if (path === 'projects') data = { projects: [] };
     else if (path === 'trash') {
@@ -116,7 +121,7 @@ function view(role = 'admin', enabled = true, clip: ArchiveAsset = asset) {
       }}
     />,
   );
-  return { queries, posts };
+  return { queries, posts, lookups, available };
 }
 const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
 const input = (label: string | RegExp, value: string) =>
@@ -289,4 +294,23 @@ it('allows restore only before expiry, and requires typed confirmation bound to 
   await waitFor(() =>
     expect(posts).toEqual([{ action: 'purge', ids: ['clip'], trashedAt, confirm: '永久删除' }]),
   );
+});
+
+it('rechecks queued originals outside the editor window on refresh and drops a now hidden asset', async () => {
+  const { lookups, available } = view();
+  await check();
+  await click('批量下载原片');
+  const modal = await screen.findByRole('dialog', { name: '下载原片' });
+  fireEvent.click(within(modal).getByText('关闭'));
+  await click('刷新素材');
+  await waitFor(() => expect(lookups).toEqual(['clip']));
+  const task = await screen.findByRole('button', { name: /^下载任务 · 待开始/ });
+  fireEvent.click(task);
+  const ready = within(await screen.findByRole('dialog', { name: '下载原片' }));
+  expect(ready.getByRole('button', { name: '普通下载' })).toBeEnabled();
+  fireEvent.click(ready.getByText('关闭'));
+  available.length = 0;
+  await click('刷新素材');
+  await waitFor(() => expect(lookups).toEqual(['clip', 'clip']));
+  expect(await screen.findByRole('button', { name: /^下载任务 · 不可下载/ })).toBeVisible();
 });

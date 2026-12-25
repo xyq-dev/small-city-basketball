@@ -222,3 +222,26 @@ test('overlapping fixtures leave direct files pending, explicit fixture wins, an
     pending: true,
   });
 });
+
+test('queue refresh filters exact IDs with fresh organization, trash and grant checks', async () => {
+  const a = await insert(null),
+    b = await insert(null);
+  const lookup = async (ids: string, cookie = h.owner.cookie) =>
+    call(h.api, 'get', root + '/library?ids=' + ids, { cookie });
+  const outside = randomUUID();
+  const expected = data<{ items: { id: string; canDownloadForEditing: boolean }[] }>(
+    await lookup([a, b, outside].join(',')),
+  );
+  expect(expected.items.map((row) => row.id).sort()).toEqual([a, b].sort());
+  expect(expected.items.every((row) => !row.canDownloadForEditing)).toBe(true);
+  data(
+    await call(h.api, 'post', root + '/trash', {
+      cookie: h.owner.cookie,
+      body: { action: 'trash', ids: [b] },
+    }),
+  );
+  expect(data(await lookup(a + ',' + b))).toMatchObject({ items: [{ id: a }] });
+  error(await lookup(a, h.otherOwner.cookie), 403);
+  error(await lookup(Array(81).fill(a).join(',')), 422);
+  error(await lookup(''), 422);
+});
