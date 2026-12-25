@@ -501,6 +501,11 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   };
   const group = groups[scenario.name];
   if (!group) return null;
+  const guestLogin =
+    group === 'account' &&
+    !scenario.data.user &&
+    !scenario.data.phoneOpen &&
+    !scenario.data.agreement;
   const uir01Nodes: Record<string, string> = {
     home: '194:4262',
     watch: '194:4263',
@@ -511,7 +516,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       ? '250:5063'
       : scenario.data.user
         ? '250:5055'
-        : '250:5059',
+        : '461:9611',
   };
   const uir01 = Boolean(uir01Nodes[group]);
   const v4Root = ['home', 'watch', 'live', 'account'].includes(group);
@@ -635,7 +640,13 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       group === 'live' ? 'rgb(14, 32, 57)' : simple ? 'rgb(19, 44, 73)' : 'rgb(20, 43, 68)',
     );
     expect(metrics.uir01Root?.background).toBe('rgb(243, 246, 250)');
-    expect(metrics.uir01Content?.padding).toBe(group === 'live' ? 8 : 16);
+    expect(metrics.uir01Content?.padding).toBe(group === 'live' ? 8 : guestLogin ? 12 : 16);
+    if (guestLogin) {
+      expect(metrics.teamHero?.width).toBe(width - 24);
+      expect(metrics.teamHero?.radius).toBe(16);
+      expect(metrics.teamHero?.height).toBe(width <= 360 ? 128 : 150);
+      expect(metrics.photographs).toHaveLength(1);
+    }
     if (v4Root) {
       expect(metrics.homeNav?.x).toBe(0);
       expect(metrics.homeNav?.y).toBe(844 - 76);
@@ -809,13 +820,15 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     fs.readFileSync(path.resolve(__dirname, '../mini-program/ui006-route-map.json'), 'utf8'),
   ) as Array<{ route: string; figmaNode: string }>;
   return {
-    source: uir01
-      ? v4Root
-        ? group === 'live' || group === 'account'
-          ? `latest:WXPAIR01:${uir01Nodes[group]}`
-          : `latest:WXICON04:${uir01Nodes[group]}`
-        : `latest:MOBILE27:${uir01Nodes[group]}`
-      : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
+    source: guestLogin
+      ? 'latest:MINEUI01:' + uir01Nodes.account
+      : uir01
+        ? v4Root
+          ? group === 'live' || group === 'account'
+            ? `latest:WXPAIR01:${uir01Nodes[group]}`
+            : `latest:WXICON04:${uir01Nodes[group]}`
+          : `latest:MOBILE27:${uir01Nodes[group]}`
+        : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
     group,
     ...metrics,
   };
