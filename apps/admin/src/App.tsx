@@ -1902,7 +1902,7 @@ function WorkspaceLayout() {
                     teamWorkspace ? (
                       <Navigate to="/my-team" replace />
                     ) : (
-                      <Suspense fallback={<p role="status">正在读取选片工作台…</p>}>
+                      <Suspense fallback={<p role="status">正在读取素材库…</p>}>
                         <FanLibraryPage context={registration} session={selectionSession} />
                       </Suspense>
                     )

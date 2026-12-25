@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
 import type { LocalBookingData, ScoringMatchSummary } from '@small-city-basketball/contracts';
@@ -397,10 +398,12 @@ for (const state of ['empty', 'error', 'loading', 'restricted'] as const)
     await capture(page, info, `dashboard-${state}`);
   });
 
-test('FANUI12 按比赛日筛选、播放、批量选择和回收站确认', async ({ page }, info) => {
+test('FANUI13 按日浏览视频和照片、预览、筛选、全选和回收站确认', async ({ page }, info) => {
   await fixture(page);
-  // Isolated playback fixture. No real uploads, COS requests or production mutations.
-  const video = execFileSync('ffmpeg', [
+  // Write to a seekable file so FFmpeg finalizes the WebM duration. The thumbnail
+  // decoder needs a finite duration; preview playback alone wouldn't catch that.
+  const path = info.outputPath('preview.webm');
+  execFileSync('ffmpeg', [
     '-v',
     'error',
     '-f',
@@ -413,67 +416,118 @@ test('FANUI12 按比赛日筛选、播放、批量选择和回收站确认', asy
     '1',
     '-deadline',
     'realtime',
+    '-y',
+    path,
+  ]);
+  const video = readFileSync(path);
+  const photo = execFileSync('ffmpeg', [
+    '-v',
+    'error',
     '-f',
-    'webm',
+    'lavfi',
+    '-i',
+    'testsrc=size=320x180',
+    '-frames:v',
+    '1',
+    '-c:v',
+    'mjpeg',
+    '-threads',
+    '1',
+    '-f',
+    'image2pipe',
     'pipe:1',
   ]);
-  const day = '2026-12-31';
-  const items = ['突破上篮', '三分远投', '快攻反击', '开幕式现场', '赛前动员', '全场视角'].map(
-    (name, i) => ({
+  const day = '2027-01-01';
+  const opening = '2026-12-31';
+  const items = [
+    '突破上篮',
+    '赛场全景',
+    '三分远投',
+    '场边欢呼',
+    '赛前动员',
+    '空心入网',
+    '远投',
+    '击掌',
+    '醒狮',
+    '合影',
+    '奖杯',
+    '航拍',
+  ].map((name, i) => {
+    const clip = [0, 2, 5].includes(i);
+    const filename = name + (clip ? '.mp4' : '.jpg');
+    const date = i < 8 ? day : opening;
+    return {
       id: String(i),
-      filename: name + '.mp4',
-      archiveName: name + '.mp4',
-      day,
+      filename,
+      archiveName: filename,
+      day: date,
       basis: 'capture',
-      pending: i === 3,
+      pending: i >= 8,
       duplicate: false,
-      inUse: i === 2,
+      inUse: i === 6,
       archiveEventId: 'event-a',
-      archiveMatchId: i === 3 ? null : i < 3 ? 'm1' : 'm2',
+      archiveMatchId: i >= 8 ? null : i < 4 ? 'm1' : 'm2',
       tags: [],
-      kind: 'video',
-      uploadedAt: '2027-01-01T01:12Z',
-      capturedAt: new Date(Date.parse('2026-12-31T11:36Z') + i * 600000).toISOString(),
-      contributorName: ['阿杰', '小林', '阿强', '小陈', '晓东', '大伟'][i],
+      kind: clip ? 'video' : 'image',
+      uploadedAt: date + 'T13:45Z',
+      capturedAt: new Date(Date.parse(date + 'T12:36Z') - i * 300000).toISOString(),
+      contributorName: ['阿杰', '小林', '阿强', '小陈'][i % 4],
       source: 'DIRECT',
       status: i === 3 ? 'pending_review' : 'accepted',
       cosStored: true,
       canReview: true,
-      width: 1920,
-      height: 1080,
-      durationMs: 2000,
-      byteLength: video.length,
-      contentType: 'video/webm',
-      homeTeamName: i < 3 ? '黄坡' : i > 3 ? '泗水' : '',
-      awayTeamName: i < 3 ? '金塘' : i > 3 ? '青锋' : '',
+      width: 320,
+      height: 180,
+      durationMs: clip ? 2000 : null,
+      byteLength: clip ? video.length : photo.length,
+      contentType: clip ? 'video/webm' : 'image/jpeg',
+      homeTeamName: i < 4 ? '黄坡' : i < 8 ? '泗水' : '',
+      awayTeamName: i < 4 ? '金塘' : i < 8 ? '青锋' : '',
       canDownloadForEditing: true,
-    }),
-  );
+    };
+  });
   const writes: unknown[] = [];
   await page.route('**/fan-media/**', async (route) => {
     const req = route.request(),
       u = new URL(req.url()),
       path = u.pathname.split('/').at(-1);
-    const ok = (data: unknown) => route.fulfill({ json: { data, meta: { requestId: 'fanui12' } } });
+    const ok = (data: unknown) => route.fulfill({ json: { data, meta: { requestId: 'fanui13' } } });
     if (path === 'workbench')
       return ok({ archiveEnabled: true, events: [], downloads: [], packs: [] });
-    if (path === 'preview' || path === 'preview-proxy')
-      return route.fulfill({ body: video, contentType: 'video/webm' });
+    if (path === 'preview' || path === 'preview-proxy') {
+      const item = items[Number(u.pathname.split('/').at(-2))];
+      return route.fulfill({
+        body: item.kind === 'video' ? video : photo,
+        contentType: item.contentType,
+      });
+    }
     if (path === 'trash' && req.method() === 'POST') {
       writes.push(req.postDataJSON());
       return ok({ action: 'trash', count: 2 });
     }
     if (path === 'trash') return ok({ items: [], total: 0 });
     if (path !== 'archive') return route.fallback();
-    const author = u.searchParams.get('contributor');
-    const rows = author ? items.filter((a) => a.id === author) : items;
+    const q = u.searchParams;
+    const rows = items.filter(
+      (a, i) =>
+        (!q.has('kind') || q.get('kind') === a.kind) &&
+        (!q.has('day') || q.get('day') === a.day) &&
+        (!q.has('eventId') || q.get('eventId') === a.archiveEventId) &&
+        (!q.has('team') || [a.homeTeamName, a.awayTeamName].includes(q.get('team')!)) &&
+        (!q.has('matchId') || q.get('matchId') === a.archiveMatchId) &&
+        (!q.has('contributor') || q.get('contributor') === String(i % 4)),
+    );
+    const offset = Number(q.get('offset'));
     return ok({
-      items: rows,
+      items: rows.slice(offset, offset + Number(q.get('limit') || 24)),
       total: rows.length,
-      day,
-      globalPending: 1,
-      counts: { all: 6, pending: 1, review: 1, duplicate: 0, accepted: 5, trash: 0 },
-      days: [{ day, count: 6, videos: 6, matches: 2 }],
+      day: q.get('day'),
+      globalPending: 4,
+      counts: { all: 12, pending: 4, review: 1, duplicate: 0, accepted: 11, trash: 0 },
+      days: [
+        { day, count: 8, videos: 3, matches: 2 },
+        { day: opening, count: 4, videos: 0, matches: 0 },
+      ],
       events: [{ id: 'event-a', name: '第三届石鼓镇渔网杯' }],
       teams: ['黄坡', '金塘', '泗水', '青锋'],
       matches: [
@@ -483,19 +537,54 @@ test('FANUI12 按比赛日筛选、播放、批量选择和回收站确认', asy
           day,
           home: '黄坡',
           away: '金塘',
-          startsAt: '2026-12-31T11:30Z',
+          startsAt: day + 'T12:30Z',
+        },
+        {
+          id: 'm2',
+          eventId: 'event-a',
+          day,
+          home: '泗水',
+          away: '青锋',
+          startsAt: day + 'T11:30Z',
         },
       ],
-      contributors: items.map((a) => ({ id: a.id, name: a.contributorName })),
+      contributors: items.slice(0, 4).map((a) => ({ id: a.id, name: a.contributorName })),
     });
   });
   await page.goto('/fan-library');
+  const gallery = page.getByTestId('fan-archive');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const select = (name: string) =>
-    page.getByRole('checkbox', { name: '选择 ' + name + '.mp4', exact: true });
-  await expect(button('比赛日归档')).toHaveAttribute('aria-pressed', 'true');
-  await expect(select('突破上篮')).toBeVisible();
-  const player = page.getByLabel('原片预览').locator('video');
+    gallery.getByRole('checkbox', { name: '选择 ' + name, exact: true });
+  const chosen = gallery.getByRole('checkbox', { name: /^选择 /, checked: true });
+  const tiles = gallery.getByRole('button', { name: /^预览 / });
+  const choose = async (name: string, value: string) => {
+    const request = page.waitForRequest(
+      (req) =>
+        req.url().includes('/fan-media/archive?') &&
+        Array.from(new URL(req.url()).searchParams.values()).includes(value),
+    );
+    await page.getByRole('combobox', { name }).selectOption(value);
+    await request;
+  };
+  await expect(tiles).toHaveCount(12);
+  await expect(page.getByTestId('fan-workbench')).toHaveCount(0);
+  await expect(button('批量下载')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await choose('筛选赛事', 'event-a');
+  await expect(select('突破上篮.mp4')).toBeVisible();
+  const cover = button('预览 突破上篮.mp4').locator('canvas');
+  await expect(cover).toBeVisible();
+  await expect
+    .poll(() =>
+      cover.evaluate(
+        (el: HTMLCanvasElement) => el.getContext('2d')?.getImageData(1, 1, 1, 1).data[3],
+      ),
+    )
+    .toBe(255);
+  await button('预览 突破上篮.mp4').click();
+  const dialog = page.getByRole('dialog');
+  const player = dialog.locator('video');
   await expect
     .poll(() => player.evaluate((el: HTMLVideoElement) => el.readyState))
     .toBeGreaterThanOrEqual(1);
@@ -507,40 +596,58 @@ test('FANUI12 按比赛日筛选、播放、批量选择和回收站确认', asy
     .poll(() => player.evaluate((el: HTMLVideoElement) => el.currentTime))
     .toBeGreaterThan(0);
   await player.evaluate((el: HTMLVideoElement) => el.pause());
-  await select('突破上篮').check();
-  await select('三分远投').check();
-  await expect(button('批量下载原片')).toBeEnabled();
-  await capture(page, info, 'fanui12-archive');
-  const choose = async (name: string, value: string) => {
-    const request = page.waitForRequest(
-      (req) =>
-        req.url().includes('/fan-media/archive?') &&
-        Array.from(new URL(req.url()).searchParams.values()).includes(value),
-    );
-    await page.getByRole('combobox', { name }).selectOption(value);
-    await request;
-  };
+  await capture(page, info, 'fanui13-preview');
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await button('预览 赛场全景.jpg').click();
+  await expect
+    .poll(() =>
+      dialog
+        .locator('img')
+        .first()
+        .evaluate((el: HTMLImageElement) => el.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await select('突破上篮.mp4').check();
+  await select('三分远投.mp4').check();
+  await expect(button('批量下载')).toBeEnabled();
+  await expect(chosen).toHaveCount(2);
+  await capture(page, info, 'fanui13-gallery');
+  await button('取消选择').click();
+  await gallery.getByRole('checkbox', { name: '全选当日 ' + day }).click();
+  await expect(chosen).toHaveCount(8);
+  await expect(select('醒狮.jpg')).not.toBeChecked();
+  await choose('筛选比赛日', day);
+  await expect(tiles).toHaveCount(8);
+  await expect(chosen).toHaveCount(0);
+  await button('照片').click();
+  await expect(tiles).toHaveCount(5);
+  await expect(select('突破上篮.mp4')).toHaveCount(0);
+  await button('视频').click();
+  await expect(tiles).toHaveCount(3);
   await choose('筛选球队', '黄坡');
-  await expect(select('突破上篮')).not.toBeChecked();
+  await expect(tiles).toHaveCount(2);
   await choose('筛选场次', 'm1');
-  await choose('筛选投稿人', '1');
-  await expect(select('突破上篮')).toHaveCount(0);
-  await expect(select('三分远投')).toBeVisible();
-  await button('素材管理').click();
-  await select('突破上篮').check();
-  await select('三分远投').check();
+  await choose('筛选投稿人', '2');
+  await expect(tiles).toHaveCount(1);
+  await expect(select('三分远投.mp4')).toBeVisible();
+  await button('重置').click();
+  await expect(tiles).toHaveCount(12);
+  await select('突破上篮.mp4').check();
+  await select('三分远投.mp4').check();
   await button('移入回收站').click();
   const modal = page.getByRole('dialog', { name: '移入回收站' });
   await expect(modal.getByText(/保留 30 天/)).toBeVisible();
   await expect(button('确认移入')).toBeDisabled();
   await modal.getByRole('combobox', { name: '移入原因' }).selectOption('重复投稿');
-  await capture(page, info, 'fanui12-trash');
+  await capture(page, info, 'fanui13-trash');
   await modal.getByText('取消', { exact: true }).click();
   expect(writes).toHaveLength(0);
   await button('移入回收站').click();
   await modal.getByRole('combobox', { name: '移入原因' }).selectOption('重复投稿');
   await button('确认移入').click();
   await expect(modal).toHaveCount(0);
-  expect(writes).toEqual([{ action: 'trash', ids: ['0', '1'], reason: '重复投稿' }]);
+  expect(writes).toEqual([{ action: 'trash', ids: ['0', '2'], reason: '重复投稿' }]);
   await page.goto('about:blank');
 });

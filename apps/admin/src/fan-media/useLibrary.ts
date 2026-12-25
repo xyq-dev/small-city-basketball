@@ -7,6 +7,8 @@ import { probeVideo } from './video-info';
 const empty: Workbench = { events: [], packs: [], downloads: [] };
 export function useLibrary(client: ApiClient, root: string) {
   const [library, setLibrary] = useState<Library>({ items: [], role: 'event', nextCursor: null });
+  const [initialLibrary, gotLibrary] = useState(false);
+  const [initialMeta, gotMeta] = useState(false);
   const [meta, setMeta] = useState<Workbench>(empty);
   const [intake, setIntake] = useState<Intake | null>(null);
   const [error, setError] = useState('');
@@ -49,7 +51,10 @@ export function useLibrary(client: ApiClient, root: string) {
         }
       })
       .finally(() => {
-        if (!ctl.signal.aborted) setLoading(false);
+        if (!ctl.signal.aborted) {
+          setLoading(false);
+          gotLibrary(true);
+        }
       });
     return () => ctl.abort();
   }, [client, root, revision, limit]);
@@ -66,6 +71,9 @@ export function useLibrary(client: ApiClient, root: string) {
           setMeta(empty);
           showSideError('剪辑包与下载记录暂时无法加载，请刷新重试');
         }
+      })
+      .finally(() => {
+        if (!ctl.signal.aborted) gotMeta(true);
       });
     client
       .request<Intake>(root + '/intake', { signal: ctl.signal })
@@ -78,6 +86,7 @@ export function useLibrary(client: ApiClient, root: string) {
     return () => ctl.abort();
   }, [client, root, revision, metaRevision]);
   return {
+    ready: initialLibrary && initialMeta,
     library,
     meta,
     intake,

@@ -40,35 +40,42 @@ export function AssetLabel({
 }
 
 export function GalleryCard({
-  root,
   item,
-  active,
+  root,
   checked,
+  disabled,
   toggle,
   preview,
 }: {
-  root: string;
   item: ArchiveAsset;
-  active: boolean;
+  root: string;
   checked: boolean;
+  disabled: boolean;
   toggle: () => void;
   preview: () => void;
 }) {
   const label = fileTitle(item);
+  const stamp = time(item.capturedAt || item.uploadedAt);
   return (
-    <article className={'fa-card' + (active ? ' current' : '')}>
-      <button aria-label={'预览 ' + label} onClick={preview} aria-pressed={active}>
-        <Thumbnail item={item} root={root} />
-        <span>
-          <strong title={label}>{item.archiveMatchId ? matchTitle(item) : label}</strong>
-          <small>
-            {item.contributorName} ·{' '}
-            {time(item.capturedAt || item.uploadedAt).slice(11) || '时间未知'}
-          </small>
-        </span>
+    <article className={'fa-card' + (checked ? ' selected' : '')}>
+      <button
+        aria-label={'预览 ' + label}
+        title={[label, matchTitle(item), item.contributorName, stamp].filter(Boolean).join(' · ')}
+        onClick={preview}
+        disabled={disabled}
+      >
+        <Thumbnail item={item} root={root} bare={item.kind === 'image'} />
+        <span className="fa-stamp">{stamp.slice(11)}</span>
       </button>
-      <input type="checkbox" checked={checked} aria-label={'选择 ' + label} onChange={toggle} />
-      {item.pending && <small className="fa-badge amber">待确认</small>}
+      <label className="fa-pick">
+        <input
+          type="checkbox"
+          disabled={disabled}
+          checked={checked}
+          aria-label={'选择 ' + label}
+          onChange={toggle}
+        />
+      </label>
     </article>
   );
 }

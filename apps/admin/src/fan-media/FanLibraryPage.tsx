@@ -42,7 +42,7 @@ import {
 import { useLibrary, useVideoInfo } from './useLibrary';
 import { PreviewSources, usePreviewSources } from './preview-source';
 import './workbench.css';
-import { ArchiveDesk, ArchiveTabs, type LibraryTab } from './ArchiveDesk';
+import { ArchiveDesk } from './ArchiveDesk';
 
 const sections = [
   ['all', '全部素材'],
@@ -94,14 +94,12 @@ function Library({
   onExpired,
 }: Props & { org: string; onExpired: () => void }) {
   const root = '/v1/orgs/' + org + '/fan-media';
-  const { library, meta, intake, loading, error, sideError, more, reload, reloadMeta } = useLibrary(
-    client,
-    root,
-  );
-  const [tab, setTab] = useState<LibraryTab>('archive');
+  const { ready, library, meta, intake, loading, error, sideError, more, reload, reloadMeta } =
+    useLibrary(client, root);
+  const [references, showReferences] = useState(false);
   const [archiveRevision, refreshArchive] = useState(0);
   const archiveEnabled = library.role === 'admin' && meta.archiveEnabled === true;
-  const browsing = archiveEnabled && tab !== 'studio';
+  const browsing = archiveEnabled && !references;
   const [section, setSection] = useState('all');
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [list, setList] = useState(false);
@@ -232,7 +230,7 @@ function Library({
   );
   const scan = !!(filters.quality || filters.direction || filters.fps);
   const candidates = useMemo(() => {
-    if (browsing) return [];
+    if (!ready || browsing) return [];
     const base = { ...filters, quality: 0, direction: '', fps: 0 };
     const possible = scoped.filter((a) => matches(a, base, undefined, used.get(a.id)));
     if (section === 'history')
@@ -241,7 +239,7 @@ function Library({
       );
     if (filters.oldest) possible.reverse();
     return scan ? possible : possible.slice(page * 9, page * 9 + 9);
-  }, [browsing, filters, scoped, page, scan, section, used]);
+  }, [ready, browsing, filters, scoped, page, scan, section, used]);
   const { info, probing } = useVideoInfo(root, candidates, focus, items);
   const matchesScope = scoped.filter((a) => matches(a, filters, info[a.id], used.get(a.id)));
   if (section === 'history')
@@ -359,7 +357,7 @@ function Library({
     playback.playing?.index ?? editingIndex,
     assets,
     !!playback.playing,
-    !browsing && !loading && !error,
+    ready && !browsing && !loading && !error,
     onExpired,
   );
 
@@ -681,14 +679,15 @@ function Library({
       {transfer}
     </>
   );
-  if (archiveEnabled && tab !== 'studio')
+  if (!ready) return <p role="status">正在读取素材…</p>;
+  if (browsing)
     return (
-      <div className="fp fa12" data-testid="fan-archive">
+      <div className="fp fa13" data-testid="fan-archive">
         <ArchiveDesk
           client={client}
           root={root}
-          tab={tab}
-          onTab={setTab}
+          hasIntake={!!intake}
+          showReferences={() => showReferences(true)}
           revision={archiveRevision}
           meta={meta}
           reload={updateLibrary}
@@ -713,9 +712,21 @@ function Library({
   const workbench = (
     <div className={'fp fp-studio' + (studio ? ' is-focused' : '')} data-testid="fan-workbench">
       <div className="fp-top">
-        {archiveEnabled && !studio && <ArchiveTabs tab="studio" onTab={setTab} />}
         <header className="fp-head">
-          <h1>选片工作台</h1>
+          {archiveEnabled ? (
+            <button
+              className="fp-primary"
+              onClick={() => {
+                playback.stop();
+                focusMode(false);
+                showReferences(false);
+              }}
+            >
+              返回素材库
+            </button>
+          ) : (
+            <h1>选片工作台</h1>
+          )}
           <ProjectPicker state={projects} hasDraft={!!current && cuts.dirty(current.id)} />
           <span className="fp-spacer" />
           {transferTrigger}
