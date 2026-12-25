@@ -131,7 +131,7 @@
             <view wx:else class="pc-muted">填写参赛服务费和差旅后查看报价预览，金额最多两位小数。</view>
           </view>
           <checkbox-group bindchange="consent"><label class="pc-check"><checkbox value="yes" color="#bd420f" checked="{{form.adultConfirmed}}" disabled="{{busy || pending}}"/>本人已成年，并确认资料和报价真实</label></checkbox-group>
-          <view class="pc-links"><button class="pc-btn" data-section="PROFILE" bindtap="editSection" disabled="{{busy || pending}}">编辑本人资料</button><button class="pc-btn" bindtap="cancelEdit" disabled="{{busy || pending}}">取消修改</button></view>
+          <view class="pc-links"><button class="pc-btn" data-section="PROFILE" bindtap="editSection" disabled="{{busy || pending}}">编辑本人资料</button><button class="pc-btn" bindtap="cancelEdit" disabled="{{busy || pending}}">返回本人资料</button></view>
           <view class="pc-muted" wx:if="{{profile}}">原报价 {{profile.priceText}} / 场 · 价格变动不改旧单</view>
         </block>
         <view wx:else class="figma-section">
@@ -154,7 +154,7 @@
     </block>
     <block wx:else>
       <view class="pc-actions">
-        <button class="pc-btn pc-outline" bindtap="cancelEdit" disabled="{{busy || pending}}">取消编辑</button>
+        <button class="pc-btn pc-outline" bindtap="cancelEdit" disabled="{{busy || pending}}">返回本人资料</button>
         <button class="pc-btn pc-main" bindtap="editSection" data-section="FEES" disabled="{{busy || pending}}">{{editorSection==='PROFILE'?'下一步，设置报价':'返回挂牌报价'}}</button>
       </view>
       <button class="pc-btn pc-full" bindtap="save" disabled="{{busy || pendingInFlight || (!pending && !form.adultConfirmed)}}">{{busy ? '正在保存…' : pending ? '重新读取核对' : '保存并提交资料'}}</button>

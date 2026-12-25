@@ -20,7 +20,7 @@
 .search-box { background:#fff; padding:0 14px; gap:10px; border-radius:12px; }
 .magnifier { width:13px; height:13px; border:1.5px solid #576a7c; border-radius:50%; position:relative; margin-right:2px; }
 .magnifier::after { content:""; position:absolute; width:7px; height:1.5px; background:#576a7c; right:-5px; bottom:-2px; transform:rotate(45deg); }
-.pm .search-box input { flex:1; min-width:0; min-height:44px; font-size:15px; padding:0; border:0; }
+.pm .search-box input { flex:1; min-width:0; min-height:44px; font-size:16px; padding:0; border:0; }
 .pm button.region { width:auto; max-width:40%; gap:7px; padding:0 2px; }
 .region text,.name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .slots,.shortcuts { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }

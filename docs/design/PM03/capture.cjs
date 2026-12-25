@@ -164,7 +164,12 @@ async function capture() {
         await tab.evaluate(() => document.fonts.ready);
         const layout = await tab.evaluate(() => ({
           overflow: document.documentElement.scrollWidth - innerWidth,
-          outside: Array.from(document.querySelectorAll('button,input'))
+          smallInputs: Array.from(
+            document.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]),textarea'),
+          )
+            .filter((b) => b.offsetWidth && parseFloat(getComputedStyle(b).fontSize) < 16)
+            .map((b) => b.className),
+          outside: Array.from(document.querySelectorAll('button,input,.pc-court'))
             .filter((b) => {
               const r = b.getBoundingClientRect();
               return r.width && (r.left < -1 || r.right > innerWidth + 1);
@@ -173,7 +178,7 @@ async function capture() {
         }));
         assert.deepEqual(
           layout,
-          { overflow: 0, outside: [] },
+          { overflow: 0, smallInputs: [], outside: [] },
           name + ' ' + width + ' ' + JSON.stringify(layout),
         );
         await tab.screenshot({
