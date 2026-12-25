@@ -1,0 +1,292 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { render, cleanup, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { createApiClient } from '../api/client';
+import { FanLibraryPage } from './FanLibraryPage';
+import type { ArchiveAsset, ArchivePage, ArchiveCommand } from './archive-api';
+
+const day = '2026-12-24';
+const asset: ArchiveAsset = {
+  id: 'clip',
+  filename: '001.mp4',
+  archiveName: '三分远投',
+  day,
+  basis: 'match',
+  timeSource: 'file',
+  pending: false,
+  duplicate: false,
+  inUse: false,
+  archiveEventId: 'cup',
+  archiveMatchId: 'match',
+  archiveNote: '',
+  tags: [],
+  kind: 'video',
+  uploadedAt: '2026-12-24T16:01Z',
+  capturedAt: '2026-12-24T15:59Z',
+  contributorName: '阿杰',
+  source: 'DIRECT',
+  status: 'accepted',
+  cosStored: true,
+  canReview: true,
+  width: 1920,
+  height: 1080,
+  durationMs: 26000,
+  byteLength: 4096,
+  contentType: 'video/mp4',
+  homeTeamName: '黄坡',
+  awayTeamName: '金塘',
+  canDownloadForEditing: true,
+  caption: '',
+  creditName: '',
+  eventId: null,
+  assignedEventId: null,
+  promo: null,
+  commercial: null,
+  reviewNote: '',
+  promoUse: { ok: false, reason: '未授权' },
+  commercialUse: { ok: false, reason: '未授权' },
+};
+const oldDay = '2026-12-23';
+const trashedAt = '2026-12-24T06:00Z';
+function view(role = 'admin', enabled = true, clip: ArchiveAsset = asset) {
+  const queries: URLSearchParams[] = [];
+  const posts: ArchiveCommand[] = [];
+  const fetcher: typeof fetch = async (url, init) => {
+    const parsed = new URL(String(url), 'https://example.test');
+    const path = parsed.pathname.split('/').at(-1);
+    let data: unknown = {};
+    if (init?.method === 'POST') {
+      const input = JSON.parse(String(init.body));
+      posts.push(input);
+      data = { action: input.action, count: input.ids.length };
+    } else if (path === 'archive') {
+      const q = parsed.searchParams;
+      queries.push(q);
+      const page: ArchivePage = {
+        day: q.get('day') === 'latest' ? day : q.get('day'),
+        items: [clip],
+        total: 10,
+        globalPending: 8,
+        counts: { all: 10, review: 0, pending: 1, accepted: 10, duplicate: 0, trash: 2 },
+        days: [oldDay, day].map((day) => ({ day, count: 10, videos: 10, matches: 1 })),
+        events: [{ id: 'cup', name: '镇联赛' }],
+        matches: [
+          {
+            id: 'match',
+            eventId: 'cup',
+            day,
+            home: '黄坡',
+            away: '金塘',
+            startsAt: '2026-12-24T13:00Z',
+          },
+        ],
+        teams: ['黄坡', '金塘'],
+        contributors: [{ id: 'author-1', name: '阿杰' }],
+      };
+      data = page;
+    } else if (path === 'library') data = { role, items: [], nextCursor: null };
+    else if (path === 'workbench')
+      data = { archiveEnabled: enabled, packs: [], events: [], downloads: [] };
+    else if (path === 'projects') data = { projects: [] };
+    else if (path === 'trash') {
+      const entry = {
+        id: 'clip',
+        filename: '001.mp4',
+        byteLength: 4096,
+        trashedAt,
+        expiresAt: '2099-01-23T06:00Z',
+        reason: '重复投稿',
+        purgeRequested: false,
+      };
+      data = {
+        total: 2,
+        items: [entry, { ...entry, id: 'expired', expiresAt: '2020-01-01T01:00Z' }],
+      };
+    }
+    return Response.json({ data, meta: { requestId: 'test' } });
+  };
+  render(
+    <FanLibraryPage
+      context={{
+        client: createApiClient({ fetcher }),
+        userId: 'one',
+        organizationId: 'org',
+        onSessionRefresh: async () => {},
+      }}
+    />,
+  );
+  return { queries, posts };
+}
+const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+const input = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const check = async () =>
+  fireEvent.click(await screen.findByRole('checkbox', { name: '选择 三分远投' }));
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  for (const method of ['showModal', 'close'])
+    Object.defineProperty(HTMLDialogElement.prototype, method, {
+      configurable: true,
+      value: function (this: HTMLDialogElement) {
+        this.open = method === 'showModal';
+      },
+    });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+it.each([
+  ['edit', true],
+  ['admin', false],
+] as const)('keeps the original workbench for role %s with archive flag %s', async (role, flag) => {
+  const { queries } = view(role, flag);
+  await screen.findByTestId('fan-workbench');
+  await waitFor(() => expect(screen.getByText('选片工作台')).toBeInTheDocument());
+  expect(screen.queryByTestId('fan-archive')).toBeNull();
+  expect(queries).toHaveLength(0);
+});
+
+it('pins the match day for server paging and clears selections on team, match or author changes', async () => {
+  const { queries } = view();
+  await check();
+  expect(screen.getByText('次日补传')).toBeInTheDocument();
+  expect(screen.getByText('文件时间')).toBeInTheDocument();
+  expect(Object.fromEntries(queries[0])).toEqual({
+    day: 'latest',
+    kind: 'video',
+    limit: '6',
+    offset: '0',
+  });
+  await click('下一页');
+  expect(await screen.findByLabelText('选择 三分远投')).toBeChecked();
+  expect(queries.at(-1)?.get('day')).toBe(day);
+  expect(queries.at(-1)?.get('offset')).toBe('6');
+  input('筛选球队', '金塘');
+  expect(await screen.findByLabelText('选择 三分远投')).not.toBeChecked();
+  input('筛选场次', 'match');
+  input('筛选投稿人', 'author-1');
+  await waitFor(() =>
+    expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({
+      team: '金塘',
+      matchId: 'match',
+      contributor: 'author-1',
+      offset: '0',
+    }),
+  );
+  fireEvent.click(screen.getByTitle(oldDay));
+  await waitFor(() =>
+    expect(Object.fromEntries(queries.at(-1)!)).toEqual({
+      day: oldDay,
+      kind: 'video',
+      limit: '6',
+      offset: '0',
+    }),
+  );
+  await click('待确认 8');
+  await waitFor(() =>
+    expect(Object.fromEntries(queries.at(-1)!)).toEqual({
+      tab: 'pending',
+      limit: '6',
+      offset: '0',
+    }),
+  );
+});
+
+it('opens the original transfer queue even when the clip is outside the loaded workbench window', async () => {
+  view();
+  await check();
+  await click('批量下载原片');
+  const dialog = within(await screen.findByRole('dialog', { name: '下载原片' }));
+  expect(dialog.getByText(/内部剪辑/)).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: '普通下载' })).toBeEnabled();
+  expect(dialog.queryByText(/尚未加载/)).toBeNull();
+});
+
+it('does not offer a download when no original was stored', async () => {
+  view('admin', true, { ...asset, cosStored: false, status: 'rejected' });
+  await check();
+  expect(screen.getByText('暂时无法预览')).toBeInTheDocument();
+  await click('批量下载原片');
+  expect(screen.getByText(/原片不可用/)).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('validates tags and submits an explicit metadata edit without changing attribution', async () => {
+  const { posts } = view();
+  await click('素材管理');
+  await click('编辑 三分远投');
+  input('素材名称', ' 决赛三分 ');
+  input('备注', '第四节');
+  input(/标签（/, 'a'.repeat(21));
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+  input(/标签（/, '决赛,三分，决赛');
+  await click('保存');
+  await waitFor(() =>
+    expect(posts).toEqual([
+      { action: 'edit', ids: ['clip'], name: '决赛三分', note: '第四节', tags: ['决赛', '三分'] },
+    ]),
+  );
+});
+
+it('drops an incompatible match on date change before confirming a manual assignment', async () => {
+  const { posts } = view();
+  await click('素材管理');
+  await check();
+  await click('调整归档');
+  input(/比赛日期/, oldDay);
+  expect(screen.getByLabelText('关联场次')).toHaveValue('');
+  await click('保存');
+  await waitFor(() =>
+    expect(posts).toEqual([
+      { action: 'assign', ids: ['clip'], day: oldDay, eventId: 'cup', matchId: null },
+    ]),
+  );
+});
+
+it('prevents deletion when a selection is in use', async () => {
+  const { posts } = view('admin', true, { ...asset, inUse: true });
+  await click('素材管理');
+  await check();
+  await click('移入回收站');
+  expect(screen.getByText(/取消勾选受保护项/)).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(posts).toHaveLength(0);
+});
+
+it('requires a reason and explicit confirmation before moving a selection into the 30-day trash', async () => {
+  const { posts } = view();
+  await click('素材管理');
+  await check();
+  await click('移入回收站');
+  expect(screen.getByText(/原片保留 30 天/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '确认移入' })).toBeDisabled();
+  input('移入原因', '重复投稿');
+  expect(posts).toHaveLength(0);
+  await click('确认移入');
+  await waitFor(() =>
+    expect(posts).toEqual([{ action: 'trash', ids: ['clip'], reason: '重复投稿' }]),
+  );
+});
+
+it('allows restore only before expiry, and requires typed confirmation bound to the original trash timestamp', async () => {
+  const { posts } = view();
+  await click('素材管理');
+  await click('回收站 2');
+  await screen.findByText('待清理，无法恢复');
+  expect(screen.getAllByRole('button', { name: '恢复' })).toHaveLength(1);
+  await click('永久删除');
+  input('输入永久删除', '删除');
+  expect(screen.getByRole('button', { name: '确认永久删除' })).toBeDisabled();
+  expect(posts).toHaveLength(0);
+  input('输入永久删除', '永久删除');
+  await click('确认永久删除');
+  await waitFor(() =>
+    expect(posts).toEqual([{ action: 'purge', ids: ['clip'], trashedAt, confirm: '永久删除' }]),
+  );
+});

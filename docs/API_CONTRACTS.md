@@ -1,5 +1,19 @@
 # API 契约
 
+## FANUI12 · 管理员素材库
+
+前缀 `/v1/orgs/:orgId/fan-media`。沿用会话、同源写入和返回信封。工作台返回 `archiveEnabled`。仅本机构有效 ORG_OWNER / ORG_ADMIN 可用以下读写，后端每次校验身份、机构和素材范围。原投稿、审核、原片授权、下载、选片项目接口保留。群众无需新字段。
+
+| 方法 | 路径 | 契约 |
+| --- | --- | --- |
+| GET | /archive | eventId、day（北京时间 YYYY-MM-DD / latest / 省略为所有日期）、kind（video / image）、team（任一方名称）、matchId、contributor（投稿人 ID）、q、tab（all / pending / review / accepted / duplicate）、sort（capture / upload / oldest）。按筛选返回 items、total、当前 day、日期卡 days、events、matches、teams、contributors、当日 counts、全库 globalPending。 |
+| POST | /archive | edit 单件，name 1–120 字，note 0–200 字，tags 最多 10 个、各 1–20 字。assign 传 day、eventId 和 matchId，后两项可空，指定场次必须匹配本机构赛事与比赛日。unassign 移出归档到待确认。 |
+| GET | /archive/history | 分页返回本机构操作记录、文件名、操作人、时间和原因。 |
+| GET | /trash | 分页返回 id、filename、byteLength、trashedAt、expiresAt、reason、purgeRequested。原样保留 trashedAt 的微秒精度。 |
+| POST | /trash | trash 携带 reason，restore 恢复。purge 仅一件，须回传本次 trashedAt 和 confirm 等于「永久删除」。成功代表已登记清理请求，物理删除由后台完成。 |
+
+所有列表支持 limit（1–100）和 offset。写入使用 action 和 ids（1–100 个不重复 UUID），返回 action、count。批量任一项无权、已变更、过期、受引用保护则整批回滚，按情形返回 403、404、409 或 422。归档条目保留原始 eventId，另给 archiveEventId、archiveMatchId、day、basis、timeSource、pending、inUse、duplicate 和管理备注。原片接口仍须逐件鉴权，不签发长期 COS URL。
+
 ## TEAM04 · 球队成员使用球员档案
 
 在 /v1 下沿用登录和写请求来源校验。队长的 membershipId 在新接口中使用球队 ID，队员使用本人本次已批准的入队记录 ID。旧成员接口保留兼容，不接收或返回档案姓名和照片。

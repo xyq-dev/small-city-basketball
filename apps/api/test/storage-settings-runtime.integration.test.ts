@@ -11,6 +11,8 @@ import { createApi } from '../src/app.js';
 import { bootstrapOwner } from '../src/bootstrap-owner.js';
 import { maintainPlatformOperator } from '../src/commerce/platform-operator.js';
 import { migrate } from '../src/database/migrate.js';
+import { SCB_FAN_MEDIA_SERVICE } from '../src/fan-media-controller.js';
+import type { FanMediaService } from '../src/fan-media-service.js';
 import { MemoryFanStore } from '../src/fan-media-store.js';
 import { hashPassword } from '../src/security.js';
 import type { CosObjectLocation, CosObjectStore, TencentCosOptions } from '../src/cos-storage.js';
@@ -90,18 +92,20 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     ownerUrl.pathname = `/${database}`;
     ownerPool = new Pool({ connectionString: ownerUrl.toString() });
     const applied = await migrate(ownerPool);
-    expect(applied.slice(-7, -3)).toEqual([
+    expect(applied.slice(-9, -5)).toEqual([
       '064_fan_direct_upload.sql',
       '065_roster_personal_words.sql',
       '066_clubs.sql',
       '067_display_profiles.sql',
     ]);
-    expect(applied.slice(-3)).toEqual([
+    expect(applied.slice(-5)).toEqual([
       '068_club_member_avatars.sql',
       '069_roster_club_displays.sql',
       '070_fan_media_projects.sql',
+      '071_fan_media_trash.sql',
+      '072_fan_media_archive.sql',
     ]);
-    expect(applied).toHaveLength(70);
+    expect(applied).toHaveLength(72);
     await ownerPool.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
     await ownerPool.query('GRANT USAGE ON SCHEMA public TO scb_runtime');
     await admin.query(`GRANT CONNECT ON DATABASE "${database}" TO scb_runtime`);
@@ -530,7 +534,7 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     };
     const direct = await upload('现场.jpg', 'image', photo);
     expect(direct).toMatchObject({ source: 'DIRECT', eventId: null });
-    await upload('现场.mp4', 'video', video);
+    const clip = await upload('现场.mp4', 'video', video);
 
     const path = `/v1/orgs/${owner.orgId}/fan-media/projects`;
     const draft = {
@@ -599,5 +603,65 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
       { cookie: owner.cookie },
     );
     expect(preview.status).toBe(200);
+
+    // FANUI12 must run as the production runtime role, not only a migration owner.
+    const media = `/v1/orgs/${owner.orgId}/fan-media`;
+    const change = (route: string, body: object) =>
+      call(api, 'post', media + route, { cookie: owner.cookie, body });
+    const read = (route: string) => call(api, 'get', media + route, { cookie: owner.cookie });
+    const ids = [clip.id];
+    data(
+      await change('/archive', {
+        action: 'edit',
+        ids,
+        name: '新片名',
+        note: '开幕式',
+        tags: ['开场'],
+      }),
+    );
+    data(
+      await change('/archive', {
+        action: 'assign',
+        ids,
+        eventId: null,
+        matchId: null,
+        day: '2026-12-31',
+      }),
+    );
+    const catalog = data<{ items: { id: string; inUse: boolean }[] }>(await read('/archive'));
+    expect(catalog.items.find((item) => item.id === clip.id)).toMatchObject({
+      archiveName: '新片名',
+      day: '2026-12-31',
+      inUse: false,
+    });
+    expect(catalog.items.find((item) => item.id === direct.id)?.inUse).toBe(true);
+    error(await change('/trash', { action: 'trash', ids: [direct.id] }), 409);
+    data(await change('/trash', { action: 'trash', ids }));
+    data(await change('/trash', { action: 'restore', ids }));
+    data(await change('/trash', { action: 'trash', ids }));
+    const bin = data<{ items: { trashedAt: string }[] }>(await read('/trash'));
+    expect(bin.items).toHaveLength(1);
+    data(
+      await change('/trash', {
+        action: 'purge',
+        ids,
+        confirm: '永久删除',
+        trashedAt: bin.items[0]!.trashedAt,
+      }),
+    );
+    const worker = api.app.get<FanMediaService>(SCB_FAN_MEDIA_SERVICE);
+    expect(await worker.sweepTrash()).toEqual({ purged: 1, failed: 0 });
+    expect(data(await read('/trash'))).toMatchObject({ total: 0, items: [] });
+    const history = data<{ items: { action: string }[] }>(await read('/archive/history'));
+    expect(history.items[0]?.action).toBe('永久清理');
+    await expect(runtime.query('DELETE FROM fan_media_assets')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(
+      runtime.query('UPDATE fan_media_operations SET reason=reason'),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(runtime.query('DELETE FROM fan_media_operations')).rejects.toMatchObject({
+      code: '42501',
+    });
   });
 });

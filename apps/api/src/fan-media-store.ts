@@ -1,3 +1,4 @@
+import { MovieTime } from './fan-media-created.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { Writable } from 'node:stream';
 import COS from 'cos-nodejs-sdk-v5';
@@ -58,7 +59,10 @@ export interface FanObjectStore {
     parts: { partNumber: number; etag: string }[],
   ): Promise<void>;
   abort(key: string, uploadId: string): Promise<void>;
-  hash(key: string, maxBytes: number): Promise<{ sha256: string; bytes: number }>;
+  hash(
+    key: string,
+    maxBytes: number,
+  ): Promise<{ sha256: string; bytes: number; mediaCreatedAt?: Date }>;
   read(key: string, maxBytes: number): Promise<Buffer>;
   delete(key: string): Promise<void>;
   signedGet(key: string, seconds: number): Promise<string | null>;
@@ -101,7 +105,13 @@ export class MemoryFanStore implements FanObjectStore {
   }
   async hash(key: string, maxBytes: number) {
     const body = await this.read(key, maxBytes);
-    return { sha256: createHash('sha256').update(body).digest('hex'), bytes: body.length };
+    const movie = new MovieTime(maxBytes);
+    movie.push(body);
+    return {
+      sha256: createHash('sha256').update(body).digest('hex'),
+      bytes: body.length,
+      mediaCreatedAt: movie.value,
+    };
   }
   async read(key: string, maxBytes: number) {
     const body = this.sealed.get(key);
@@ -280,6 +290,7 @@ export class TencentFanObjectStore implements FanObjectStore {
   async hash(key: string, maxBytes: number) {
     try {
       const hash = createHash('sha256');
+      const movie = new MovieTime(maxBytes);
       let length = 0;
       const output = new Writable({
         write(chunk: Buffer, _encoding, callback) {
@@ -289,6 +300,7 @@ export class TencentFanObjectStore implements FanObjectStore {
           }
           length += chunk.length;
           hash.update(chunk);
+          movie.push(chunk);
           callback();
         },
       });
@@ -298,7 +310,7 @@ export class TencentFanObjectStore implements FanObjectStore {
           error ? reject(error) : resolve(),
         );
       });
-      return { sha256: hash.digest('hex'), bytes: length };
+      return { sha256: hash.digest('hex'), bytes: length, mediaCreatedAt: movie.value };
     } catch {
       throw unavailable();
     }

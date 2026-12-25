@@ -1,8 +1,17 @@
+import {
+  ASSET_COLS,
+  ASSET_FROM,
+  consentDto,
+  assetDto,
+  canDownloadForEditing,
+} from './fan-media-dto.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import sharp from 'sharp';
 import type { Actor } from './service.js';
-import { ApiError, notFound } from './errors.js';
+import { archiveList, archiveCommand, archiveHistory } from './fan-media-archive.js';
+import { claimPurge, purgeClaim, trashList, trashCommand } from './fan-media-trash.js';
+import { ApiError, notFound, forbidden } from './errors.js';
 import { invalid } from './validation.js';
 import { readProjects, parseProject, writeProject } from './fan-media-projects.js';
 import { FanPreviewProxy } from './fan-media-preview-proxy.js';
@@ -30,18 +39,6 @@ type Row = Record<string, any>;
 type StoreResolver = (client: PoolClient) => Promise<FanObjectStore>;
 const REVIEW = ['approve', 'return', 'reject', 'adopt', 'clear_people', 'block_people'] as const;
 
-// Internal editing is an organization permission, never a grant for publication or a pack.
-function canDownloadForEditing(row: Row, role: string | null) {
-  return (
-    role === 'admin' &&
-    ['pending_review', 'needs_changes', 'accepted', 'adopted'].includes(row.status) &&
-    !row.purged_at &&
-    row.people_clearance !== 'blocked' &&
-    Boolean(row.cos_key && row.sha256) &&
-    Number(row.bytes_received) === Number(row.byte_length)
-  );
-}
-
 function settingsFrom(row?: Row) {
   const base = FAN_MEDIA_DEFAULTS;
   if (!row) return { ...base, configured: false };
@@ -59,74 +56,10 @@ function settingsFrom(row?: Row) {
     configured: true,
   };
 }
-function consentDto(row?: Row) {
-  if (!row) return null;
-  return {
-    purpose: row.purpose as FanPurpose,
-    status: row.status as string,
-    brand: row.brand as string,
-    channels: row.channels as string[],
-    termsVersion: row.terms_version as string,
-    grantedAt: row.granted_at,
-    expiresAt: row.expires_at,
-    withdrawnAt: row.withdrawn_at,
-  };
-}
 function mustRow(row: Row | null): Row {
   if (!row) throw notFound();
   return row;
 }
-function assetDto(row: Row, consents: Row[]) {
-  return {
-    id: row.id,
-    batchId: row.batch_id,
-    orgId: row.org_id,
-    eventId: row.event_id,
-    matchId: row.match_id,
-    kind: row.kind,
-    category: row.category,
-    filename: row.filename,
-    contentType: row.content_type,
-    byteLength: Number(row.byte_length),
-    sha256: row.sha256,
-    width: row.width,
-    height: row.height,
-    durationMs: row.duration_ms,
-    orientation: row.orientation,
-    highlights: row.highlights,
-    caption: row.caption,
-    creditName: row.credit_name,
-    displayName: row.display_name,
-    note: row.note,
-    status: row.status,
-    reviewNote: row.review_note,
-    minorDepicted: row.minor_depicted,
-    identifiablePeople: row.identifiable_people,
-    peopleClearance: row.people_clearance,
-    bytesReceived: Number(row.bytes_received),
-    source: row.source === 'DIRECT' ? 'DIRECT' : 'EVENT',
-    uploadedAt: row.uploaded_at,
-    assignedEventId: row.assigned_event_id,
-    contributorName: row.contributor_name || row.credit_name,
-    cosStored: Boolean(row.cos_key && row.sha256),
-    capturedAt: row.captured_at,
-    homeTeamName: row.home_team_name,
-    awayTeamName: row.away_team_name,
-    eventName: row.event_name,
-    publicEventId: row.public_event_id,
-    publicMatchId: row.public_match_id,
-    createdAt: row.created_at,
-    purgedAt: row.purged_at,
-    promo: consentDto(consents.find((item) => item.purpose === 'promo')),
-    commercial: consentDto(consents.find((item) => item.purpose === 'commercial')),
-  };
-}
-const ASSET_FROM = `FROM fan_media_assets a
-  JOIN fan_media_batches b ON b.id=a.batch_id
-  LEFT JOIN events e ON e.id=a.event_id
-  LEFT JOIN users u ON u.id=a.contributor_id`;
-const ASSET_COLS = `SELECT a.*, b.display_name, b.note, b.captured_at, b.home_team_name, b.away_team_name, b.public_event_id, b.public_match_id, e.name AS event_name, u.display_name AS contributor_name`;
-
 export class FanMediaService extends StandingsService {
   private readonly previews = new FanPreviewProxy();
 
@@ -151,7 +84,7 @@ export class FanMediaService extends StandingsService {
       peopleClearance: row.people_clearance,
       minorDepicted: row.minor_depicted,
       identifiablePeople: row.identifiable_people,
-      purgedAt: row.purged_at ? new Date(row.purged_at) : null,
+      purgedAt: row.purged_at || row.trashed_at ? new Date(row.purged_at || row.trashed_at) : null,
     };
     const grant: ConsentFacts | undefined = consent
       ? {
@@ -288,6 +221,7 @@ export class FanMediaService extends StandingsService {
         actor.user.id,
         input.clientAssetId,
       ]);
+      if (existing?.trashed_at) throw notFound();
       if (existing) {
         const received = (
           await c.query<Row>(
@@ -506,7 +440,7 @@ export class FanMediaService extends StandingsService {
         id,
         actor.user.id,
       ]);
-      if (!row || row.purged_at) throw notFound();
+      if (!row || row.purged_at || row.trashed_at) throw notFound();
       if (row.status !== 'uploading') {
         await this.ensureFreshSession(c, actor);
         return assetDto(mustRow(row), await this.consents(c, id));
@@ -537,12 +471,16 @@ export class FanMediaService extends StandingsService {
       }
       const duplicate = (
         await c.query<Row>(
-          `SELECT id, contributor_id, status FROM fan_media_assets WHERE org_id=$1 AND sha256=$2 AND id<>$3
-           AND status IN ('pending_review','needs_changes','accepted','adopted')`,
+          `SELECT id, contributor_id, status,trashed_at FROM fan_media_assets WHERE org_id=$1 AND sha256=$2 AND id<>$3
+           AND status IN ('pending_review','needs_changes','accepted','adopted') FOR UPDATE`,
           [row.org_id, hashed.sha256, id],
         )
       ).rows[0];
-      if (duplicate?.status === 'needs_changes' && duplicate.contributor_id === actor.user.id) {
+      if (
+        duplicate?.status === 'needs_changes' &&
+        !duplicate.trashed_at &&
+        duplicate.contributor_id === actor.user.id
+      ) {
         await c.query(
           `UPDATE fan_media_assets SET status='rejected', review_note='已由更正后的投稿替换', updated_at=clock_timestamp() WHERE id=$1`,
           [duplicate.id],
@@ -554,7 +492,7 @@ export class FanMediaService extends StandingsService {
       } else if (duplicate) {
         await store.delete(row.cos_key);
         await c.query(
-          `UPDATE fan_media_assets SET status='rejected', review_note='与已入库素材重复', sha256=$2, updated_at=clock_timestamp() WHERE id=$1`,
+          `UPDATE fan_media_assets SET status='rejected', review_note='与已入库素材重复', sha256=$2,cos_key=NULL, upload_id=NULL, updated_at=clock_timestamp() WHERE id=$1`,
           [id, hashed.sha256],
         );
         await c.query(
@@ -565,7 +503,7 @@ export class FanMediaService extends StandingsService {
         await this.ensureFreshSession(c, actor);
         return {
           ...assetDto(mustRow(rejected), await this.consents(c, id)),
-          duplicateOf: duplicate.id,
+          ...(!duplicate.trashed_at ? { duplicateOf: duplicate.id } : {}),
         };
       }
       let width = row.width as number | null;
@@ -582,8 +520,15 @@ export class FanMediaService extends StandingsService {
         }
       }
       await c.query(
-        `UPDATE fan_media_assets SET status='pending_review', sha256=$2, width=$3, height=$4, orientation=$5, uploaded_at=COALESCE(uploaded_at, clock_timestamp()), updated_at=clock_timestamp() WHERE id=$1`,
-        [id, hashed.sha256, width, height, orientationOf(width, height)],
+        `UPDATE fan_media_assets SET status='pending_review', sha256=$2, width=$3, height=$4, orientation=$5, media_created_at=$6, uploaded_at=COALESCE(uploaded_at, clock_timestamp()), updated_at=clock_timestamp() WHERE id=$1`,
+        [
+          id,
+          hashed.sha256,
+          width,
+          height,
+          orientationOf(width, height),
+          row.kind === 'video' ? (hashed.mediaCreatedAt ?? null) : null,
+        ],
       );
       await this.audit(c, actor.user.id, row.org_id, 'fan_media.completed', 'fan_media_asset', id, {
         byteLength: hashed.bytes,
@@ -694,6 +639,7 @@ export class FanMediaService extends StandingsService {
       const filters = [
         'a.org_id=$1',
         '(a.event_id=$2 OR a.assigned_event_id=$2)',
+        'a.trashed_at IS NULL',
         `a.status <> 'uploading'`,
       ];
       const add = (sql: string, value: unknown) => {
@@ -778,6 +724,7 @@ export class FanMediaService extends StandingsService {
         !row ||
         row.contributor_id === actor.user.id ||
         ['uploading', 'withdrawn'].includes(row.status) ||
+        row.trashed_at ||
         row.purged_at
       )
         throw notFound();
@@ -845,7 +792,7 @@ export class FanMediaService extends StandingsService {
       await this.requireEventStaff(c, org, event, actor.user.id, true);
       const row = await this.one(
         c,
-        'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3)',
+        'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3) AND a.trashed_at IS NULL FOR SHARE OF a',
         [id, org, event],
       );
       if (!row || !row.cos_key) throw notFound();
@@ -871,6 +818,19 @@ export class FanMediaService extends StandingsService {
     });
   }
 
+  // Lock the entire selection in the same order as trashCommand and project
+  // writes. Keep the caller's presentation order independent from lock order.
+  private async lockPackAssets(c: PoolClient, org: string, ids: string[], event: string | null) {
+    const { rows } = await c.query<Row>(
+      `SELECT a.* FROM fan_media_assets a
+       WHERE a.org_id=$1 AND a.id=ANY($2::uuid[]) AND a.trashed_at IS NULL
+         AND ($3::uuid IS NULL OR a.event_id=$3 OR a.assigned_event_id=$3)
+       ORDER BY a.id FOR SHARE OF a`,
+      [org, ids, event],
+    );
+    return new Map(rows.map((row) => [String(row.id), row]));
+  }
+
   async createPack(cookie: string | undefined, orgId: string, eventId: string, raw: unknown) {
     const org = routeId(orgId);
     const event = routeId(eventId);
@@ -879,7 +839,7 @@ export class FanMediaService extends StandingsService {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const purpose = body.purpose === 'commercial' || body.purpose === 'promo' ? body.purpose : null;
     const assetIds = Array.isArray(body.assetIds)
-      ? body.assetIds.map((item) => routeId(String(item)))
+      ? [...new Set(body.assetIds.map((item) => routeId(String(item))))]
       : [];
     if (Array.from(name).length < 1 || Array.from(name).length > 40)
       invalid('请填写剪辑包名称', { name: '1–40 个字' });
@@ -907,12 +867,9 @@ export class FanMediaService extends StandingsService {
       );
       const included: string[] = [];
       const excluded: string[] = [];
+      const selected = await this.lockPackAssets(c, org, assetIds, event);
       for (const assetId of assetIds) {
-        const row = await this.one(
-          c,
-          'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3)',
-          [assetId, org, event],
-        );
+        const row = selected.get(assetId);
         if (!row) continue;
         const consent = (await this.consents(c, assetId)).find((item) => item.purpose === purpose);
         const usable = this.facts(
@@ -953,8 +910,9 @@ export class FanMediaService extends StandingsService {
            JOIN fan_media_assets a ON a.id=i.asset_id
            JOIN fan_media_batches b ON b.id=a.batch_id
            LEFT JOIN events e ON e.id=a.event_id
-           WHERE i.pack_id=$1`,
-          [id],
+           WHERE i.pack_id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3)
+             AND a.trashed_at IS NULL AND a.purged_at IS NULL ORDER BY a.id FOR SHARE OF a`,
+          [id, org, event],
         )
       ).rows;
       const now = new Date();
@@ -977,6 +935,13 @@ export class FanMediaService extends StandingsService {
           );
           continue;
         }
+        // A previously excluded file can now be licensed. Protect it as a live
+        // pack reference in the same transaction that rechecks the grant.
+        if (row.excluded_reason)
+          await c.query(
+            "UPDATE fan_media_pack_items SET excluded_reason='' WHERE pack_id=$1 AND asset_id=$2",
+            [id, row.id],
+          );
         ready.push({ row, consent });
       }
       const manifest = {
@@ -1204,8 +1169,19 @@ export class FanMediaService extends StandingsService {
     const id = routeId(assetId);
     return this.transaction(async (c) => {
       const actor = await this.lockActor(c, cookie);
-      const row = await this.one(c, 'WHERE a.id=$1 AND a.contributor_id=$2', [id, actor.user.id]);
-      if (!row || !row.cos_key || row.status === 'uploading' || row.purged_at) throw notFound();
+      const row = await this.one(
+        c,
+        'WHERE a.id=$1 AND a.contributor_id=$2 AND a.trashed_at IS NULL FOR SHARE OF a',
+        [id, actor.user.id],
+      );
+      if (
+        !row ||
+        !row.cos_key ||
+        row.duplicate_record ||
+        row.status === 'uploading' ||
+        row.purged_at
+      )
+        throw notFound();
       if (Number(row.byte_length) > 12 * 1024 * 1024)
         throw new ApiError(413, 'FAN_MEDIA_TOO_LARGE', '文件较大，请在管理后台下载原片');
       const store = this.bound(await this.stores(c), row);
@@ -1230,10 +1206,16 @@ export class FanMediaService extends StandingsService {
       if (role !== 'admin' && role !== 'review') throw notFound();
       const row = await this.one(
         c,
-        'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3)',
+        'WHERE a.id=$1 AND a.org_id=$2 AND (a.event_id=$3 OR a.assigned_event_id=$3) AND a.trashed_at IS NULL FOR SHARE OF a',
         [id, org, event],
       );
-      if (!row || !row.cos_key || ['uploading', 'withdrawn'].includes(row.status) || row.purged_at)
+      if (
+        !row ||
+        !row.cos_key ||
+        row.duplicate_record ||
+        ['uploading', 'withdrawn'].includes(row.status) ||
+        row.purged_at
+      )
         throw notFound();
       const store = this.bound(await this.stores(c), row);
       const file = await this.deliver(store, row);
@@ -1425,7 +1407,7 @@ export class FanMediaService extends StandingsService {
             await c.query(
               `SELECT p.id,p.name,p.purpose,p.brand,p.channels,
           ARRAY(SELECT i.asset_id FROM fan_media_pack_items i JOIN fan_media_assets a ON a.id=i.asset_id
-            WHERE i.pack_id=p.id AND i.excluded_reason='' AND a.org_id=$1 AND a.purged_at IS NULL AND a.status<>'withdrawn') AS "assetIds"
+            WHERE i.pack_id=p.id AND i.excluded_reason='' AND a.org_id=$1 AND a.purged_at IS NULL AND a.trashed_at IS NULL AND a.status<>'withdrawn') AS "assetIds"
           FROM fan_media_packs p WHERE p.org_id=$1 AND p.event_id IS NULL
             AND p.created_by=$2 AND p.status='draft' ORDER BY p.updated_at DESC,p.id`,
               [org, actor.user.id],
@@ -1437,7 +1419,7 @@ export class FanMediaService extends StandingsService {
         await c.query(
           `SELECT d.asset_id AS "assetId",max(d.created_at) AS "requestedAt" FROM fan_media_downloads d
          JOIN fan_media_assets a ON a.id=d.asset_id AND a.org_id=d.org_id
-         WHERE d.org_id=$1 AND d.actor_id=$2 AND a.purged_at IS NULL AND
+         WHERE d.org_id=$1 AND d.actor_id=$2 AND a.purged_at IS NULL AND a.trashed_at IS NULL AND
          ($3 OR EXISTS (SELECT 1 FROM event_staff s WHERE s.org_id=$1 AND s.event_id IN (a.event_id,a.assigned_event_id)
            AND s.user_id=$2 AND s.status='ACTIVE' AND s.role IN ('EVENT_MANAGER','REVIEWER','STREAMER')))
          GROUP BY d.asset_id ORDER BY max(d.created_at) DESC LIMIT 100`,
@@ -1445,7 +1427,7 @@ export class FanMediaService extends StandingsService {
         )
       ).rows;
       await this.ensureFreshSession(c, actor);
-      return { events, packs, downloads };
+      return { events, packs, downloads, archiveEnabled: role === 'admin' };
     });
   }
 
@@ -1527,7 +1509,12 @@ export class FanMediaService extends StandingsService {
         assignments.filter((s) => s.role !== 'STREAMER').map((s) => s.event_id),
       );
       const values: unknown[] = [org];
-      const filters = [`a.org_id=$1`, `a.status <> 'uploading'`, `a.purged_at IS NULL`];
+      const filters = [
+        `a.org_id=$1`,
+        `a.status <> 'uploading'`,
+        `a.purged_at IS NULL`,
+        `a.trashed_at IS NULL`,
+      ];
       if (!role) {
         values.push(assignments.map((s) => s.event_id));
         filters.push(`COALESCE(a.event_id,a.assigned_event_id) = ANY($2::uuid[])`);
@@ -1573,7 +1560,7 @@ export class FanMediaService extends StandingsService {
         values.push(routeId(query.before));
         filters.push(`(COALESCE(a.uploaded_at,'-infinity'),a.id) <
           (SELECT COALESCE(prev.uploaded_at,'-infinity'),prev.id FROM fan_media_assets prev
-            WHERE prev.id=$${values.length} AND prev.org_id=$1 AND prev.status<>'uploading' AND prev.purged_at IS NULL
+            WHERE prev.id=$${values.length} AND prev.org_id=$1 AND prev.status<>'uploading' AND prev.purged_at IS NULL AND prev.trashed_at IS NULL
             ${role ? '' : 'AND COALESCE(prev.event_id,prev.assigned_event_id) = ANY($2::uuid[])'})`);
       }
       const rows = (
@@ -1632,7 +1619,7 @@ export class FanMediaService extends StandingsService {
     if (role === 'edit' && operation !== 'read')
       throw new ApiError(403, 'FORBIDDEN', '剪辑人员不能审核入库');
     const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2 FOR UPDATE OF a', [assetId, org]);
-    if (!row || row.purged_at || row.status === 'uploading') throw notFound();
+    if (!row || row.purged_at || row.trashed_at || row.status === 'uploading') throw notFound();
     if (operation !== 'read' && row.status === 'withdrawn') throw notFound();
     if (operation === 'internal_edit' && !canDownloadForEditing(row, role))
       throw new ApiError(403, 'FORBIDDEN', '该素材当前不可下载剪辑');
@@ -1713,6 +1700,7 @@ export class FanMediaService extends StandingsService {
         row.status,
       ) ||
       !['not_required', 'pending', 'cleared'].includes(row.people_clearance) ||
+      row.duplicate_record ||
       !row.cos_key ||
       !row.sha256 ||
       Number(row.bytes_received) !== Number(row.byte_length)
@@ -1929,8 +1917,9 @@ export class FanMediaService extends StandingsService {
         );
       const included: string[] = [];
       const excluded: { id: string; reason: string }[] = [];
+      const selected = await this.lockPackAssets(c, org, assetIds, null);
       for (const assetId of assetIds) {
-        const row = await this.one(c, 'WHERE a.id=$1 AND a.org_id=$2', [assetId, org]);
+        const row = selected.get(assetId);
         if (!row) {
           excluded.push({ id: assetId, reason: '素材不可用' });
           continue;
@@ -1954,12 +1943,91 @@ export class FanMediaService extends StandingsService {
     });
   }
 
+  private async asMediaAdmin<T>(
+    cookie: string | undefined,
+    orgId: string,
+    work: (c: PoolClient, org: string, user: string) => Promise<T>,
+  ) {
+    const org = routeId(orgId);
+    return this.transaction(async (c) => {
+      const actor = await this.lockActor(c, cookie);
+      if ((await this.libraryRole(c, org, actor)) !== 'admin') throw forbidden();
+      const result = await work(c, org, actor.user.id);
+      await this.ensureFreshSession(c, actor);
+      return result;
+    });
+  }
+
+  archiveList(cookie: string | undefined, orgId: string, raw: unknown) {
+    return this.asMediaAdmin(cookie, orgId, (c, org, user) =>
+      archiveList(c, org, user, raw, this.facts.bind(this)),
+    );
+  }
+
+  archiveCommand(cookie: string | undefined, orgId: string, raw: unknown) {
+    return this.asMediaAdmin(cookie, orgId, (c, org, user) => archiveCommand(c, org, user, raw));
+  }
+
+  archiveHistory(cookie: string | undefined, orgId: string, raw: unknown) {
+    return this.asMediaAdmin(cookie, orgId, (c, org, user) => archiveHistory(c, org, user, raw));
+  }
+
+  trashList(cookie: string | undefined, orgId: string, raw: unknown) {
+    return this.asMediaAdmin(cookie, orgId, (c, org, user) => trashList(c, org, user, raw));
+  }
+
+  trashCommand(cookie: string | undefined, orgId: string, raw: unknown) {
+    return this.asMediaAdmin(cookie, orgId, (c, org, user) => trashCommand(c, org, user, raw));
+  }
+
+  private trashTimer?: NodeJS.Timeout;
+  private pendingPurge?: Promise<void>;
+
+  startTrashWorker(enabled: boolean) {
+    if (!enabled || this.trashTimer) return;
+    this.trashTimer = setInterval(() => {
+      if (this.pendingPurge) return;
+      this.pendingPurge = this.sweepTrash()
+        .then(({ failed }) => {
+          if (failed) console.warn('fan_media.trash_cleanup_retry', failed);
+        })
+        .catch(() => {
+          console.warn('fan_media.trash_cleanup_unavailable');
+        })
+        .finally(() => {
+          this.pendingPurge = undefined;
+        });
+    }, 60_000);
+    this.trashTimer.unref();
+  }
+
+  async onModuleDestroy() {
+    clearInterval(this.trashTimer);
+    this.trashTimer = undefined;
+    await this.pendingPurge;
+  }
+
+  async sweepTrash() {
+    const due = await this.transaction(claimPurge);
+    let purged = 0;
+    let failed = 0;
+    for (const { id } of due) {
+      try {
+        if (await this.transaction((c) => purgeClaim(c, id, this.stores))) purged++;
+      } catch {
+        // Keep the committed claim. A later pass retries the same object key.
+        failed++;
+      }
+    }
+    return { purged, failed };
+  }
+
   private async sweep(c: PoolClient, limit: number) {
     const rows = (
       await c.query<Row>(
         `SELECT a.id, a.cos_key, a.cos_bucket, a.cos_region, a.upload_id, a.status FROM fan_media_assets a
          LEFT JOIN fan_media_settings s ON s.org_id=a.org_id
-         WHERE a.purged_at IS NULL AND (
+         WHERE a.purged_at IS NULL AND a.trashed_at IS NULL AND (
            (a.status='uploading' AND a.updated_at < clock_timestamp() - interval '7 days')
            OR (a.status IN ('rejected','withdrawn') AND a.updated_at < clock_timestamp() - make_interval(days => COALESCE(s.retention_days, 365)))
          )

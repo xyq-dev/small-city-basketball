@@ -42,6 +42,7 @@ import {
 import { useLibrary, useVideoInfo } from './useLibrary';
 import { PreviewSources, usePreviewSources } from './preview-source';
 import './workbench.css';
+import { ArchiveDesk, ArchiveTabs, type LibraryTab } from './ArchiveDesk';
 
 const sections = [
   ['all', '全部素材'],
@@ -97,6 +98,10 @@ function Library({
     client,
     root,
   );
+  const [tab, setTab] = useState<LibraryTab>('archive');
+  const [archiveRevision, refreshArchive] = useState(0);
+  const archiveEnabled = library.role === 'admin' && meta.archiveEnabled === true;
+  const browsing = archiveEnabled && tab !== 'studio';
   const [section, setSection] = useState('all');
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [list, setList] = useState(false);
@@ -134,11 +139,23 @@ function Library({
     return notes;
   }, [shots]);
   const assets = useMemo(() => new Map(items.map((a) => [a.id, a])), [items]);
+  // A date query can reach beyond the editor's first 400 files. Keep only
+  // those extra original references in memory for the download queue.
+  const [queueExtras, keepExtras] = useState<Map<string, Asset>>(new Map());
+  const transferAssets = useMemo(
+    () => (archiveEnabled && queueExtras.size ? new Map([...queueExtras, ...assets]) : assets),
+    [archiveEnabled, assets, queueExtras],
+  );
+  function updateLibrary() {
+    keepExtras(new Map());
+    refreshArchive((n) => n + 1);
+    reload();
+  }
   const {
     open: openDownloads,
     dialog: transfer,
     trigger: transferTrigger,
-  } = useTransfers(root, reloadMeta, assets, meta.packs);
+  } = useTransfers(root, reloadMeta, transferAssets, meta.packs);
   const teams = useMemo(
     () =>
       Array.from(
@@ -181,6 +198,7 @@ function Library({
   );
   const scan = !!(filters.quality || filters.direction || filters.fps);
   const candidates = useMemo(() => {
+    if (browsing) return [];
     const base = { ...filters, quality: 0, direction: '', fps: 0 };
     const possible = scoped.filter((a) => matches(a, base, undefined, used.get(a.id)));
     if (section === 'history')
@@ -189,7 +207,7 @@ function Library({
       );
     if (filters.oldest) possible.reverse();
     return scan ? possible : possible.slice(page * 9, page * 9 + 9);
-  }, [filters, scoped, page, scan, section, used]);
+  }, [browsing, filters, scoped, page, scan, section, used]);
   const { info, probing } = useVideoInfo(root, candidates, focus, items);
   const matchesScope = scoped.filter((a) => matches(a, filters, info[a.id], used.get(a.id)));
   if (section === 'history')
@@ -203,7 +221,15 @@ function Library({
   const playback = usePlayback(
     projects.project,
     assets,
-    projects.ready && !loading && !error && !tools && !extra && !transfer && !action && !batchOpen,
+    !browsing &&
+      projects.ready &&
+      !loading &&
+      !error &&
+      !tools &&
+      !extra &&
+      !transfer &&
+      !action &&
+      !batchOpen,
     message,
   );
   const current = playback.asset ?? matchesScope[index];
@@ -299,7 +325,7 @@ function Library({
     playback.playing?.index ?? editingIndex,
     assets,
     !!playback.playing,
-    !loading && !error,
+    !browsing && !loading && !error,
     onExpired,
   );
 
@@ -408,6 +434,7 @@ function Library({
     );
   }
   useEffect(() => {
+    if (browsing) return;
     function key(e: KeyboardEvent) {
       if (
         e.defaultPrevented ||
@@ -517,7 +544,7 @@ function Library({
           ? '已关联赛事'
           : '已处理 ' + completed.length + ' 份素材',
     );
-    reload();
+    updateLibrary();
   }
   function download(rows: Asset[]) {
     if (missingPack || rows.some((a) => !selectedInScope(a.id)))
@@ -597,9 +624,62 @@ function Library({
       </button>
     </div>
   );
+  const overlays = (
+    <>
+      {notice && (
+        <div className="fp-notice" role="status">
+          {notice}
+          <button aria-label="关闭提示" onClick={() => tell('')}>
+            <X />
+          </button>
+        </div>
+      )}
+      {action && (
+        <ActionDialog
+          action={action}
+          meta={meta}
+          initialPurpose={browsing ? undefined : scope?.purpose}
+          intake={intake}
+          submit={submit}
+          close={() => setAction(null)}
+        />
+      )}
+      {transfer}
+    </>
+  );
+  if (archiveEnabled && tab !== 'studio')
+    return (
+      <div className="fp fa12" data-testid="fan-archive">
+        <ArchiveDesk
+          client={client}
+          root={root}
+          tab={tab}
+          onTab={setTab}
+          revision={archiveRevision}
+          meta={meta}
+          reload={updateLibrary}
+          onExpired={onExpired}
+          notice={message}
+          onAction={setAction}
+          transferTrigger={transferTrigger}
+          download={(rows) => {
+            if (rows.some((a) => a.cosStored === false))
+              return message('所选素材中有原片不可用的记录，请取消勾选后重试。');
+            keepExtras((previous) => {
+              const extras = new Map(previous);
+              for (const file of rows) if (!assets.has(file.id)) extras.set(file.id, file);
+              return extras;
+            });
+            openDownloads(rows);
+          }}
+        />
+        {overlays}
+      </div>
+    );
   const workbench = (
     <div className={'fp fp-studio' + (studio ? ' is-focused' : '')} data-testid="fan-workbench">
       <div className="fp-top">
+        {archiveEnabled && !studio && <ArchiveTabs tab="studio" onTab={setTab} />}
         <header className="fp-head">
           <h1>选片工作台</h1>
           <ProjectPicker state={projects} hasDraft={!!current && cuts.dirty(current.id)} />
@@ -636,7 +716,7 @@ function Library({
                 title="刷新素材"
                 onClick={() => {
                   showTools(false);
-                  reload();
+                  updateLibrary();
                 }}
               >
                 <RefreshCw />
@@ -1186,14 +1266,6 @@ function Library({
           }}
         />
       </div>
-      {notice && (
-        <div className="fp-notice" role="status">
-          {notice}
-          <button aria-label="关闭提示" onClick={() => tell('')}>
-            <X />
-          </button>
-        </div>
-      )}
       {extra && (
         <ExtraFilters
           teams={teams}
@@ -1203,17 +1275,7 @@ function Library({
           close={() => showExtra(false)}
         />
       )}
-      {action && (
-        <ActionDialog
-          action={action}
-          meta={meta}
-          initialPurpose={scope?.purpose}
-          intake={intake}
-          submit={submit}
-          close={() => setAction(null)}
-        />
-      )}
-      {transfer}
+      {overlays}
     </div>
   );
   return <PreviewSources.Provider value={sources}>{workbench}</PreviewSources.Provider>;

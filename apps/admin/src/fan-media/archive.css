@@ -1,0 +1,1063 @@
+/* FANUI12 shares the library shell, transfer queue and review dialogs with the editor. */
+.fp.fa12 {
+  --gap: 12px;
+  --pad: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 0 var(--pad);
+  min-height: 100dvh;
+  height: auto;
+  overflow: visible;
+  font-size: 15px;
+  background: #eff4fa;
+}
+.fp .fa-head,
+.fa-head nav,
+.fa-between,
+.fa-tools,
+.fa-auto,
+.fa-dates,
+.fa-controls,
+.fa-controls label,
+.fa-between label,
+.fa-batch,
+.fa-file,
+.fa-pages,
+.fa-bottom,
+.fa-stack,
+.fa-trash footer,
+.fa-trash h2,
+.fa-note p,
+.fa-inspector :is(dt, dl > div),
+.fa-filters,
+.fa-pagination,
+.fa-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fp .fa-head {
+  background: white;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+}
+.fa12 > .fa-head {
+  margin-inline: calc(-1 * var(--pad));
+}
+.fa-head strong {
+  font-size: 25px;
+  letter-spacing: -0.02em;
+}
+.fa-head nav {
+  margin-right: auto;
+  gap: 24px;
+  padding-left: 18px;
+}
+.fp :is(.fa-head nav, .fa-filters) button {
+  height: 64px;
+  position: relative;
+  border-radius: 0;
+  padding: 0 3px;
+  font-size: 16px;
+  color: #344354;
+}
+.fp :is(.fa-head nav, .fa-filters) button[aria-pressed='true'] {
+  font-weight: 700;
+  color: #10243a;
+}
+.fp :is(.fa-head nav, .fa-filters) button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.fp .fa-button,
+.fp .fa-trash footer button {
+  border: 1px solid #c8d2df;
+  background: white;
+  min-height: 38px;
+  padding: 0 15px;
+  font-weight: 560;
+}
+.fp .fa-button b,
+.fa-batch b,
+.fa-bottom b {
+  color: #e3500d;
+}
+.fa12 button:focus-visible,
+.fa12 input:focus-visible {
+  outline-offset: 1px;
+}
+.fp .fa-head > button {
+  min-height: 38px;
+  min-width: 36px;
+}
+.fa-panel,
+.fa12 > .fa-controls,
+.fp .fa-trash {
+  background: white;
+  border: 1px solid #e5ebf3;
+  border-radius: 10px;
+  min-width: 0;
+}
+.fa-overview {
+  padding: 14px 20px;
+}
+.fa-between {
+  justify-content: space-between;
+  min-width: 0;
+}
+.fa-between > h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fa12 .fa-overview select.fa-event {
+  border: 0;
+  width: auto;
+  max-width: 60%;
+  min-height: 34px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+.fa-auto {
+  margin-right: auto;
+  margin-left: 12px;
+  color: #308225;
+  gap: 6px;
+  font-size: 14px;
+}
+.fa-auto svg {
+  fill: #389339;
+  color: white;
+}
+.fa12 button.fa-pending {
+  background: #fff0d3;
+  color: #a24207;
+  font-weight: 640;
+  min-height: 36px;
+  padding: 0 12px;
+  margin-left: auto;
+}
+.fa12 .fa-dates {
+  margin: 14px -12px 0;
+  gap: 6px;
+}
+.fa-dates > div {
+  display: flex;
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 12px;
+  flex: 1;
+  scroll-snap-type: x mandatory;
+}
+.fa-dates > button {
+  width: 22px;
+  height: 44px;
+}
+.fa12 .fa-dates > div > button {
+  flex: 0 0 calc((100% - 36px) / 4);
+  display: grid;
+  gap: 5px;
+  align-items: stretch;
+  justify-content: stretch;
+  text-align: left;
+  padding: 10px 14px;
+  border: 1px solid #cad4e1;
+  scroll-snap-align: start;
+}
+.fa-dates strong,
+.fa-dates span,
+.fa-dates small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fa-dates strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.fa-dates span {
+  justify-content: space-between;
+  font-size: 13px;
+  padding-left: 30px;
+}
+.fa-dates small {
+  font-size: 13px;
+  gap: 4px;
+  color: #41516a;
+}
+.fa12 .fa-dates button[aria-pressed='true'] {
+  background: #fff0e4;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 0.5px var(--accent);
+}
+.fa-dates [aria-pressed='true'] strong {
+  color: #e65310;
+}
+.fa-controls {
+  padding: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fa-controls label {
+  position: relative;
+  min-width: 0;
+  flex: 1 0 128px;
+}
+.fa-controls label svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+  color: #33465b;
+}
+.fa12 .fa-controls :is(select, input) {
+  width: 100%;
+  padding-left: 35px;
+  min-height: 38px;
+}
+.fa-controls .fa-search {
+  flex-grow: 2;
+  flex-basis: 152px;
+}
+.fa-controls > button {
+  padding: 8px 12px;
+}
+.fa-switch {
+  margin-left: auto;
+  border: 1px solid #d6dee8;
+  border-radius: 7px;
+}
+.fa-switch button {
+  width: 43px;
+  min-height: 36px;
+}
+.fa-switch button + button {
+  border-left: 1px solid var(--line);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.fa12 .fa-switch [aria-pressed='true'] {
+  color: #ec5512;
+  background: #fff4eb;
+}
+.fa-main {
+  display: grid;
+  grid-template-columns: minmax(0, 59fr) minmax(0, 41fr);
+  gap: var(--gap);
+  min-width: 0;
+  flex: 1;
+  padding-bottom: var(--pad);
+}
+.fa-main.manage {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fa-browser {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fa-browser header {
+  padding: 16px;
+}
+.fa12 input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  min-height: 19px;
+  flex-shrink: 0;
+  accent-color: #f26524;
+  margin: 0;
+  cursor: pointer;
+}
+.fa-empty {
+  min-height: 200px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: var(--soft);
+  gap: 12px;
+}
+.fa-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 12px;
+  flex: 1;
+}
+.fa-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 170px;
+}
+.fa-card.current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.5px var(--accent);
+}
+.fa-card:hover {
+  border-color: var(--accent);
+}
+.fa12 .fa-card > button {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+  text-align: left;
+  white-space: normal;
+  min-width: 0;
+}
+.fa12 .fa-card > button:focus-visible {
+  outline-offset: -3px;
+}
+.fa-card .fp-thumb {
+  flex: 1 0 auto;
+  aspect-ratio: 1.4;
+  min-height: 120px;
+}
+.fa-card .fp-runtime,
+.fa-file .fp-runtime {
+  font-size: 12px;
+  bottom: 5px;
+  right: 5px;
+}
+.fa12 :is(.fa-card, .fa-file) .fp-runtime svg {
+  display: none;
+}
+.fa-card input {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+}
+.fa-card > .fa-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  pointer-events: none;
+}
+.fa-card button > span:last-child {
+  padding: 6px 10px;
+}
+:is(.fa-card, .fa-file) :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.fa-card, .fa-file) small:not(.fa-badge),
+.fa-bottom small {
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 3px;
+}
+.fa-grid.list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fa-grid.list .fa-card {
+  min-height: 70px;
+}
+.fa12 .fa-grid.list .fa-card button {
+  flex-direction: row;
+  justify-content: start;
+  padding-left: 40px;
+  align-items: center;
+}
+.fa-grid.list .fp-thumb {
+  flex: none;
+  width: 110px;
+  min-height: 0;
+  height: 68px;
+}
+.fa-grid.list .fa-card input {
+  top: calc(50% - 10px);
+}
+.fa-grid.list .fa-card button > span:last-child {
+  min-width: 0;
+}
+.fa-grid.list .fa-badge {
+  display: none;
+}
+.fa-preview {
+  min-width: 0;
+  scroll-margin-top: 76px;
+}
+.fa-inspector {
+  padding: 16px;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fa-inspector header button {
+  height: 30px;
+  width: 30px;
+}
+.fa-inspector .fa-media {
+  aspect-ratio: 16/9;
+  flex: 1;
+  min-height: 230px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 100%;
+  background: #101b29;
+  color: white;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 12px 0 16px;
+}
+.fa-media :is(video, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.fa-inspector dl {
+  margin: 8px 0 0;
+}
+.fa-inspector dl > div {
+  padding: 10px 0;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #eaeff4;
+}
+.fa-inspector dl > div:last-child {
+  border-bottom: 0;
+}
+.fa-inspector dt {
+  min-width: 106px;
+  color: #425267;
+}
+.fa-inspector dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fa-badge {
+  display: inline-flex;
+  vertical-align: middle;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #eef2f6;
+  color: #33445b;
+  font-size: 13px;
+  white-space: nowrap;
+  font-weight: 560;
+}
+.fa-badge.amber {
+  background: #fff0c8;
+  color: #9a430b;
+}
+.fa-badge.green {
+  background: #d8f8dd;
+  color: #14773a;
+}
+.fa-badge.blue {
+  background: #e1efff;
+  color: #145aab;
+}
+.fa-badge.teal {
+  background: #dcf8f3;
+  color: #047863;
+}
+.fa-footnote {
+  padding-top: 6px;
+  color: #53667a;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.fa-footnote small {
+  margin: 4px 5px 0 0;
+}
+.fa-pagination {
+  justify-content: center;
+  padding: 14px;
+}
+.fa-pages {
+  gap: 6px;
+}
+.fa-pages button {
+  width: 32px;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.fa-pages span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fp .fa-pages [aria-current='page'],
+.fp .fa-button.fa-primary {
+  background: var(--accent);
+  color: #152536;
+  border-color: #f45b1a;
+  font-weight: bold;
+}
+.fp .fa-pages [aria-current='page']:hover,
+.fp button.fa-primary:hover:not(:disabled) {
+  background: #ff894a;
+}
+.fa-bottom {
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  border-top: 1px solid var(--line);
+  background: white;
+  padding: 14px 20px;
+  gap: 18px;
+  margin-inline: calc(-1 * var(--pad));
+}
+.fa-bottom small {
+  border-left: 1px solid #d6dee8;
+  padding-left: 12px;
+}
+.fa-bottom button:first-of-type {
+  margin-right: auto;
+  color: var(--soft);
+}
+.fa-bottom .fa-button {
+  min-height: 44px;
+  padding-inline: 22px;
+}
+.fa-stack .fp-thumb {
+  flex: auto;
+  width: 50px;
+  height: 36px;
+  border: white 1px solid;
+  border-radius: 5px;
+}
+.fa-stack .fp-thumb + .fp-thumb {
+  margin-left: -25px;
+  transform: rotate(6deg);
+}
+.fa12 .fa-filters {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.fa12 .fa-filters button {
+  height: 52px;
+}
+.fa-batch {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #fff4e8;
+}
+.fa-batch button:first-of-type {
+  margin-right: auto;
+  color: #59677d;
+}
+.fa-batch button.fa-button {
+  padding-inline: 10px;
+  min-height: 34px;
+}
+.fa-main.manage .fa-pagination {
+  margin-top: auto;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.fa-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+.fa-table :is(td, th) {
+  padding: 9px 6px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.fa-table th {
+  background: #eef4fb;
+  font-weight: 600;
+}
+.fa-table :is(th, td):first-child {
+  width: 44px;
+  text-align: center;
+}
+.fa-table :is(th, td):nth-child(3) {
+  width: 14%;
+}
+.fa-table :is(th, td):nth-child(4) {
+  width: 13%;
+}
+.fa-table :is(th, td):nth-child(5) {
+  width: 15%;
+}
+.fa-table :is(th, td):last-child {
+  width: 98px;
+}
+.fa-table td:last-child button {
+  width: 39px;
+  height: 38px;
+}
+.fa-table tr.is-selected {
+  background: #fff6ee;
+}
+.fa-table tr:hover {
+  background: #f4f8fc;
+}
+.fa-table .fa-badge {
+  margin: 2px;
+}
+.fa12 .fa-table .fa-view-item {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  min-width: 0;
+}
+.fa-file {
+  min-width: 0;
+  max-width: 100%;
+}
+.fa-file .fp-thumb {
+  width: 108px;
+  height: 64px;
+  flex: none;
+  border-radius: 6px;
+}
+.fa-file > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+}
+.fa-file .fp-runtime {
+  font-size: 11px;
+}
+.fp .fa-danger,
+.fp button.fa-danger {
+  color: #b91c1c;
+  border-color: #f6b4b4;
+}
+.fp .fa-destructive,
+.fp .fa-trash footer button.fa-destructive {
+  background: #c9212c;
+  color: #fff;
+  border-color: #c9212c;
+}
+.fp button.fa-destructive:hover:not(:disabled),
+.fp .fa-trash footer button.fa-destructive:hover:not(:disabled) {
+  background: #ae151e;
+}
+.fa12 .fa-trash {
+  color: var(--ink);
+  padding: 24px;
+  width: calc((100vw - 268px) * 0.35);
+  max-height: 95dvh;
+  max-width: 96vw;
+  margin: 166px var(--pad) 0 auto;
+  max-height: calc(100dvh - 184px);
+  box-shadow: 0 4px 20px #10294010;
+}
+.fa-trash::backdrop {
+  background: transparent;
+}
+.fa-trash[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.fa-trash header svg:first-child {
+  color: #c9212c;
+}
+.fa-trash h2 > svg {
+  background: #ffe5e5;
+  padding: 10px;
+  box-sizing: content-box;
+  border-radius: 10px;
+}
+.fa-trash section {
+  display: grid;
+  gap: 14px;
+  max-height: 32dvh;
+  overflow: auto;
+  min-height: 82px;
+}
+.fa-trash label,
+.fa-form,
+.fa-records {
+  display: grid;
+  gap: 10px;
+}
+.fa12 .fa-trash select {
+  min-height: 46px;
+}
+.fa-trash label {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  font-weight: 600;
+}
+.fa-note {
+  display: grid;
+  gap: 14px;
+  padding: 15px;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #eef6ff;
+  color: #2b4e74;
+}
+.fa-note p {
+  align-items: flex-start;
+}
+.fa-trash footer button {
+  flex: 1;
+  min-height: 44px;
+}
+.fa-trash footer button:last-of-type {
+  flex: 1.5;
+}
+.fa-trash footer {
+  margin-top: auto;
+}
+.fa12 [role='alert'] {
+  color: #ad2228;
+}
+.fa-records article {
+  border-bottom: 1px solid var(--line);
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.fa-records article strong {
+  display: block;
+  margin-bottom: 6px;
+}
+.fa-form,
+.fa-form p {
+  overflow-wrap: anywhere;
+}
+.fa12 .fp-dialog .fp-actions {
+  flex-wrap: wrap;
+}
+@media (min-width: 1400px) and (min-height: 820px) {
+  .fa-main.manage.confirming {
+    grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  }
+  .fa12 .fa-trash {
+    min-height: calc(100dvh - 184px);
+  }
+}
+@media (max-width: 1399px), (max-height: 819px) {
+  .fa12 .fa-trash {
+    margin: auto;
+    width: 460px;
+    max-height: 92dvh;
+  }
+  .fa-trash::backdrop {
+    background: #0c243e66;
+  }
+}
+@container library (max-width:1110px) {
+  .fa-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fa12 .fa-dates > div > button {
+    flex-basis: calc((100% - 24px) / 3);
+  }
+  .fa-inspector {
+    height: auto;
+  }
+  .fa12 .fa-tools .fa-button {
+    padding-inline: 10px;
+  }
+  .fa12 .fa-controls label {
+    flex-basis: 116px;
+  }
+  .fa-head nav {
+    padding-left: 0;
+    gap: 12px;
+  }
+}
+@container library (max-width:920px) {
+  .fa12 .fa-dates > div > button {
+    flex-basis: calc((100% - 12px) / 2);
+  }
+  .fa-head strong {
+    font-size: 21px;
+  }
+  .fp .fa-head {
+    gap: 9px;
+    padding: 0 12px;
+  }
+  .fa-head nav {
+    gap: 10px;
+  }
+  .fp :is(.fa-head nav, .fa-filters) button {
+    font-size: 14px;
+  }
+  .fa-head .fa-downloads span {
+    display: none;
+  }
+  .fp .fa-head .fa-downloads {
+    padding: 0;
+  }
+  .fa12 .fa-overview select.fa-event {
+    font-size: 18px;
+    max-width: 50%;
+  }
+  .fa12 .fa-auto,
+  .fa-stack {
+    display: none;
+  }
+  .fa-inspector dt {
+    min-width: 0;
+  }
+  .fa-inspector dl > div {
+    align-items: start;
+  }
+  .fa-inspector .fa-media {
+    min-height: 164px;
+  }
+  .fa12 .fa-bottom {
+    gap: 12px;
+    padding: 10px;
+  }
+  .fa12 .fa-bottom .fa-button {
+    padding-inline: 10px;
+  }
+  .fa-preview {
+    align-self: start;
+    position: sticky;
+    top: 10px;
+  }
+  .fa-table :is(th, td):nth-child(3) {
+    width: 10%;
+  }
+  .fa-table :is(th, td):last-child {
+    width: 85px;
+  }
+  .fa-table td:last-child button {
+    width: 34px;
+  }
+  .fa-table .fa-file .fp-thumb {
+    width: 72px;
+    height: 50px;
+  }
+  .fa-table .fa-badge {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 860px) {
+  .fp.fa12 {
+    min-height: calc(100dvh - 72px);
+  }
+}
+@container library (max-width:740px) {
+  .fp.fa12 {
+    --pad: 8px;
+    --gap: 8px;
+    font-size: 14px;
+  }
+  .fa-overview {
+    padding: 10px;
+  }
+  .fa-overview > .fa-between {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .fa12 .fa-overview select.fa-event {
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .fa-tools {
+    margin-left: auto;
+  }
+  .fa-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fa-preview {
+    position: static;
+    grid-row: 1;
+    scroll-margin-top: 80px;
+  }
+  .fa-inspector {
+    padding: 10px;
+  }
+  .fa-inspector dl {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .fa-inspector dl > div {
+    padding: 0;
+    border: 0;
+    gap: 5px;
+  }
+  .fa-inspector dt svg {
+    display: none;
+  }
+  .fa12 .fa-filters {
+    gap: 6px 12px;
+  }
+  .fa12 .fa-filters button {
+    height: 40px;
+  }
+  .fa-controls {
+    padding: 8px;
+    gap: 6px;
+  }
+  .fa12 .fa-controls label {
+    flex: 1 0 30%;
+  }
+  .fa12 .fa-controls label.fa-search {
+    flex-basis: 50%;
+  }
+  .fa12 .fa-controls :is(input, select) {
+    font-size: 13px;
+    padding-left: 28px;
+  }
+  .fa-controls label svg {
+    left: 7px;
+  }
+  .fa-table thead th:not(:first-child, :nth-child(2)) {
+    display: none;
+  }
+  .fa-table tr {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 90px;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .fa-table :is(th, td):nth-child(n) {
+    width: auto;
+    text-align: start;
+    padding: 4px;
+    font-size: 12px;
+    border: 0;
+  }
+  .fa-table thead tr {
+    background: #eef4fb;
+  }
+  .fa-table :is(th, td):nth-child(2) {
+    grid-column: 2/-1;
+  }
+  .fa-table td:nth-child(3) {
+    grid-column: 2;
+  }
+  .fa-table td:nth-child(5) {
+    grid-column: 2/4;
+    grid-row: 3;
+  }
+  .fa-table td:last-child {
+    grid-column: 4;
+    grid-row: 2/4;
+    text-align: right;
+  }
+  .fa-table .fa-file strong {
+    font-size: 14px;
+  }
+  .fa-pagination {
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 6px;
+  }
+  .fa-trash {
+    font-size: 14px;
+  }
+  .fa12 .fa-trash {
+    padding: 16px;
+    gap: 14px;
+  }
+  .fa-trash .fa-file .fp-thumb {
+    width: 84px;
+    height: 50px;
+  }
+}
+@container library (max-width:530px) {
+  .fp .fa-head {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 10px 0;
+  }
+  .fa-head strong {
+    margin-right: auto;
+  }
+  .fa-head nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .fp .fa-head nav button {
+    height: 38px;
+  }
+  .fa12 .fa-dates > div > button {
+    flex-basis: 74%;
+    padding: 8px 10px;
+  }
+  .fa-dates strong {
+    font-size: 17px;
+  }
+  .fa-dates span {
+    padding-left: 24px;
+    font-size: 12px;
+  }
+  .fa-dates small {
+    font-size: 12px;
+  }
+  .fa12 .fa-controls label {
+    flex: 1 0 44%;
+  }
+  .fa12 .fa-controls label.fa-search {
+    flex-basis: 60%;
+  }
+  .fa-controls > button {
+    flex: 1;
+    padding: 8px;
+  }
+  .fa-grid {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .fa-card {
+    min-height: 140px;
+  }
+  .fa-card .fp-thumb {
+    min-height: 95px;
+  }
+  .fa-card button > span:last-child {
+    padding: 5px 6px;
+  }
+  .fa12 .fa-bottom {
+    gap: 8px;
+  }
+  .fa-bottom button:first-of-type {
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .fa12 .fa-bottom .fa-button {
+    flex: 1 1 44%;
+    min-width: 128px;
+    min-height: 40px;
+    padding-inline: 5px;
+  }
+  .fa-pages {
+    gap: 3px;
+  }
+  .fa-pages button {
+    width: 28px;
+  }
+  .fa-pages span {
+    gap: 3px;
+  }
+  .fa12 .fa-filters {
+    gap: 4px 10px;
+  }
+}

@@ -931,6 +931,7 @@ export async function createApi(
     app.useGlobalFilters(new ApiExceptionFilter());
     await app.init();
     mediaStorage.startWorker(!restored && options.backgroundWorkersEnabled !== false);
+    fanMedia.startTrashWorker(!restored && options.backgroundWorkersEnabled !== false);
     accountRecovery.startWorker();
     expansion.notifications.startWorker();
     expansion.streaming.startWorker();

@@ -385,7 +385,21 @@
         "assigned_at",
         "assigned_by",
         "assigned_event_id",
-        "assigned_match_id"
+        "assigned_match_id",
+        "trashed_at",
+        "trashed_by",
+        "trash_reason",
+        "purge_requested_at",
+        "purge_requested_by",
+        "purge_retry_at",
+        "archive_mode",
+        "archive_day",
+        "archive_event_id",
+        "archive_match_id",
+        "archive_name",
+        "archive_note",
+        "archive_tags",
+        "media_created_at"
       ]
     },
     "fan_media_batches": {
@@ -401,6 +415,10 @@
       "updateColumns": ["auto_when_single_org", "org_id", "updated_at", "updated_by"]
     },
     "fan_media_downloads": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": []
+    },
+    "fan_media_operations": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []
     },
