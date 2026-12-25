@@ -5,6 +5,10 @@ const model = require('../../utils/player-center');
 
 const desk = require('./desk');
 const market = require('../../utils/market-board');
+function top() {
+  if (typeof wx !== 'undefined' && typeof wx.pageScrollTo === 'function')
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+}
 function emptyDesk() {
   return {
     summary: null,
@@ -166,7 +170,7 @@ Page({
         feeText: String(workspace.settings.feeBps / 100) + '%',
       });
       this.updateQuote(form);
-      if (profile) await this.readDesk(workspace, token);
+      if (profile) await this.readDesk(workspace);
     } catch (error) {
       if (this.active(token)) {
         this._profile = null;
@@ -181,7 +185,7 @@ Page({
       }
     }
   },
-  async readDesk(workspace, token) {
+  async readDesk(workspace) {
     const actor = this._actor;
     this.setData({
       requests: workspace.orders ? desk.requests(workspace.orders, actor) : this.data.requests,
@@ -189,7 +193,16 @@ Page({
       monthLoading: true,
       marketLoading: true,
     });
-    const current = () => this.active(token) && actor === this._actor;
+    // A failed edit must not strand an earlier monthly request in its loading state.
+    const life = this._life,
+      profile = this._profile;
+    const current = () =>
+      !this._hidden &&
+      !this._closed &&
+      this._life === life &&
+      profile === this._profile &&
+      actor === this._actor &&
+      this._revision === api.getClient().sessionRevision();
     await Promise.all([
       desk
         .monthly(actor)
@@ -308,9 +321,13 @@ Page({
         message: bid ? '还价已提交，等待领队回复。' : '已同意报价，转预约后还需确认接单。',
         busy: false,
       });
+      top();
       await this.load(true);
     } catch (error) {
-      if (current()) this.setData({ error: ui.message(error) });
+      if (current()) {
+        this.setData({ error: ui.message(error) });
+        top();
+      }
     } finally {
       if (current()) this.setData({ busy: false });
     }
@@ -364,15 +381,18 @@ Page({
       message: '',
     });
     this.updateQuote(form);
+    top();
   },
   editSection(e) {
     if (!this.data.authorized || !this.data.editing || this.data.busy || this._pending) return;
     const section = e.currentTarget.dataset.section;
-    if (['PROFILE', 'FEES', 'AVAILABILITY'].includes(section))
+    if (['PROFILE', 'FEES', 'AVAILABILITY'].includes(section)) {
       this.setData({
         editorSection: section,
         ...desk.schedule(this.data.form.availability, ui.today()),
       });
+      top();
+    }
   },
   async cancelEdit() {
     const life = this._life;
@@ -390,6 +410,7 @@ Page({
       form: model.formFromProfile(this._profile),
       error: '',
     });
+    top();
   },
   input(e) {
     if (this.data.busy || this._pending || !this.data.authorized) return;
@@ -544,17 +565,16 @@ Page({
       });
       this.updateQuote(form);
       this.setData({ ...emptyDesk(), requests: this.data.requests, busy: false });
-      await this.readDesk(
-        {
-          viewerUserId: actor,
-          ownProfile: saved,
-          settings: this._settings,
-          ordersHasMore: this._ordersHasMore,
-        },
-        token,
-      );
+      top();
+      await this.readDesk({
+        viewerUserId: actor,
+        ownProfile: saved,
+        settings: this._settings,
+        ordersHasMore: this._ordersHasMore,
+      });
     } catch (error) {
       if (this.active(token) && this._actor === actor) {
+        top();
         if (Number(error.status) >= 400 && Number(error.status) < 500) this._pending = null;
         this.setData({
           error: ui.message(error),

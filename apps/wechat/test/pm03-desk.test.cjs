@@ -269,3 +269,39 @@ test('PM03 登录态失效立即清掉邀约和还价，迟到的月报不得回
   assert.equal(page.data.counterAmount, '');
   assert.equal(page.data.form.displayName, '');
 });
+
+test('PM03 未完成的月报在本地校验失败后仍可完成，返回不会卡在加载中', async () => {
+  let resolve;
+  const { page } = setup({
+    summary: new Promise((done) => {
+      resolve = done;
+    }),
+  });
+  const loading = page.load();
+  await new Promise((done) => setImmediate(done));
+  page.edit(evt({ section: 'FEES' }));
+  await page.save();
+  assert.ok(page.data.error);
+  await page.cancelEdit();
+  resolve(month);
+  await loading;
+  assert.equal(page.data.monthLoading, false);
+  assert.equal(page.data.summary.service, '¥280.00');
+});
+test('PM03 完整月报可大于当前显示的 100 场，伪造截断标记不会掩盖明细缺失', async () => {
+  const summary = {
+    ...month,
+    hasMore: true,
+    acceptedCount: 101,
+    disputedCount: 0,
+    serviceFen: 101 * 28000,
+    appearances: Array.from({ length: 100 }, (_, n) => ({ ...match, id: id(n + 100) })),
+  };
+  const { page } = setup({ summary });
+  await page.load();
+  assert.equal(page.data.summary.service, '¥28280.00');
+  assert.equal(page.data.summary.appearances.length, 100);
+  const invalid = setup({ summary: { ...summary, appearances: [match] } }).page;
+  await invalid.load();
+  assert.equal(invalid.data.summary, null);
+});

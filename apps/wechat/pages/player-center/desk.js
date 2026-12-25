@@ -35,14 +35,12 @@ function schedule(windows, today) {
   if (chosen && !dates.includes(chosen)) dates[2] = chosen;
   return {
     quickAllowed: !!chosen || !windows.length,
-    dates: dates
-      .sort()
-      .map((date) => ({
-        date,
-        selected: date === chosen,
-        label: day(date),
-        week: '周' + '日一二三四五六'[new Date(date + 'T00:00:00Z').getUTCDay()],
-      })),
+    dates: dates.sort().map((date) => ({
+      date,
+      selected: date === chosen,
+      label: day(date),
+      week: '周' + '日一二三四五六'[new Date(date + 'T00:00:00Z').getUTCDay()],
+    })),
   };
 }
 function slot(a, teamName) {
@@ -129,7 +127,9 @@ async function monthly(actor) {
   });
   if (
     v.hasMore
-      ? v.acceptedCount < count ||
+      ? appearances.length !== 100 ||
+        v.acceptedCount + v.disputedCount <= appearances.length ||
+        v.acceptedCount < count ||
         v.disputedCount < appearances.length - count ||
         v.serviceFen < total
       : v.acceptedCount !== count ||
