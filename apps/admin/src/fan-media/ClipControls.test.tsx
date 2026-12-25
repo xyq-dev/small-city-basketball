@@ -363,6 +363,44 @@ it('zooms the visible scale without changing stored millisecond coordinates', ()
   expect(add).toHaveBeenCalledWith(30000, 48000);
 });
 
+it('retries an unpainted thumbnail but keeps an opaque black video frame', () => {
+  vi.useFakeTimers();
+  try {
+    const create = vi.spyOn(document, 'createElement');
+    const read = vi
+      .fn()
+      .mockReturnValueOnce({ data: [0, 0, 0, 0] })
+      .mockReturnValue({ data: [0, 0, 0, 255] });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+      getImageData: read,
+    } as unknown as CanvasRenderingContext2D);
+    const { container } = render(<Thumbnail item={asset} root="/test" />);
+    function decode() {
+      const video = create.mock.results
+        .map((r) => r.value)
+        .filter((el) => el instanceof HTMLVideoElement)
+        .at(-1) as HTMLVideoElement;
+      Object.defineProperties(video, {
+        duration: { value: 2 },
+        readyState: { value: 2 },
+        videoWidth: { value: 320 },
+        videoHeight: { value: 200 },
+      });
+      fireEvent.loadedMetadata(video);
+      fireEvent.canPlay(video);
+    }
+    decode();
+    expect(container.querySelector('canvas')).toHaveAttribute('hidden');
+    act(() => vi.advanceTimersByTime(900));
+    decode();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('canvas')).not.toHaveAttribute('hidden');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('retries a transient thumbnail failure at the same late in-point and disposes both decoders', () => {
   vi.useFakeTimers();
   try {

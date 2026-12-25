@@ -1,5 +1,11 @@
 # 当前状态
 
+## FANUI13 · 单页素材库
+
+基线 [FANUI12 #109](https://github.com/xyq-dev/small-city-basketball/pull/109) `7eead3fe`。本次交付限管理后台 Web。按比赛日看图、筛选、预览和批量下载，按原权限管理素材，回收站保留 30 天。群众上传、API 与数据库不变。仅代码集成，生产发布和登录后验收另记。
+
+[设计及浏览器对照](design/FANUI13/README.md) · [任务卡](tasks/FANUI13.md) · [验证与交接](handoffs/FANUI13.md)
+
 ## FANUI12 · 比赛日自动归档与素材管理
 
 基线 [FANUI11 #107](https://github.com/xyq-dev/small-city-basketball/pull/107)。包含管理端归档、筛选、批量下载、素材整理、30 天回收站及服务端清理。群众直传不增加步骤。发布须按 071、072 升级并同步授权，再更新 API 和管理 Web。代码验收与线上验收分开，合并不代表上线。[设计与截图](design/FANUI12/README.md) · [任务卡](tasks/FANUI12.md) · [交接](handoffs/FANUI12.md)

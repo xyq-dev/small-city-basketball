@@ -130,6 +130,17 @@ export function PreviewFrame({
           const ctx = target.getContext('2d');
           if (!ctx) throw new Error('无法绘制视频封面');
           ctx.drawImage(player, 0, 0, target.width, target.height);
+          // Some decoders fire canplay before drawImage has copied a frame.
+          // A fully transparent centre in an opaque clip means the fresh canvas
+          // is still empty. Keep black frames (alpha 255) and use our bounded retry.
+          try {
+            const x = Math.floor(target.width / 2);
+            const y = Math.floor(target.height / 2);
+            if (ctx.getImageData?.(x, y, 1, 1).data[3] === 0) throw new Error('视频封面尚未解码');
+          } catch (error) {
+            // Cross-origin sources may allow drawing but forbid pixel reads.
+            if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+          }
           setState(item);
         },
         () => {
