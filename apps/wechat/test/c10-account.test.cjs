@@ -266,6 +266,13 @@ test('all account and planned visual fixtures expand real WXML and retain disabl
             !/^assets[\\/]approved-ui[\\/]icon-[a-z-]+\.png$/.test(asset.path) &&
             !/^assets[\\/]ui002[\\/][^\\/]+\.svg$/.test(asset.path) &&
             !accountBrand.test(asset.path) &&
+            !(
+              fixture.route === 'pages/account/index' &&
+              !fixture.data.user &&
+              /^assets[\\/]account[\\/](?:home-court\.jpg|(?:avatar|calendar|teams|wechat|phone)\.svg)$/.test(
+                asset.path,
+              )
+            ) &&
             !/^assets[\\/]brand[\\/]logo-city\.png$/.test(asset.path) &&
             !/^assets[\\/]simple[\\/][a-z-]+\.svg$/.test(asset.path) &&
             !/^assets[\\/]figma[\\/][a-z-]+\.svg$/.test(asset.path) &&

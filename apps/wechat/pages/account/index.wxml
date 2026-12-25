@@ -2,7 +2,7 @@
   <scb-header simple="{{true}}" mode="uir01" back="{{!!figmaState}}" title="{{agreement ? (agreement==='terms' ? '用户服务协议' : '隐私政策') : user && securityOpen ? '账号与安全' : phoneOpen ? '手机号登录' : '我的'}}" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
 
   <scroll-view class="account-scroll" aria-hidden="{{navigationMoreOpen}}" scroll-y="{{!navigationMoreOpen}}" enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
-    <view class="account-content {{figmaState ? 'account-content--state' : ''}}">
+    <view class="account-content {{!user && !agreement && !phoneOpen ? 'account-content--guest' : ''}} {{figmaState ? 'account-content--state' : ''}}">
     <block wx:if="{{agreement && policy}}">
       <view class="mobile-policy-sheet">
         <view class="mobile-policy-title">{{agreement==='terms' ? '用户服务协议' : '隐私政策'}}</view>
@@ -138,9 +138,9 @@
 
       <block wx:else>
         <view wx:if="{{!phoneOpen}}" class="entry-hero mobile-lead">
-          <view class="entry-ball" aria-hidden="true"/>
+          <image class="mobile-court" src="/assets/account/home-court.jpg" mode="aspectFill" aria-hidden="true"/>
           <view class="entry-overlay">
-            <view class="mobile-badge">{{joiningClub ? '入队邀请' : '球队与赛事'}}</view>
+            <view wx:if="{{joiningClub}}" class="mobile-badge">入队邀请</view>
             <view class="entry-heading">小城市篮球</view>
             <view class="entry-note">{{joiningClub ? '来自球队的邀请' : '建球队，邀队友，报比赛'}}</view>
           </view>
@@ -171,7 +171,11 @@
           </block>
           <view wx:if="{{policy}}" class="mobile-consent">
             <checkbox-group bindchange="markTerms">
-              <label class="mobile-consent-check"><checkbox value="yes" checked="{{termsRead}}" disabled="{{uiPreview || busy || !policy}}"/><text>我已阅读并同意</text></label>
+              <label class="mobile-consent-check">
+                <checkbox class="mobile-native-check" value="yes" checked="{{termsRead}}" color="#087b48" disabled="{{uiPreview || busy || !policy}}"/>
+                <view class="mobile-tick {{termsRead ? 'is-checked' : ''}}" aria-hidden="true"/>
+                <text>我已阅读并同意</text>
+              </label>
             </checkbox-group>
             <view class="mobile-link-row">
               <button class="mobile-legal-link" data-doc="terms" bindtap="openAgreement" disabled="{{uiPreview || busy || !policy}}">《用户服务协议》</button>
@@ -188,27 +192,33 @@
             <view wx:if="{{termsRead && wechatAvailable}}" class="mobile-profile">
               <button class="mobile-avatar" open-type="chooseAvatar" bindchooseavatar="chooseLoginAvatar" aria-label="选用微信头像，选填" loading="{{avatarBusy}}" disabled="{{uiPreview || busy || avatarBusy}}">
                 <image wx:if="{{loginAvatar}}" src="{{loginAvatar}}" mode="aspectFill"/>
-                <text wx:elif="{{!avatarBusy}}">头像</text>
+                <image wx:elif="{{!avatarBusy}}" src="/assets/account/avatar.svg" mode="aspectFit" aria-hidden="true"/>
               </button>
-              <input type="nickname" value="{{loginNickname}}" maxlength="32" bindinput="loginNicknameChanged" bindblur="loginNicknameChanged" bindnicknamereview="loginNicknameChanged" placeholder="使用微信昵称（选填）" disabled="{{uiPreview || busy}}"/>
+              <input type="nickname" aria-label="微信昵称，选填" placeholder-class="mobile-placeholder" value="{{loginNickname}}" maxlength="32" bindinput="loginNicknameChanged" bindblur="loginNicknameChanged" bindnicknamereview="loginNicknameChanged" placeholder="使用微信昵称（选填）" disabled="{{uiPreview || busy}}"/>
             </view>
             <view wx:if="{{selectionNotice}}" class="account-row__subtitle" role="alert">{{selectionNotice}}</view>
-            <button wx:if="{{wechatAvailable}}" class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || avatarBusy || loading || !termsRead || !wechatAvailable}}"><scb-icon wx:if="{{termsRead && wechatAvailable}}" name="chat" tone="white" size="19"/>{{busy ? '正在核对' : '微信一键登录'}}</button>
-            <button wx:if="{{phoneAvailable}}" class="account-pill is-ghost mobile-auth-action" bindtap="openPhone" disabled="{{uiPreview || busy || loading || !termsRead || !phoneAvailable}}">手机号登录</button>
+            <button wx:if="{{wechatAvailable}}" class="account-pill is-wechat mobile-auth-action" bindtap="wechatLogin" disabled="{{uiPreview || busy || avatarBusy || loading || !termsRead || !wechatAvailable}}">
+              <image class="mobile-action-icon" src="/assets/account/wechat.svg" mode="aspectFit" aria-hidden="true"/>
+              {{busy ? '正在核对' : '微信一键登录'}}
+            </button>
+            <button wx:if="{{phoneAvailable}}" class="account-pill is-ghost mobile-auth-action" bindtap="openPhone" disabled="{{uiPreview || busy || loading || !termsRead || !phoneAvailable}}">
+              <image class="mobile-action-icon" src="/assets/account/phone.svg" mode="aspectFit" aria-hidden="true"/>
+              手机号登录
+            </button>
           </block>
           <view wx:if="{{loginNotice==='failed'}}" class="mobile-migration-note">历史账号若尚未关联微信或手机号，请先联系管理员迁移，勿重复注册。</view>
         </view>
 
-        <view wx:if="{{!phoneOpen && (joiningClub || wechatAvailable)}}" class="mobile-caption"><image src="/assets/simple/shield.svg" mode="aspectFit" aria-hidden="true"/>{{joiningClub ? '本人确认后才会发送入队申请' : '头像昵称选填，已有资料自动沿用'}}</view>
+        <view wx:if="{{!phoneOpen && (joiningClub || wechatAvailable)}}" class="mobile-caption"><image src="/assets/figma/shield.svg" mode="aspectFit" aria-hidden="true"/>{{joiningClub ? '本人确认后才会发送入队申请' : '头像昵称选填，已有资料自动沿用'}}</view>
         <view class="account-guest-section">
           <view class="account-group__heading">游客可浏览</view>
-          <view class="uir01-menu account-group">
-            <button class="uir01-menu-row" data-page="watch" bindtap="go" disabled="{{uiPreview || busy}}">
-              <image class="account-menu-icon" src="/assets/simple/calendar.svg" mode="aspectFit" aria-hidden="true"/>
+          <view class="mobile-explore">
+            <button class="mobile-guest-link" data-page="watch" bindtap="go" disabled="{{uiPreview || busy}}">
+              <image class="account-menu-icon" src="/assets/account/calendar.svg" mode="aspectFit" aria-hidden="true"/>
               <text class="account-menu-copy">公开赛事</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
-            <button class="uir01-menu-row" data-page="public-archive" bindtap="go" disabled="{{uiPreview || busy}}">
-              <image class="account-menu-icon" src="/assets/simple/users.svg" mode="aspectFit" aria-hidden="true"/>
+            <button class="mobile-guest-link" data-page="public-archive" bindtap="go" disabled="{{uiPreview || busy}}">
+              <image class="account-menu-icon" src="/assets/account/teams.svg" mode="aspectFit" aria-hidden="true"/>
               <text class="account-menu-copy">球队广场</text><image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
             </button>
           </view>
