@@ -13,6 +13,7 @@ import type {
   BookingAppearanceInput,
   BookingCommandInput,
   BookingCreateInput,
+  BookingMonthlySummaryData,
   BookingOrderData,
   BookingPlayerData,
   BookingProfileInput,
@@ -169,7 +170,11 @@ describe(
       return call(api, 'post', `${root}/orders`, { cookie: user.cookie, body });
     }
 
-    async function seedPendingQuota(profile: BookingPlayerData, count: number) {
+    async function seedPendingQuota(
+      profile: BookingPlayerData,
+      count: number,
+      firstReport = at(base + days(1)),
+    ) {
       const settings = (
         await api.pool.query('SELECT fee_bps,version FROM booking_settings WHERE id')
       ).rows[0]!;
@@ -202,7 +207,7 @@ describe(
           orderId,
           profile.id,
           profile.userId,
-          at(base + days(1)),
+          firstReport,
           profile.priceFen,
           profile.travelFen,
           profile.accommodationFen,
@@ -1735,6 +1740,97 @@ describe(
       expect(
         data<BookingOrderData>(await create(orderInput([upcoming]))).appearances[0]?.status,
       ).toBe('REQUESTED');
+    });
+
+    test('a disabled player cannot reopen their listing by editing, but replay and independent review still work', async () => {
+      const provider = await actor('disabled-listing');
+      const input = profileInput();
+      const previous = await submitProfile(provider, input);
+      const disabled = data<BookingPlayerData>(await review(previous, 'DISABLED'));
+      const blocked = await call(api, 'put', `${root}/profile`, {
+        cookie: provider.cookie,
+        body: profileInput({ expectedVersion: disabled.version, priceFen: 12000 }),
+      });
+      error(blocked, 409);
+      expect(blocked.body.error.code).toBe('BOOKING_PROFILE_DISABLED');
+      expect(await submitProfile(provider, input)).toEqual(disabled);
+      expect(data<BookingPlayerData>(await review(disabled)).status).toBe('APPROVED');
+    });
+
+    test('PM03 counts all of this player’s Shanghai match month beyond 100, with disputes separate', async () => {
+      const endpoint = `${root}/me/monthly-summary`;
+      error(await call(api, 'get', endpoint), 401);
+      const provider = await actor('monthly-summary');
+      const month = at(Date.now() + 8 * 3600000).slice(0, 7);
+      const start = Date.parse(month + '-01T00:00:00+08:00');
+      const next = new Date(month + '-01T00:00:00Z');
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      const nextStart = next.getTime() - 8 * 3600000;
+      const read = async (user: User) =>
+        data<BookingMonthlySummaryData>(await call(api, 'get', endpoint, { cookie: user.cookie }));
+      const empty = {
+        viewerUserId: provider.id,
+        month,
+        acceptedCount: 0,
+        serviceFen: 0,
+        disputedCount: 0,
+        hasMore: false,
+        appearances: [],
+      };
+      expect(await read(provider)).toEqual(empty);
+      const input = profileInput({ priceFen: 12345, travelFen: 999, accommodationFen: 505 });
+      const profile = data<BookingPlayerData>(await review(await submitProfile(provider, input)));
+      // Slot 0 starts in the previous month. Slot 1 starts exactly at midnight
+      // even though its report time is still in the previous month.
+      const bulk = await seedPendingQuota(profile, 106, at(start - 210 * 60000));
+      const later = await seedPendingQuota(profile, 1, at(nextStart - 30 * 60000));
+      await api.pool.query(
+        `UPDATE booking_appearances SET version=version+1,
+           status=CASE label WHEN '合成额度占用 102' THEN 'COMPLETED' WHEN '合成额度占用 103' THEN 'ARRIVED'
+                  WHEN '合成额度占用 104' THEN 'DISPUTED' WHEN '合成额度占用 105' THEN 'CANCELLED' ELSE 'ACCEPTED' END,
+           accepted_at=report_at, arrived_at=CASE WHEN label IN ('合成额度占用 102','合成额度占用 103') THEN report_at END,
+           completed_at=CASE WHEN label='合成额度占用 102' THEN end_at END
+         WHERE order_id=ANY($1::uuid[]) AND label<>'合成额度占用 101'`,
+        [[bulk, later]],
+      );
+      // A later profile edit must not reprice any previously agreed appearance.
+      await submitProfile(
+        provider,
+        profileInput({ expectedVersion: profile.version, priceFen: 12000 }),
+      );
+      const summary = await read(provider);
+      expect(summary).toMatchObject({
+        month,
+        viewerUserId: provider.id,
+        acceptedCount: 102,
+        serviceFen: profile.priceFen * 102,
+        disputedCount: 1,
+        hasMore: true,
+      });
+      expect(summary.appearances).toHaveLength(100);
+      expect(summary.appearances[0]).toEqual({
+        id: expect.any(String),
+        orderId: bulk,
+        teamName: firstTeam.name,
+        venue: '合成额度测试球场',
+        startAt: at(start + 103 * 3 * 3600000),
+        endAt: at(start + (103 * 3 + 1) * 3600000),
+        status: 'DISPUTED',
+        serviceFen: profile.priceFen,
+      });
+      expect(summary.appearances.slice(1, 3).map((item) => item.status)).toEqual([
+        'ARRIVED',
+        'COMPLETED',
+      ]);
+      for (const user of [leader, operator, otherOwner]) {
+        expect(await read(user)).toEqual({ ...empty, viewerUserId: user.id });
+      }
+      await api.pool.query("UPDATE organizations SET status='DISABLED' WHERE id=$1", [owner.orgId]);
+      try {
+        expect(await read(provider)).toEqual(empty);
+      } finally {
+        await api.pool.query("UPDATE organizations SET status='ACTIVE' WHERE id=$1", [owner.orgId]);
+      }
     });
   },
 );
