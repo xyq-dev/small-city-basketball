@@ -1,6 +1,6 @@
 # PM03 · 球员自己定价，领队按场选人
 
-**待确认的交互原型** · 2026-12-25 Asia/Shanghai · [任务卡](../../tasks/PM03.md) · [核验记录](../../handoffs/PM03.md)
+**已确认原型和原生实现** · 2026-12-25 Asia/Shanghai · [任务卡](../../tasks/PM03.md) · [核验记录](../../handoffs/PM03.md)
 
 ![接单工作台、挂牌报价与领队选人，合成示例](overview.jpg)
 
@@ -8,7 +8,7 @@
 
 ## 优先处理什么
 
-主干球员中心能填写服务费、交通费和食宿费，市场已有名片、选人、还价及预约。首次使用者却要在「历史订单与合同」下找「收到的球员预约」。建议把 **我要接单** 放在登录后「我的」球队管理下方，并在「球员市场」右上角放同一入口。保留已有历史入口和球队操作。游客登录页由 #112 独立处理。
+原球员中心能填写服务费、交通费和食宿费，市场已有名片、选人、还价及预约。首次使用者原先要在「历史订单与合同」下找「收到的球员预约」。本次把 **我要接单** 放在登录后「我的」球队管理下方，并在「球员市场」右上角放同一入口。保留已有历史入口和球队操作。游客登录页由 #112 独立处理。
 
 | 要做的事 | 操作 | 预期结果 |
 |---|---|---|
@@ -37,5 +37,27 @@
 - 复用现有 [我的](../../../apps/wechat/pages/account/index.wxml)、[球员中心](../../../apps/wechat/pages/player-center/index.wxml)、[市场](../../../apps/wechat/pages/market/index.wxml)、[议价](../../../apps/wechat/pages/market-board/index.wxml)。公开成绩仅展示已授权数据，无统计显示「未统计」。服务档案、本人报名资料和展示身份分别授权。
 - 登录失效先登录再回原入口；加载期间禁重复提交。无档案引导创建，待审展示进度，退回展示原因和修改入口，停用时禁止挂牌。失败保留本地未提交值，过期版本重新读回让用户核对，切换身份清空旧草稿。
 - 原型聚焦已挂牌球员改价和领队选人。城市、日期、档案、球队与接单金额采用固定示例，仅操作一个档期。正式实现保留多时段、更多筛选、名片、搭档套餐、已有历史记录与完整流程。未实现首次建档、审核后台或真实邀约发送。
-- 视觉沿用 [PM01](../PM01/README.md) 和 [PM02](../PM02/README.md)。390 × 844 为基准，验证 320、430。页底 #F3F6FA，藏青 #102A45，正文 #142B44，状态 #007A70，主按钮 #D84B14，金额 #BD420F。卡片圆角 16、主操作高 48、次操作高 44。球衣字母表示位置。可编辑 Figma 稿待视觉确认后再建。
-- 参考 [通用 UI 规范](https://github.com/xyq-dev/project-playbook/blob/64244cba18e6a65f30b508b0ab04bc2dfa9f4328/DESIGN.md)。样式和行为均限定在本目录，不引用生产资源。
+- 视觉沿用 [PM01](../PM01/README.md) 和 [PM02](../PM02/README.md)。390 × 844 为基准，验证 320、430。页底 #F3F6FA，藏青 #102A45，正文 #142B44，状态 #007A70，主按钮 #D84B14，金额 #BD420F。卡片圆角 16、主操作高 48、次操作高 44。球衣字母表示位置。原生组件优先复用项目图标。
+- 参考 [通用 UI 规范](https://github.com/xyq-dev/project-playbook/blob/64244cba18e6a65f30b508b0ab04bc2dfa9f4328/DESIGN.md)。演示样式和行为均限定在本目录，不引用生产资源。
+
+## 可编辑设计和实现对照
+
+[Figma PM03 全稿](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=467-9875) 位于微信 V2 页，包含 6 个 390 × 844 页面和 [17 个局部组件及状态](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=467-9885)。中文使用 Noto Sans SC，金额使用 Roboto Bold。小程序采用系统字体。圆角卡片、状态条、按钮、球衣和球场线均可编辑。
+
+| Figma 节点 | 原生模板预览 | 操作和实现差异 |
+|---|---|---|
+| [我的](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=469-10144) | [登录后入口](native/account-390.jpg) | 球队管理下方独立入口，不影响未登录页和原有申请入口。 |
+| [我要接单](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=467-9959) | [接单工作台](native/center-390.jpg) | 已接单页签显示当月记录。待回复分开列出已转预约的待接单场次与议价邀请。点击场次进入收到的预约，点击报价卡片打开协商详情。 |
+| [挂牌报价](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=468-9932) | [改价与档期](native/pricing-390.jpg) | 快捷日期按北京时间生成，保留单段原日期。跨日和多段档期走「更多」，支持 1–60 个不重叠时段。信息变动后须重新勾选本人声明。未勾选时提交按钮置灰。 |
+| [球员还价](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=469-10234) | [还价输入](native/counter-390.jpg) | 在邀约卡内编辑，原生确认框列出本场服务费和另计差旅，重复操作复用同一命令编号。 |
+| [球员市场](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=468-10032) | [选人](native/directory-390.jpg) | 位置球衣取自小程序 pages/market/jersey-*.svg。使用已授权场均、履约数据和真实费率。 |
+| [领队组合出价](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=469-10322) | [逐人改价](native/offer-390.jpg) | 逐人编辑后自动更新含费预算，领队手填后保留预算。下一步定位到同页 PM02 比赛安排，资格复核和正式转单规则沿用原流程。 |
+
+预览采用合成身份和数据。运行目录为仓库根目录，使用已安装的 Playwright Chromium 或设置 CHROMIUM 路径，执行 `node docs/design/PM03/capture.cjs /tmp/pm03-native` 可复现 18 张截图。本目录只保留基准宽度。320 宽时长位置名可换行，日期和球衣图标采用本项目组件，顶部安全区和系统胶囊以微信为准。
+
+## 数据与操作
+
+- [本人月报接口](../../../apps/api/src/player-booking/service.ts) `GET /v1/player-bookings/me/monthly-summary` 使用当前会话，客户端不传球员 ID。以北京时间开赛时间归月，单次查询在限制明细行数前计算总场数和服务费，排除取消订单和非活跃机构。明细按开始时间倒序，至多 100 场。字段见 [BookingMonthlySummaryData](../../../packages/contracts/player-booking.d.ts)。
+- ACCEPTED、ARRIVED、COMPLETED 计入，DISPUTED 单列。服务费为约定金额，不能据此推断已付款或到账。月报不可用时提示重试，不能用前 100 份可见预约推算全月。近期协商和待接单列表沿用现有接口的条数限制，达到限制时提示。
+- [工作台](../../../apps/wechat/pages/player-center/index.js) 只展示本人作为球员参与的开放协商。还价发送 BID 并携带档案版本，同意发送 ACCEPT 并携带本人档案编号，两者都携带邀约版本。转预约继续走领队预览、资格检查与逐人接单，旧单不重定价。
+- 保存复用原有版本和命令编号。服务端拒绝停用档案自助重提，原已完成命令可回放，平台复核流程不变。没有新增表、迁移或数据库授权。无支付配置变更。

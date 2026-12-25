@@ -108,7 +108,31 @@
         </block>
         <view wx:elif="{{!teams.length}}" class="mb-card mb-empty"><figma-icon name="teams" size="44"/><view class="mb-title">需要球队管理权限</view><view class="mb-caption">请由有权管理球队的领队发布需求或发出邀约。</view><button class="mb-primary" data-tab="jobs" bindtap="changeTab">去找比赛</button></view>
         <block wx:elif="{{!direct || people.length}}">
-          <view class="mb-card">
+          <view wx:if="{{direct}}" class="mb-card mb-pricing">
+            <view class="mb-title">{{listed?'按挂牌价邀约':'按人分配服务费'}} · {{people.length}} 人</view>
+            <view class="mb-line" wx:for="{{people}}" wx:key="id">
+              <view class="mb-flex mb-split">
+                <view class="mb-name mb-grow">{{item.name}} · {{item.role}}</view>
+                <text wx:if="{{listed}}" class="mb-number">{{item.original}}</text>
+                <view wx:else class="mb-flex">
+                  <input class="mb-input mb-bid" aria-label="{{item.name}}每场服务费（元）" type="digit" maxlength="9" data-field="value" data-index="{{index}}" value="{{item.value}}" bindinput="change" disabled="{{busy}}"/>
+                  <text>元</text>
+                </view>
+              </view>
+              <view class="mb-caption">挂牌 {{item.original}} · 另计差旅 {{item.extras}}</view>
+            </view>
+            <view wx:if="{{estimate}}" class="mb-summary">
+              <view class="mb-name">领队预计费用 · 市场单场</view>
+              <view class="mb-flex mb-split"><text>出场服务费</text><text>{{estimate.service}}</text></view>
+              <view class="mb-flex mb-split"><text>平台费 {{feeRate}}（上限 ¥80）</text><text>{{estimate.fee}}</text></view>
+              <view class="mb-flex mb-split"><text>交通与食宿</text><text>{{estimate.extras}}</text></view>
+              <view class="mb-flex mb-split mb-line"><text class="mb-name">预计合计</text><text class="mb-price">{{estimate.total}}</text></view>
+            </view>
+            <view wx:else class="mb-alert mb-gap">请逐人填写 0.01 到 100000 元的服务费，最多两位小数。</view>
+            <view class="mb-caption mb-gap">意向不占档，不扣款。转预约后仍需逐人接单。</view>
+            <button class="mb-primary mb-gap" bindtap="arrange" disabled="{{busy || !estimate}}">下一步，填写场次</button>
+          </view>
+          <view class="mb-card" id="match-setup">
             <view class="mb-flex"><figma-icon name="calendar" size="28"/><view class="mb-title">比赛安排</view></view>
             <view class="mb-field">代表球队</view><picker mode="selector" range="{{teams}}" value="{{teamIndex}}" bindchange="change" data-field="team" disabled="{{busy}}"><view class="mb-input mb-flex mb-split">{{teams[teamIndex]}}<figma-icon name="chevron-down" size="18"/></view></picker>
             <view class="mb-field">约球场景</view>
@@ -134,16 +158,11 @@
             </view>
           </view>
           <view class="mb-card">
-            <view class="mb-flex"><figma-icon name="player" size="28"/><view class="mb-title">{{listed?'按挂牌价邀约':direct?'按人分配服务费':'招募位置'}} · {{direct ? people.length : wanted.length}}人</view></view>
-            <block wx:if="{{direct}}">
-              <view class="mb-line" wx:for="{{people}}" wx:key="id">
-                <view class="mb-name">{{item.name}} · {{item.role}}</view>
-                <view class="mb-caption">挂牌 {{item.original}} · 另计差旅 {{item.extras}}</view>
-                <block wx:if="{{!listed}}"><view class="mb-field">出价（元）</view><input class="mb-input" type="digit" maxlength="9" data-field="value" data-index="{{index}}" value="{{item.value}}" bindinput="change" disabled="{{busy}}"/></block>
-              </view>
-              <view wx:if="{{estimate}}" class="mb-summary"><view class="mb-caption">球员服务 {{estimate.service}} · 交通食宿 {{estimate.extras}}</view><view class="mb-caption">平台服务费 {{estimate.fee}}</view><view class="mb-flex mb-split mb-wrap"><text class="mb-name">预计合计</text><text class="mb-price">{{estimate.total}}</text></view></view>
-            </block>
-            <block wx:else>
+            <view wx:if="{{direct && estimate}}" class="mb-flex mb-split mb-wrap">
+              <view class="mb-name">本场预计合计</view><text class="mb-price">{{estimate.total}}</text>
+            </view>
+            <block wx:elif="{{!direct}}">
+              <view class="mb-flex"><figma-icon name="player" size="28"/><view class="mb-title">招募位置 · {{wanted.length}}人</view></view>
               <view class="mb-caption">每次最多招募 5 人，同位置可选多人。</view>
               <view wx:for="{{seats}}" wx:key="code" class="mb-seat mb-flex mb-split">
                 <view class="mb-name">{{item.number}}号 · {{item.name}}</view>
@@ -156,7 +175,7 @@
             <view class="mb-caption mb-gap">按球员服务费的 {{feeRate}} 估算平台费，每笔订单最高 ¥80.00。交通食宿另计，不抽成。多人触发封顶优惠时暂不支持在线收款。</view>
             <view class="mb-flex mb-split mb-gap" wx:if="{{(direct?people.length:wanted.length)>1}}"><view class="mb-grow"><view class="mb-name">全员谈妥再预约</view><view class="mb-caption">关闭后，可只约确认的球员。</view></view><switch data-field="requireAll" checked="{{form.requireAll}}" color="#E65B22" bindchange="change" disabled="{{busy}}"/></view>
             <checkbox-group data-field="eligibility" bindchange="check"><label class="mb-check"><checkbox value="yes" checked="{{eligibility}}" color="#E65B22" disabled="{{busy}}"/>我已核对参赛资格、外援限制与保险。邀约不代替正式报名。</label></checkbox-group>
-            <button class="mb-primary" bindtap="create" disabled="{{busy || !eligibility}}">{{busy?'提交中…':direct?'发送出价':'发布公开招募'}}</button>
+            <button class="mb-primary" bindtap="create" disabled="{{busy || !eligibility || (direct && !estimate)}}">{{busy?'提交中…':direct?'发送出价':'发布公开招募'}}</button>
           </view>
         </block>
       </block>

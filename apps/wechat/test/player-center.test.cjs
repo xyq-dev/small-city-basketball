@@ -63,6 +63,9 @@ function harness(sdk = {}) {
         definition = d;
       },
       require(name) {
+        if (name === './desk') return require('../pages/player-center/desk');
+        if (name.endsWith('/market-board'))
+          return { ...require('../utils/market-board'), read: async () => [] };
         return name.endsWith('/booking')
           ? service
           : name.endsWith('/ui')

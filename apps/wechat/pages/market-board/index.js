@@ -29,6 +29,7 @@ const empty = () => ({
   form: {},
   people: [],
   estimate: null,
+  budgetEdited: false,
   events: [],
   matches: [],
   eventIndex: 0,
@@ -195,6 +196,7 @@ Page({
       people: [],
       wanted: [],
       estimate: null,
+      budgetEdited: false,
       teamIndex: 0,
       seats: [],
       listed: direct && this._listed,
@@ -432,6 +434,11 @@ Page({
     }
     this.setData(patch);
   },
+  arrange() {
+    if (!this.editable() || !this.data.direct || !this.data.estimate) return;
+    if (typeof wx.pageScrollTo === 'function')
+      wx.pageScrollTo({ selector: '#match-setup', duration: 200 });
+  },
   change(e) {
     if (!this.editable()) return;
     const { field, index } = e.currentTarget.dataset;
@@ -483,12 +490,20 @@ Page({
       this.setData({
         ['people[' + Number(index) + '].value']: value,
         estimate,
+        // Once the leader sets an explicit cap, an edit must never raise it.
+        ...(!this.data.budgetEdited
+          ? { 'form.budget': estimate ? (estimate.totalFen / 100).toFixed(2) : '' }
+          : {}),
         eligibility: false,
       });
       return;
     }
     if (['title', 'venue', 'day', 'report', 'start', 'end', 'budget', 'requireAll'].includes(field))
-      this.setData({ ['form.' + field]: value, eligibility: false });
+      this.setData({
+        ['form.' + field]: value,
+        budgetEdited: this.data.budgetEdited || field === 'budget',
+        eligibility: false,
+      });
   },
   seat(e) {
     if (!this.editable() || this.data.direct) return;

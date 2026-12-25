@@ -19,6 +19,7 @@ const empty = () => ({
   notice: '',
   service: '',
   fee: '',
+  feeRate: '',
   travel: '',
   total: '',
   bundle: '',
@@ -139,6 +140,7 @@ Page({
       if (this._id && !profile) throw Error('名片已下架或超出当前目录，请返回球员市场');
       this.setData({
         statsError,
+        feeRate: this._ctx.bps / 100 + '%',
         packs: feed,
         canPack: players.some((p) => p.userId === viewer),
         catalogLimited: workspace.players.length >= 200,
@@ -232,6 +234,7 @@ Page({
     this.render(false);
   },
   summary() {
+    if (!this.ready() || !this._selected.length) return;
     this.setData({ summaryOpen: !this.data.summaryOpen, notice: '' });
   },
   open(e) {

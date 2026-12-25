@@ -1,37 +1,94 @@
-<scb-header title="我的球员中心" disabled="{{busy || pending || dirty}}"/>
+<scb-header mode="uir01" title="{{loading ? '我的球员中心' : editing ? (editorSection==='FEES' ? '挂牌报价' : editorSection==='AVAILABILITY' ? '可约档期' : '球员服务档案') : '我要接单'}}" disabled="{{busy || pending || dirty}}"/>
 <view class="scb-ui-page figma-page player-center-rebuild">
-  <view class="figma-page__content figma-page__content--actions">
+  <view class="figma-page__content {{editing?'pc-editing':''}}">
     <figma-skeleton wx:if="{{loading}}" rows="4"/>
-    <figma-feedback wx:if="{{error}}" type="error" title="本人资料需要重新核对" body="{{error}}" action-label="重新读取" bind:action="refresh"/>
+    <figma-feedback wx:if="{{error}}" type="error" title="请核对后重试" body="{{error}}" action-label="重新读取" bind:action="refresh"/>
     <figma-feedback wx:if="{{message}}" type="info" title="处理结果" body="{{message}}"/>
     <figma-feedback wx:if="{{loginRequired}}" type="permission" title="登录后管理本人服务资料" body="不会根据姓名猜测球员账号，也不会展示其他账号的私有资料。" action-label="登录并返回" bind:action="login"/>
 
     <block wx:if="{{authorized}}">
       <block wx:if="{{profile && !editing}}">
-        <view class="figma-summary figma-summary--navy"><view class="figma-summary__copy"><view class="figma-eyebrow">本人服务档案</view><view class="figma-title">{{profile.displayName}}</view><view class="figma-subtitle">服务资料、报价与可约窗口由本人维护。</view></view></view>
-        <view class="center-tabs"><button class="center-tab is-active">资料</button><button class="center-tab" data-section="FEES" bindtap="edit">报价</button><button class="center-tab" data-section="AVAILABILITY" bindtap="edit">可约时间</button></view>
-
+        <view class="pc-hero">
+          <view class="pc-court" aria-hidden="true"><view class="pc-arc"/><view class="pc-key"/><view class="pc-ring"/></view>
+          <view class="pc-line"><text class="pc-name">{{profile.displayName}}</text><text class="pc-badge {{profile.status==='APPROVED'?'pc-on':''}}">{{profile.status==='APPROVED'?'●  已挂牌':'未公开'}}</text></view>
+          <view class="pc-meta">{{profile.city}}　·　{{profile.positionText}}　·　{{profile.heightCm}} cm</view>
+          <view class="pc-line pc-pricing">
+            <view><view class="pc-meta">{{profile.status==='APPROVED'?'我的挂牌价':'提交的报价'}}</view><text class="pc-price">{{profile.priceText}}</text> / 场</view>
+            <button wx:if="{{profile.status!=='DISABLED'}}" class="pc-btn pc-glass" data-section="FEES" bindtap="edit" disabled="{{busy}}">修改报价</button>
+          </view>
+          <button class="pc-btn pc-slot" bindtap="edit" data-section="AVAILABILITY" disabled="{{busy || profile.status==='DISABLED'}}">
+            <scb-icon name="calendar" tone="white" size="16"/><text>{{profile.status==='APPROVED'?'可约':'档期'}}　{{profile.nextSlot || '暂无有效档期'}}</text><text wx:if="{{profile.status!=='DISABLED'}}" class="pc-end"><scb-icon name="chevron-right" tone="white" size="15"/></text>
+          </button>
+        </view>
         <figma-feedback wx:if="{{profile.status === 'PENDING'}}" type="info" title="资料已提交，等待审核" body="待审核期间不进入可约公开目录；提交成功不代表实名、保险或参赛资格已核验。"/>
         <figma-feedback wx:elif="{{profile.status === 'REJECTED'}}" type="error" title="当前资料不能公开预约" body="{{profile.reviewReason || '暂无审核意见，请刷新后核对。'}}"/>
         <figma-feedback wx:elif="{{profile.status === 'DISABLED'}}" type="info" title="服务档案已停用" body="停止公开预约资料和公开统计；已有合作仍按实际状态与权限处理。"/>
 
+        <view class="pc-card pc-summary" wx:if="{{summary}}">
+          <view class="pc-line"><view>本月已接单<view class="pc-num">{{summary.acceptedCount}} <text class="pc-unit">场</text></view></view><view>约定服务费<view class="pc-num">{{summary.service}}</view></view></view>
+          <view class="pc-tip">ⓘ　仅统计已接单的服务费，暂未开通线上收款</view>
+          <view wx:if="{{summary.disputedCount}}">另有 {{summary.disputedCount}} 场争议中，未计入汇总</view>
+        </view>
+        <view wx:else class="pc-card pc-line pc-muted">{{monthLoading?'正在读取本月出场…':'本月统计暂不可用'}}<button wx:if="{{!monthLoading}}" class="pc-btn" bindtap="refresh" disabled="{{busy}}">重试</button></view>
+        <view class="pc-nav">
+          <button class="pc-btn {{tab==='pending'?'pc-active':''}}" bindtap="changeTab" data-tab="pending">待回复 {{marketLoading||marketError?'':invited.length+requests.length}}</button>
+          <button class="pc-btn {{tab==='talk'?'pc-active':''}}" bindtap="changeTab" data-tab="talk">协商中</button>
+          <button class="pc-btn {{tab==='accepted'?'pc-active':''}}" bindtap="changeTab" data-tab="accepted">已接单 {{summary?summary.acceptedCount:''}}</button>
+        </view>
+        <view wx:if="{{tab!=='accepted' && feedLimited}}" class="pc-muted">待回复和协商中仅展示近期可见记录。</view>
+        <view wx:if="{{tab!=='accepted' && marketError}}" class="pc-card pc-line pc-muted">邀约暂不可用<button class="pc-btn" bindtap="refresh" disabled="{{busy}}">重新读取</button></view>
+        <view wx:if="{{tab!=='accepted' && marketLoading}}" class="pc-muted">正在读取邀约…</view>
+        <block wx:if="{{tab==='pending'}}">
+          <button wx:for="{{requests}}" wx:key="id" class="pc-card pc-order" bindtap="details" data-order="{{item.orderId}}">
+            <view class="pc-line"><text>{{item.teamName}}</text><text class="pc-orange">{{item.price}}</text></view>
+            <view class="pc-muted">{{item.when}} · {{item.venue}}</view><view class="pc-link">预约待接单　去确认 <scb-icon name="chevron-right" size="14"/></view>
+          </button>
+          <view wx:for="{{invited}}" wx:key="id" class="pc-card pc-invite">
+            <button class="pc-btn pc-detail" bindtap="details" data-deal="{{item.id}}">
+              <view class="pc-line"><text>{{item.teamName}}</text><text class="pc-orange">{{item.price}}</text></view>
+              <view class="pc-muted"><scb-icon name="clock" size="14"/> {{item.when}} <text class="pc-chip">{{item.purpose}}</text></view>
+              <view class="pc-muted"><scb-icon name="pin" size="14"/> {{item.venue}}</view>
+            </button>
+            <view wx:if="{{counterId===item.id}}" class="pc-counter">
+              <label>我的还价（元）<input type="digit" value="{{counterAmount}}" maxlength="10" bindinput="counterInput" disabled="{{busy}}"/></label>
+              <view class="pc-orange">{{counterError}}</view>
+            </view>
+            <view class="pc-actions">
+              <button wx:if="{{item.canBid}}" class="pc-btn pc-outline" bindtap="counter" data-id="{{item.id}}" disabled="{{busy}}">{{counterId===item.id?'取消':'还价'}}</button>
+              <button wx:if="{{item.canAgree}}" class="pc-btn pc-main" bindtap="respond" data-action="{{counterId===item.id?'BID':'ACCEPT'}}" data-id="{{item.id}}" disabled="{{busy}}">{{counterId===item.id?'提交还价':'同意报价'}}</button>
+              <button wx:else class="pc-btn pc-outline" bindtap="details" data-deal="{{item.id}}">查看邀约</button>
+            </view>
+          </view>
+          <view wx:if="{{!marketLoading && !marketError && !invited.length && !requests.length}}" class="pc-card pc-muted">暂时没有待回复的邀约或预约</view>
+        </block>
+        <block wx:else>
+          <button wx:for="{{tab==='talk'?negotiating:summary && summary.appearances}}" wx:key="id" class="pc-card pc-order" bindtap="details" data-order="{{item.orderId || ''}}" data-deal="{{item.id}}">
+            <view class="pc-line"><text>{{item.teamName}}</text><text class="pc-orange">{{item.price}}</text></view>
+            <view class="pc-muted">{{item.when}} · {{item.venue}}</view>
+            <view class="pc-link">{{item.state}}{{item.disputed?' · 未计入汇总':''}} <scb-icon name="chevron-right" size="14"/></view>
+          </button>
+          <view wx:if="{{tab==='talk' && !marketLoading && !marketError && !negotiating.length}}" class="pc-card pc-muted">暂无协商中的报价</view>
+          <view wx:if="{{tab==='accepted' && summary && !summary.appearances.length}}" class="pc-card pc-muted">本月还没有已接单的出场</view>
+          <view wx:if="{{tab==='accepted' && summary && summary.hasMore}}" class="pc-muted">仅展示最近 100 场，汇总包含全月。</view>
+        </block>
+        <view class="pc-actions"><button class="pc-btn pc-outline" bindtap="details">查看全部协商</button><button class="pc-btn pc-outline" bindtap="received">收到的预约</button></view>
         <view class="figma-section">
-          <view class="figma-section__title">本人服务资料</view>
-          <view class="display-field"><view class="figma-field-label">显示名称与位置</view><view class="display-field__value">{{profile.displayName}} · {{profile.positionText}}</view><view class="figma-status figma-status--orange">可编辑</view></view>
-          <view class="display-field"><view class="figma-field-label">服务地区</view><view class="display-field__value">{{profile.city}}</view><view class="figma-status figma-status--orange">可编辑</view></view>
-          <view class="display-field"><view class="figma-field-label">服务介绍</view><view class="display-field__value">{{profile.bio || '暂未填写'}}</view><view class="figma-status figma-status--orange">可编辑</view></view>
+          <view class="figma-section__title">本人服务档案</view>
+          <view class="display-field"><view class="figma-field-label">显示名称与位置</view><view class="display-field__value">{{profile.displayName}} · {{profile.positionText}}</view></view>
+          <view class="display-field"><view class="figma-field-label">服务地区</view><view class="display-field__value">{{profile.city}}</view></view>
+          <view class="display-field"><view class="figma-field-label">服务介绍</view><view class="display-field__value">{{profile.bio || '暂未填写'}}</view></view>
         </view>
 
         <view class="figma-section"><view class="figma-section__title">当前报价</view><view class="fee-row"><view><view class="figma-row__title">参赛服务费</view><view class="figma-row__subtitle">每场</view></view><view class="fee-value">{{profile.priceText}}</view></view><view class="fee-row"><view><view class="figma-row__title">交通与食宿</view><view class="figma-row__subtitle">{{profile.travelSummary || '以当前服务资料为准'}}</view></view><view class="fee-value">{{profile.travelText || (quote.travel + ' + ' + quote.accommodation)}}</view></view></view>
 
         <view class="figma-section"><view class="figma-section__title">可约窗口</view><view wx:for="{{form.availability}}" wx:key="key" class="figma-row"><figma-icon name="schedule" size="20"/><view class="figma-row__copy"><view class="figma-row__title">{{item.displayDate || item.startDate}}</view><view class="figma-row__subtitle">{{item.startTime}}–{{item.endTime}}</view></view><view class="figma-status {{profile.status === 'APPROVED' ? 'figma-status--orange' : ''}}">{{profile.status === 'APPROVED' ? '北京时间' : '未公开'}}</view></view><view wx:if="{{!form.availability.length}}" class="figma-caption">暂未设置可约窗口。</view></view>
 
-        <view class="figma-section"><view class="figma-section__title">本人服务</view><button class="figma-row" data-section="PROFILE" bindtap="edit"><view class="figma-row__copy"><view class="figma-row__title">编辑资料与报价</view><view class="figma-row__subtitle">修改后按当前状态重新提交或更新</view></view></button><button class="figma-row" bindtap="received"><view class="figma-row__copy"><view class="figma-row__title">查看收到的预约</view><view class="figma-row__subtitle">只处理本人逐场安排</view></view></button><button class="figma-row" bindtap="performance"><view class="figma-row__copy"><view class="figma-row__title">我的比赛数据授权</view><view class="figma-row__subtitle">逐项决定有限公开范围</view></view></button><view class="figma-caption">可约不等于保证到场；删除窗口不会取消已经接受的预约。在线支付与个人分账未开放。</view></view>
+        <view class="figma-section"><view class="figma-section__title">本人服务</view><button wx:if="{{profile.status!=='DISABLED'}}" class="figma-row" data-section="PROFILE" bindtap="edit"><view class="figma-row__copy"><view class="figma-row__title">编辑资料与报价</view><view class="figma-row__subtitle">修改后按当前状态重新提交或更新</view></view></button><button class="figma-row" bindtap="received"><view class="figma-row__copy"><view class="figma-row__title">查看收到的预约</view><view class="figma-row__subtitle">只处理本人逐场安排</view></view></button><button class="figma-row" bindtap="performance"><view class="figma-row__copy"><view class="figma-row__title">我的比赛数据授权</view><view class="figma-row__subtitle">逐项决定有限公开范围</view></view></button><view class="figma-caption">可约不等于保证到场；删除窗口不会取消已经接受的预约。在线支付与个人分账未开放。</view></view>
       </block>
 
       <block wx:if="{{editing}}">
-        <view class="figma-summary"><view class="figma-summary__icon"><figma-icon name="player" size="28"/></view><view class="figma-summary__copy"><view class="figma-eyebrow">本人维护</view><view class="figma-title">编辑球员服务档案</view><view class="figma-subtitle">资料、报价与可约时间分别核对后统一保存。</view></view></view>
-        <view class="center-tabs"><button class="center-tab {{editorSection === 'PROFILE' ? 'is-active' : ''}}" data-section="PROFILE" bindtap="editSection">资料</button><button class="center-tab {{editorSection === 'FEES' ? 'is-active' : ''}}" data-section="FEES" bindtap="editSection">报价</button><button class="center-tab {{editorSection === 'AVAILABILITY' ? 'is-active' : ''}}" data-section="AVAILABILITY" bindtap="editSection">可约时间</button></view>
+        <view wx:if="{{editorSection!=='FEES'}}" class="figma-summary"><view class="figma-summary__icon"><figma-icon name="player" size="28"/></view><view class="figma-summary__copy"><view class="figma-eyebrow">本人维护</view><view class="figma-title">编辑球员服务档案</view><view class="figma-subtitle">资料、报价与可约时间分别核对后统一保存。</view></view></view>
+        <view wx:if="{{editorSection!=='FEES'}}" class="center-tabs"><button class="center-tab {{editorSection === 'PROFILE' ? 'is-active' : ''}}" data-section="PROFILE" bindtap="editSection">资料</button><button class="center-tab {{editorSection === 'FEES' ? 'is-active' : ''}}" data-section="FEES" bindtap="editSection">报价</button><button class="center-tab {{editorSection === 'AVAILABILITY' ? 'is-active' : ''}}" data-section="AVAILABILITY" bindtap="editSection">可约时间</button></view>
 
         <view wx:if="{{pending}}" class="pending-state"><view class="figma-title">提交结果待核对</view><view class="figma-caption">遇到断网或版本冲突，当前内容已锁定。使用原编号继续核对，不自动重发或另建提交。</view><view class="figma-grid"><view class="figma-grid__item"><view class="figma-row__title">本地草稿</view><view class="figma-row__subtitle">当前编辑版本</view><view class="figma-status figma-status--orange">已保留</view></view><view class="figma-grid__item"><view class="figma-row__title">服务器资料</view><view class="figma-row__subtitle">恢复连接后重读</view><view class="figma-status">待核对</view></view></view></view>
 
@@ -44,16 +101,39 @@
           <checkbox-group bindchange="consent"><label class="figma-check"><checkbox value="yes" checked="{{form.adultConfirmed}}" disabled="{{busy || pending}}"/>本人已成年，并确认上述资料真实</label></checkbox-group>
         </view>
 
-        <view wx:elif="{{editorSection === 'FEES'}}" class="figma-section">
-          <view class="figma-section__title">当前报价</view>
-          <view class="figma-field-group"><view class="figma-field-label">参赛服务费（元 / 场）</view><input class="figma-field-control" type="digit" value="{{form.price}}" data-field="price" bindinput="input" disabled="{{busy || pending}}"/></view>
-          <view class="figma-field-group"><view class="figma-field-label">交通费（元）</view><input class="figma-field-control" type="digit" value="{{form.travel}}" data-field="travel" bindinput="input" disabled="{{busy || pending}}"/></view>
-          <view class="figma-field-group"><view class="figma-field-label">食宿费（元）</view><input class="figma-field-control" type="digit" value="{{form.accommodation}}" data-field="accommodation" bindinput="input" disabled="{{busy || pending}}"/></view>
-          <view wx:if="{{quote}}" class="quote-preview"><view class="figma-row__title">报价预览</view><view class="figma-caption">参赛 {{quote.service}} · 平台 {{quote.platform}}（费率 {{feeText}}）· 交通 {{quote.travel}} · 食宿 {{quote.accommodation}} · 含费 {{quote.total}}</view></view>
-          <figma-feedback type="info" title="价格变动不改旧单" body="新报价需重新审阅；既有订单保留原报价和费率快照。"/>
-          <checkbox-group bindchange="consent"><label class="figma-check"><checkbox value="yes" checked="{{form.adultConfirmed}}" disabled="{{busy || pending}}"/>本人已成年，并确认完整服务资料与报价真实</label></checkbox-group>
-        </view>
-
+        <block wx:elif="{{editorSection === 'FEES'}}">
+          <view class="pc-card pc-edit">
+            <view class="pc-subhead"><text class="pc-orange">¥ </text> 每场服务费</view>
+            <label class="pc-line pc-money"><text>¥</text><input aria-label="参赛服务费" type="digit" value="{{form.price}}" placeholder="0.00" maxlength="10" data-field="price" bindinput="input" disabled="{{busy || pending}}"/><text class="pc-unit">元 / 场</text></label>
+            <label class="pc-line pc-extra">交通费<input type="digit" value="{{form.travel}}" maxlength="10" data-field="travel" bindinput="input" disabled="{{busy || pending}}"/>元</label>
+            <label class="pc-line pc-extra">食宿费<input type="digit" value="{{form.accommodation}}" maxlength="10" data-field="accommodation" bindinput="input" disabled="{{busy || pending}}"/>元</label>
+          </view>
+          <view class="pc-card pc-calendar">
+            <view class="pc-line"><view class="pc-subhead"><scb-icon name="calendar" size="18"/> 可约档期</view><button class="pc-btn pc-more" data-section="AVAILABILITY" bindtap="editSection" disabled="{{busy || pending}}">北京时间 · 更多 <scb-icon name="chevron-right" size="14"/></button></view>
+            <block wx:if="{{quickAllowed}}">
+              <view class="pc-days"><button wx:for="{{dates}}" wx:key="date" class="pc-btn pc-date {{item.selected?'pc-chosen':''}}" bindtap="selectDate" data-date="{{item.date}}" disabled="{{busy || pending}}">{{item.label}}<view>{{item.week}}</view></button></view>
+              <view wx:if="{{form.availability.length}}" class="pc-line pc-time">
+                <picker mode="time" value="{{form.availability[0].startTime}}" bindchange="windowInput" data-field="startTime" data-index="0" disabled="{{busy || pending}}"><view>{{form.availability[0].startTime}}<scb-icon name="chevron-down" size="14"/></view></picker>至
+                <picker mode="time" value="{{form.availability[0].endTime}}" bindchange="windowInput" data-field="endTime" data-index="0" disabled="{{busy || pending}}"><view>{{form.availability[0].endTime}}<scb-icon name="chevron-down" size="14"/></view></picker>
+              </view>
+              <view wx:else class="pc-muted">请选择一天，或点「更多」添加多个时段。</view>
+            </block>
+            <button wx:else class="pc-btn pc-outline pc-full" data-section="AVAILABILITY" bindtap="editSection" disabled="{{busy || pending}}">已设置 {{form.availability.length}} 个时段，查看与修改</button>
+          </view>
+          <view class="pc-card pc-breakdown">
+            <view class="pc-subhead">领队预计费用 · 市场单场</view>
+            <block wx:if="{{estimate}}">
+              <view class="pc-line">出场服务费<text>{{estimate.service}}</text></view>
+              <view class="pc-line">平台费 · {{feeText}}（单笔最高 ¥80）<text>{{estimate.fee}}</text></view>
+              <view class="pc-line">交通和食宿<text>{{estimate.extras}}</text></view>
+              <view class="pc-line pc-total">预计合计<text class="pc-orange">{{estimate.total}}</text></view>
+            </block>
+            <view wx:else class="pc-muted">填写参赛服务费和差旅后查看报价预览，金额最多两位小数。</view>
+          </view>
+          <checkbox-group bindchange="consent"><label class="pc-check"><checkbox value="yes" color="#bd420f" checked="{{form.adultConfirmed}}" disabled="{{busy || pending}}"/>本人已成年，并确认资料和报价真实</label></checkbox-group>
+          <view class="pc-links"><button class="pc-btn" data-section="PROFILE" bindtap="editSection" disabled="{{busy || pending}}">编辑本人资料</button><button class="pc-btn" bindtap="cancelEdit" disabled="{{busy || pending}}">取消修改</button></view>
+          <view class="pc-muted" wx:if="{{profile}}">原报价 {{profile.priceText}} / 场 · 价格变动不改旧单</view>
+        </block>
         <view wx:else class="figma-section">
           <view class="figma-section__title">可约时间 · 北京时间</view><view class="figma-caption">填写 1 至 60 个不重叠窗口；单段最多 31 天。</view>
           <view wx:for="{{form.availability}}" wx:key="key" class="window-card"><view class="section-heading"><view class="figma-row__title">可约窗口 {{index + 1}}</view><button class="section-link" bindtap="removeWindow" data-index="{{index}}" disabled="{{busy || pending}}">删除</button></view><view class="window-pair"><picker mode="date" value="{{item.startDate}}" bindchange="windowInput" data-field="startDate" data-index="{{index}}" disabled="{{busy || pending}}"><view class="figma-field-control picker-control">{{item.startDate}}</view></picker><picker mode="time" value="{{item.startTime}}" bindchange="windowInput" data-field="startTime" data-index="{{index}}" disabled="{{busy || pending}}"><view class="figma-field-control picker-control">{{item.startTime}}</view></picker></view><view class="figma-caption">至</view><view class="window-pair"><picker mode="date" value="{{item.endDate}}" bindchange="windowInput" data-field="endDate" data-index="{{index}}" disabled="{{busy || pending}}"><view class="figma-field-control picker-control">{{item.endDate}}</view></picker><picker mode="time" value="{{item.endTime}}" bindchange="windowInput" data-field="endTime" data-index="{{index}}" disabled="{{busy || pending}}"><view class="figma-field-control picker-control">{{item.endTime}}</view></picker></view></view>
@@ -67,9 +147,17 @@
     <figma-feedback wx:if="{{!loading && !authorized && !loginRequired}}" type="permission" title="当前无法管理本人资料" body="核对当前账号与访问权限后重新读取，不展示其他账号的服务档案。" action-label="重新读取" bind:action="refresh"/>
   </view>
 
-  <view class="figma-fixed-actions">
-    <block wx:if="{{editing}}"><button class="figma-action figma-action--ghost" bindtap="cancelEdit" disabled="{{busy || pending}}">返回本人资料</button><button class="figma-action figma-action--orange" bindtap="save" disabled="{{busy || pendingInFlight || (!pending && !form.adultConfirmed)}}">{{busy ? '正在保存…' : pending ? '重新读取核对' : '保存并提交资料'}}</button></block>
-    <block wx:elif="{{profile}}"><button class="figma-action figma-action--ghost" bindtap="received">查看收到的预约</button><button class="figma-action figma-action--orange" data-section="PROFILE" bindtap="edit" disabled="{{busy || pending}}">{{profile.status === 'REJECTED' ? '修改并重新提交' : '编辑资料与报价'}}</button></block>
-    <block wx:else><button class="figma-action figma-action--ghost" bindtap="account">返回我的</button><button class="figma-action figma-action--orange" bindtap="refresh" disabled="{{loading}}">重新读取</button></block>
+  <view wx:if="{{authorized && editing}}" class="figma-fixed-actions pc-dock">
+    <block wx:if="{{editorSection==='FEES'}}">
+      <view class="pc-muted">新报价需审核，已预约订单保留原价</view>
+      <button class="pc-btn pc-main pc-full" bindtap="save" disabled="{{busy || pendingInFlight || (!pending && !form.adultConfirmed)}}">{{busy ? '正在保存…' : pending ? '重新读取核对' : '提交审核'}}</button>
+    </block>
+    <block wx:else>
+      <view class="pc-actions">
+        <button class="pc-btn pc-outline" bindtap="cancelEdit" disabled="{{busy || pending}}">取消编辑</button>
+        <button class="pc-btn pc-main" bindtap="editSection" data-section="FEES" disabled="{{busy || pending}}">{{editorSection==='PROFILE'?'下一步，设置报价':'返回挂牌报价'}}</button>
+      </view>
+      <button class="pc-btn pc-full" bindtap="save" disabled="{{busy || pendingInFlight || (!pending && !form.adultConfirmed)}}">{{busy ? '正在保存…' : pending ? '重新读取核对' : '保存并提交资料'}}</button>
+    </block>
   </view>
 </view>
