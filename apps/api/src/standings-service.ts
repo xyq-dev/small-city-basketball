@@ -33,6 +33,7 @@ import {
   parseStandingsRules,
   resultSourceInvalid,
 } from './standings-domain.js';
+import { confirmedPlayerStatistics } from './confirmed-player-statistics.js';
 import { calculateGroupKnockout } from './group-knockout-domain.js';
 import { groupEvidence } from './group-knockout-repository.js';
 import { calculateKnockout } from './knockout-domain.js';
@@ -67,6 +68,48 @@ const publicId = (v: string) => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(v)) throw notFound();
   return v;
 };
+function publicClock(s: Row | null): PublicMatchSnapshotData['clock'] {
+  return s
+    ? {
+        period: s.period,
+        remainingMs: s.remaining_ms,
+        running: s.clock_running,
+        anchorServerTime: iso(s.anchor_server_time),
+        clockVersion: s.clock_version,
+      }
+    : null;
+}
+
+// The public media endpoint validates the same confirmation. A stale source in
+// one game must not take the rest of the board offline.
+function canListVideo(row: ResultRow) {
+  try {
+    confirmedPlayerStatistics(row);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'RESULT_SOURCE_INVALID') return false;
+    throw error;
+  }
+}
+
+// Only return a discovery hint, never a file ID or URL. The media endpoint
+// rechecks publication and file access when a spectator chooses a replay.
+async function publicVideoMatches(c: PoolClient, org: string, event: string, ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const videos = await c.query<{ match_id: string }>(
+    `SELECT DISTINCT mm.match_id FROM match_media mm
+      JOIN media_files f ON f.org_id=mm.org_id AND f.event_id=mm.event_id
+        AND f.match_id=mm.match_id AND f.id=mm.file_id
+      WHERE mm.org_id=$1 AND mm.event_id=$2 AND mm.match_id=ANY($3::uuid[])
+        AND mm.status='PUBLISHED' AND mm.kind='VIDEO'
+        AND f.purpose='MATCH_VIDEO' AND f.content_type='video/mp4'
+        AND f.revoked_at IS NULL AND f.purged_at IS NULL
+        AND (f.payload IS NOT NULL OR f.cos_object_id IS NOT NULL)`,
+    [org, event, ids],
+  );
+  return new Set(videos.rows.map((v) => v.match_id));
+}
+
 export class StandingsService extends ApplicationService {
   constructor(
     pool: Pool,
@@ -1029,6 +1072,10 @@ export class StandingsService extends ApplicationService {
         const liveIds = page
           .filter((r, i) => r.status === 'LIVE' && !matches[i]?.adjudication)
           .map((r) => r.id);
+        const finalIds = page
+          .filter((r, i) => r.status === 'FINAL' && !matches[i]?.adjudication)
+          .map((r) => r.id);
+        const videos = await publicVideoMatches(c, b.event.org_id, b.event.id, finalIds);
         // Read under the same public publication guard. Only this page's live matches
         // are eligible. Never project operator labels, channel IDs or playback secrets.
         const channels = liveIds.length
@@ -1044,8 +1091,15 @@ export class StandingsService extends ApplicationService {
             groups.get(row.away_entry_id) === group
           )
             match.groupKey = group;
+          if (match.adjudication) continue;
+          if (match.status === 'FINAL')
+            match.hasPublicVideo = videos.has(row.id) && canListVideo(row);
+          if (match.status !== 'LIVE') continue;
+          match.clock = publicClock(row.state);
+          match.serverTime = b.now;
+          if (row.scoring_rules) match.regulationPeriods = row.scoring_rules.regulation_periods;
           const verified = channels?.get(row.id);
-          if (verified?.length && match.status === 'LIVE' && !match.adjudication)
+          if (verified?.length)
             match.liveChannels = verified.map(({ platform, publicAccountName, verifiedAt }) => ({
               platform,
               publicAccountName,
@@ -1120,15 +1174,7 @@ export class StandingsService extends ApplicationService {
                 overtimeDurationSeconds: r.overtime_duration_seconds,
               }
             : null,
-        clock: s
-          ? {
-              period: s.period,
-              remainingMs: s.remaining_ms,
-              running: s.clock_running,
-              anchorServerTime: iso(s.anchor_server_time),
-              clockVersion: s.clock_version,
-            }
-          : null,
+        clock: publicClock(s),
         collected: { teamScore: !!s, teamFouls: !!s, teamTimeouts: !!s, playerStatistics: false },
         serverTime: b.now,
       };

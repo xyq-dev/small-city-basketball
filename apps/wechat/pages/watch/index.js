@@ -3,7 +3,8 @@ const ui = require('../../utils/ui');
 const events = require('../../utils/events');
 const recent = require('../../utils/recent');
 const directory = require('../../utils/directory');
-const highlights = require('../../utils/public-highlights');
+const media = require('./live-media');
+const reservations = require('./reservations');
 const cities = require('../../utils/city-preference');
 const live = require('./live-board');
 
@@ -29,6 +30,8 @@ const privateDefaults = {
   creatable: [],
 };
 Page({
+  ...media.methods,
+  ...reservations.methods,
   onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
     figmaState: '',
@@ -46,6 +49,11 @@ Page({
     dir: { ...directory.initialState(), group: 'ALL' },
     directoryEmpty: false,
     remindNote: '',
+    reserving: '',
+    filtersOpen: false,
+    draftDate: 0,
+    draftTeam: 0,
+    mediaTab: 'replay',
     liveBoard: emptyLiveBoard,
     liveError: '',
     ...closedChannels,
@@ -60,7 +68,16 @@ Page({
   onLoad(query = {}) {
     this._alive = true;
     // LIVE is an event stage. It does not guarantee a published video stream.
-    if (query.mode === 'live') this.setData({ liveOnly: true, 'dir.group': 'LIVE' });
+    if (query.mode === 'live') {
+      this.setData({ liveOnly: true, 'dir.group': 'LIVE' });
+      if (query.event && query.match) {
+        try {
+          this._liveEntry = { event: api.publicId(query.event), match: api.publicId(query.match) };
+        } catch {
+          this._liveEntry = null;
+        }
+      }
+    }
   },
   onShow() {
     this._dirHidden = false;
@@ -75,7 +92,12 @@ Page({
     if (!this.data.liveOnly) this.load();
     else if (!this._liveTimer)
       this._liveTimer = setInterval(() => {
-        if (this.data.liveBoard.loaded && this._liveEvent && !this._liveBusy)
+        if (
+          this.data.liveBoard.loaded &&
+          this._liveEvent &&
+          !this._liveBusy &&
+          !this.data.filtersOpen
+        )
           this.refreshLiveBoard(this.data.channelMatch);
       }, 20000);
     // Re-entering always starts the directory from its first page.
@@ -132,9 +154,7 @@ Page({
   async loadDirectory() {
     if (this._alive === false || this._dirHidden) return;
     if (this.data.liveOnly) {
-      this._liveGen = (this._liveGen || 0) + 1;
-      this._liveEvent = null;
-      this._liveBusy = false;
+      this.clearSelection();
     }
     const gen = (this._dirGen = (this._dirGen || 0) + 1);
     this._dirCursor = null;
@@ -147,7 +167,14 @@ Page({
     // so leaving loadingMore set would block every later page of the new generation.
     this.setData({
       ...(this.data.liveOnly
-        ? { liveBoard: emptyLiveBoard, liveError: '', ...closedChannels }
+        ? {
+            liveBoard: emptyLiveBoard,
+            liveError: '',
+            filtersOpen: false,
+            mediaTab: 'replay',
+            remindNote: '',
+            ...closedChannels,
+          }
         : {}),
       directoryEmpty: false,
       'dir.items': [],
@@ -159,12 +186,15 @@ Page({
       'dir.loaded': false,
     });
     try {
-      const page = await this.directoryPage(group, this._dirSelection);
+      // A pre-season event and an archived event have distinct public permissions.
+      // Only the Live tab reads across all stages regardless of the Events tabs.
+      const page = await this.directoryPage(this.data.liveOnly ? 'ALL' : group, this._dirSelection);
       if (gen !== this._dirGen || this._alive === false) return;
       this._dirCursor = page.nextCursor;
       const items = directory.merge([], page.items);
       this.setData({
         'dir.items': items,
+        'dir.moreError': page.moreError || '',
         'dir.loading': false,
         'dir.loaded': true,
         'dir.done': !page.nextCursor,
@@ -176,7 +206,7 @@ Page({
         }),
       });
       if (this.data.liveOnly) {
-        if (items.length) this.loadLiveBoard(items, gen);
+        if (items.length) await this.loadLiveBoard(items, gen);
         else this.setData({ liveBoard: { ...emptyLiveBoard, loaded: true } });
       }
     } catch (error) {
@@ -195,11 +225,16 @@ Page({
     const gen = this._dirGen;
     this.setData({ 'dir.loadingMore': true, 'dir.moreError': '' });
     try {
-      const page = await this.directoryPage(d.group, this._dirSelection, cursor);
+      const page = await this.directoryPage(
+        this.data.liveOnly ? 'ALL' : d.group,
+        this._dirSelection,
+        cursor,
+      );
       if (gen !== this._dirGen || this._alive === false) return;
       this._dirCursor = page.nextCursor;
       this.setData({
         'dir.items': directory.merge(this.data.dir.items, page.items),
+        'dir.moreError': page.moreError || '',
         'dir.loadingMore': false,
         'dir.done': !page.nextCursor,
       });
@@ -226,26 +261,44 @@ Page({
   async directoryPage(group, selection, cursor) {
     if (group !== 'ALL')
       return directory.fetchPage(api.getClient(), { group, ...selection, cursor });
-    const groups = directory.GROUPS.filter((item) => !cursor || cursor[item.value]);
+    const groups = directory.GROUPS.filter(
+      (item) => !cursor || Object.prototype.hasOwnProperty.call(cursor, item.value),
+    );
     const pages = await Promise.all(
-      groups.map(async (item) => ({
-        group: item.value,
-        page: await directory.fetchPage(api.getClient(), {
-          group: item.value,
-          ...selection,
-          cursor: cursor && cursor[item.value],
-        }),
-      })),
+      groups.map(async ({ value: stage, label }) => {
+        try {
+          const page = await directory.fetchPage(api.getClient(), {
+            group: stage,
+            ...selection,
+            cursor: cursor && cursor[stage],
+          });
+          return { stage, page };
+        } catch (error) {
+          // A failed history read must not hide an otherwise playable broadcast.
+          if (!this.data.liveOnly) throw error;
+          return { stage, label, error };
+        }
+      }),
     );
     const next = {},
-      items = [];
+      items = [],
+      missing = [];
     for (const result of pages) {
-      items.push(...result.page.items);
-      if (result.page.nextCursor) next[result.group] = result.page.nextCursor;
+      if (!result.page) {
+        next[result.stage] = cursor?.[result.stage] || null;
+        missing.push(result);
+      } else {
+        items.push(...result.page.items);
+        if (result.page.nextCursor) next[result.stage] = result.page.nextCursor;
+      }
     }
+    if (missing.length && !items.length && !cursor) throw missing[0].error;
     return {
       items: directory.merge([], items),
       nextCursor: Object.keys(next).length ? next : null,
+      moreError: missing.length
+        ? missing.map((m) => m.label).join('、') + '赛事暂时无法读取。'
+        : '',
     };
   },
   resetDirGroup() {
@@ -287,14 +340,23 @@ Page({
     });
     this.loadDirectory();
   },
-  resetLiveBoard() {
-    clearInterval(this._liveTimer);
-    this._liveTimer = null;
+  clearSelection() {
+    clearInterval(this._clockTimer);
+    this._clockTimer = null;
+    this._media = null;
+    this._focus = '';
+    this._previews = null;
+    this._previewLimit = 2;
     this._liveEvent = null;
     this._liveBusy = false;
     this._liveGen = (this._liveGen || 0) + 1;
+  },
+  resetLiveBoard() {
+    clearInterval(this._liveTimer);
+    this._liveTimer = null;
+    this.clearSelection();
     if (this._alive && this.data.liveOnly)
-      this.setData({ ...closedChannels, liveBoard: emptyLiveBoard });
+      this.setData({ ...closedChannels, filtersOpen: false, liveBoard: emptyLiveBoard });
   },
   async loadLiveBoard(items, gen) {
     const version = (this._liveGen = (this._liveGen || 0) + 1);
@@ -303,28 +365,12 @@ Page({
       gen === this._dirGen &&
       !this._dirHidden &&
       this._alive !== false;
-    let choice;
-    // Prefer a verified broadcast, then a match in progress. Never combine
-    // groups belonging to different competitions just because both have an A.
-    for (const event of (items || []).slice(0, 3)) {
-      let matches;
-      try {
-        matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
-      } catch {
-        if (!current()) return;
-        continue;
-      }
-      if (!current()) return;
-      const rank = matches.some((match) => live.channels(match).length)
-        ? 3
-        : matches.some(live.live)
-          ? 2
-          : matches.length
-            ? 1
-            : 0;
-      if (!choice || rank > choice.rank) choice = { event, matches, rank };
-      if (rank === 3) break;
-    }
+    const entry = this._liveEntry;
+    this._liveEntry = null;
+    const selected = entry && items.find((event) => event.publicEventId === entry.event);
+    const choice = await live.chooseEvent(selected ? [selected] : items, current, (id) =>
+      api.allSchedule(api.getClient(), id, 'live'),
+    );
     if (!current()) return;
     if (!choice) {
       this.setData({
@@ -334,37 +380,53 @@ Page({
       return;
     }
     this._liveEvent = choice.event;
-    return this.publishLiveBoard(choice.matches, '', '', version);
+    this._focus = selected ? entry.match : '';
+    const published = this.publishLiveBoard(choice.matches, '', this._focus, {}, choice.receivedAt);
+    if (entry && !selected)
+      this.setData({ channelNote: '原赛事已不在当前地区的公开列表中，以下为其他赛事。' });
+    return published;
   },
-  async publishLiveBoard(matches, group, opened, version) {
+  updateClock(clocks, receivedAt) {
+    clearInterval(this._clockTimer);
+    this._clockTimer = null;
+    if (!clocks.size) return;
+    this._clockTimer = setInterval(() => {
+      const changes = {};
+      this.data.liveBoard.current.forEach((row, i) => {
+        const snapshot = clocks.get(row.publicMatchId);
+        if (!snapshot) return;
+        const label = live.clockLabel(snapshot, receivedAt);
+        if (label !== row.clockLabel) changes['liveBoard.current[' + i + '].clockLabel'] = label;
+        if (label === '00:00') clocks.delete(row.publicMatchId);
+      });
+      if (Object.keys(changes).length) this.setData(changes);
+      if (!clocks.size) clearInterval(this._clockTimer);
+    }, 1000);
+  },
+  publishLiveBoard(matches, group, opened, filters, receivedAt = Date.now()) {
     const event = this._liveEvent;
-    const { view, finished } = live.board(event, matches, group, api.publicTime);
+    const { view, finished, clocks } = live.board(
+      event,
+      matches,
+      group,
+      api.publicTime,
+      { ...filters, focus: this._focus },
+      receivedAt,
+    );
     const selected = opened && view.current.find((row) => row.publicMatchId === opened);
     const channelRows = selected
       ? live
           .channels(matches.find((match) => match && match.publicMatchId === opened))
           .map((channel) => ({ ...channel, timeLabel: api.publicTime(channel.verifiedAt) }))
       : [];
-    const previous = this.data.liveBoard;
-    const same = previous.eventId === view.eventId && previous.activeGroup === view.activeGroup;
-    if (same)
-      view.replays = previous.replays.filter((item) =>
-        finished.some((match) => item.publicMatchId === match.publicMatchId),
-      );
-    // Do not flash an empty court between the final whistle and the media read.
-    // A stable empty result should not flash a skeleton again on every poll.
-    const alreadyEmpty =
-      same &&
-      !previous.loadingReplays &&
-      !previous.current.length &&
-      !previous.preview.length &&
-      !previous.replays.length;
-    view.loadingReplays =
-      !alreadyEmpty &&
-      finished.length > 0 &&
-      !view.current.length &&
-      !view.preview.length &&
-      !view.replays.length;
+    const index = media.indexFor(this._media, view, finished);
+    this._media = index;
+    Object.assign(view, media.state(index, this.data.mediaTab));
+    const preview = view.preview;
+    this._previews = preview;
+    view.preview = preview.slice(0, this._previewLimit || 2);
+    view.morePreviews = preview.length > view.preview.length;
+    reservations.decorate(view);
     view.eventIndex = Math.max(
       0,
       this.data.dir.items.findIndex((item) => item.publicEventId === view.eventId),
@@ -377,18 +439,39 @@ Page({
       channelRows,
       channelNote: opened && !channelRows.length ? '本场暂无已核验的观赛平台。' : '',
     });
-    if (!finished.length) return;
-    const replays = await highlights.videos(api.getClient(), view.eventId, finished);
-    if (this._liveGen === version)
-      this.setData({ 'liveBoard.replays': replays.slice(0, 4), 'liveBoard.loadingReplays': false });
+    this.updateClock(clocks, receivedAt);
+    if (!index.started) return media.load(this, index);
+  },
+  morePreviews() {
+    if (
+      !this._previews ||
+      !this.data.liveBoard.morePreviews ||
+      this.data.liveError ||
+      this.data.uiPreview
+    )
+      return;
+    this._previewLimit = this.data.liveBoard.preview.length + 6;
+    const { preview } = reservations.decorate({
+      preview: this._previews.slice(0, this._previewLimit),
+    });
+    this.setData({
+      'liveBoard.preview': preview,
+      'liveBoard.morePreviews': this._previews.length > preview.length,
+    });
   },
   switchLiveEvent(e) {
     if (!this.data.liveOnly || this.data.uiPreview) return;
     const event = this.data.dir.items[pickerIndex(e.detail?.value)];
     if (!event || event.publicEventId === this.data.liveBoard.eventId) return;
-    this._liveEvent = null;
-    this._liveBusy = false;
-    this.setData({ ...closedChannels, liveError: '', remindNote: '', liveBoard: emptyLiveBoard });
+    this.clearSelection();
+    this.setData({
+      ...closedChannels,
+      filtersOpen: false,
+      mediaTab: 'replay',
+      liveError: '',
+      remindNote: '',
+      liveBoard: emptyLiveBoard,
+    });
     return this.loadLiveBoard([event], this._dirGen);
   },
   selectLiveGroup(e) {
@@ -405,6 +488,44 @@ Page({
       return;
     if (group === this.data.liveBoard.activeGroup) return;
     return this.refreshLiveBoard('', group);
+  },
+  openFilters() {
+    const view = this.data.liveBoard;
+    if (
+      !this.data.liveOnly ||
+      !view.eventId ||
+      this.data.uiPreview ||
+      this.data.channelMatch ||
+      this.data.checkingMatch
+    )
+      return;
+    this.setData({ filtersOpen: true, draftDate: view.dateIndex, draftTeam: view.teamIndex });
+  },
+  closeFilters() {
+    this.setData({ filtersOpen: false });
+  },
+  pickDate(e) {
+    const index = pickerIndex(e.detail?.value);
+    if (this.data.filtersOpen && this.data.liveBoard.dateOptions[index])
+      this.setData({ draftDate: index });
+  },
+  pickTeam(e) {
+    const index = pickerIndex(e.detail?.value);
+    if (this.data.filtersOpen && this.data.liveBoard.teamOptions[index])
+      this.setData({ draftTeam: index });
+  },
+  resetFilters() {
+    if (this.data.filtersOpen) this.setData({ draftDate: 0, draftTeam: 0 });
+  },
+  applyFilters() {
+    if (!this.data.filtersOpen) return;
+    const { draftDate, draftTeam, liveBoard: view } = this.data;
+    this.closeFilters();
+    if (view.dateIndex === draftDate && view.teamIndex === draftTeam) return;
+    return this.refreshLiveBoard('', view.activeGroup, {
+      date: draftDate && view.dateOptions[draftDate],
+      team: view.teamKeys[draftTeam],
+    });
   },
   watchLive(e) {
     const match = e.currentTarget.dataset.match;
@@ -425,32 +546,74 @@ Page({
     this._liveBusy = false;
     this.setData(closedChannels);
   },
+  async copyChannel(e) {
+    const { key } = e.currentTarget.dataset;
+    const match = this.data.channelMatch;
+    const find = () =>
+      this.data.channelMatch === match && this.data.channelRows.find((row) => row.key === key);
+    if (!match || !find() || this.data.uiPreview || this._liveBusy) return;
+    const version = this._liveGen + 1;
+    await this.refreshLiveBoard(match);
+    const row = find();
+    if (version !== this._liveGen || !row || this._dirHidden || this._alive === false) return;
+    const fail = () => wx.showToast({ title: '复制失败，请长按账号复制', icon: 'none' });
+    if (typeof wx.setClipboardData !== 'function') return fail();
+    wx.setClipboardData({ data: row.account, fail });
+  },
   blockBackdropScroll() {},
-  async refreshLiveBoard(opened, group = this.data.liveBoard.activeGroup) {
+  async refreshLiveBoard(opened, group = this.data.liveBoard.activeGroup, filters) {
     const event = this._liveEvent;
     if (!event || this._alive === false || this._dirHidden) return;
     const version = ++this._liveGen;
     this._liveBusy = true;
-    if (group !== this.data.liveBoard.activeGroup) {
-      this.setData({ ...closedChannels, liveBoard: { ...emptyLiveBoard, activeGroup: group } });
+    const board = this.data.liveBoard;
+    const next = filters || {
+      date: board.dateOptions?.[board.dateIndex],
+      team: board.teamKeys?.[board.teamIndex],
+    };
+    if (group !== board.activeGroup || filters) {
+      this._previewLimit = 2;
+      clearInterval(this._clockTimer);
+      this._media = null;
+      this.setData({
+        ...closedChannels,
+        remindNote: '',
+        liveBoard: { ...emptyLiveBoard, activeGroup: group },
+      });
     } else if (opened && opened !== this.data.channelMatch) {
       this.setData({ ...closedChannels, checkingMatch: opened });
     }
     try {
       const matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
-      if (version !== this._liveGen) return;
-      await this.publishLiveBoard(matches, group, opened, version);
+      if (version !== this._liveGen || this.data.filtersOpen) return;
+      await this.publishLiveBoard(matches, group, opened, next);
     } catch (error) {
       if (version !== this._liveGen) return;
+      clearInterval(this._clockTimer);
+      this._media = null;
       // No public channel is usable without a successful fresh read.
       const revoked = error && (error.status === 403 || error.status === 404);
-      const previous = this.data.liveBoard;
-      const current = previous.current.map((row) => ({ ...row, platformLabel: '' }));
+      const previous = board;
+      const current = previous.current.map((row) => ({
+        ...row,
+        platformLabel: '',
+        clockLabel: '',
+      }));
       this.setData({
         ...closedChannels,
+        filtersOpen: false,
         liveBoard: revoked
           ? { ...emptyLiveBoard, loaded: true }
-          : { ...previous, loaded: true, current },
+          : {
+              ...previous,
+              loaded: true,
+              current,
+              replays: [],
+              hasMedia: false,
+              loadingReplays: false,
+              moreMedia: false,
+              mediaError: '',
+            },
         liveError: revoked ? '赛事已停止公开。' : '赛程更新失败，画面中的比分可能已过期。',
       });
       if (revoked) this._liveEvent = null;
@@ -460,6 +623,7 @@ Page({
   },
   reloadLiveBoard() {
     if (!this._liveEvent) return this.loadDirectory();
+    this._media = null;
     return this.refreshLiveBoard('');
   },
   async remind() {
@@ -486,10 +650,25 @@ Page({
     }
   },
   openReplay(e) {
-    ui.open('match', {
-      event: api.publicId(e.currentTarget.dataset.event),
-      match: api.publicId(e.currentTarget.dataset.match),
-    });
+    const { event, match, media, marker } = e.currentTarget.dataset;
+    try {
+      const query = { event: api.publicId(event), match: api.publicId(match) };
+      if (media || marker) {
+        const row = this.data.liveBoard.replays.find(
+          (r) =>
+            r.eventId === event &&
+            r.publicMatchId === match &&
+            r.publicMediaId === media &&
+            (r.publicMarkerId || '') === (marker || ''),
+        );
+        if (!row) return;
+        query.media = api.publicId(media);
+        if (marker) query.marker = api.publicId(marker);
+      }
+      ui.open('match', query);
+    } catch {
+      this.setData({ channelNote: '场次资料已变化，请重新读取。' });
+    }
   },
   openSection(e) {
     try {

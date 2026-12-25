@@ -70,6 +70,10 @@ describe('C05 actual bounded files and media on isolated PostgreSQL', { concurre
       }),
     );
   const publicMedia = async () => data<PublicMatchMediaData>(await anonymous(h, pub()));
+  const liveSchedule = async () =>
+    data<PublicScheduleMatchData[]>(
+      await anonymous(h, publicSchedulePath(publicEventId) + '?view=live'),
+    )[0]!;
   async function refreshGrant() {
     const grant = await enable(h, eventId);
     publicEventId = grant.publication!.publicEventId;
@@ -207,7 +211,12 @@ describe('C05 actual bounded files and media on isolated PostgreSQL', { concurre
     const file = await upload(syntheticMp4, true),
       draft = await create(file);
     expect((await publicMedia()).media.some((m) => m.title === draft.title)).toBe(false);
+    expect((await liveSchedule()).hasPublicVideo).toBe(false);
     await publish(draft);
+    const listed = await liveSchedule();
+    expect(listed.hasPublicVideo).toBe(true);
+    expect(JSON.stringify(listed)).not.toContain(file.id);
+    expect(listed).not.toHaveProperty('contentPath');
     const record = (await publicMedia()).media.find((m) => m.kind === 'VIDEO')!;
     expect(record).toBeDefined();
     expect(Object.keys(record).sort()).toEqual(
@@ -240,6 +249,7 @@ describe('C05 actual bounded files and media on isolated PostgreSQL', { concurre
       oldList = pub();
     await disable(h, eventId);
     error(await anonymous(h, oldList), 404);
+    error(await anonymous(h, publicSchedulePath(publicEventId) + '?view=live'), 404);
     error(await call(h.api, 'get', oldPath, { headers: { Range: 'bytes=0-31' } }), 404);
     await refreshGrant();
     const fresh = (await publicMedia()).media.find(
@@ -247,6 +257,14 @@ describe('C05 actual bounded files and media on isolated PostgreSQL', { concurre
     )!;
     expect((await anonymous(h, fresh.contentPath!)).status).toBe(200);
     error(await anonymous(h, oldPath), 404);
+    expect((await liveSchedule()).hasPublicVideo).toBe(true);
+    data(
+      await call(h.api, 'post', `${base()}/media-files/${file.id}/commands`, {
+        cookie: h.owner.cookie,
+        body: { type: 'REVOKE', expectedVersion: file.version, reason: '合成公开回放失效测试' },
+      }),
+    );
+    expect((await liveSchedule()).hasPublicVideo).toBe(false);
   });
   test('ties manual media markers to original confirmed events and hides them after result reopen or reconfirmation', async () => {
     const file = await upload(syntheticMp4, true);
@@ -288,6 +306,7 @@ describe('C05 actual bounded files and media on isolated PostgreSQL', { concurre
       payload: { reason: '合成媒体确认来源恢复测试' },
     });
     expect(await publicItem()).toBeUndefined();
+    expect(await liveSchedule()).not.toHaveProperty('hasPublicVideo');
     expect((await workspace()).media.find((m) => m.id === draft.id)!.markers[0]!.sourceStatus).toBe(
       'STALE',
     );

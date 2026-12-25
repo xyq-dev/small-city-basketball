@@ -1,3 +1,5 @@
+const api = require('../../utils/api');
+
 // Only the public schedule is a source of spectator access. Never use an
 // organizer's relay credentials, an external URL or an arbitrary deep link.
 const platforms = {
@@ -51,7 +53,33 @@ function matchDay(time, now, date) {
   return offset === 0 ? '今天' : offset === 1 ? '明天' : date;
 }
 
-function board(event, matches, group, publicTime) {
+function clockLabel(snapshot, receivedAt) {
+  return api.clockText(snapshot, receivedAt).padStart(5, '0');
+}
+
+function clockFor(match) {
+  const { clock, serverTime } = match;
+  if (
+    !live(match) ||
+    !clock ||
+    !Number.isSafeInteger(clock.period) ||
+    clock.period < 1 ||
+    !Number.isSafeInteger(clock.remainingMs) ||
+    clock.remainingMs < 0 ||
+    typeof clock.running !== 'boolean' ||
+    (clock.running &&
+      (!Number.isFinite(Date.parse(serverTime)) ||
+        !Number.isFinite(Date.parse(clock.anchorServerTime))))
+  )
+    return null;
+  return { clock, serverTime };
+}
+
+function dateKey(starts) {
+  return Number.isFinite(starts) ? new Date(starts + 8 * 3600000).toISOString().slice(0, 10) : '';
+}
+
+function board(event, matches, group, publicTime, filters = {}, receivedAt = Date.now()) {
   matches = matches.filter(
     (row) =>
       row && typeof row.publicMatchId === 'string' && /^[A-Za-z0-9_-]{43}$/.test(row.publicMatchId),
@@ -68,17 +96,34 @@ function board(event, matches, group, publicTime) {
     preview = [],
     finished = [];
   const now = Date.now();
-  const teams = new Set();
+  const teams = new Map();
+  const dates = new Set();
+  const clocks = new Map();
   for (const match of matches) {
+    if (match.adjudication) continue;
     for (const side of [match.home, match.away]) {
-      if (side && side.teamKey) teams.add(side.teamKey);
+      if (side && side.teamKey && side.teamName) teams.set(side.teamKey, side.teamName);
     }
+    const date = dateKey(Date.parse(match.startsAt));
+    if (date) dates.add(date);
+  }
+  const dateOptions = ['全部日期', ...[...dates].sort()];
+  const teamOptions = ['全部球队', ...teams.values()];
+  const teamKeys = ['', ...teams.keys()];
+  const dateIndex = Math.max(0, dateOptions.indexOf(filters.date));
+  const teamIndex = Math.max(0, teamKeys.indexOf(filters.team));
+  for (const match of matches) {
     if ((activeGroup && match.groupKey !== activeGroup) || match.adjudication) continue;
     const starts = Date.parse(match.startsAt);
+    if (dateIndex && dateKey(starts) !== dateOptions[dateIndex]) continue;
+    if (teamIndex && ![match.home?.teamKey, match.away?.teamKey].includes(teamKeys[teamIndex]))
+      continue;
     let destination;
     if (live(match)) destination = current;
-    else if (['SCHEDULED', 'READY'].includes(match.status) && starts > now) destination = preview;
-    else if (['FINAL', 'FINISHED'].includes(match.status)) destination = finished;
+    else if (['SCHEDULED', 'READY'].includes(match.status) && Number.isFinite(starts))
+      destination = preview;
+    else if (['FINAL', 'FINISHED'].includes(match.status) && match.hasPublicVideo !== false)
+      destination = finished;
     else continue;
     const home = { teamName: match.home?.teamName || '主队' };
     const away = { teamName: match.away?.teamName || '客队' };
@@ -86,27 +131,46 @@ function board(event, matches, group, publicTime) {
     const startLabel = publicTime(match.startsAt);
     const [date, timeLabel] = startLabel.split(' ');
     const venue = match.courtName || event.venueName || '';
-
+    const ends = Date.parse(match.endsAt);
+    const snapshot = clockFor(match);
+    if (snapshot?.clock.running) clocks.set(match.publicMatchId, snapshot);
     destination.push({
       eventId: event.publicEventId,
       eventName: event.name || '公开赛程',
       stageLabel: groupLabel ? '小组赛 · ' + groupLabel : venue,
       metaLabel: [groupLabel, venue].filter(Boolean).join(' · '),
+      venue,
       publicMatchId: match.publicMatchId,
       label: home.teamName + ' VS ' + away.teamName,
       startLabel,
       timeLabel: timeLabel || '',
       dayLabel: matchDay(starts, now, date),
-      starts,
+      starts: Number.isFinite(starts) ? starts : null,
+      ends: Number.isFinite(ends) ? ends : null,
+      overdue: destination === preview && starts <= now,
       home,
       away,
       status: match.status,
       scoreLabel: scoreOf(match.score),
+      periodLabel: !snapshot
+        ? ''
+        : Number.isSafeInteger(match.regulationPeriods) &&
+            match.regulationPeriods > 0 &&
+            snapshot.clock.period > match.regulationPeriods
+          ? '加时' + (snapshot.clock.period - match.regulationPeriods)
+          : '第' + snapshot.clock.period + '节',
+      clockLabel: snapshot ? clockLabel(snapshot, receivedAt) : '',
       platformLabel: [...new Set(channels(match).map((channel) => channel.name))].join(' · '),
     });
   }
-  current.sort((a, b) => Number(!!b.platformLabel) - Number(!!a.platformLabel));
-  preview.sort((a, b) => a.starts - b.starts);
+  current.sort(
+    (a, b) =>
+      Number(b.publicMatchId === filters.focus) - Number(a.publicMatchId === filters.focus) ||
+      Number(!!b.platformLabel) - Number(!!a.platformLabel),
+  );
+  // An overdue fixture is still waiting for a tipoff. Do not bury the next
+  // game under an entire backlog of older, unstarted fixtures.
+  preview.sort((a, b) => Math.abs(a.starts - now) - Math.abs(b.starts - now));
   finished.sort((a, b) => b.starts - a.starts);
   return {
     view: {
@@ -117,13 +181,69 @@ function board(event, matches, group, publicTime) {
       groupOptions: ['全部小组', ...groups.map((key) => key + ' 组')],
       groupIndex: groups.indexOf(activeGroup) + 1,
       activeGroup,
+      dateOptions,
+      dateIndex,
+      teamOptions,
+      teamKeys,
+      teamIndex,
+      filterLabel: [dateIndex && dateOptions[dateIndex], teamIndex && teamOptions[teamIndex]]
+        .filter(Boolean)
+        .join(' · '),
       teamCount: teams.size,
       current: current.slice(0, 16),
-      preview: preview.slice(0, 4),
+      preview,
       replays: [],
     },
-    finished: finished.slice(0, 3),
+    finished,
+    clocks,
   };
 }
 
-module.exports = { board, channels, live };
+// The directory has no stream signal. Probe a bounded set of running events
+// in pairs only at initial selection, then poll just the selected event.
+// Scheduled/archived seasons remain individually selectable in the picker.
+async function chooseEvent(items, current, read) {
+  const running = items.filter((e) => !e.group || e.group === 'live').slice(0, 6);
+  const upcoming = items.find((e) => e.group === 'upcoming');
+  const history = items.find((e) => e.group === 'finished');
+  let choice;
+  async function inspect(event) {
+    try {
+      const matches = await read(event.publicEventId);
+      const rank = matches.some((match) => channels(match).length)
+        ? 4
+        : matches.some(live)
+          ? 3
+          : matches.some((m) => m && !m.adjudication && ['SCHEDULED', 'READY'].includes(m.status))
+            ? 2
+            : matches.some(
+                  (m) =>
+                    m &&
+                    !m.adjudication &&
+                    ['FINAL', 'FINISHED'].includes(m.status) &&
+                    m.hasPublicVideo !== false,
+                )
+              ? 1
+              : 0;
+      return { event, matches, rank, receivedAt: Date.now() };
+    } catch {
+      return null;
+    }
+  }
+  for (let i = 0; i < running.length && current(); i += 2) {
+    const reads = await Promise.all(running.slice(i, i + 2).map(inspect));
+    for (const result of reads) {
+      if (result && (!choice || result.rank > choice.rank)) choice = result;
+    }
+    if (choice?.rank === 4) break;
+  }
+  for (const event of [upcoming, history]) {
+    if (!current() || choice?.rank >= 2 || (event === history && choice?.rank)) break;
+    if (!event) continue;
+    const result = await inspect(event);
+    if (result && (!choice || result.rank > choice.rank)) choice = result;
+  }
+  return choice;
+}
+
+module.exports = { board, channels, live, clockLabel, chooseEvent };

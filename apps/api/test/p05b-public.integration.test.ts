@@ -505,7 +505,20 @@ describe(
           [second.matchId],
         );
         expect(projected.flatMap((row) => row.liveChannels ?? [])).toEqual([display]);
-        expect(projected.find((row) => row.status === 'LIVE')?.liveChannels).toEqual([display]);
+        const live = projected.find((row) => row.status === 'LIVE')!;
+        publicScheduleMatch(live, ['clock', 'serverTime', 'regulationPeriods', 'liveChannels']);
+        expect(live.liveChannels).toEqual([display]);
+        const detail = await anonymous(h, publicMatchPath(key, live.publicMatchId));
+        publicEnvelope(detail);
+        expect(live.clock).toEqual(detail.body.data.clock);
+        expect(live.clock).not.toBeNull();
+        expect(live.regulationPeriods).toBe(detail.body.data.rules.regulationPeriods);
+        expect(new Date(live.serverTime!).toISOString()).toBe(live.serverTime);
+        const finished = projected.find((row) => row.status === 'FINAL')!;
+        publicScheduleMatch(finished, ['hasPublicVideo']);
+        expect(finished.hasPublicVideo).toBe(false);
+        publicScheduleMatch(projected.find((row) => row.status === 'READY'));
+        noPrivateValues(projected, [...markers, 'private-only']);
       } finally {
         lookup.mockRestore();
       }

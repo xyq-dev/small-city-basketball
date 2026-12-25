@@ -10,3 +10,8 @@
 .figma-nav__label { height:17px; color:#62768b; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; font-size:11px; font-weight:500; line-height:17px; }
 .figma-nav__item.is-active .figma-nav__label { color:#c94b1b; font-weight:700; }
 .figma-nav__muted { width:26px; height:26px; }
+
+.figma-nav--spectator .figma-nav__icon { opacity:1; }
+.figma-nav--spectator .figma-nav__camera,.figma-nav--spectator .figma-nav__muted { width:26px; height:26px; }
+.figma-nav--spectator .figma-nav__label { color:#405067; font-size:12px; }
+.figma-nav--spectator .is-active .figma-nav__label { color:#de500b; }

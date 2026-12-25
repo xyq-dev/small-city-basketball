@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const liveBoard = require('../watch/live-board');
 const highlights = require('../../utils/public-highlights');
 const ui = require('../../utils/ui');
 const events = require('../../utils/events');
@@ -235,11 +236,11 @@ Page({
       highlightsLoaded: false,
     });
     try {
-      const matches = await api.allSchedule(api.getClient(), id);
+      const matches = await api.allSchedule(api.getClient(), id, 'live');
       const sorted = matches
         .slice()
         .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-      const live = sorted.find((m) => m.status === 'LIVE' || m.status === 'IN_PROGRESS');
+      const live = sorted.find((m) => liveBoard.channels(m).length) || sorted.find(liveBoard.live);
       const future = sorted.find((m) => Date.parse(m.startsAt) >= Date.now());
       const next = live || future || sorted[sorted.length - 1];
       const upcoming = sorted
@@ -259,13 +260,9 @@ Page({
         ),
       );
       if (!current()) return;
-      const liveVideo = Boolean(
-        next &&
-        (next.status === 'LIVE' || next.status === 'IN_PROGRESS') &&
-        published.some(
-          (item) => item.publicMatchId === next.publicMatchId && item.kind === 'VIDEO',
-        ),
-      );
+      const liveVideo = !!liveBoard.channels(next).length;
+      const featured = next ? publicResults.match(next) : null;
+      if (featured) delete featured.liveChannels;
       this.setData({
         scheduleLoading: false,
         highlightsLoaded: true,
@@ -273,7 +270,8 @@ Page({
         upcomingMatches: upcoming,
         featuredMatch: next
           ? {
-              ...publicResults.match(next),
+              ...featured,
+              liveVideo,
               eventId: id,
               startLabel: api.publicTime(next.startsAt),
               watchLabel: liveVideo ? '看直播' : '看比分',
@@ -296,7 +294,7 @@ Page({
   },
   openScores() {
     if (this.uiPreview) return;
-    if (this.data.featuredMatch) this.openFeaturedMatch();
+    if (this.data.featuredMatch) this.openFeaturedMatch(true);
     else ui.open('watch', { mode: 'live' });
   },
   openUpcoming() {
@@ -329,9 +327,11 @@ Page({
       match: api.publicId(e.currentTarget.dataset.match),
     });
   },
-  openFeaturedMatch() {
+  openFeaturedMatch(scoresOnly) {
     if (this.uiPreview || !this.data.featuredMatch) return;
-    ui.open('match', {
+    const video = scoresOnly !== true && this.data.featuredMatch.liveVideo;
+    ui.open(video ? 'watch' : 'match', {
+      ...(video ? { mode: 'live' } : {}),
       event: api.publicId(this.data.featuredMatch.eventId),
       match: api.publicId(this.data.featuredMatch.publicMatchId),
     });
