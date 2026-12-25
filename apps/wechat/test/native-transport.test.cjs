@@ -36,6 +36,7 @@ test('native allowlist distinguishes exact routes, verbs, UUIDs and query contra
     ['/v1/auth/session', 'GET'],
     ['/v1/auth/login', 'POST'],
     ['/v1/player-bookings/workspace', 'GET'],
+    ['/v1/player-bookings/me/monthly-summary', 'GET'],
     ['/v1/player-bookings/profile', 'PUT'],
     ['/v1/player-bookings/orders/' + a + '/commands', 'POST'],
     ['/v1/player-bookings/players/performance?ids=' + encodeURIComponent(a + ',' + b), 'GET'],
@@ -48,6 +49,9 @@ test('native allowlist distinguishes exact routes, verbs, UUIDs and query contra
     ['/v1/auth/session', 'POST'],
     ['/v1/auth/login', 'GET'],
     ['/v1/player-bookings/profile', 'GET'],
+    ['/v1/player-bookings/me/monthly-summary', 'POST'],
+    ['/v1/player-bookings/me/monthly-summary?userId=' + a, 'GET'],
+    ['/v1/player-bookings/' + a + '/monthly-summary', 'GET'],
     ['/v1/player-bookings/workspace?orgId=' + a, 'GET'],
     ['/v1/player-bookings/players/performance?ids=' + a + ',' + a, 'GET'],
     ['/v1/player-bookings/players/performance?ids=' + a + '&ids=' + b, 'GET'],
@@ -84,6 +88,10 @@ test('anonymous performance requests omit cookies and ignore public Set-Cookie p
   await read;
   await assert.rejects(
     client.requestPublic('/v1/auth/session'),
+    (error) => error.code === 'INVALID_PATH',
+  );
+  await assert.rejects(
+    client.requestPublic('/v1/player-bookings/me/monthly-summary'),
     (error) => error.code === 'INVALID_PATH',
   );
   assert.equal(calls.length, 3);
