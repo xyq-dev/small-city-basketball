@@ -69,16 +69,12 @@ test('home header reports one chrome height and refreshes it after a narrow resi
   assert.equal(layouts.at(-1).height, 196);
   assert.equal(layouts.at(-1).narrow, true);
 
-  const page = loadPage({ root, route: 'pages/home/index' });
-  page.wx.getWindowInfo = () => ({
-    statusBarHeight: 47,
-    windowWidth: 320,
-    windowHeight: 844,
-    screenHeight: 844,
-    safeArea: { bottom: 810 },
-  });
-  page.page.headerLayout({ detail: { height: 196 } });
-  assert.equal(page.page.data.contentHeight, 550);
+  // The home scroll pane now fills the space between the measured header
+  // and the in-flow safe-area bar. The browser matrix checks actual bounds.
+  const view = buildPreview({ root, route: 'pages/home/index', width: 320, height: 844 });
+  assert.equal(view.components.find((c) => c.tag === 'scb-nav').properties.inFlow, true);
+  assert.doesNotMatch(view.phone, /class="home-scroll"[^>]*style="height:/);
+  assert.match(view.phone, /class="figma-nav figma-nav--flow figma-nav--uir01"/);
 });
 
 test('home position shortcuts pass only finite positions, while rebuilt extensions retain original entries', () => {

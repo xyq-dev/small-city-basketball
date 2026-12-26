@@ -427,6 +427,7 @@ Page({
     view.preview = preview.slice(0, this._previewLimit || 2);
     view.morePreviews = preview.length > view.preview.length;
     reservations.decorate(view);
+    view.eventCaption = live.eventCaption(view.eventName, this.data.dir.items);
     view.eventIndex = Math.max(
       0,
       this.data.dir.items.findIndex((item) => item.publicEventId === view.eventId),

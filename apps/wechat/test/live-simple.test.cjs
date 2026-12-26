@@ -112,8 +112,30 @@ test('WXPAIR01 partial boards omit absent sections and wait for published replay
     },
   ]);
   await loading;
-  assert.match(text(page), /比赛回放.*合成集锦.*甲队 VS 乙队/);
+  assert.match(text(page), /比赛回放.*甲队 VS 乙队/);
+  assert.doesNotMatch(text(page), /合成集锦/);
+  assert.match(
+    buildPreview({ root, route, data: page.data }).phone,
+    /aria-label="播放甲队 VS 乙队，合成集锦"/,
+  );
   assert.doesNotMatch(text(page), /暂时没有直播|观看直播|直播预告/);
+});
+
+test('LIVEUI04 keeps two recordings of one game distinguishable below their covers', async () => {
+  const { page } = setup(() => [{ ...match, status: 'FINAL' }], {
+    '../../utils/public-highlights': {
+      videos: async () =>
+        ['上半场', '下半场'].map((title, index) => ({
+          publicMatchId: match.publicMatchId,
+          publicMediaId: String(index).repeat(43),
+          title,
+          label: '甲队 VS 乙队',
+        })),
+    },
+  });
+  await page.loadLiveBoard([event]);
+  assert.match(text(page), /甲队 VS 乙队 上半场 甲队 VS 乙队 下半场/);
+  assert.equal(page.data.liveBoard.replays[1].publicMediaId, '1'.repeat(43));
 });
 
 test('WXPAIR01 closing the platform sheet during polling prevents a late account from reopening it', async () => {
@@ -135,7 +157,7 @@ test('WXPAIR01 closing the platform sheet during polling prevents a late account
   const watch = () =>
     page.watchLive({ currentTarget: { dataset: { match: match.publicMatchId } } });
   await watch();
-  assert.match(text(page), /长按复制账号.*测试视频号/);
+  assert.match(text(page), /点击复制账号.*测试视频号/);
   const sheet = buildPreview({ root, route, data: page.data });
   assert.equal(sheet.components.find((item) => item.tag === 'scb-nav').properties.disabled, true);
   assert.match(sheet.phone, /role="dialog" aria-modal="true"/);
@@ -150,7 +172,7 @@ test('WXPAIR01 closing the platform sheet during polling prevents a late account
   await poll;
   assert.equal(page.data.channelMatch, '');
   assert.deepEqual(page.data.channelRows, []);
-  assert.doesNotMatch(text(page), /长按复制账号|测试视频号/);
+  assert.doesNotMatch(text(page), /点击复制账号|测试视频号/);
   await watch();
   assert.equal(page.data.channelMatch, match.publicMatchId);
 });

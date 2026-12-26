@@ -1,12 +1,12 @@
 <view class="scb-ui-page home-rebuild uir01-page">
-  <scb-header mode="uir01" home="{{true}}" show-city="{{true}}" title="小城市篮球" back="{{false}}" city-label="{{citySelection.label}}" bind:city="chooseCity" bind:layoutchange="headerLayout" disabled="{{uiPreview}}"/>
-  <scroll-view class="home-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="height:{{contentHeight}}px">
+  <scb-header mode="uir01" home="{{true}}" show-city="{{true}}" title="小城市篮球" back="{{false}}" city-label="{{citySelection.label}}" bind:city="chooseCity" disabled="{{uiPreview}}"/>
+  <scroll-view class="home-scroll" scroll-y enhanced bindscroll="dockScroll" show-scrollbar="{{false}}">
   <view class="uir01-content home-content">
     <button class="uir01-search home-search" bindtap="openSearch" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="search" size="18"/><text class="home-search__placeholder">搜索赛事、球队、球场</text><text class="home-search__action">搜索</text></button>
     <button class="home-poster" data-id="{{publicEvents[0].publicEventId}}" bindtap="openPublicEvent" disabled="{{uiPreview || !publicEvents.length}}">
       <image class="home-poster__photo" mode="aspectFill" src="/assets/home/event-court-v4.jpg"/>
       <view class="home-poster__shade"/>
-      <view class="home-poster__copy"><view wx:if="{{publicEvents.length}}" class="home-poster__badge">{{citySelection.mode==='NATIONWIDE' ? '公开赛事' : '本地赛事'}}</view><view class="home-poster__title">{{publicEvents[0].name || '城市球场'}}</view><view wx:if="{{publicEvents.length}}" class="home-poster__subtitle">查看赛程、比分与赛事动态</view><view wx:if="{{publicEvents.length}}" class="home-poster__link">赛事详情<scb-icon name="chevron-right" tone="white" size="12"/></view></view>
+      <view class="home-poster__copy"><view wx:if="{{publicEvents.length}}" class="home-poster__badge">{{citySelection.mode==='NATIONWIDE' ? '公开赛事' : '本地赛事'}}</view><view class="home-poster__title">{{posterCaption || publicEvents[0].name || '城市球场'}}</view><view wx:if="{{publicEvents.length}}" class="home-poster__subtitle">查看赛程、比分与赛事动态</view><view wx:if="{{publicEvents.length}}" class="home-poster__link">赛事详情<scb-icon name="chevron-right" tone="white" size="12"/></view></view>
     </button>
     <view class="uir01-quick" aria-label="快捷入口">
       <button class="uir01-quick-item" bindtap="openScores" disabled="{{uiPreview}}"><figma-icon mode="uir01" name="ranking" size="38"/><view>看比分</view></button>
@@ -56,5 +56,5 @@
 
   </view>
   </scroll-view>
-  <scb-nav mode="uir01" active="Home" disabled="{{uiPreview}}" compact="{{dockCompact}}"/>
+  <scb-nav mode="uir01" active="Home" in-flow="{{true}}" disabled="{{uiPreview}}" compact="{{dockCompact}}"/>
 </view>

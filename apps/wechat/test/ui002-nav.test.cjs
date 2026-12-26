@@ -143,7 +143,8 @@ test('A01 exposes primary player tasks before secondary services', async () => {
       assert.ok(html.includes(text), text);
     assert.ok(html.indexOf('account-profile') < html.indexOf('uir01-menu'));
     assert.doesNotMatch(html, /data-page="team-request"|角色工作台|记分与赛果复核|直播与媒体/);
-    assert.ok(output.assets.some((asset) => asset.path === 'assets/icon-v4/account.png'));
+    assert.ok(output.assets.some((asset) => asset.path === 'assets/live03/account-active.svg'));
+    assert.match(html, /class="figma-nav__item is-active" data-key="Account"/);
     assert.equal(
       output.assets.some((asset) => /player-sample|portrait|placeholder\.png/.test(asset.path)),
       false,

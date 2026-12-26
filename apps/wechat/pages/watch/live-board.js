@@ -79,6 +79,23 @@ function dateKey(starts) {
   return Number.isFinite(starts) ? new Date(starts + 8 * 3600000).toISOString().slice(0, 10) : '';
 }
 
+// Keep IDs and full names in the directory. Shorten cup titles only when
+// the compact label still identifies a single event in this picker.
+function eventCaption(name, items = []) {
+  if (typeof name !== 'string') return '';
+  const compact = (value) => {
+    const cup = value.match(/^(.+?杯)[”」』]?(?:篮球赛|篮球比赛|篮球联赛)(?:[（(]模拟[）)])?$/u);
+    if (!cup) return value;
+    return cup[1].replace(/第[一二三四五六七八九十百零〇两0-9]+届/u, '').replace(/[“「『]/gu, '');
+  };
+  const label = compact(name);
+  if (label === name) return name;
+  const ambiguous = items.some(
+    (item) => typeof item?.name === 'string' && item.name !== name && compact(item.name) === label,
+  );
+  return ambiguous ? name : label;
+}
+
 function board(event, matches, group, publicTime, filters = {}, receivedAt = Date.now()) {
   matches = matches.filter(
     (row) =>
@@ -246,4 +263,4 @@ async function chooseEvent(items, current, read) {
   return choice;
 }
 
-module.exports = { board, channels, live, clockLabel, chooseEvent };
+module.exports = { eventCaption, board, channels, live, clockLabel, chooseEvent };

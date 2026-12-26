@@ -2,8 +2,8 @@
   "name": "wxicon04-home",
   "route": "pages/home/index",
   "state": "populated",
-  "designSource": "WXICON04 approved design 194:4262; synthetic API-shaped offline fixture; not native-runtime acceptance",
-  "figmaNode": "194:4262",
+  "designSource": "LIVEUI04 approved design 486:10411; synthetic API-shaped offline fixture; not native-runtime acceptance",
+  "figmaNode": "486:10411",
   "static": true,
   "data": {
     "citySelection": {
@@ -14,7 +14,6 @@
       "guide": false,
       "warning": ""
     },
-    "contentHeight": 674,
     "publicEvents": [
       {
         "publicEventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -54,6 +53,22 @@
         "startLabel": "12/15 19:30",
         "home": "合成甲",
         "away": "合成乙"
+      },
+      {
+        "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "eventName": "合成邀请赛",
+        "publicMatchId": "1111111111111111111111111111111111111111111",
+        "startLabel": "12/16 19:30",
+        "home": "合成丙",
+        "away": "合成丁"
+      },
+      {
+        "eventId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "eventName": "合成邀请赛",
+        "publicMatchId": "2222222222222222222222222222222222222222222",
+        "startLabel": "12/17 20:30",
+        "home": "合成戊",
+        "away": "合成己"
       }
     ],
     "highlightsLoaded": true,
@@ -78,5 +93,7 @@
     "精彩瞬间",
     "上传素材"
   ],
-  "expectAbsentText": ["看直播"]
+  "expectAbsentText": [
+    "看直播"
+  ]
 }

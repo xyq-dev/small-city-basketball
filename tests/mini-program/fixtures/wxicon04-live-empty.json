@@ -2,8 +2,8 @@
   "name": "wxicon04-live-empty",
   "route": "pages/watch/index",
   "state": "populated",
-  "designSource": "LIVEUI03 · synthetic offline layout. Native verification separate.",
-  "figmaNode": "453:9394",
+  "designSource": "LIVEUI04 · synthetic offline layout. Native verification separate.",
+  "figmaNode": "486:10543",
   "static": true,
   "data": {
     "liveOnly": true,

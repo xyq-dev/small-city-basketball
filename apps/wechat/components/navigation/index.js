@@ -7,6 +7,7 @@ const destinations = {
 Component({
   properties: {
     simple: { type: Boolean, value: false },
+    inFlow: { type: Boolean, value: false },
     compact: { type: Boolean, value: false },
     active: { type: String, value: 'Home' },
     // Compact/variant/mode are retained for caller compatibility; all pages share the V4 bar.
@@ -21,7 +22,11 @@ Component({
       { key: 'Events', label: '赛事', icon: 'event' },
       { key: 'Live', label: '直播', icon: 'live' },
       { key: 'Account', label: '我的', icon: 'account' },
-    ],
+    ].map((item) => ({
+      ...item,
+      selectedIcon: item.icon === 'live' ? 'live' : item.icon + '-active',
+      idleIcon: item.icon === 'live' ? 'live-muted' : item.icon,
+    })),
   },
   lifetimes: {
     attached() {

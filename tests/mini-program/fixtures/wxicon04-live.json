@@ -2,8 +2,8 @@
   "name": "wxicon04-live",
   "route": "pages/watch/index",
   "state": "populated",
-  "designSource": "LIVEUI03 · synthetic teams, scores and video lengths. Native verification separate.",
-  "figmaNode": "450:8296",
+  "designSource": "LIVEUI04 · synthetic teams, scores and video lengths. Native verification separate.",
+  "figmaNode": "486:10401",
   "static": true,
   "data": {
     "liveOnly": true,
@@ -131,7 +131,7 @@
           "title": "全场回放",
           "label": "沙田 VS 甘竹",
           "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk:jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
-          "durationLabel": "58:42",
+          "durationLabel": "",
           "publicMarkerId": ""
         }
       ],
@@ -175,7 +175,8 @@
       "teamIndex": 0,
       "dateIndex": 0,
       "hasMedia": true,
-      "moreMedia": true
+      "moreMedia": true,
+      "morePreviews": true
     },
     "mediaTab": "replay"
   },

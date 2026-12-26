@@ -2,8 +2,8 @@
   "name": "wxpair01-channels",
   "route": "pages/watch/index",
   "state": "channels",
-  "designSource": "LIVEUI03 · synthetic offline layout. Native verification separate.",
-  "figmaNode": "452:8757",
+  "designSource": "LIVEUI04 · synthetic offline layout. Native verification separate.",
+  "figmaNode": "486:10531",
   "static": true,
   "data": {
     "liveOnly": true,
@@ -180,24 +180,24 @@
     "channelMatch": "ccccccccccccccccccccccccccccccccccccccccccc",
     "channelRows": [
       {
-        "key": "WECHAT_CHANNELS:小城市篮球",
+        "key": "WECHAT_CHANNELS:小城市篮球·模拟号",
         "name": "微信视频号",
         "icon": "/assets/live/wechat-channels.png",
-        "account": "小城市篮球",
+        "account": "小城市篮球·模拟号",
         "timeLabel": "12/16 18:56"
       },
       {
-        "key": "DOUYIN:小城市篮球",
+        "key": "DOUYIN:小城市篮球·模拟号",
         "name": "抖音",
         "icon": "/assets/live/douyin.png",
-        "account": "小城市篮球",
+        "account": "小城市篮球·模拟号",
         "timeLabel": "12/16 18:56"
       }
     ]
   },
   "expectText": [
-    "长按复制账号，在对应平台搜索观看",
-    "小城市篮球",
+    "点击复制账号，在对应平台搜索观看",
+    "小城市篮球·模拟号",
     "微信视频号",
     "抖音",
     "12/16 18:56 核验",
