@@ -19,13 +19,18 @@ const rootApi = '/v1/auth/mobile';
 const render = (data) => buildPreview({ root, route: 'pages/account/index', data });
 
 test('signed-out V6 offers only two login methods, two independent policy links and four-tab guest navigation', () => {
-  const result = render({ user: null, ...openData });
-  assert.equal(result.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
+  const guest = render({ user: null, ...openData });
+  assert.equal(guest.components.find((c) => c.tag === 'scb-nav').properties.active, 'Account');
+  const result = render({ user: null, ...openData, loginOpen: true });
+  assert.equal(
+    result.components.some((c) => c.tag === 'scb-nav'),
+    false,
+  );
   assert.doesNotMatch(result.phone, /class="action-bar"|邮箱登录|找回账号|data-field="password"/);
   assert.match(result.phone, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
   assert.match(result.phone, /data-mini-bindtap="openPhone"[^>]*disabled/);
   assert.match(result.phone, /《用户服务协议》[\s\S]*《隐私政策》/);
-  const phone = render({ ...consentData, phoneOpen: true });
+  const phone = render({ ...consentData, loginOpen: true, phoneOpen: true });
   assert.match(phone.phone, /获取验证码/);
   assert.match(phone.phone, /验证并登录/);
   const signedIn = render({ user, navigationMoreOpen: true });
@@ -58,6 +63,7 @@ test('security view switching cannot bypass an in-flight account action', () => 
 test('unpublished policy or revoked registration capability fail closed without a third login option', async () => {
   const h = loadPage({ root, route: 'pages/account/index' });
   h.page.setData({
+    loginOpen: true,
     capabilityState: 'closed',
     policy: null,
     wechatAvailable: false,
@@ -76,7 +82,7 @@ test('unpublished policy or revoked registration capability fail closed without 
   assert.match(render(h.page.data).phone, /注册协议暂未发布/);
   assert.doesNotMatch(render(h.page.data).phone, /邮箱登录|找回账号/);
   assert.match(
-    render({ ...consentData, canRegister: false }).phone,
+    render({ ...consentData, loginOpen: true, canRegister: false }).phone,
     /新用户注册仅在正式协议通过并开放后可用/,
   );
 });
@@ -94,7 +100,7 @@ test('blank phone stays local and independent policy reads do not grant consent;
     route: 'pages/account/index',
     modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
   });
-  h.page.setData({ ...openData, phoneOpen: true });
+  h.page.setData({ ...openData, loginOpen: true, phoneOpen: true });
   for (const doc of ['terms', 'privacy']) {
     h.page.openAgreement({ currentTarget: { dataset: { doc } } });
     assert.equal(h.page.data.termsRead, false);
@@ -131,7 +137,7 @@ test('failed or gated WeChat authentication never fabricates a session and keeps
       wx,
       modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
     });
-    h.page.setData(consentData);
+    h.page.setData({ ...consentData, loginOpen: true });
     await h.page.wechatLogin();
     assert.equal(h.page.data.user, null);
     assert.equal(h.page.data.loginNotice, 'failed');
@@ -168,7 +174,13 @@ test('phone OTP clears changed number attempts, enforces checked policy, and acc
     route: 'pages/account/index',
     modules: { [path.join(root, 'utils/api.js')]: { ...api, getClient: () => client } },
   });
-  h.page.setData({ ...openData, phoneOpen: true, phoneNumber: '13800138000', phoneReady: true });
+  h.page.setData({
+    ...openData,
+    loginOpen: true,
+    phoneOpen: true,
+    phoneNumber: '13800138000',
+    phoneReady: true,
+  });
   await h.page.sendSms();
   assert.equal(calls.length, 0);
   h.page.markTerms({ detail: { value: ['yes'] } });

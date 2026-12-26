@@ -69,3 +69,11 @@ button.figma-header__uir01-city { display:flex; flex:none; align-items:center; j
 .figma-header--spectator .figma-header__uir01-row { padding-left:14px; gap:18px; }
 .figma-header--spectator .figma-header__uir01-title { font-size:29px; color:#0e2039; }
 .figma-header--spectator button.figma-header__uir01-city { color:#10243d; font-size:15px; font-weight:600; }
+
+.figma-header--plain { background:#fff; }
+.figma-header--plain .figma-header__uir01-row { padding-left:16px; }
+.figma-header--plain .figma-header__uir01-title { font-size:23px; }
+.figma-header--centered .figma-header__uir01-row { position:relative; justify-content:center; }
+.figma-header--centered button.figma-header__back { position:absolute; left:6px; margin:0; }
+.figma-header--centered .figma-header__uir01-title { font-size:18px; text-align:center; }
+@media(max-width:360px) { .figma-header--centered .figma-header__uir01-title { font-size:15px; } }

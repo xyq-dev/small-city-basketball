@@ -179,7 +179,7 @@
     "figmaNode": "36:116",
     "fixture": "ui005-account-guest.json",
     "data": { "capabilityState": "closed" },
-    "expectText": ["注册协议暂未发布", "重新核对", "游客可浏览", "球队广场"]
+    "expectText": ["注册协议暂未发布", "重新核对", "更多服务", "球队广场"]
   },
   {
     "name": "refund-progress",

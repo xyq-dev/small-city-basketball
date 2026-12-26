@@ -123,23 +123,56 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 .account-utility--teal { background:#dff3ee; }
 
 
-/* 访客状态专用，登录后的球队卡片沿用原样式。 */
-.account-content--guest { padding-right:12px; padding-left:12px; }
-.mobile-lead { margin-top:12px; border-radius:16px; background:#102a45; box-shadow:none; }
-.mobile-court { position:absolute; top:0; left:0; width:100%; height:100%; }
-.mobile-lead .entry-overlay {
-  display:flex; flex-direction:column; justify-content:flex-end; min-height:150px; padding:18px 19px;
-  background:linear-gradient(90deg,rgba(5,26,49,.90),rgba(5,26,49,.62) 39%,transparent 65%);
+/* 游客页和授权页使用同一个滚动容器，底栏仅占游客页高度。 */
+.uir01-page.account-visitor { display:flex; flex-direction:column; height:100vh; overflow:hidden; background:#fff; }
+.account-visitor .account-scroll { flex:1; height:0; min-height:0; background:#fff; }
+.account-guest-section { color:#132c49; padding-top:8px; }
+.account-guest-section button, .account-visitor .login-skip {
+  display:flex; align-items:center; justify-content:center; width:100%; min-width:0; min-height:44px;
+  margin:0; padding:0; background:transparent; color:#39495b; font-size:14px; line-height:22px; font-weight:400;
 }
-.mobile-lead .entry-overlay .entry-heading { min-height:38px; font-size:28px; line-height:38px; }
-.mobile-lead .entry-note { margin-top:2px; color:#fff; font-size:14px; line-height:22px; }
-.mobile-badge { font-size:12px; line-height:19px; color:#ffb36a; margin-bottom:6px; font-weight:700; }
-.mobile-login { border-radius:16px; padding:16px; background:#fff; text-align:center; }
+.guest-identity { display:flex; align-items:center; gap:10px; }
+.guest-logo { width:70px; height:70px; flex:none; margin-left:-5px; }
+.guest-name { min-width:0; flex:1; font-size:19px; line-height:30px; font-weight:700; }
+.guest-hint { font-size:13px; line-height:22px; color:#5b6776; font-weight:400; }
+.account-guest-section .guest-enter { width:auto; flex:none; }
+.guest-enter text { display:flex; align-items:center; justify-content:center; height:34px; padding:0 12px; color:white; background:#ef570f; font-size:15px; font-weight:600; border-radius:6px; }
+.guest-heading { font-size:20px; line-height:30px; font-weight:700; margin:18px 0 12px; }
+.guest-stats, .guest-services { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.guest-stats { background:#f2f4f7; border-radius:14px; }
+.guest-stats .guest-stat, .guest-services .guest-service { flex-direction:column; gap:5px; }
+.guest-stats .guest-stat { min-height:78px; }
+.guest-hidden-count { color:#132c49; font-size:22px; font-weight:700; line-height:24px; }
+.account-guest-section .guest-banner { position:relative; overflow:hidden; margin-top:16px; height:126px; border-radius:14px; color:white; text-align:left; }
+.mobile-court { position:absolute; top:0; left:0; width:100%; height:100%; }
+.guest-banner-copy { position:relative; display:flex; flex-direction:column; justify-content:center; width:100%; height:100%; padding:0 18px; background:linear-gradient(90deg,rgba(6,24,42,.7),transparent 70%); }
+.guest-banner-title { font-size:26px; line-height:38px; font-weight:800; font-style:italic; }
+.guest-banner-link { display:flex; align-items:center; gap:4px; margin-top:4px; font-size:15px; font-weight:600; }
+.guest-banner-link image { width:18px; height:18px; transform:rotate(180deg); }
+.guest-services { margin:16px 0 28px; }
+.guest-icon { display:flex; align-items:center; justify-content:center; width:60px; height:60px; border-radius:50%; background:#f2f4f7; }
+.guest-icon image { width:32px; height:32px; }
+.account-guest-section .guest-policy { justify-content:flex-start; min-height:51px; padding:0 10px; gap:12px; color:#1e3045; font-size:16px; border-top:1px solid #edf0f4; border-radius:0; }
+.guest-policy:last-child { border-bottom:1px solid #edf0f4; }
+.guest-policy image { width:22px; height:22px; }
+.guest-policy .guest-arrow { width:16px; height:16px; margin-left:auto; opacity:.6; }
+.guest-unavailable { display:flex; flex-wrap:wrap; align-items:center; font-size:14px; color:#53667d; }
+.guest-unavailable .mobile-legal-link { width:auto; margin-left:auto; color:#bd420a; }
+.account-content--auth { min-height:100%; gap:8px; padding:0 24px calc(56px + env(safe-area-inset-bottom)); }
+.mobile-login { text-align:center; padding:43px 0 0; }
+.login-brand { display:flex; flex-direction:column; align-items:center; color:#132c49; font-weight:700; font-size:21px; line-height:28px; margin-bottom:61px; }
+.login-brand image { width:124px; height:124px; }
+.mobile-welcome { color:#132c49; font-weight:700; font-size:26px; line-height:38px; }
+.mobile-intro { color:#5b6776; font-size:15px; line-height:24px; margin:16px 0 28px; }
+.mobile-login--compact { padding-top:24px; }
+.mobile-login--compact .login-brand { margin-bottom:22px; font-size:18px; }
+.mobile-login--compact .login-brand image { width:88px; height:88px; }
+.mobile-login--compact .mobile-welcome { font-size:23px; line-height:32px; }
+.mobile-login--compact .mobile-intro { margin:8px 0 16px; }
+.account-visitor .login-skip { color:#667382; margin-top:auto; font-size:16px; }
 .mobile-caption { display:flex;align-items:center;justify-content:center;gap:6px;color:#60748b;font-size:13px;line-height:21px;text-align:center; }
 .mobile-caption image { width:16px;height:16px;flex:none; }
 
-.mobile-welcome { color:#132c49; font-weight:700; font-size:22px; line-height:32px; text-align:left; }
-.mobile-intro { color:#60748b; font-size:14px; line-height:22px; margin-top:4px; text-align:left; }
 .mobile-profile { display:flex; align-items:center; gap:12px; margin:0 0 20px; }
 .mobile-profile .mobile-avatar { flex:none; width:48px; height:48px; padding:0; margin:0; border-radius:50%; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#eaf1f7; color:#36526d; }
 .mobile-profile .mobile-avatar image { display:block; width:100%; height:100%; }
@@ -149,12 +182,12 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 .mobile-notice .account-row__subtitle, .mobile-notice .account-pill { margin-top:8px; }
 .mobile-login .mobile-card { text-align:left; padding:0; border:0; margin:12px 0; }
 .mobile-consent, .mobile-link-row { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; }
-.mobile-consent { justify-content:flex-start; color:#516277; font-size:13px; line-height:20px; margin:4px 0 6px; }
-.mobile-consent-check { position:relative; display:flex; align-items:center; min-height:44px; gap:6px; white-space:nowrap; }
+.mobile-consent { color:#536172; font-size:13px; line-height:20px; margin:4px 0 6px; }
+.mobile-consent-check { position:relative; display:flex; align-items:center; min-height:44px; gap:5px; white-space:nowrap; }
 /* 保留 checkbox-group 和原生 label 热区，圆形指示器仅反映 termsRead。 */
 .mobile-native-check { position:absolute; left:0; width:20px; height:20px; margin:0; opacity:0; }
 .mobile-tick { pointer-events:none; flex:none; width:18px; height:18px; border-radius:50%; border:1.5px solid #78899a; }
-.mobile-tick.is-checked { position:relative; background:#078341; border-color:#078341; }
+.mobile-tick.is-checked { position:relative; background:#ea550f; border-color:#ea550f; }
 .mobile-tick.is-checked::after {
   content:""; position:absolute; left:5px; top:2px; width:4px; height:8px;
   border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg);
@@ -171,22 +204,37 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 .account-rebuild .mobile-auth-action { border-radius:12px; min-height:48px; font-weight:700; }
 .account-rebuild .mobile-auth-action.is-wechat { color:#fff; background:#087b48; }
 .account-rebuild .mobile-auth-action.is-wechat[disabled] { background:#dceee5; color:#567c6b; }
-.mobile-login .mobile-auth-action { font-size:17px; }
-.mobile-login .mobile-auth-action.is-ghost { border:0; background:#f1f5f9; height:46px; min-height:46px; margin-top:10px; }
-.mobile-action-icon { flex:none; width:22px; height:22px; }
-.mobile-auth-action[disabled] .mobile-action-icon { opacity:.55; }
-.mobile-login .mobile-auth-action.is-ghost[disabled] { color:#8192a7; }
-.account-group__heading { margin:5px 2px 12px; color:#132c49; font-size:18px; font-weight:700; line-height:30px; }
-.mobile-explore { display:flex; gap:10px; }
-.account-rebuild .mobile-guest-link {
-  display:flex; flex:1; min-width:0; min-height:56px; padding:8px 14px; align-items:center; gap:10px;
-  border-radius:14px; background:#fff; color:#132c49; font-size:16px; line-height:24px; font-weight:700;
+.mobile-login .mobile-auth-action { font-size:18px; }
+.mobile-login .mobile-auth-action.is-wechat { height:52px; color:white; background:#eb540e; border-radius:10px; }
+.mobile-login .mobile-auth-action.is-wechat[disabled] { color:white; background:#f36122; }
+.mobile-login .mobile-auth-action.is-ghost { border:0; background:transparent; margin-top:8px; color:#132c49; font-weight:500; }
+.mobile-action-icon { flex:none; width:30px; height:30px; }
+.mobile-login .mobile-auth-action.is-ghost[disabled] { color:#405067; }
+.mobile-login .mobile-legal-link, .mobile-login .mobile-sms-button { width:auto; margin:0; color:#bb4008; }
+.mobile-login .mobile-sms-button[disabled] { color:#667382; }
+.account-guest-section .button-hover, .mobile-login .button-hover { opacity:.78; }
+@media (max-width:360px) {
+  .guest-logo { width:56px; height:56px; margin-left:-4px; }
+  .guest-identity { gap:6px; }
+  .guest-name { font-size:17px; }
+  .guest-hint, .guest-services .guest-service, .guest-stats .guest-stat { font-size:12px; }
+  .guest-enter text { font-size:14px; padding:0 9px; }
+  .guest-services { margin:10px 0 16px; }
+  .guest-icon { width:50px; height:50px; }
+  .guest-icon image { width:28px; height:28px; }
+  .account-guest-section .guest-banner { height:106px; }
+  .guest-banner-title { font-size:22px; }
+  .account-content--auth { padding-left:14px; padding-right:14px; }
+  .mobile-login .mobile-consent, .mobile-login .mobile-legal-link { font-size:12px; }
 }
-.mobile-guest-link .account-menu-icon { width:23px; height:23px; flex:none; }
-.mobile-guest-link .account-menu-arrow { width:18px; height:18px; margin-left:auto; }
-.mobile-guest-link .account-menu-copy { text-align:left; }
-.mobile-guest-link[disabled] { opacity:.6; }
-.mobile-login .button-hover, .mobile-guest-link.button-hover { opacity:.8; }
+@media (max-height:740px) {
+  .mobile-login { padding-top:14px; }
+  .login-brand { margin-bottom:20px; font-size:18px; }
+  .login-brand image { width:88px; height:88px; }
+  .mobile-welcome { font-size:22px; line-height:30px; }
+  .mobile-intro { font-size:14px; margin:8px 0 16px; }
+  .account-content--auth { padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+}
 .mobile-card, .mobile-policy-sheet {
   border: 1px solid #dfe7ee;
   border-radius: 28rpx;
@@ -217,14 +265,6 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
   .account-section { padding:12px; }
   .account-page-actions { grid-template-columns:minmax(104px,2fr) minmax(0,3fr); }
   .account-rebuild .account-pill { padding-right:12px; padding-left:12px; font-size:15px; }
-  .mobile-login { padding:14px 12px; }
-  .mobile-lead .entry-overlay { min-height:128px; padding:14px 12px; }
-  .mobile-lead .entry-overlay .entry-heading { min-height:32px; font-size:23px; line-height:32px; }
-  .mobile-lead .entry-note { font-size:12px; }
-  .mobile-consent { justify-content:center; }
-  .account-rebuild .mobile-guest-link { gap:6px; padding:6px 9px; font-size:15px; }
-  .mobile-guest-link .account-menu-icon { width:20px; height:20px; }
-  .mobile-guest-link .account-menu-arrow { width:16px; height:16px; }
   .account-sheet .account-shortcuts { margin:0 12px; }
 }
 

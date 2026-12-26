@@ -131,6 +131,7 @@ test('guest consent only enables providers that are actually available', () => {
   for (const wechatAvailable of [true, false]) {
     const { page, wx } = loadPage({ root, route });
     page.setData({ ...openData, wechatAvailable, phoneAvailable: !wechatAvailable });
+    page.openLogin();
     for (const doc of ['terms', 'privacy']) {
       page.openAgreement(tap({ doc }));
       page.closeAgreement();

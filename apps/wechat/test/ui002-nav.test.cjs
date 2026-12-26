@@ -313,14 +313,16 @@ test('A01 and L01 templates retain real handler implementations and account secu
       assert.equal(typeof h.page[handler], 'function', name + ': ' + handler);
   }
   const { openData, consentData, status } = require('./helpers/mobile-fixture.cjs');
-  const login = render('account', { user: null, capabilityState: 'closed' }).body;
+  const guest = { user: null, capabilityState: 'closed' };
+  assert.match(render('account', guest).body, /account-guest-section[\s\S]*data-page="watch"/);
+  const login = render('account', { ...guest, loginOpen: true }).body;
   assert.match(login, /注册协议暂未发布/);
-  assert.match(login, /account-guest-section/);
   assert.doesNotMatch(login, /手机号登录|微信一键登录/);
   assert.doesNotMatch(login, /邮箱登录|找回账号|data-field="password"/);
   const phone = render('account', {
     user: null,
     ...consentData,
+    loginOpen: true,
     phoneOpen: true,
     hasReturn: true,
   }).body;

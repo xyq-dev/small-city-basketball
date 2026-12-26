@@ -6,6 +6,7 @@
   "state": "wechat-progress",
   "figmaNode": "36:134",
   "data": {
+    "loginOpen": true,
     "loading": false,
     "busy": true,
     "user": null,

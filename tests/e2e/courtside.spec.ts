@@ -75,7 +75,7 @@ async function fixture(page: Page) {
   return requests;
 }
 for (const width of [320, 390, 430]) {
-  test('五个主入口与原生兼容预览 ' + width, async ({ page }, info) => {
+  test('五个主入口 ' + width, async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile');
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -100,7 +100,12 @@ for (const width of [320, 390, 430]) {
       if (width === 390)
         await page.screenshot({ path: info.outputPath('h5-' + i + '.png'), scale: 'css' });
     }
-    await page.goto('about:blank');
+  });
+
+  test('原生兼容预览与游客授权状态 ' + width, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile');
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const [i, key] of ['home', 'watch', 'local', 'teams', 'account'].entries()) {
       const view = buildPreview({
         root: nativeRoot,
@@ -146,27 +151,23 @@ for (const width of [320, 390, 430]) {
         await expect(page.locator('.court-title')).toHaveCount(0);
       }
       if (key === 'account') {
-        await expect(page.locator('.mobile-lead .entry-heading')).toHaveText('小城市篮球');
-        const court = page.locator('.mobile-lead .mobile-court');
-        await expect(court).toBeVisible();
-        await expect
-          .poll(() => court.evaluate((image: HTMLImageElement) => image.naturalWidth))
-          .toBeGreaterThan(0);
-        await expect(page.locator('.mobile-guest-link')).toHaveText(['公开赛事', '球队广场']);
-        await expect(page.locator('.mobile-welcome')).toHaveText('欢迎来到主场');
-        await expect(page.locator('.mobile-welcome')).toBeVisible();
-        await expect(page.locator('.mobile-auth-action')).toHaveText([
-          '微信一键登录',
-          '手机号登录',
-        ]);
-        for (const button of await page.locator('.mobile-auth-action').all()) {
-          await expect(button).toBeVisible();
-          await expect(button).toBeDisabled();
+        await expect(page.locator('.guest-name')).toContainText('小城市篮球');
+        await expect(page.locator('.guest-enter')).toHaveText('授权登录');
+        await expect(page.locator('.guest-enter')).toBeEnabled();
+        await expect(page.locator('.guest-heading')).toHaveText(['我的篮球', '更多服务']);
+        await expect(page.locator('.guest-hidden-count')).toHaveText(['--', '--', '--', '--']);
+        for (const selector of ['.guest-logo', '.guest-banner .mobile-court']) {
+          const image = page.locator(selector);
+          await expect(image).toBeVisible();
+          await expect
+            .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+            .toBeGreaterThan(0);
         }
-        await expect(page.locator('.mobile-consent-check input')).not.toBeChecked();
-        await expect(page.locator('.account-guest-section .account-group__heading')).toHaveText(
-          '游客可浏览',
-        );
+        const services = page.locator('.guest-service');
+        await expect(services).toHaveText(['公开赛事', '球队广场', '观看直播', '近期赛程']);
+        for (const guest of await services.all()) await guest.click({ trial: true });
+        await expect(page.locator('.guest-policy')).toHaveText(['用户服务协议', '隐私政策']);
+        await expect(page.locator('.mobile-auth-action')).toHaveCount(0);
         await expect(page.locator('.account-profile')).toHaveCount(0);
         await expect(page.locator('.court-title')).toHaveCount(0);
       }
@@ -184,9 +185,28 @@ for (const width of [320, 390, 430]) {
         route: 'pages/account/index',
         width,
         height: 844,
-        data: { contentHeight: 674, ...data },
+        data: { contentHeight: 674, loginOpen: true, ...data },
       }).phone;
+    await page.setContent(account(openData));
+    await expect(page.locator('.figma-header__uir01-title')).toHaveText('小城市篮球');
+    await expect(page.locator('.login-brand')).toHaveText('小城市篮球');
+    await expect(page.locator('.login-brand img')).toBeVisible();
+    await expect(page.locator('.mobile-welcome')).toHaveText('欢迎来到主场');
+    await expect(page.locator('.mobile-welcome')).toBeVisible();
+    await expect(page.locator('.mobile-auth-action')).toHaveText(['微信一键登录', '手机号登录']);
+    for (const button of await page.locator('.mobile-auth-action').all()) {
+      await expect(button).toBeVisible();
+      await expect(button).toBeDisabled();
+    }
+    await expect(page.locator('.mobile-consent-check input')).not.toBeChecked();
+    await expect(page.locator('.login-skip')).toHaveText('暂不登录');
+    await expect(page.locator('.figma-nav__item, .account-guest-section')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width === 390)
+      await page.screenshot({ path: info.outputPath('wx-compat-login.png'), scale: 'css' });
+
     await page.setContent(account(consentData));
+    await expect(page.locator('.mobile-auth-action')).toHaveCount(2);
     await expect(page.locator('.mobile-tick')).toHaveClass(/is-checked/);
     await expect(page.locator('.mobile-avatar')).toBeVisible();
     await expect(page.locator('input[type=nickname]')).toBeVisible();
@@ -194,9 +214,7 @@ for (const width of [320, 390, 430]) {
       await expect(button).toBeEnabled();
       await expect(button).toBeInViewport({ ratio: 1 });
     }
-    for (const guest of await page.locator('.mobile-guest-link').all()) {
-      await guest.click({ trial: true });
-    }
+    await page.locator('.login-skip').click({ trial: true });
 
     await page.setContent(account({ ...openData, phoneAvailable: false }));
     await expect(page.locator('.mobile-auth-action')).toHaveText(['微信一键登录']);
@@ -207,6 +225,9 @@ for (const width of [320, 390, 430]) {
     await expect(page.locator('.mobile-auth-action')).toHaveCount(0);
     await expect(page.locator('.mobile-consent-check')).toHaveCount(0);
     await expect(page.getByText('注册协议暂未发布', { exact: true })).toBeVisible();
+    await expect(page.locator('.login-skip')).toBeEnabled();
+    await page.setContent(account({ capabilityState: 'closed', loginOpen: false }));
+    await expect(page.locator('.guest-unavailable')).toContainText('注册协议暂未发布');
     await expect(page.getByText('公开赛事', { exact: true })).toBeVisible();
   });
 }

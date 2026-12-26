@@ -21,6 +21,14 @@ test('MINEUI01 guest profile controls follow consent and WeChat availability, ev
   for (const wechatAvailable of [true, false]) {
     const { page, wx } = loadPage({ root, route });
     page.setData({ ...openData, wechatAvailable });
+    const guestButtons = render(page).buttons;
+    for (const guest of ['watch', 'public-archive', 'live'])
+      assert.ok(
+        guestButtons.some(
+          (tag) => tag.includes('data-page="' + guest + '"') && !tag.includes(' disabled'),
+        ),
+      );
+    page.openLogin();
     for (const value of [null, ['yes'], []]) {
       if (value) page.markTerms({ detail: { value } });
       const consent = value?.length === 1;
@@ -32,12 +40,7 @@ test('MINEUI01 guest profile controls follow consent and WeChat availability, ev
         consent && wechatAvailable,
       );
       assert.equal(html.includes('type="nickname"'), consent && wechatAvailable);
-      for (const guest of ['watch', 'public-archive'])
-        assert.ok(
-          buttons.some(
-            (tag) => tag.includes('data-page="' + guest + '"') && !tag.includes(' disabled'),
-          ),
-        );
+      assert.ok(!buttons.some((tag) => /data-page="(watch|public-archive|live)"/.test(tag)));
     }
     assert.equal(wx.calls.length, 0);
   }
