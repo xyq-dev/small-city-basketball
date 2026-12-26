@@ -1,0 +1,108 @@
+{
+  "name": "multievent-setup",
+  "figmaNode": "528:11452",
+  "route": "pages/org-event/index",
+  "syntheticData": true,
+  "data": {
+    "tab": "manage",
+    "loading": false,
+    "error": "",
+    "event": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "第三届小城市·渔网杯",
+      "format": "ROUND_ROBIN",
+      "status": "REGISTRATION_CLOSED",
+      "statusLabel": "报名已关闭",
+      "formatLabel": "单循环赛事",
+      "dateLabel": "12/31–01/12",
+      "venueName": "合成场馆"
+    },
+    "unavailable": false,
+    "matches": [],
+    "matchesTruncated": false,
+    "scheduleError": "",
+    "ranking": {
+      "kind": "standings",
+      "modeLabel": "",
+      "progress": "",
+      "rows": []
+    },
+    "rankingError": "",
+    "stats": {
+      "empty": true,
+      "rows": [],
+      "teams": []
+    },
+    "statsError": "",
+    "publicEventId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "manage": {
+      "review": true,
+      "seasonGrants": true,
+      "reviewLabel": "已提交 0 · 已通过 32 · 名单已冻结",
+      "progress": "",
+      "ready": false,
+      "blockers": [],
+      "actions": []
+    },
+    "lifecycleAction": "",
+    "lifecycleReason": "",
+    "notice": "",
+    "managementToolsOpen": false,
+    "desk": {
+      "running": false,
+      "steps": [
+        {
+          "label": "创建",
+          "no": 1,
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "报名",
+          "no": 2,
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "排赛",
+          "no": 3,
+          "done": false,
+          "current": true
+        },
+        {
+          "label": "比赛",
+          "no": 4,
+          "done": false,
+          "current": false
+        },
+        {
+          "label": "完赛",
+          "no": 5,
+          "done": false,
+          "current": false
+        }
+      ],
+      "status": "报名已关闭",
+      "task": {
+        "title": "排赛与发布",
+        "badge": "名单已冻结",
+        "description": "本届名单已冻结。核对分组、场地和比赛时间，检查冲突后再发布。",
+        "label": "进入排赛",
+        "action": "arrange"
+      },
+      "manager": true,
+      "reviewer": true,
+      "staff": true,
+      "role": "机构管理员",
+      "teamCount": 32
+    },
+    "matchGuide": ""
+  },
+  "expectText": [
+    "第三届小城市·渔网杯",
+    "切换赛事",
+    "进入排赛",
+    "成员权限",
+    "配置成员"
+  ]
+}

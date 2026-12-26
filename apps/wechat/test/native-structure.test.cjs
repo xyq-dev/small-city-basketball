@@ -22,8 +22,8 @@ test('native manifest routes are unique, local and include loadable Page/templat
   assert.deepEqual(manifest.pages.slice(0, mainTabs.length), mainTabs);
   assert.ok(manifest.pages.includes('pages/trade-order/index'));
   assert.equal(manifest.pages.length, 6);
-  assert.equal(manifest.subpackages.length, 85);
-  assert.equal(routes.length, 98);
+  assert.equal(manifest.subpackages.length, 86);
+  assert.equal(routes.length, 100);
   assert.equal(new Set(routes).size, routes.length);
   assert.ok(Array.isArray(manifest.subpackages) && manifest.subpackages.length > 0);
   for (const pack of manifest.subpackages) {
@@ -32,13 +32,15 @@ test('native manifest routes are unique, local and include loadable Page/templat
       pack.pages,
       pack.root === 'pages/club'
         ? ['list', 'form', 'detail', 'invite', 'join', 'review', 'members', 'events']
-        : ['index'],
+        : pack.root === 'pages/my-events'
+          ? ['index', 'create']
+          : ['index'],
     );
   }
   for (const route of routes) {
     assert.match(
       route,
-      /^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/,
+      /^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/,
     );
     assert.equal(fs.existsSync(path.join(root, route + '.js')), true, route);
     assert.equal(fs.existsSync(path.join(root, route + '.wxml')), true, route);
@@ -162,7 +164,7 @@ for (const route of routes) {
     assert.doesNotThrow(() => new vm.Script(script, { filename: route }));
     assert.doesNotMatch(script + source, /https:\/\/www\.figma\.com\/api\/mcp\/asset\//);
     for (const match of (script + source).matchAll(
-      /["'](\/pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events)))(?:\?[^"']*)?["']/g,
+      /["'](\/pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events)))(?:\?[^"']*)?["']/g,
     )) {
       assert.equal(
         routes.includes(match[1].slice(1)),

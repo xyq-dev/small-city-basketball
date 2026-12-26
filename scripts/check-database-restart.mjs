@@ -16,7 +16,11 @@ import {
   verifyMobileAuthRecovery,
   MOBILE_AUTH_EPHEMERAL_TABLES,
 } from './mobile-auth-recovery-check.mjs';
-import { captureEventTemplates, verifyEventTemplates } from './x03-template-check.mjs';
+import {
+  assertOwnerDraftDetail,
+  captureEventTemplates,
+  verifyEventTemplates,
+} from './x03-template-check.mjs';
 import {
   configureX02AdjudicationRules,
   captureX02Adjudication,
@@ -2748,7 +2752,7 @@ try {
     const event = await call(`/v1/orgs/${state.orgId}/events/${state.event.id}`, {
       cookie: state.cookie,
     });
-    assert.deepEqual(event.data, state.event);
+    assertOwnerDraftDetail(event.data, state.event);
     const registration = state.registration;
     const teamSession = await call('/v1/auth/session', { cookie: registration.leaderCookie });
     assert.deepEqual(teamSession.data, registration.leaderSession);

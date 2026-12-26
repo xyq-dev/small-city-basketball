@@ -103,7 +103,7 @@
 
   <view wx:if="{{creating || event}}" class="figma-fixed-actions">
     <button class="figma-action figma-action--ghost" bindtap="openReview" disabled="{{creating || busy || loading}}">查看报名审核</button>
-    <button wx:if="{{creating}}" class="figma-action figma-action--orange" bindtap="create" disabled="{{busy || templatePending}}">{{busy ? '正在创建…' : templatePreview ? '按模板创建草稿' : '创建草稿'}}</button>
+    <button wx:if="{{creating}}" class="figma-action figma-action--orange" bindtap="create" disabled="{{busy || templatePending || prefillBlocked}}">{{busy ? '正在创建…' : templatePreview ? '按模板创建草稿' : '创建草稿'}}</button>
     <button wx:else class="figma-action figma-action--orange" bindtap="saveEvent" disabled="{{busy || loading || !draft}}">{{busy ? '正在保存…' : '保存基本信息'}}</button>
   </view>
 </view>

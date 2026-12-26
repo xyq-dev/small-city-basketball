@@ -81,6 +81,10 @@
       "pages": ["index"]
     },
     {
+      "root": "pages/my-events",
+      "pages": ["index", "create"]
+    },
+    {
       "root": "pages/org-event",
       "pages": ["index"]
     },

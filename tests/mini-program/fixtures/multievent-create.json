@@ -1,0 +1,29 @@
+{
+  "name": "multievent-create",
+  "route": "pages/my-events/create",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "ready": true,
+    "actorOptions": [
+      {
+        "id": "",
+        "name": "个人办赛"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "石鼓篮球协会",
+        "role": "ORG_OWNER"
+      }
+    ],
+    "name": "第三届小城市·渔网杯",
+    "venueName": "合成场馆"
+  },
+  "expectText": [
+    "手动创建",
+    "沿用上届规则",
+    "保存个人草稿",
+    "下一阶段开放"
+  ],
+  "figmaNode": "528:11363"
+}

@@ -59,6 +59,15 @@ function eventView(org, raw) {
   if (!raw || typeof raw.name !== 'string' || !raw.name || raw.name.length > 200)
     throw invalid('赛事资料格式无效');
   api.uuid(raw.id);
+  if (
+    (raw.orgId !== undefined && raw.orgId !== org.id) ||
+    (raw.organizationId !== undefined && raw.organizationId !== org.id)
+  )
+    throw invalid('赛事与当前机构不符，请重新读取');
+  const admin = org.role === 'ORG_OWNER' || org.role === 'ORG_ADMIN';
+  const staffRole = ['EVENT_MANAGER', 'REVIEWER', 'SCORER', 'STREAMER'].includes(raw.staffRole)
+    ? raw.staffRole
+    : null;
   const group = groupOf(raw.status);
   if (!group) throw invalid('赛事状态无效');
   return {
@@ -66,7 +75,14 @@ function eventView(org, raw) {
     id: raw.id,
     orgId: org.id,
     orgName: org.name,
-    roleLabel: org.roleLabel,
+    roleLabel: !admin && staffRole ? roleNames[staffRole] : org.roleLabel,
+    staffRole,
+    canManageEvent:
+      typeof raw.permissions?.canManageEvent === 'boolean'
+        ? raw.permissions.canManageEvent
+        : admin || raw.permissions?.canEditDraft === true,
+    teamCount: Number.isSafeInteger(raw.teamCount) && raw.teamCount >= 0 ? raw.teamCount : null,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
     name: raw.name,
     status: raw.status,
     statusLabel: api.eventStatus(raw.status),
@@ -114,6 +130,10 @@ async function load(client, session, maxPages = 1) {
     } catch (error) {
       // A changed account must never fall through to a partially rendered private list.
       if (error && (error.code === 'SESSION_CHANGED' || error.status === 401)) throw error;
+      if (error && [403, 404].includes(error.status)) {
+        rows.length = 0;
+        page = 0;
+      }
       failures.push({
         orgId: org.id,
         orgName: org.name,

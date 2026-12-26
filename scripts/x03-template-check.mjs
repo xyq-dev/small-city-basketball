@@ -15,6 +15,22 @@ function context(state) {
   );
   return { root: `/v1/orgs/${state.orgId}`, cookie: state.cookie };
 }
+// Both recovery fixtures use the owner account and an untouched draft with
+// no staff assignment or approved entry. The command receipt stays immutable.
+export function assertOwnerDraftDetail(detail, receipt) {
+  assert.equal(receipt.status, 'DRAFT');
+  assert.deepEqual(receipt.permissions, { canEditDraft: true });
+  assert.deepEqual(
+    detail,
+    {
+      ...receipt,
+      staffRole: null,
+      teamCount: 0,
+      permissions: { ...receipt.permissions, canManageEvent: true },
+    },
+    'Draft metadata and owner-specific summary must survive restart/restore',
+  );
+}
 /** Call only from the existing isolated acceptance harness, against the restricted runtime API. */
 export async function captureEventTemplates({ call, state }) {
   const { root, cookie } = context(state);
@@ -140,11 +156,7 @@ export async function verifyEventTemplates({ call, state }) {
     'The saved configuration version must remain reachable',
   );
   const event = (await call(`${root}/events/${saved.instance.event.id}`, { cookie })).data;
-  assert.deepEqual(
-    event,
-    saved.instance.event,
-    'Untouched draft metadata survives restart/restore',
-  );
+  assertOwnerDraftDetail(event, saved.instance.event);
   const guide = (await call(`${root}/events/${event.id}/setup-guide`, { cookie })).data;
   assert.equal(guide.template.id, saved.creation.template.id);
   assert.equal(guide.template.versionId, saved.creation.template.versionId);

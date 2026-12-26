@@ -1,5 +1,18 @@
 # API 契约
 
+## MULTIEVENT01
+
+读取本人可见赛事的 GET `/v1/orgs/:orgId/events` 和 GET `/v1/orgs/:orgId/events/:eventId` 在 EventData 上补充只读字段。只面向已登录且通过原机构与本届访问检查的调用方。保留原分页、游标作用域和错误语义。
+
+| 字段 | 含义 |
+| --- | --- |
+| staffRole | 本人本届 ACTIVE 的 event_staff.role，无任职时为 null |
+| teamCount | 本机构本届 entries 中 APPROVED 的数量。未提交或待审核的球队不计入 |
+| permissions.canManageEvent | 当前用户为机构负责人、机构管理员或本届 EVENT_MANAGER。该标识不授予人员管理权 |
+| permissions.canEditDraft | 沿用本届管理资格且状态为 DRAFT 的规则 |
+
+字段在共享类型上可选，以保持历史响应和其他事件写接口兼容。列表与详情均用机构和赛事双键筛选。各写入口仍执行原来的鉴权与版本校验。未增加表、迁移、公开读接口或 AI 接口。详见[分届管理设计](design/MULTIEVENT01/README.md)。
+
 ## FANUI12 · 管理员素材库
 
 前缀 `/v1/orgs/:orgId/fan-media`。沿用会话、同源写入和返回信封。工作台返回 `archiveEnabled`。仅本机构有效 ORG_OWNER / ORG_ADMIN 可用以下读写，后端每次校验身份、机构和素材范围。原投稿、审核、原片授权、下载、选片项目接口保留。群众无需新字段。

@@ -73,6 +73,14 @@
               <text>待处理的入队申请</text><text class="entry-pending">{{firstClub.pendingCount}} 人</text>
             </button>
           </view>
+          <view class="account-events">
+            <button class="account-take" data-page="my-events" bindtap="go" disabled="{{uiPreview || busy}}">
+              <figma-icon mode="uir01" name="registration" size="32"/>
+              <text class="take-label">我的赛事</text>
+              <image class="account-menu-arrow" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+            </button>
+            <button class="account-event-add" data-page="my-events-create" bindtap="go" disabled="{{uiPreview || busy}}">创建赛事</button>
+          </view>
           <button class="account-take" data-page="player-center" bindtap="go" disabled="{{uiPreview || busy}}">
             <figma-icon mode="uir01" name="calendar" size="32"/>
             <text class="take-label">我要接单</text><text class="take-note">报价、档期和邀约</text>

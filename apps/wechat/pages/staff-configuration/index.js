@@ -7,6 +7,8 @@ Page({
     organizations: [],
     selectedOrg: 0,
     eventId: '',
+    scoped: false,
+    eventLabel: '',
     userId: '',
     type: 'MEMBER',
     roles: orgRoles,
@@ -21,7 +23,16 @@ Page({
     message: '',
     error: '',
   },
-  onLoad(q) {
+  onLoad(q = {}) {
+    if (q.scope !== undefined) {
+      try {
+        if (q.scope !== 'event') throw new Error('赛事入口无效');
+        this._scoped = { org: api.uuid(q.orgId), id: api.uuid(q.eventId) };
+      } catch {
+        this._invalid = true;
+      }
+      this.setData({ scoped: true, type: 'STAFF', roles: eventRoles });
+    }
     this._org = q.orgId || null;
     this.setData({ eventId: q.eventId || '' });
   },
@@ -44,6 +55,8 @@ Page({
     this._pending = null;
     this.setData({
       organizations: [],
+      eventLabel: '',
+      message: '',
       workspace: null,
       members: [],
       staff: [],
@@ -53,19 +66,43 @@ Page({
     });
   },
   key() {
-    return 'scb-staff-command-v1:' + this._viewer + ':' + this._org;
+    return (
+      'scb-staff-command-v1:' +
+      this._viewer +
+      ':' +
+      this._org +
+      (this._scoped ? ':' + this._scoped.id : '')
+    );
+  },
+  inScope(command) {
+    return (
+      !this._invalid &&
+      (!this._scoped
+        ? command?.type === 'MEMBER' ||
+          (command?.type === 'STAFF' && !!command.eventId && command.eventId === this.data.eventId)
+        : this._org === this._scoped.org &&
+          this.data.eventId === this._scoped.id &&
+          command?.type === 'STAFF' &&
+          command.eventId === this._scoped.id)
+    );
   },
   path() {
     return '/v1/orgs/' + api.uuid(this._org) + '/staff-configuration';
   },
   async load() {
     if (this.data.busy) return;
-    const t = ui.begin(this);
+    ui.begin(this);
+    this.clear();
+    if (this._invalid) return this.setData({ error: '赛事入口无效，请返回工作台' });
     const s = await ui.session(this, '/pages/staff-configuration/index');
-    if (!s || !ui.live(this, t)) return;
+    if (!s || this._closed) return;
+    const t = ui.begin(this);
     const orgs = s.organizations.filter((o) => ['ORG_OWNER', 'ORG_ADMIN'].includes(o.role));
     this._viewer = s.user.id;
-    if (!orgs.some((o) => o.id === this._org)) this._org = orgs[0]?.id;
+    if (!orgs.some((o) => o.id === this._org)) {
+      if (this._scoped) return this.setData({ error: '当前账号没有本赛事管理权限' });
+      this._org = orgs[0]?.id;
+    }
     this.setData({
       organizations: orgs,
       selectedOrg: orgs.findIndex((o) => o.id === this._org),
@@ -76,35 +113,67 @@ Page({
       return;
     }
     try {
-      this._pending = wx.getStorageSync(this.key()) || null;
+      const pending = wx.getStorageSync(this.key()) || null;
+      if (
+        pending &&
+        (!this.inScope(pending.command) ||
+          pending.actor !== this._viewer ||
+          pending.org !== this._org)
+      )
+        throw new Error('待处理的授权与当前赛事不符');
       const q = this.data.eventId ? '?eventId=' + api.uuid(this.data.eventId) : '';
       const w = (await api.getClient().request(this.path() + q)).data;
-      if (ui.live(this, t))
-        this.setData({
-          workspace: w,
-          members: w.members,
-          staff: w.staff,
-          pending: !!this._pending,
-        });
+      if (!ui.live(this, t)) return;
+      if (w.orgId !== this._org || w.eventId !== (this.data.eventId || null))
+        throw new Error('赛事授权范围不匹配');
+      let eventLabel = '';
+      if (this._scoped) {
+        const current = (
+          await api
+            .getClient()
+            .request('/v1/orgs/' + this._scoped.org + '/events/' + this._scoped.id)
+        ).data;
+        if (!ui.live(this, t)) return;
+        if (current.id !== this._scoped.id || !current.name) throw new Error('无法核对当前赛事');
+        eventLabel = current.name;
+      }
+      this._pending = pending;
+      this.setData({
+        eventLabel,
+        workspace: this._scoped ? { capabilities: w.capabilities, staff: w.staff } : w,
+        members: this._scoped ? [] : w.members,
+        staff: w.staff,
+        pending: !!this._pending,
+      });
     } catch (e) {
       if (ui.live(this, t)) this.setData({ error: ui.message(e) });
     }
   },
   input(e) {
-    if (
-      !this.data.busy &&
-      !this.data.pending &&
-      ['eventId', 'userId'].includes(e.currentTarget.dataset.field)
-    )
-      this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
+    if (this.data.busy || this.data.pending) return;
+    const field = e.currentTarget.dataset.field;
+    if (field === 'userId') this.setData({ userId: e.detail.value });
+    if (field === 'eventId' && !this.data.scoped && this.data.eventId !== e.detail.value) {
+      ui.begin(this);
+      this.setData({
+        eventId: e.detail.value,
+        workspace: null,
+        staff: [],
+        members: [],
+        userId: '',
+        message: '',
+      });
+    }
   },
   organization(e) {
+    if (this.data.scoped) return;
     if (this.data.busy || this.data.pending) return;
     this._org = this.data.organizations[Number(e.detail.value)]?.id;
     this.setData({ workspace: null, userId: '' });
     this.load();
   },
   type(e) {
+    if (this.data.scoped) return;
     if (this.data.busy || this.data.pending) return;
     const type = e.currentTarget.dataset.type;
     if (!['MEMBER', 'STAFF'].includes(type)) return;
@@ -124,6 +193,8 @@ Page({
     const w = this.data.workspace;
     if (this.data.busy || this.data.pending || !w) return;
     const staff = this.data.type === 'STAFF';
+    if (staff && (w.orgId !== this._org || !w.eventId || w.eventId !== this.data.eventId))
+      return this.setData({ error: '请先读取并核对当前赛事配置' });
     if (!(staff ? w.capabilities.canManageStaff : w.capabilities.canManageMembers)) return;
     this.setData({ busy: true });
     const before = ui.guard(this);
@@ -152,6 +223,7 @@ Page({
         status: this.data.disabled ? 'DISABLED' : 'ACTIVE',
         expectedVersion: row ? row.version : null,
       };
+      if (!this.inScope(command)) throw new Error('授权范围已变化，请重新进入');
       this._pending = { actor: this._viewer, org: this._org, command };
       wx.setStorageSync(this.key(), this._pending);
       this.setData({ pending: true });
@@ -165,7 +237,8 @@ Page({
   async send(t) {
     const p = this._pending;
     if (!p || p.actor !== this._viewer || p.org !== this._org || !ui.held(this, t)) return;
-    const key = 'scb-staff-command-v1:' + p.actor + ':' + p.org;
+    if (!this.inScope(p.command)) return;
+    const key = this.key();
     const clear = () => {
       const current = wx.getStorageSync(key);
       if (current?.command?.clientRequestId === p.command.clientRequestId)
@@ -198,6 +271,11 @@ Page({
     }
   },
   login() {
-    ui.login('/pages/staff-configuration/index');
+    ui.login(
+      '/pages/staff-configuration/index' +
+        (this._scoped
+          ? '?scope=event&orgId=' + this._scoped.org + '&eventId=' + this._scoped.id
+          : ''),
+    );
   },
 });

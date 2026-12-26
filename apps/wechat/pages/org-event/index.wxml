@@ -1,6 +1,6 @@
-<scb-header title="赛事工作台" disabled="{{loading}}"/>
-<view class="figma-page org-event-page">
-  <view class="figma-page__content figma-page__content--actions">
+<scb-header mode="uir01" title="赛事工作台" local-back="{{true}}" bind:back="back" disabled="{{loading}}"/>
+<view class="figma-page org-event-page {{desk && desk.running ? 'desk-live' : ''}}">
+  <view class="figma-page__content figma-page__content--actions {{desk ? 'desk-body' : ''}}">
     <figma-skeleton wx:if="{{loading && !event}}" rows="4"/>
     <block wx:if="{{!loading && !event}}">
       <figma-feedback wx:if="{{unavailable}}" type="pending" title="无法查看该赛事" body="{{error || '请从赛事列表重新进入。'}}" action-label="返回赛事列表" bind:action="events"/>
@@ -12,7 +12,92 @@
       <figma-feedback wx:if="{{error}}" type="error" title="部分资料未刷新" body="{{error}}" action-label="重新读取" bind:action="load" disabled="{{loading}}"/>
       <figma-feedback wx:if="{{notice}}" type="success" title="操作已确认" body="{{notice}}"/>
 
-      <view class="org-event-summary">
+      <block wx:if="{{desk && tab === 'manage' && !managementToolsOpen}}">
+        <view class="desk-card">
+          <view class="desk-cover">
+            <image class="desk-cover__image" src="{{desk && desk.running ? '/assets/home/event-court.jpg' : '/assets/account/home-court.jpg'}}" mode="aspectFill" aria-hidden="true"/>
+            <view class="desk-cover__shade"/>
+            <view class="desk-row">
+              <view class="desk-state"><view class="desk-dot"/>{{desk.status}}</view>
+              <button class="desk-switch" bindtap="switchEvents" disabled="{{loading}}"><view><view class="desk-swap" aria-hidden="true"/>切换赛事</view></button>
+            </view>
+            <view class="desk-name">{{event.name}}</view>
+            <view class="desk-meta"><scb-icon name="pin" size="15" tone="white"/><text>{{event.venueName}}</text><text class="desk-role">·　{{desk.role}}</text></view>
+          </view>
+          <view wx:if="{{desk.steps.length}}" class="desk-steps">
+            <view wx:for="{{desk.steps}}" wx:key="label" class="desk-step {{item.no !== 5 ? 'desk-step--link' : ''}} {{item.done ? 'desk-step--done' : item.current ? 'desk-step--current' : ''}}">
+              <view class="desk-node"><scb-icon wx:if="{{item.done}}" name="check" tone="green" size="16"/><text wx:else>{{item.no}}</text></view>
+              <view>{{item.label}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="desk-card desk-task">
+          <view class="desk-row">
+            <view class="desk-heading">
+              <figma-icon wx:if="{{desk.running}}" name="scoreboard" size="22"/>
+              <image wx:else class="desk-glyph" src="/assets/approved-ui/icon-calendar-orange.png" mode="aspectFit"/>
+              {{desk.task.title}}
+            </view>
+            <view class="desk-flag">{{desk.task.badge}}</view>
+          </view>
+          <view class="desk-intro">{{desk.task.description}}</view>
+          <button class="desk-action desk-primary" bindtap="primaryAction" disabled="{{loading}}">{{desk.task.label}}<scb-icon name="arrow-right" size="17" tone="white"/></button>
+        </view>
+        <view class="desk-card desk-tools">
+          <view class="desk-row">
+            <view class="desk-heading">赛事管理</view>
+            <button class="desk-link" bindtap="toggleManagementTools" disabled="{{loading}}">更多工具<scb-icon name="chevron-right" size="15"/></button>
+          </view>
+          <view class="desk-tools__grid">
+            <button wx:if="{{desk.reviewer}}" class="desk-tool" bindtap="openReview" disabled="{{loading}}">
+              <view class="desk-icon desk-icon--mint"><image class="desk-glyph" src="/assets/approved-ui/icon-users-green.png" mode="aspectFit"/></view>
+              球队报名
+            </button>
+            <button wx:if="{{desk.manager}}" class="desk-tool" bindtap="openSchedule" disabled="{{loading}}">
+              <view class="desk-icon {{!desk.running ? 'desk-icon--orange' : ''}}"><image class="desk-glyph" src="{{desk && desk.running ? '/assets/approved-ui/icon-calendar-navy.png' : '/assets/approved-ui/icon-calendar-orange.png'}}" mode="aspectFit"/></view>
+              赛程管理
+            </button>
+            <button wx:else class="desk-tool" data-tab="schedule" bindtap="tab" disabled="{{loading}}">
+              <view class="desk-icon"><image class="desk-glyph" src="/assets/approved-ui/icon-calendar-navy.png" mode="aspectFit"/></view>
+              本届赛程
+            </button>
+            <button class="desk-tool" bindtap="openTasks" disabled="{{loading}}">
+              <view class="desk-icon {{desk && desk.running ? 'desk-icon--orange' : ''}}"><figma-icon name="scoreboard" size="22"/></view>
+              现场记分
+            </button>
+            <button class="desk-tool" data-tab="ranking" bindtap="tab" disabled="{{loading}}">
+              <view class="desk-icon"><image class="desk-glyph" src="/assets/approved-ui/icon-trophy-navy.png" mode="aspectFit"/></view>
+              积分排名
+            </button>
+            <button class="desk-tool" data-tab="schedule" data-guide="live" bindtap="tab" disabled="{{loading}}">
+              <view class="desk-icon desk-icon--mint"><view class="desk-video"/></view>
+              赛事直播
+            </button>
+            <button class="desk-tool" data-tab="schedule" data-guide="media" bindtap="tab" disabled="{{loading}}">
+              <view class="desk-icon"><figma-icon name="camera" size="22"/></view>
+              比赛媒体
+            </button>
+            <button wx:if="{{desk.staff}}" class="desk-tool" data-page="staff-configuration" bindtap="openFeature" disabled="{{loading}}">
+              <view class="desk-icon"><image class="desk-glyph" src="/assets/approved-ui/icon-user-navy.png" mode="aspectFit"/></view>
+              成员权限
+            </button>
+            <button wx:if="{{desk.manager}}" class="desk-tool" bindtap="openSetup" disabled="{{loading}}">
+              <view class="desk-icon"><figma-icon name="settings" size="22"/></view>
+              赛事设置
+            </button>
+          </view>
+        </view>
+      </block>
+      <block wx:else>
+      <view wx:if="{{desk}}" class="desk-card desk-detail">
+        <view class="desk-name">{{event.name}}</view>
+        <view class="desk-subtitle">{{event.dateLabel}} · {{event.formatLabel}}<text wx:if="{{desk.teamCount !== null}}"> · 参赛球队 {{desk.teamCount}}</text></view>
+        <view class="desk-row">
+          <button class="desk-link" bindtap="backToDesk" disabled="{{loading}}">返回工作台</button>
+          <button class="desk-link" bindtap="switchEvents" disabled="{{loading}}">切换赛事</button>
+        </view>
+      </view>
+      <view wx:else class="org-event-summary">
         <view class="org-event-summary__copy"><view class="figma-eyebrow">机构管理</view><view class="org-event-summary__title">{{event.name}}</view><view class="figma-subtitle">{{event.name}} · 当前机构授权赛事管理工作区。</view></view>
         <image class="org-event-summary__image" src="/assets/home/event-court.jpg" mode="aspectFill"/>
       </view>
@@ -31,13 +116,13 @@
           <view class="org-event-step"><view class="org-event-step__mark">3</view><view class="org-event-step__copy"><view class="figma-row__title">冻结与排程</view><view class="figma-row__subtitle">名单冻结后生成赛程</view></view><view class="figma-status {{matches.length ? 'figma-status--green' : 'figma-status--orange'}}">{{matches.length ? '已排程' : '查看排程'}}</view></view>
         </view>
 
-        <view wx:if="{{manage}}" class="figma-section">
+        <view wx:if="{{manage && (!desk || desk.reviewer || desk.staff)}}" class="figma-section">
           <view class="figma-section__title">赛事待办</view>
-          <button wx:if="{{manage.review}}" class="figma-row" bindtap="openReview"><view class="figma-row__copy"><view class="figma-row__title">本届报名审核</view><view class="figma-row__subtitle">{{manage.reviewLabel}}</view></view><view class="figma-status figma-status--orange">查看</view></button>
-          <button class="figma-row" data-page="staff-configuration" bindtap="openFeature"><view class="figma-row__copy"><view class="figma-row__title">赛事工作人员</view><view class="figma-row__subtitle">核对赛事与单场人员范围</view></view><view class="figma-status figma-status--orange">查看</view></button>
+          <button wx:if="{{manage.review && (!desk || desk.reviewer)}}" class="figma-row" bindtap="openReview"><view class="figma-row__copy"><view class="figma-row__title">本届报名审核</view><view class="figma-row__subtitle">{{manage.reviewLabel}}</view></view><view class="figma-status figma-status--orange">查看</view></button>
+          <button wx:if="{{!desk || desk.staff}}" class="figma-row" data-page="staff-configuration" bindtap="openFeature"><view class="figma-row__copy"><view class="figma-row__title">赛事工作人员</view><view class="figma-row__subtitle">仅配置本届赛事工作人员</view></view><view class="figma-status figma-status--orange">查看</view></button>
         </view>
 
-        <view wx:if="{{manage}}" class="figma-section">
+        <view wx:if="{{desk ? desk.manager : manage}}" class="figma-section">
           <view class="figma-section__title">办赛工具</view>
           <view class="figma-grid">
       <button class="figma-grid__item" bindtap="openSetup"><figma-icon name="event" size="20"/><view class="figma-row__title">赛事设置</view><view class="figma-row__subtitle">报名、记分与积分规则</view><view class="figma-status figma-status--orange">打开</view></button>
@@ -46,25 +131,26 @@
           </view>
         </view>
 
-        <view wx:if="{{manage}}" class="figma-section org-event-links">
+        <view wx:if="{{desk ? desk.manager : manage}}" class="figma-section org-event-links">
           <view class="figma-section__title">相关服务</view>
           <button class="org-event-link" bindtap="openSchedule"><figma-icon name="court" size="19"/><text>赛程与场地</text></button>
           <button wx:if="{{event.format !== 'ROUND_ROBIN' && event.format !== 'DOUBLE_ROUND_ROBIN'}}" class="org-event-link" bindtap="openBracket"><figma-icon name="workbench" size="19"/><text>分组与淘汰晋级</text></button>
           <button class="org-event-link" data-tab="schedule" bindtap="tab"><figma-icon name="workbench" size="19"/><text>选择一场已排比赛</text></button>
         </view>
 
-        <view wx:if="{{manage}}" class="figma-section org-event-links">
+        <view wx:if="{{desk ? desk.manager || desk.reviewer || (manage && manage.seasonGrants) : manage}}" class="figma-section org-event-links">
           <view class="figma-section__title">授权办赛工具</view>
-          <button class="org-event-link" data-page="youth-review" bindtap="openFeature"><figma-icon name="guardian" size="20"/><text>青少年与监护独立审核</text></button>
-          <button class="org-event-link" data-page="poster" bindtap="openFeature"><figma-icon name="poster" size="20"/><text>授权宣传海报</text></button>
-          <button class="org-event-link" data-page="trade-manage" bindtap="openFeature"><figma-icon name="transaction" size="20"/><text>报名费、保证金与收款条款</text></button>
-          <button class="org-event-link" data-page="recruitment" bindtap="openFeature"><figma-icon name="recruitment" size="20"/><text>公开招募与本届邀请</text></button>
-          <button class="org-event-link" data-page="match-exceptions" bindtap="openFeature"><figma-icon name="whistle" size="20"/><text>弃权与取消规则</text></button>
-          <button wx:if="{{manage.seasonGrants}}" class="org-event-link" bindtap="openSeasonGrants"><figma-icon name="season" size="20"/><text>私有赛季数据提名</text></button>
+          <button wx:if="{{(!desk || desk.manager || desk.reviewer)}}" class="org-event-link" data-page="youth-review" bindtap="openFeature"><figma-icon name="guardian" size="20"/><text>青少年与监护独立审核</text></button>
+          <button wx:if="{{(!desk || desk.manager)}}" class="org-event-link" data-page="poster" bindtap="openFeature"><figma-icon name="poster" size="20"/><text>授权宣传海报</text></button>
+          <button wx:if="{{desk && desk.staff}}" class="org-event-link" data-page="trade-manage" bindtap="openFeature"><figma-icon name="transaction" size="20"/><view><view>机构交易管理（全机构）</view><view class="figma-caption">报名费、保证金与收款条款 · 仅预填本届来源</view></view></button>
+          <button wx:if="{{(!desk || desk.manager)}}" class="org-event-link" data-page="recruitment" bindtap="openFeature"><figma-icon name="recruitment" size="20"/><text>公开招募与本届邀请</text></button>
+          <button wx:if="{{(!desk || desk.manager)}}" class="org-event-link" data-page="match-exceptions" bindtap="openFeature"><figma-icon name="whistle" size="20"/><text>弃权与取消规则</text></button>
+          <button wx:if="{{manage && manage.seasonGrants}}" class="org-event-link" bindtap="openSeasonGrants"><figma-icon name="season" size="20"/><text>私有赛季数据提名</text></button>
         </view>
       </block>
 
       <block wx:if="{{tab === 'schedule'}}">
+        <view wx:if="{{matchGuide}}" class="figma-section"><view class="figma-section__hint">{{matchGuide}}</view></view>
         <figma-feedback wx:if="{{scheduleError}}" type="error" title="赛程暂时无法读取" body="{{scheduleError}}"/>
         <figma-feedback wx:elif="{{!matches.length}}" type="empty" title="暂无正式赛程" body="报名冻结并发布赛程后，这里显示时间、场地和对阵。"/>
         <view wx:for="{{matches}}" wx:key="id" class="org-match-card" data-id="{{item.id}}" bindtap="openMatch">
@@ -116,11 +202,25 @@
         <view wx:if="{{manage.actions.length}}" class="org-lifecycle__choices"><button wx:for="{{manage.actions}}" wx:key="type" class="{{lifecycleAction === item.type ? 'is-active' : ''}}" data-type="{{item.type}}" bindtap="chooseLifecycle">{{item.label}}</button></view>
         <block wx:if="{{lifecycleAction}}"><label class="figma-field-group"><view class="figma-field-label">原因（4–500 字）</view><textarea class="figma-field-control" maxlength="500" value="{{lifecycleReason}}" bindinput="lifecycleInput" placeholder="例如：全部比赛已独立确认"/></label><button class="figma-action figma-action--navy" bindtap="runLifecycle" disabled="{{loading}}">确认执行</button></block>
       </view>
+      </block>
     </block>
   </view>
 
-  <view wx:if="{{event}}" class="figma-fixed-actions">
-    <button class="figma-action figma-action--ghost" bindtap="openSetup" disabled="{{loading || !manage}}">查看赛事设置</button>
-    <button class="figma-action figma-action--orange" bindtap="openReview" disabled="{{loading || !manage || !manage.review}}">进入报名审核</button>
+  <view wx:if="{{desk && tab === 'manage' && !managementToolsOpen}}" class="figma-fixed-actions desk-footer">
+    <button wx:if="{{publicEventId}}" class="desk-action desk-secondary" bindtap="openPublic" disabled="{{loading}}"><view class="desk-eye"/>公开观赛</button>
+    <button wx:else class="desk-action desk-secondary" data-tab="schedule" bindtap="tab" disabled="{{loading}}"><image class="desk-glyph" src="/assets/approved-ui/icon-calendar-navy.png" mode="aspectFit"/>本届赛程</button>
+    <button wx:if="{{desk.staff}}" class="desk-action" data-page="staff-configuration" bindtap="openFeature" disabled="{{loading}}"><image class="desk-glyph" src="/assets/approved-ui/icon-users-white.png" mode="aspectFit"/>配置成员</button>
+    <button wx:elif="{{desk.reviewer}}" class="desk-action" bindtap="openReview" disabled="{{loading}}">球队报名</button>
+    <button wx:else class="desk-action" data-tab="stats" bindtap="tab" disabled="{{loading}}">球员数据</button>
+    <view class="desk-note">当前操作仅对本届赛事生效</view>
+  </view>
+  <view wx:elif="{{event && desk && !desk.manager}}" class="figma-fixed-actions">
+    <button class="figma-action figma-action--ghost" bindtap="backToDesk" disabled="{{loading}}">返回工作台</button>
+    <button wx:if="{{desk.reviewer}}" class="figma-action figma-action--orange" bindtap="openReview" disabled="{{loading}}">进入报名审核</button>
+    <button wx:else class="figma-action figma-action--orange" bindtap="openTasks" disabled="{{loading}}">查看记分任务</button>
+  </view>
+  <view wx:elif="{{event}}" class="figma-fixed-actions">
+    <button class="figma-action figma-action--ghost" bindtap="openSetup" disabled="{{loading || (desk ? !desk.manager : !manage)}}">查看赛事设置</button>
+    <button class="figma-action figma-action--orange" bindtap="openReview" disabled="{{loading || !manage || !manage.review || (desk && !desk.reviewer)}}">进入报名审核</button>
   </view>
 </view>

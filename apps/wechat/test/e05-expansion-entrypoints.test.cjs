@@ -334,7 +334,10 @@ test('event and match entries carry existing business IDs to actual guardian, tr
   const e = fixture('org-event');
   e.page.orgId = org;
   e.page.eventId = eventId;
-  e.page.setData({ manage: {}, loading: false });
+  e.page.setData({ manage: {}, loading: false, desk: { manager: true, staff: false } });
+  e.page.openFeature({ currentTarget: { dataset: { page: 'trade-manage' } } });
+  assert.equal(e.nav.length, 0);
+  e.page.setData({ desk: { manager: true, staff: true } });
   for (const key of ['youth-review', 'trade-manage']) {
     e.page.openFeature({ currentTarget: { dataset: { page: key } } });
     assert.deepEqual(e.nav.at(-1), { key, query: { orgId: org, eventId } });

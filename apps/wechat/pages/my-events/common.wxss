@@ -1,0 +1,37 @@
+.me-page {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 15px calc(125px + env(safe-area-inset-bottom));
+  color: #142c45;
+}
+.me-page button {
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  font-weight: 500;
+  text-align: left;
+  color: #142c45;
+  background: #fff;
+}
+.me-page button::after { border: 0; }
+.me-title { font-size: 17px; font-weight: 700; line-height: 26px; }
+.me-ellipsis { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.me-option { flex: 1; min-width: 0; font-size: 15px; line-height: 21px; font-weight: 700; }
+.me-sub { font-size: 12px; line-height: 18px; font-weight: 400; color: #627790; margin-top: 4px; }
+.me-icon { flex: none; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: #ecf2fa; color: #315782; }
+.me-next { flex: none; width: 8px; height: 8px; margin: 0 6px 0 3px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.me-copy { position: relative; width: 11px; height: 12px; margin: 4px 0 0 4px; border: 1.5px solid currentColor; border-radius: 1px; }
+.me-copy::before { content: ""; position: absolute; top: -6px; left: -6px; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 1px; border-right: 0; border-bottom: 0; }
+.me-plus { position: relative; width: 15px; height: 15px; }
+.me-plus::before,.me-plus::after { content: ""; position: absolute; left: 0; top: 6.5px; width: 15px; height: 1.5px; border-radius: 1px; background: currentColor; }
+.me-plus::after { transform: rotate(90deg); }
+.me-note { padding: 8px 12px; margin-bottom: 12px; border-radius: 10px; color: #88521a; background: #fff4e7; font-size: 13px; line-height: 20px; }
+.me-footer { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 11px 15px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e6ecf2; }
+.me-page .me-primary { display: flex; align-items: center; justify-content: center; gap: 11px; min-height: 48px; max-width: 570px; margin: 0 auto; border-radius: 13px; color: #fff; background: #eb541e; font-size: 16px; font-weight: 700; text-align: center; }
+.me-page .me-primary[disabled] { background: #e1e9f2; color: #51667e; }
+.me-caption { margin-top: 7px; font-size: 12px; line-height: 18px; color: #63758b; text-align: center; }
+@media (max-width: 350px) {
+  .me-page { padding-left: 12px; padding-right: 12px; }
+  .me-option { font-size: 14px; }
+  .me-sub { font-size: 11.5px; }
+}

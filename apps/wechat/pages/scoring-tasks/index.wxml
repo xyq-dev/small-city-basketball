@@ -3,7 +3,7 @@
   <view class="figma-page__content figma-page__content--actions">
     <view class="figma-summary">
       <view class="figma-summary__icon"><figma-icon name="workbench" size="24"/></view>
-      <view class="figma-summary__copy"><view class="figma-eyebrow">工作人员</view><view class="figma-title">今天的比赛</view><view class="figma-subtitle">只展示本人被分配或有权管理的场次。</view></view>
+      <view class="figma-summary__copy"><view class="figma-eyebrow">工作人员</view><view class="figma-title">{{scopeLabel ? '本届比赛' : '今天的比赛'}}</view><view class="figma-subtitle">只展示本人被分配或有权管理的场次。</view></view>
     </view>
 
     <view class="task-tabs" role="tablist">

@@ -1,0 +1,46 @@
+<scb-header title="{{editing ? '编辑个人草稿' : '创建赛事'}}" mode="uir01" local-back="{{true}}" bind:back="back"/>
+<view class="scb-ui-page me-page">
+  <figma-skeleton wx:if="{{loading}}" rows="4"/>
+  <figma-feedback wx:elif="{{loginRequired}}" type="pending" title="请先登录" body="登录后可以保存个人草稿，或以有权限的机构身份办赛。" action-label="去登录" bind:action="login"/>
+  <figma-feedback wx:elif="{{error}}" type="error" title="暂时无法创建赛事" body="{{error}}" action-label="返回赛事列表" bind:action="back"/>
+  <block wx:elif="{{ready}}">
+    <view class="me-title me-form-title">选择创建方式</view>
+    <button class="me-choice" disabled="{{true}}" aria-label="从微信赛程表创建，下一阶段开放">
+      <view class="me-icon me-mint"><view class="me-sheet"><view/><view/></view></view>
+      <view class="me-option">从微信赛程表创建<view class="me-sub">AI 识别将在下一阶段开放</view></view>
+      <view class="me-soon">待开放</view>
+    </button>
+    <button class="me-choice {{mode === 'manual' ? 'me-selected' : ''}}" data-mode="manual" bindtap="chooseMode" aria-pressed="{{mode === 'manual'}}">
+      <view class="me-icon me-orange"><view class="me-plus"/></view>
+      <view class="me-option">手动创建<view class="me-sub">先起个名字，稍后设置报名和赛制</view></view>
+      <view class="me-radio"><view wx:if="{{mode === 'manual'}}" class="me-check"/></view>
+    </button>
+    <button class="me-choice {{mode === 'template' ? 'me-selected' : ''}}" data-mode="template" bindtap="chooseMode" aria-pressed="{{mode === 'template'}}" disabled="{{actorOptions.length === 1}}">
+      <view class="me-icon"><view class="me-copy"/></view>
+      <view class="me-option">沿用上届规则<view class="me-sub">{{actorOptions.length > 1 ? '使用机构已保存的规则模板' : '需要机构办赛权限'}}</view></view>
+      <view class="me-radio"><view wx:if="{{mode === 'template'}}" class="me-check"/></view>
+    </button>
+    <view class="me-form">
+      <view class="me-label">赛事名称</view>
+      <input class="me-name-input" aria-label="赛事名称" value="{{name}}" maxlength="80" data-field="name" bindinput="input" placeholder="填写赛事名称" placeholder-class="me-placeholder"/>
+      <picker mode="selector" range="{{actorOptions}}" range-key="name" value="{{actorIndex}}" disabled="{{actorOptions.length === 1}}" bindchange="changeActor">
+        <view class="me-line">办赛身份<view class="me-value me-ellipsis">{{actorOptions[actorIndex].name}}</view><view wx:if="{{actorOptions.length > 1}}" class="me-next"/></view>
+      </picker>
+      <view class="me-line">举办场地<input class="me-value me-venue" aria-label="举办场地" value="{{venueName}}" maxlength="100" data-field="venueName" bindinput="input" placeholder="填写地区或场馆" placeholder-class="me-placeholder"/></view>
+      <block wx:if="{{mode === 'template'}}">
+        <view wx:if="{{readingTemplates}}" class="me-line">正在读取机构模板…</view>
+        <picker wx:elif="{{templateChoices.length}}" mode="selector" range="{{templateChoices}}" range-key="label" value="{{templateIndex}}" bindchange="changeTemplate">
+          <view class="me-line">规则模板<view class="me-value me-ellipsis">{{templateChoices[templateIndex].label}}</view><view class="me-next"/></view>
+        </picker>
+        <view wx:if="{{templateHint}}" class="me-note">{{templateHint}}</view>
+      </block>
+    </view>
+    <view class="me-privacy"><view class="me-lock"/><view>个人草稿仅当前账号在本机可见。以机构名义办赛时，需要核验对应权限。{{editing && actorIndex ? '转入机构后会保留个人草稿。' : ''}}</view></view>
+    <button wx:if="{{editing && !actorIndex}}" class="me-remove" bindtap="remove" disabled="{{busy}}">删除个人草稿</button>
+    <view class="me-footer">
+      <view wx:if="{{message}}" class="me-note" role="alert">{{message}}</view>
+      <button class="me-primary" bindtap="submit" disabled="{{busy || (mode === 'template' && (!templateChoices.length || !templateChoices[templateIndex].key))}}">{{actorIndex ? '下一步，设置赛事' : '保存个人草稿'}}</button>
+      <view class="me-caption">草稿不会自动公开</view>
+    </view>
+  </block>
+</view>

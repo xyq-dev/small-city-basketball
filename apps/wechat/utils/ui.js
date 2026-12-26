@@ -40,6 +40,7 @@ for (const key of [
   'watch',
   'media',
   'event',
+  'my-events',
   'org-event',
   'org-match',
   'scorer',
@@ -95,6 +96,7 @@ for (const key of [
   'roster-review',
 ])
   routes[key] = '/pages/' + key + '/index';
+routes['my-events-create'] = '/pages/my-events/create';
 for (const key of ['list', 'form', 'detail', 'invite', 'join', 'review', 'members', 'events'])
   routes['club-' + key] = '/pages/club/' + key;
 const positionNames = { PG: '控球后卫', SG: '得分后卫', SF: '小前锋', PF: '大前锋', C: '中锋' };

@@ -276,3 +276,10 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 .account-take .take-label { font-size:16px; font-weight:700; }
 .account-take .take-note { margin-left:auto; font-size:13px; color:#53667d; }
 @media (max-width:350px) { .account-take .take-note { font-size:11px; } }
+
+.account-events { display:flex; align-items:center; background:#fff; border-radius:18px; padding-right:14px; }
+.account-rebuild .account-events .account-take { flex:1; min-width:0; }
+.account-rebuild .account-personal button.account-event-add {
+  margin:0; padding:0 12px; min-height:44px; line-height:44px; border:0; border-radius:14px;
+  color:#153b6b; background:#edf4ff; font-size:14px; font-weight:600;
+}

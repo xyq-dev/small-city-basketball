@@ -72,6 +72,123 @@ const qualificationLabels = {
   PUBLISHED: '当前出线资格已正式发布',
 };
 
+function scoped(data, orgId, eventId) {
+  return (
+    data &&
+    (data.orgId === undefined || data.orgId === orgId) &&
+    (data.organizationId === undefined || data.organizationId === orgId) &&
+    (data.eventId === undefined || data.eventId === eventId) &&
+    (!data.event ||
+      (data.event.id === eventId &&
+        (data.event.orgId === undefined || data.event.orgId === orgId) &&
+        (data.event.organizationId === undefined || data.event.organizationId === orgId)))
+  );
+}
+function publicKey(publication) {
+  return publication &&
+    publication.status === 'ACTIVE' &&
+    typeof publication.publicEventId === 'string' &&
+    /^[A-Za-z0-9_-]{43}$/.test(publication.publicEventId)
+    ? publication.publicEventId
+    : '';
+}
+// The event response, not the role in a different event or the referring page, grants access.
+function eventDesk(org, raw, manage, frozen) {
+  const admin = ['ORG_OWNER', 'ORG_ADMIN'].includes(org.role);
+  const manager = raw.permissions?.canManageEvent === true;
+  const reviewer = !!manage?.review && (manager || raw.staffRole === 'REVIEWER');
+  const role = admin ? org.role : raw.staffRole;
+  const running = raw.status === 'RUNNING';
+  const finished = ['COMPLETED', 'ARCHIVED'].includes(raw.status);
+  const teamCount =
+    Number.isSafeInteger(raw.teamCount) && raw.teamCount >= 0 ? raw.teamCount : null;
+  const status =
+    raw.status === 'DRAFT' ? '筹备中' : running ? '进行中' : api.eventStatus(raw.status);
+  const phase = {
+    DRAFT: 1,
+    REGISTRATION_OPEN: 2,
+    REGISTRATION_CLOSED: frozen ? 3 : 2,
+    SCHEDULED: 3,
+    RUNNING: 4,
+    COMPLETED: 5,
+    ARCHIVED: 5,
+  }[raw.status];
+  const steps = phase
+    ? ['创建', '报名', '排赛', '比赛', '完赛'].map((label, i) => ({
+        label,
+        no: i + 1,
+        done: i + 1 < phase || finished,
+        current: i + 1 === phase && !finished,
+      }))
+    : [];
+  let task = {
+    title: '本届赛程',
+    badge: status,
+    description: '查看本届比赛的场地、时间与对阵。进入单场后可查看已授权的比赛记录。',
+    label: '查看赛程',
+    action: 'schedule',
+  };
+  if (running)
+    task = {
+      title: '比赛日工作',
+      badge: status,
+      description:
+        teamCount === null
+          ? '按本届已排场次查看记分安排、比分确认和直播状态。'
+          : teamCount + ' 支球队已通过报名。按场次查看记分安排、比分确认和直播状态。',
+      label: '进入比赛日',
+      action: 'schedule',
+    };
+  else if (finished)
+    task = {
+      title: '本届赛果',
+      badge: status,
+      description: '查看本届正式积分、晋级情况和球员数据。未确认的比赛不计入正式赛果。',
+      label: '查看积分与数据',
+      action: 'ranking',
+    };
+  else if (manager && phase === 3) {
+    const published = raw.status === 'SCHEDULED';
+    task = {
+      title: published ? '赛前核对' : '排赛与发布',
+      badge: published ? status : '名单已冻结',
+      description: published
+        ? '本届赛程已发布。逐场核对对阵、时间与场地，确认比赛日的人员安排。'
+        : '本届名单已冻结。核对分组、场地和比赛时间，检查冲突后再发布。',
+      label: published ? '核对赛程' : '进入排赛',
+      action: published ? 'schedule' : 'arrange',
+    };
+  } else if (manager && phase === 1)
+    task = {
+      title: '筹备赛事',
+      badge: status,
+      description: '核对赛事资料、报名和记分规则，准备好后在赛事设置中开放报名。',
+      label: '进入赛事设置',
+      action: 'setup',
+    };
+  else if (reviewer && phase === 2)
+    task = {
+      title: '球队报名',
+      badge: status,
+      description: manage.reviewLabel + '。请核对本届球队与参赛名单。',
+      label: '查看本届报名',
+      action: 'review',
+    };
+  return {
+    running,
+    steps,
+    status,
+    task,
+    manager,
+    reviewer,
+    staff: admin && manager,
+    role: Object.prototype.hasOwnProperty.call(events.roleNames, role)
+      ? events.roleNames[role]
+      : '赛事工作人员',
+    teamCount,
+  };
+}
+
 const privateDefaults = {
   event: null,
   unavailable: false,
@@ -88,6 +205,8 @@ const privateDefaults = {
   lifecycleReason: '',
   notice: '',
   managementToolsOpen: false,
+  desk: null,
+  matchGuide: '',
 };
 const lifecycleCommands = {
   COMPLETE: { label: '确认本届完赛', note: '完赛后不再接受记分，当前公开观赛链接失效。' },
@@ -102,6 +221,9 @@ Page({
   data: { tab: 'manage', loading: false, error: '', ...privateDefaults },
   onLoad(query) {
     this._alive = true;
+    this._load = (this._load || 0) + 1;
+    this.orgId = this.eventId = '';
+    this.setData({ ...privateDefaults, tab: 'manage', loading: false, error: '' });
     try {
       this.orgId = api.uuid(query.orgId);
       this.eventId = api.uuid(query.eventId);
@@ -116,6 +238,15 @@ Page({
     // onLoad already started the first read; returning to the page re-verifies identity.
     if (this._shown) this.load();
     this._shown = true;
+  },
+  onHide() {
+    this.clearView();
+  },
+  clearView() {
+    this._load = (this._load || 0) + 1;
+    this._eventVersion = null;
+    ui.close(this);
+    this.setData({ ...privateDefaults, loading: false, error: '' });
   },
   onUnload() {
     this._alive = false;
@@ -135,7 +266,7 @@ Page({
     return '/v1/orgs/' + this.orgId + '/events/' + this.eventId;
   },
   async load() {
-    if (!this.orgId || this.data.loading) return;
+    if (!this.orgId || !this.eventId || this.data.loading || !this._alive) return;
     const client = api.getClient();
     const load = (this._load = (this._load || 0) + 1);
     const current = () => this._alive && load === this._load;
@@ -148,7 +279,8 @@ Page({
       });
       return;
     }
-    this.setData({ loading: true, error: '' });
+    this._eventVersion = null;
+    this.setData({ ...privateDefaults, loading: true, error: '' });
     let session;
     try {
       session = await events.session(client);
@@ -163,15 +295,26 @@ Page({
       return;
     }
     if (!current()) return;
-    // Never show one account's event while re-reading it for another.
-    if (this._viewer && this._viewer !== session.user.id) this.setData({ ...privateDefaults });
-    this._viewer = session.user.id;
+    const org = session.organizations.find(
+      (item) =>
+        item &&
+        item.id === this.orgId &&
+        Object.prototype.hasOwnProperty.call(events.roleNames, item.role),
+    );
     const token = ui.begin(this);
     const live = () => ui.live(this, token) && current();
     let raw;
     try {
+      if (!org) throw { status: 403 };
       raw = (await client.request(this.base())).data;
-      if (!raw || typeof raw.name !== 'string') throw { message: '赛事资料格式无效' };
+      if (
+        !scoped(raw, this.orgId, this.eventId) ||
+        raw.id !== this.eventId ||
+        typeof raw.name !== 'string' ||
+        !events.statusGroups.some((group) => group.statuses.includes(raw.status))
+      ) {
+        throw { message: '赛事资料不匹配，请重新读取。' };
+      }
     } catch (error) {
       if (!live()) return;
       const hidden = error.status === 401 || error.status === 403 || error.status === 404;
@@ -188,6 +331,7 @@ Page({
       });
       return;
     }
+    if (!live()) return;
     const event = {
       id: raw.id,
       name: raw.name,
@@ -199,17 +343,19 @@ Page({
       venueName: raw.venueName || '场地待说明',
     };
     this._eventVersion = raw.version;
+    const details = {};
     const [schedule, ranking, stats, manage] = await Promise.all([
-      this.readSchedule(client),
+      this.readSchedule(client, live),
       this.readRanking(client, event.format),
       this.readStats(client),
-      this.readManage(client),
+      this.readManage(client, details),
     ]);
     if (!live()) return;
     this.setData({
       loading: false,
       unavailable: false,
       event,
+      desk: eventDesk(org, raw, manage, details.frozen),
       matches: schedule.matches,
       matchesTruncated: schedule.truncated,
       scheduleError: schedule.error,
@@ -223,20 +369,22 @@ Page({
   },
   // Management entries appear only where the server grants the matching read; every
   // command is re-authorized server-side, so a hidden 403 here never widens anything.
-  async readManage(client) {
-    const quiet = (p) => p.then((r) => r.data).catch(() => null);
+  async readManage(client, details = {}) {
+    const quiet = (p) =>
+      p.then((r) => (scoped(r.data, this.orgId, this.eventId) ? r.data : null)).catch(() => null);
     const [lifecycle, registration, seasonGrants] = await Promise.all([
       quiet(client.request(this.base() + '/lifecycle')),
       quiet(client.request(this.base() + '/registration')),
       quiet(client.request(this.base() + '/season-data-grants')),
     ]);
     if (!lifecycle && !registration && !seasonGrants) return null;
+    details.frozen = !!registration?.freeze;
     const c = (lifecycle && lifecycle.capabilities) || {};
     const completion = lifecycle && lifecycle.completion;
     return {
-      review: !!registration,
+      review: !!registration?.counts,
       seasonGrants: !!seasonGrants,
-      reviewLabel: registration
+      reviewLabel: registration?.counts
         ? '已提交 ' +
           registration.counts.SUBMITTED +
           ' · 已通过 ' +
@@ -245,24 +393,62 @@ Page({
         : '',
       progress: completion ? publicResults.progress(completion) : '',
       ready: !!(completion && completion.ready),
-      blockers: completion ? completion.blockers.slice(0, 5) : [],
+      blockers: Array.isArray(completion?.blockers) ? completion.blockers.slice(0, 5) : [],
       actions: ['COMPLETE', 'ARCHIVE', 'REOPEN']
         .filter((t) => c['can' + t.charAt(0) + t.slice(1).toLowerCase()])
         .map((t) => ({ type: t, label: lifecycleCommands[t].label })),
     };
   },
+  back() {
+    if (this.data.loading) return;
+    if (this.data.desk && (this.data.tab !== 'manage' || this.data.managementToolsOpen)) {
+      this.backToDesk();
+      return;
+    }
+    wx.navigateBack({ delta: 1, fail: () => wx.redirectTo({ url: '/pages/my-events/index' }) });
+  },
+  switchEvents() {
+    if (this.data.loading) return;
+    this.clearView();
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    const failure = () => this.load();
+    if (pages[pages.length - 2]?.route === 'pages/my-events/index')
+      wx.navigateBack({ delta: 1, fail: failure });
+    else wx.redirectTo({ url: '/pages/my-events/index', fail: failure });
+  },
+  primaryAction() {
+    if (!this.data.desk || this.data.loading) return;
+    const action = this.data.desk.task.action;
+    if (action === 'setup') this.openSetup();
+    else if (action === 'review') this.openReview();
+    else if (action === 'arrange') this.openSchedule();
+    else this.showTab(action);
+  },
+  backToDesk() {
+    if (!this.data.loading)
+      this.setData({ tab: 'manage', managementToolsOpen: false, matchGuide: '' });
+  },
+  canManage() {
+    return !this.data.loading && (this.data.desk ? this.data.desk.manager : !!this.data.manage);
+  },
   openMatch(e) {
     const id = e.currentTarget.dataset.id;
-    if (id) ui.open('org-match', { orgId: this.orgId, matchId: id });
+    if (!this.data.loading && id && this.data.matches.some((m) => m.id === id))
+      ui.open('org-match', { orgId: this.orgId, matchId: id });
   },
   openReview() {
-    ui.open('entry-review', { orgId: this.orgId, eventId: this.eventId });
+    if (
+      !this.data.loading &&
+      this.data.manage?.review &&
+      (!this.data.desk || this.data.desk.reviewer)
+    )
+      ui.open('entry-review', { orgId: this.orgId, eventId: this.eventId });
   },
   openFeature(e) {
     const key = e.currentTarget.dataset.page;
+    if (this.data.loading) return;
     if (
-      !this.data.loading &&
-      this.data.manage &&
+      (this.canManage() || (key === 'youth-review' && this.data.desk?.reviewer)) &&
       [
         'recruitment',
         'poster',
@@ -271,28 +457,33 @@ Page({
         'youth-review',
         'trade-manage',
       ].includes(key)
-    )
-      ui.open(key, { orgId: this.orgId, eventId: this.eventId });
+    ) {
+      const context = { orgId: this.orgId, eventId: this.eventId };
+      // Trade uses eventId as a preset, but the workspace reads the entire organization.
+      if (['staff-configuration', 'trade-manage'].includes(key) && !this.data.desk?.staff) return;
+      if (key === 'staff-configuration') context.scope = 'event';
+      ui.open(key, context);
+    }
   },
   openSetup() {
-    ui.open('event-setup', { orgId: this.orgId, eventId: this.eventId });
+    if (this.canManage()) ui.open('event-setup', { orgId: this.orgId, eventId: this.eventId });
   },
   openSchedule() {
-    if (!this.data.loading && this.data.manage)
-      ui.open('schedule', { orgId: this.orgId, eventId: this.eventId });
+    if (this.canManage()) ui.open('schedule', { orgId: this.orgId, eventId: this.eventId });
   },
   toggleManagementTools() {
-    if (!this.data.loading && this.data.manage)
+    if (!this.data.loading && (this.data.manage || this.data.desk))
       this.setData({ managementToolsOpen: !this.data.managementToolsOpen });
   },
   openBracket() {
-    ui.open('bracket', { orgId: this.orgId, eventId: this.eventId });
+    if (this.canManage()) ui.open('bracket', { orgId: this.orgId, eventId: this.eventId });
   },
   openTasks() {
-    ui.open('scoring-tasks', { orgId: this.orgId, eventId: this.eventId });
+    if (!this.data.loading && this.data.event)
+      ui.open('scoring-tasks', { orgId: this.orgId, eventId: this.eventId });
   },
   openSeasonGrants() {
-    if (this.data.manage && this.data.manage.seasonGrants)
+    if (!this.data.loading && this.data.manage && this.data.manage.seasonGrants)
       ui.open('season-grants', { orgId: this.orgId, eventId: this.eventId });
   },
   chooseLifecycle(e) {
@@ -347,9 +538,14 @@ Page({
             : ui.message(error),
       });
     }
-    await this.load();
+    const { notice, error } = this.data;
+    const reload = this.load();
+    const read = this._load;
+    await reload;
+    if (this._alive && this._load === read && this.data.event)
+      this.setData({ notice, error, managementToolsOpen: true });
   },
-  async readSchedule(client) {
+  async readSchedule(client, live = () => true) {
     try {
       let cursor = null,
         rows = [];
@@ -359,7 +555,12 @@ Page({
             '/matches?limit=100' +
             (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
         );
-        if (!Array.isArray(response.data)) throw { message: '赛程资料格式无效' };
+        if (
+          !live() ||
+          !Array.isArray(response.data) ||
+          response.data.some((m) => !scoped(m, this.orgId, this.eventId))
+        )
+          throw { message: '赛程资料格式无效' };
         rows = rows.concat(response.data);
         cursor = response.meta.nextCursor;
         if (!cursor) break;
@@ -384,25 +585,32 @@ Page({
   },
   async readRanking(client, format) {
     try {
-      if (format === 'SINGLE_ELIMINATION') {
-        const data = (await client.request(this.base() + '/knockout')).data;
-        return {
-          publicEventId: '',
-          error: '',
-          value: {
-            kind: 'bracket',
-            bracket: bracketView(data.bracket, participantNames(data.participants)),
-          },
-        };
-      }
-      if (format === 'GROUP_KNOCKOUT') {
-        const data = (await client.request(this.base() + '/groups')).data;
+      const read = async (path) => {
+        const data = (await client.request(this.base() + path)).data;
+        if (!scoped(data, this.orgId, this.eventId)) throw { message: '积分资料与本届赛事不匹配' };
+        return data;
+      };
+      if (format === 'SINGLE_ELIMINATION' || format === 'GROUP_KNOCKOUT') {
+        const [data, standings] = await Promise.all([
+          read(format === 'SINGLE_ELIMINATION' ? '/knockout' : '/groups'),
+          read('/standings').catch(() => null),
+        ]);
+        const publicEventId = publicKey(standings?.publication);
+        if (format === 'SINGLE_ELIMINATION')
+          return {
+            publicEventId,
+            error: '',
+            value: {
+              kind: 'bracket',
+              bracket: bracketView(data.bracket, participantNames(data.participants)),
+            },
+          };
         const competition = data.competition;
         const groups = (competition && competition.groups) || [];
         const names = {};
         for (const g of groups) participantNames(g.participants, names);
         return {
-          publicEventId: '',
+          publicEventId,
           error: '',
           value: {
             kind: 'groups',
@@ -419,17 +627,12 @@ Page({
           },
         };
       }
-      const data = (await client.request(this.base() + '/standings')).data;
+      const data = await read('/standings');
       const standings = data.standings;
       const publication = data.publication;
       return {
         error: '',
-        publicEventId:
-          publication &&
-          publication.status === 'ACTIVE' &&
-          /^[A-Za-z0-9_-]{43}$/.test(publication.publicEventId)
-            ? publication.publicEventId
-            : '',
+        publicEventId: publicKey(publication),
         value: {
           kind: 'standings',
           modeLabel: !standings
@@ -448,6 +651,7 @@ Page({
   async readStats(client) {
     try {
       const data = (await client.request(this.base() + '/player-statistics')).data;
+      if (!scoped(data, this.orgId, this.eventId)) throw { message: '球员数据与本届赛事不匹配' };
       const summary = data.summary;
       if (!summary) return { error: '', value: { empty: true, rows: [], teams: [] } };
       return {
@@ -496,15 +700,29 @@ Page({
     }
   },
   tab(e) {
-    const tab = e.currentTarget.dataset.tab;
-    if (TABS.includes(tab) && !this.data.loading) this.setData({ tab });
+    this.showTab(e.currentTarget.dataset.tab, e.currentTarget.dataset.guide);
+  },
+  showTab(tab, guide) {
+    if (TABS.includes(tab) && !this.data.loading && this.data.event) {
+      const matchGuide =
+        guide === 'live'
+          ? '选择比赛后，按单场授权进入直播工作台。'
+          : guide === 'media'
+            ? '选择比赛后，按单场授权查看比赛媒体。'
+            : '';
+      this.setData({ tab, matchGuide });
+    }
   },
   openPublic() {
-    if (/^[A-Za-z0-9_-]{43}$/.test(this.data.publicEventId))
+    if (
+      !this.data.loading &&
+      this.data.event &&
+      /^[A-Za-z0-9_-]{43}$/.test(this.data.publicEventId)
+    )
       ui.open('event', { event: this.data.publicEventId });
   },
   events() {
-    wx.redirectTo({ url: '/pages/watch/index' });
+    this.switchEvents();
   },
   login() {
     ui.login('/pages/watch/index');
