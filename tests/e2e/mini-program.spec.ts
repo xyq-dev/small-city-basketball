@@ -501,11 +501,8 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
   };
   const group = groups[scenario.name];
   if (!group) return null;
-  const guestLogin =
-    group === 'account' &&
-    !scenario.data.user &&
-    !scenario.data.phoneOpen &&
-    !scenario.data.agreement;
+  const visitor = group === 'account' && !scenario.data.user;
+  const login = visitor && !!scenario.data.loginOpen;
   const uir01Nodes: Record<string, string> = {
     home: '486:10411',
     watch: '194:4263',
@@ -516,7 +513,9 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       ? '250:5063'
       : scenario.data.user
         ? '250:5055'
-        : '461:9611',
+        : login
+          ? '515:10976'
+          : '515:10972',
   };
   const uir01 = Boolean(uir01Nodes[group]);
   const v4Root = ['home', 'watch', 'live', 'account'].includes(group);
@@ -564,6 +563,13 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       accountGroup: measure('.account-group'),
       accountCard: measure('.account-personal .account-shortcuts'),
       teamHero: measure('.entry-hero'),
+      guestBanner: measure('.guest-banner'),
+      guestLogo: measure('.guest-logo'),
+      guestStats: document.querySelectorAll('.guest-stat').length,
+      guestServices: document.querySelectorAll('.guest-service').length,
+      loginLogo: measure('.login-brand img'),
+      loginButton: measure('.mobile-login .is-wechat'),
+      skip: measure('.login-skip'),
       createTeam: measure('.entry-actions [data-action="create"]'),
       scanTeam: measure('.entry-actions [data-action="scan"]'),
       overlay: measure('.watch-platforms, .account-sheet'),
@@ -631,23 +637,40 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     // Device-specific insets remain separately covered by native component tests.
     const simple = group === 'live' || group === 'account';
     expect(metrics.header?.height).toBe(94);
-    expect(metrics.header?.background).toBe('rgb(243, 246, 250)');
-    expect(metrics.uir01Title?.fontSize).toBe(
-      group === 'home' ? (width <= 360 ? 17 : 21) : group === 'live' ? 29 : simple ? 25 : 23,
-    );
+    const pageColor = visitor ? 'rgb(255, 255, 255)' : 'rgb(243, 246, 250)';
+    expect(metrics.header?.background).toBe(pageColor);
+    let titleSize = 23;
+    if (group === 'home') titleSize = width <= 360 ? 17 : 21;
+    if (group === 'live') titleSize = 29;
+    if (group === 'account' && !visitor) titleSize = 25;
+    if (login) titleSize = width <= 360 ? 15 : 18;
+    expect(metrics.uir01Title?.fontSize).toBe(titleSize);
     expect(metrics.uir01Title?.lineHeight).toBe(32);
     expect(metrics.uir01Title?.color).toBe(
       group === 'live' ? 'rgb(14, 32, 57)' : simple ? 'rgb(19, 44, 73)' : 'rgb(20, 43, 68)',
     );
-    expect(metrics.uir01Root?.background).toBe('rgb(243, 246, 250)');
-    expect(metrics.uir01Content?.padding).toBe(group === 'live' ? 8 : guestLogin ? 12 : 16);
-    if (guestLogin) {
-      expect(metrics.teamHero?.width).toBe(width - 24);
-      expect(metrics.teamHero?.radius).toBe(16);
-      expect(metrics.teamHero?.height).toBe(width <= 360 ? 128 : 150);
+    expect(metrics.uir01Root?.background).toBe(pageColor);
+    const loginPadding = width <= 360 ? 14 : 24;
+    expect(metrics.uir01Content?.padding).toBe(group === 'live' ? 8 : login ? loginPadding : 16);
+    if (login) {
+      expect(metrics.photographs).toHaveLength(0);
+      expect(metrics.loginLogo?.width).toBe(124);
+      expect(metrics.loginButton?.width).toBe(width - 2 * loginPadding);
+      expect(metrics.loginButton?.height).toBe(52);
+      expect(metrics.loginButton?.disabled).toBe(true);
+      expect(metrics.skip?.height).toBeGreaterThanOrEqual(44);
+      expect(metrics.guestServices).toBe(0);
+    } else if (visitor) {
+      expect(metrics.guestLogo?.width).toBe(width <= 360 ? 56 : 70);
+      expect(metrics.guestStats).toBe(4);
+      expect(metrics.guestServices).toBe(4);
+      expect(metrics.guestBanner?.width).toBe(width - 32);
+      expect(metrics.guestBanner?.radius).toBe(14);
+      expect(metrics.guestBanner?.height).toBe(width <= 360 ? 106 : 126);
       expect(metrics.photographs).toHaveLength(1);
+      expect(metrics.loginButton).toBeNull();
     }
-    if (v4Root) {
+    if (v4Root && !login) {
       expect(metrics.homeNav?.x).toBe(0);
       expect(metrics.homeNav?.y).toBe(844 - 76);
       expect(metrics.homeNav?.width).toBe(width);
@@ -894,8 +917,8 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     fs.readFileSync(path.resolve(__dirname, '../mini-program/ui006-route-map.json'), 'utf8'),
   ) as Array<{ route: string; figmaNode: string }>;
   return {
-    source: guestLogin
-      ? 'latest:MINEUI01:' + uir01Nodes.account
+    source: visitor
+      ? 'latest:MINEUI02:' + uir01Nodes.account
       : uir01
         ? v4Root
           ? group === 'home' || (group === 'live' && uir01Nodes.live.startsWith('486:'))

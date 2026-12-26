@@ -108,12 +108,14 @@ test('login restores optional saved display data without another native prompt o
   const h = setup('account', { guest: true });
   h.page.onShow();
   await h.flush();
+  h.page.openLogin();
   await h.page.wechatLogin();
   assert.equal(h.requests.filter((r) => r.method === 'POST').length, 0);
   h.page.markTerms({ detail: { value: ['yes'] } });
   await h.page.wechatLogin();
   await h.flush();
   assert.equal(h.page.data.user.id, actor);
+  assert.equal(h.page.data.loginOpen, false);
   assert.equal(h.page.data.profileNickname, profile.nickname);
   assert.equal(h.page.data.profileAvatar, jpeg);
   assert.deepEqual(
@@ -162,6 +164,7 @@ test('only a bare, allowed club join route resumes; no invite credential travels
   h.page.onShow();
   await h.flush();
   assert.equal(h.page.data.joiningClub, true);
+  assert.equal(h.page.data.loginOpen, true);
   h.page.markTerms({ detail: { value: ['yes'] } });
   await h.page.wechatLogin();
   await h.flush();
@@ -175,6 +178,7 @@ test('only a bare, allowed club join route resumes; no invite credential travels
   ]) {
     const denied = setup('account', { query: { returnTo: encodeURIComponent(target) } });
     assert.equal(denied.page.returnTo, '');
+    assert.equal(denied.page.data.loginOpen, false);
   }
 });
 test('profile saves at the read revision, bounds Unicode and omits unchanged avatar', async () => {
@@ -263,6 +267,7 @@ test('consented WeChat login accepts optional native selections and saves an emp
   });
   h.page.onShow();
   await h.flush();
+  h.page.openLogin();
   h.page.loginNicknameChanged({ detail: { value: '未同意' } });
   assert.equal(h.page.data.loginNickname, '');
   h.page.markTerms({ detail: { value: ['yes'] } });
@@ -300,6 +305,7 @@ test('saved profile wins over a new selection, input rejection and switching to 
   const h = setup('account', { guest: true });
   h.page.onShow();
   await h.flush();
+  h.page.openLogin();
   h.page.markTerms({ detail: { value: ['yes'] } });
   const nick = (value) => h.page.loginNicknameChanged({ detail: { value } });
   nick('🏀'.repeat(17));
@@ -360,6 +366,7 @@ test('an account switch during first profile lookup cancels the pending write', 
   });
   h.page.onShow();
   await h.flush();
+  h.page.openLogin();
   h.page.markTerms({ detail: { value: ['yes'] } });
   h.page.loginNicknameChanged({ detail: { value: '球迷' } });
   const signingIn = h.page.wechatLogin();
@@ -372,4 +379,31 @@ test('an account switch during first profile lookup cancels the pending write', 
     false,
   );
   assert.equal(h.page.data.profileNickname, '');
+});
+
+test('MINEUI02 account shortcuts resume only after a verified login, without posting an application', async () => {
+  for (const [target, url] of [
+    ['club-list', '/pages/club/list'],
+    ['roster-progress', '/pages/roster-progress/index'],
+    ['bookings', '/pages/bookings/index?view=sent'],
+    ['fan-submissions', '/pages/fan-submissions/index'],
+  ]) {
+    const h = setup('account', { guest: true });
+    h.page.onShow();
+    await h.flush();
+    h.page.openLogin({ currentTarget: { dataset: { target } } });
+    assert.equal(h.wx.calls.length, 0);
+    h.page.markTerms({ detail: { value: ['yes'] } });
+    await h.page.wechatLogin();
+    await h.flush();
+    assert.equal(h.page.data.user.id, actor);
+    assert.deepEqual(
+      h.wx.calls.map((c) => [c.type, c.url]),
+      [['redirectTo', url]],
+    );
+    assert.deepEqual(
+      h.requests.filter((r) => r.method === 'POST').map((r) => r.url),
+      ['/v1/auth/mobile/challenges', '/v1/auth/mobile/verify'],
+    );
+  }
 });

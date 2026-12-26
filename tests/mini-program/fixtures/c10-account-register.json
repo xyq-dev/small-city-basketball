@@ -7,6 +7,7 @@
   "expectText": ["首次验证成功即创建个人账号", "短信验证码", "验证并登录"],
   "primary": false,
   "data": {
+    "loginOpen": true,
     "loading": false,
     "busy": false,
     "user": null,

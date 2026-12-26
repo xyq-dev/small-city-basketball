@@ -7,6 +7,7 @@
   "expectText": ["新用户注册仅在正式协议通过并开放后可用", "返回微信登录", "验证并登录"],
   "primary": false,
   "data": {
+    "loginOpen": true,
     "loading": false,
     "busy": false,
     "user": null,

@@ -1,5 +1,5 @@
-<view wx:if="{{mode==='uir01'}}" class="figma-header figma-header--uir01{{simple && title==='直播' ? ' figma-header--spectator' : ''}}{{simple ? ' figma-header--simple' : ''}}" style="padding-top:{{statusBarHeight}}px">
-  <view class="figma-header__uir01-row {{home ? 'figma-header__uir01-home' : ''}}" style="padding-right:{{capsulePresent ? capsuleReserve : 16}}px">
+<view wx:if="{{mode==='uir01'}}" class="figma-header figma-header--uir01{{plain ? ' figma-header--plain' : ''}}{{localBack ? ' figma-header--centered' : ''}}{{simple && title==='直播' ? ' figma-header--spectator' : ''}}{{simple ? ' figma-header--simple' : ''}}" style="padding-top:{{statusBarHeight}}px">
+  <view class="figma-header__uir01-row {{home ? 'figma-header__uir01-home' : ''}}" style="padding-right:{{capsulePresent ? capsuleReserve : 16}}px;{{localBack ? 'padding-left:' + (capsulePresent ? capsuleReserve : 16) + 'px' : ''}}">
     <button wx:if="{{back}}" class="figma-header__back" bindtap="goBack" disabled="{{disabled}}" aria-label="返回"><image src="/assets/figma/chevron-left.svg" mode="aspectFit" aria-hidden="true"/></button>
     <image wx:if="{{home}}" class="figma-header__uir01-brand" src="/assets/icon-v4/home.png" mode="aspectFit" aria-hidden="true"/>
     <view class="figma-header__uir01-title">{{title}}</view>

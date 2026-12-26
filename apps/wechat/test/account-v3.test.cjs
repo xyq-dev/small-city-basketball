@@ -81,13 +81,13 @@ test('ACCOUNT04 keeps guest browsing and hides unavailable login methods', () =>
   for (const width of [320, 390, 430]) {
     for (const capabilityState of ['closed', 'open', 'unknown']) {
       const data = capabilityState === 'open' ? openData : { capabilityState };
-      const { body } = render({ user: null, ...data }, width);
+      const guest = render({ user: null, ...data }, width).body;
+      assert.match(guest, /更多服务/);
+      for (const page of ['watch', 'public-archive', 'live'])
+        assert.match(guest, new RegExp('data-page="' + page + '"'));
+      const { body } = render({ user: null, ...data, loginOpen: true }, width);
       assert.match(body, /欢迎来到主场/);
-      assert.match(body, /游客可浏览/);
-      assert.doesNotMatch(body, /同城服务|全部服务/);
-      assert.doesNotMatch(body, /邮箱登录|找回账号|我的入队申请/);
-      for (const page of ['watch', 'public-archive'])
-        assert.match(body, new RegExp('data-page="' + page + '"'));
+      assert.doesNotMatch(guest + body, /同城服务|全部服务|邮箱登录|找回账号|我的入队申请/);
       if (capabilityState === 'open') {
         assert.match(body, /data-mini-bindtap="wechatLogin"[^>]*disabled/);
         assert.match(body, /data-mini-bindtap="openPhone"[^>]*disabled/);
@@ -97,11 +97,17 @@ test('ACCOUNT04 keeps guest browsing and hides unavailable login methods', () =>
       if (capabilityState === 'closed') assert.match(body, /注册协议暂未发布/);
       if (capabilityState === 'unknown') assert.match(body, /重新核对/);
     }
-    const phone = render({ user: null, ...consentData, phoneOpen: true }, width).body;
+    const phone = render(
+      { user: null, ...consentData, loginOpen: true, phoneOpen: true },
+      width,
+    ).body;
     assert.match(phone, /手机号登录/);
     assert.match(phone, /获取验证码/);
     assert.match(phone, /验证并登录/);
-    const failed = render({ user: null, ...openData, loginNotice: 'failed' }, width).body;
+    const failed = render(
+      { user: null, ...openData, loginOpen: true, loginNotice: 'failed' },
+      width,
+    ).body;
     assert.match(failed, /本次登录尚未完成/);
   }
 });

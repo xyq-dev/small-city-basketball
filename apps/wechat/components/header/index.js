@@ -1,6 +1,8 @@
 const ui = require('../../utils/ui');
 Component({
   properties: {
+    plain: { type: Boolean, value: false },
+    localBack: { type: Boolean, value: false },
     simple: { type: Boolean, value: false },
     title: { type: String, value: '' },
     locationLabel: { type: String, value: '全国' },
@@ -115,6 +117,7 @@ Component({
     },
     goBack() {
       if (this.properties.disabled) return;
+      if (this.properties.localBack) return this.triggerEvent('back');
       if (typeof wx.navigateBack === 'function')
         wx.navigateBack({ delta: 1, fail: () => ui.open('home') });
       else ui.open('home');

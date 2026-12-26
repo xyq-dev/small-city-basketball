@@ -7,6 +7,7 @@
   "expectText": ["微信一键登录", "手机号登录", "用户服务协议"],
   "primary": false,
   "data": {
+    "loginOpen": true,
     "loading": false,
     "busy": false,
     "user": null,

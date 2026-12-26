@@ -4,6 +4,8 @@ const events = require('../../utils/events');
 const figmaPreview = require('../../utils/figma-preview');
 const mobile = require('../../utils/mobile-auth');
 const display = require('../../utils/display-profile');
+const directory = require('../../utils/directory');
+const cities = require('../../utils/city-preference');
 const club = require('../../utils/club');
 const { clubEntry } = require('../../utils/club-entry');
 const emptyExtras = { profileNickname: '', profileAvatar: '', firstClub: null, clubCount: 0 };
@@ -54,6 +56,19 @@ Page({
     acceptedDigest: '',
     termsRead: false,
     agreement: '',
+    loginOpen: false,
+    personalLinks: [
+      { key: 'club-list', label: '我的球队' },
+      { key: 'roster-progress', label: '我的报名' },
+      { key: 'bookings', label: '我的预约' },
+      { key: 'fan-submissions', label: '我的投稿' },
+    ],
+    guestLinks: [
+      { key: 'watch', label: '公开赛事', icon: 'cup' },
+      { key: 'public-archive', label: '球队广场', icon: 'team' },
+      { key: 'live', label: '观看直播', icon: 'live' },
+    ],
+    schedulePending: false,
     phoneOpen: false,
     phoneNumber: '',
     phoneReady: false,
@@ -94,7 +109,11 @@ Page({
     this.returnTo = ui.safeReturn(target || '');
     this.setData({ joiningClub: this.returnTo === '/pages/club/join' });
     this.uiPreview = figmaPreview.enabled(query, wx);
-    this.setData({ hasReturn: !!this.returnTo, uiPreview: this.uiPreview });
+    this.setData({
+      hasReturn: !!this.returnTo,
+      loginOpen: !!this.returnTo,
+      uiPreview: this.uiPreview,
+    });
     this.syncChrome();
   },
   onShow() {
@@ -174,6 +193,7 @@ Page({
   onHide() {
     this.closed = true;
     this.visible = false;
+    this.cancelUpcoming();
     this.setData({ ...emptyExtras });
     if (this.data.navigationMoreOpen) this.setData({ navigationMoreOpen: false, serviceGroup: '' });
     this.seq = (this.seq || 0) + 1;
@@ -251,6 +271,7 @@ Page({
   },
   openAgreement(e) {
     if (this.data.busy || this.commandBusy) return;
+    this.cancelUpcoming();
     const doc = e.currentTarget.dataset.doc;
     if (this.data.policy && (doc === 'terms' || doc === 'privacy'))
       this.setData({ agreement: doc });
@@ -258,8 +279,96 @@ Page({
   closeAgreement() {
     this.setData({ agreement: '' });
   },
+  openLogin(e) {
+    if (
+      this.uiPreview ||
+      this.closed ||
+      this.commandBusy ||
+      this.data.busy ||
+      this.data.user ||
+      this.data.loading ||
+      this.data.loginOpen ||
+      this.data.agreement
+    )
+      return;
+    this.cancelUpcoming();
+    const key = e?.currentTarget?.dataset?.target;
+    if (this.data.personalLinks.some((item) => item.key === key)) {
+      this.returnTo = ui.safeReturn(ui.routes[key] + (key === 'bookings' ? '?view=sent' : ''));
+    }
+    this.setData({ loginOpen: true, hasReturn: !!this.returnTo, message: '', loginNotice: '' });
+  },
+  closeLogin() {
+    if (
+      this.uiPreview ||
+      this.commandBusy ||
+      this.data.busy ||
+      this.data.user ||
+      !this.data.loginOpen
+    )
+      return;
+    // A deliberate dismissal must not resume a stale invitation on a later login.
+    this.clearCredentials();
+    this.returnTo = '';
+    this.setData({
+      loginOpen: false,
+      phoneOpen: false,
+      hasReturn: false,
+      joiningClub: false,
+      message: '',
+      loginNotice: '',
+    });
+  },
+  loginBack() {
+    if (this.uiPreview || this.commandBusy || this.data.busy) return;
+    if (this.data.agreement) return this.closeAgreement();
+    if (this.data.phoneOpen) return this.closePhone();
+    this.closeLogin();
+  },
+  cancelUpcoming() {
+    if (this.data.schedulePending) {
+      this.scheduleRequest = null;
+      this.setData({ schedulePending: false });
+    }
+  },
+  async openUpcoming() {
+    if (
+      this.uiPreview ||
+      this.closed ||
+      this.data.schedulePending ||
+      this.data.busy ||
+      this.data.user ||
+      this.data.loginOpen ||
+      this.data.agreement ||
+      this.data.loading
+    )
+      return;
+    const request = {};
+    this.scheduleRequest = request;
+    this.setData({ schedulePending: true });
+    // Resolve the same public event as Home, only when the visitor requests the schedule.
+    let event;
+    try {
+      const region = cities.query(cities.snapshot());
+      for (const group of ['LIVE', 'UPCOMING']) {
+        const result = await directory.fetchPage(api.getClient(), { group, ...region });
+        if (this.scheduleRequest !== request) return;
+        if (result.items.length) {
+          event = api.publicId(result.items[0].publicEventId);
+          break;
+        }
+      }
+    } catch {
+      // The public directory offers retry and region switching.
+    }
+    if (this.scheduleRequest !== request) return;
+    this.cancelUpcoming();
+    if (event) ui.open('event', { event, tab: 'schedule' });
+    else wx.redirectTo({ url: '/pages/watch/index' });
+  },
   async load() {
     if (this.uiPreview) return;
+    this.cancelUpcoming();
     const seq = (this.seq || 0) + 1;
     this.seq = seq;
     this.authEpoch = (this.authEpoch || 0) + 1;
@@ -331,6 +440,7 @@ Page({
       if (!this.closed && seq === this.seq && client.viewerId() === current.user.id) {
         this.setData({
           user: { ...current.user, displayName },
+          loginOpen: false,
           profileInitial: Array.from(displayName)[0] || '我',
           mobileStatus,
           platformOperator: current.platformOperator === true,
@@ -899,8 +1009,11 @@ Page({
     if (this.uiPreview) return;
     const key = e.currentTarget.dataset.page;
     if (this.data.busy) return;
-    if (key === 'watch') {
-      wx.redirectTo({ url: '/pages/watch/index' });
+    this.cancelUpcoming();
+    if (key === 'watch' || key === 'live') {
+      wx.redirectTo({
+        url: key === 'live' ? '/pages/watch/index?mode=live' : '/pages/watch/index',
+      });
       return;
     }
     if (key === 'public-archive') {
