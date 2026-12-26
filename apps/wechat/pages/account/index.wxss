@@ -4,8 +4,8 @@
 @import "../../styles/uir01-core.wxss";
 
 page, .account-scroll { background:#f3f6fa; }
-.account-rebuild { max-width:600px; margin:0 auto; overflow-x:hidden; }
-.account-scroll { width:100%; overflow-x:hidden; }
+.account-rebuild { display:flex; flex-direction:column; height:100vh; max-width:600px; margin:0 auto; overflow:hidden; }
+.account-scroll { flex:1; height:0; min-height:0; width:100%; overflow-x:hidden; }
 .account-scroll[aria-hidden="true"] { overflow:hidden; }
 .account-content { display:flex; width:100%; flex-direction:column; gap:12px; padding:0 16px 12px; }
 .account-content--state { padding-bottom:88px; }
@@ -124,8 +124,7 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 
 
 /* 游客页和授权页使用同一个滚动容器，底栏仅占游客页高度。 */
-.uir01-page.account-visitor { display:flex; flex-direction:column; height:100vh; overflow:hidden; background:#fff; }
-.account-visitor .account-scroll { flex:1; height:0; min-height:0; background:#fff; }
+.uir01-page.account-visitor, .account-visitor .account-scroll { background:#fff; }
 .account-guest-section { color:#132c49; padding-top:8px; }
 .account-guest-section button, .account-visitor .login-skip {
   display:flex; align-items:center; justify-content:center; width:100%; min-width:0; min-height:44px;

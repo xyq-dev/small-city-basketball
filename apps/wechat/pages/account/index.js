@@ -39,7 +39,6 @@ Page({
   data: {
     uiPreview: false,
     figmaState: '',
-    contentHeight: 672,
     loading: false,
     busy: false,
     user: null,
@@ -114,12 +113,10 @@ Page({
       loginOpen: !!this.returnTo,
       uiPreview: this.uiPreview,
     });
-    this.syncChrome();
   },
   onShow() {
     this.closed = false;
     this.visible = true;
-    this.syncChrome();
     this.clearCredentials();
     if (this.uiPreview) {
       this.setData({ user: null, busy: false, loading: false, capabilityState: 'closed' });
@@ -150,41 +147,6 @@ Page({
       });
     this.setData({ busy: this.commandBusy === true });
     this.load();
-  },
-  onResize() {
-    this._headerHeight = 0;
-    this.syncChrome();
-  },
-  syncChrome() {
-    let contentHeight = this.data.contentHeight;
-    try {
-      const info =
-        typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      const statusBarHeight = Number.isFinite(info.statusBarHeight) ? info.statusBarHeight : 44;
-      const screenHeight = Number.isFinite(info.screenHeight)
-        ? info.screenHeight
-        : info.windowHeight;
-      const safeBottom =
-        info.safeArea && Number.isFinite(info.safeArea.bottom)
-          ? Math.max(0, screenHeight - info.safeArea.bottom)
-          : 0;
-      const headerHeight =
-        Number.isFinite(this._headerHeight) && this._headerHeight > 0
-          ? this._headerHeight
-          : statusBarHeight + 50;
-      if (Number.isFinite(info.windowHeight))
-        contentHeight = Math.max(
-          320,
-          info.windowHeight - headerHeight - 64 - Math.max(12, safeBottom),
-        );
-    } catch {}
-    if (contentHeight !== this.data.contentHeight) this.setData({ contentHeight });
-  },
-  headerLayout(e) {
-    const height = Number(e && e.detail && e.detail.height);
-    if (!Number.isFinite(height) || height <= 0 || height === this._headerHeight) return;
-    this._headerHeight = height;
-    this.syncChrome();
   },
   onUnload() {
     this.onHide();

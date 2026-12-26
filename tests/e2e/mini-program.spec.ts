@@ -939,6 +939,73 @@ test.describe('原生 WXML/WXSS 静态兼容布局（非微信运行时或真机
   test.skip(({ isMobile }) => Boolean(isMobile), 'Explicit three-width desktop matrix');
   test.use({ deviceScaleFactor: 1 });
 
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [440, 956],
+  ]) {
+    test(`我的 · ${width}×${height} 登录后菜单填满底栏上方并可滚到底`, async ({
+      page,
+      context,
+    }) => {
+      await context.setOffline(true);
+      await page.setViewportSize({ width: width + 80, height: height + 200 });
+      const account = scenarios.find((item) => item.name === 'wxicon04-account')!;
+      const preview = buildPreview({
+        root,
+        route: account.route,
+        data: {
+          ...account.data,
+          clubCount: 1,
+          firstClub: { name: '示例队', shortName: '示例', role: 'CAPTAIN', memberCount: 2 },
+        },
+        width,
+        height,
+      });
+      await page.setContent(preview.html, { waitUntil: 'load' });
+      const frame = await nativeFrame(page);
+      for (const inset of [12, 34]) {
+        const bounds = await frame.evaluate((bottomInset) => {
+          const header = document.querySelector<HTMLElement>('.figma-header')!;
+          const pane = document.querySelector<HTMLElement>('.account-scroll')!;
+          const dock = document.querySelector<HTMLElement>('.figma-nav')!;
+          // Change the component geometry without asking the page to measure it again.
+          header.style.paddingTop = bottomInset === 34 ? '59px' : '44px';
+          dock.style.height = 64 + bottomInset + 'px';
+          dock.style.paddingBottom = bottomInset + 'px';
+          pane.scrollTop = 0;
+          const dockTop = dock.getBoundingClientRect().top;
+          pane.scrollTop = pane.scrollHeight;
+          const panel = pane.getBoundingClientRect();
+          const nav = dock.getBoundingClientRect();
+          const reachable = ['showSecurity', 'toggleMore'].map((action) => {
+            const row = pane.querySelector(`[data-mini-bindtap="${action}"]`)!;
+            const rect = row.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            );
+            return rect.top >= panel.top && rect.bottom <= panel.bottom && row.contains(hit);
+          });
+          return {
+            topGap: panel.top - header.getBoundingClientRect().bottom,
+            bottomGap: nav.top - panel.bottom,
+            dockShift: nav.top - dockTop,
+            bottom: nav.bottom,
+            reachable,
+          };
+        }, inset);
+        expect(bounds).toEqual({
+          topGap: 0,
+          bottomGap: 0,
+          dockShift: 0,
+          bottom: height,
+          reachable: [true, true],
+        });
+      }
+    });
+  }
+
   test('保留可访问加载状态与惰性事件语义', async ({ page, context }) => {
     const attemptedNetwork: string[] = [];
     page.on('request', (request) => {
