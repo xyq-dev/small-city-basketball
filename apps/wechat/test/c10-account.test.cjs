@@ -268,6 +268,12 @@ test('all account and planned visual fixtures expand real WXML and retain disabl
             !accountBrand.test(asset.path) &&
             !(
               fixture.route === 'pages/account/index' &&
+              /^assets[\\/]live03[\\/](?:home|event|live-muted|account-active)\.svg$/.test(
+                asset.path,
+              )
+            ) &&
+            !(
+              fixture.route === 'pages/account/index' &&
               !fixture.data.user &&
               /^assets[\\/]account[\\/](?:home-court\.jpg|(?:avatar|calendar|teams|wechat|phone)\.svg)$/.test(
                 asset.path,

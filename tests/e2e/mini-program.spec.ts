@@ -692,6 +692,23 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
         return visible;
       });
       expect(fits).toBe(true);
+      // Simulate an expanded header and a 34px bottom inset. The scroll pane
+      // must resize without another manual subtraction by the page.
+      const compactHeight = await frame.evaluate(() => {
+        const header = document.querySelector<HTMLElement>('.figma-header')!;
+        const dock = document.querySelector<HTMLElement>('.figma-nav')!;
+        const original = [header.style.cssText, dock.style.cssText];
+        try {
+          header.style.height = '196px';
+          dock.style.height = '98px';
+          dock.style.paddingBottom = '34px';
+          return document.querySelector('.home-scroll')!.getBoundingClientRect().height;
+        } finally {
+          header.style.cssText = original[0];
+          dock.style.cssText = original[1];
+        }
+      });
+      expect(compactHeight).toBe(550);
     }
     if (group === 'home' || group === 'watch') {
       expect(metrics.homeSearch?.x).toBe(16);
