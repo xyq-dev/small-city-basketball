@@ -13,6 +13,12 @@
     "ignore": [
       { "type": "folder", "value": "test" },
       { "type": "suffix", "value": ".md" },
+      { "type": "file", "value": "assets/home/service-court.png" },
+      { "type": "file", "value": "assets/home/service-referee.png" },
+      { "type": "file", "value": "assets/home/icon-player.png" },
+      { "type": "file", "value": "assets/home/icon-team.png" },
+      { "type": "file", "value": "assets/home/icon-trophy.png" },
+      { "type": "file", "value": "assets/home/icon-video.png" },
       { "type": "file", "value": "assets/approved-ui/court-night.jpg" },
       { "type": "file", "value": "assets/approved-ui/player-sample-a.jpg" },
       { "type": "file", "value": "assets/approved-ui/player-sample-b.jpg" },
