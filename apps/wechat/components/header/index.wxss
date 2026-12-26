@@ -49,7 +49,7 @@ button.figma-header__uir01-city { display:flex; flex:none; align-items:center; j
 .figma-header--uir01 { background:#f3f6fa;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px); }
 .figma-header--uir01 .figma-header__uir01-title {font-family:-apple-system,"PingFang SC",sans-serif;font-size:23px;color:#142b44;}
 .figma-header--uir01 button.figma-header__uir01-city,.figma-header--uir01 button.figma-header__back {border-radius:25px;background:#fff;color:#142b44;}
-.figma-header--uir01 button.figma-header__uir01-city {padding:0 10px;max-width:35%;}
+.figma-header--uir01 button.figma-header__uir01-city {width:auto;padding:0 10px;max-width:35%;}
 @media (prefers-reduced-transparency:reduce){.figma-header--uir01{background:#f3f6fa;backdrop-filter:none;-webkit-backdrop-filter:none;}}
 .figma-header .figma-header__detail-row button.figma-header__back {border-radius:24px;background-color:rgba(147,170,193,.16);}
 
@@ -66,6 +66,6 @@ button.figma-header__uir01-city { display:flex; flex:none; align-items:center; j
 .figma-header__pin { width:16px; height:16px; flex:none; }
 .figma-header__expand { width:14px; height:14px; transform:rotate(90deg); flex:none; }
 
-.figma-header--spectator .figma-header__uir01-row { padding-left:14px; gap:10px; }
+.figma-header--spectator .figma-header__uir01-row { padding-left:14px; gap:18px; }
 .figma-header--spectator .figma-header__uir01-title { font-size:29px; color:#0e2039; }
 .figma-header--spectator button.figma-header__uir01-city { color:#10243d; font-size:15px; font-weight:600; }

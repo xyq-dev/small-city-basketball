@@ -27,7 +27,6 @@ Page({
     highlightsLoaded: false,
     scheduleLoading: false,
     scheduleError: '',
-    contentHeight: 608,
     sponsorVisible: false,
     value: '',
     error: '',
@@ -44,12 +43,11 @@ Page({
       guide: true,
       warning: '',
     },
+    posterCaption: '',
     publicEvents: [],
     publicLoading: false,
     publicLoaded: false,
     publicError: '',
-    statusBarHeight: 47,
-    capsuleGap: 96,
     positions: [
       { code: 'PG', name: '控卫', icon: 'pos-pg' },
       { code: 'SG', name: '分卫', icon: 'pos-sg' },
@@ -65,7 +63,6 @@ Page({
   },
   onShow() {
     this._hidden = false;
-    this.syncChrome();
     if (this.uiPreview) {
       this.setData({
         sponsorVisible: false,
@@ -98,10 +95,6 @@ Page({
     this.loadPublicEvents();
     this.loadEvents();
   },
-  onResize() {
-    this._headerHeight = 0;
-    this.syncChrome();
-  },
   onHide() {
     this._hidden = true;
     this.setData({ sponsorVisible: false });
@@ -112,62 +105,6 @@ Page({
     this._eventsLoad = (this._eventsLoad || 0) + 1;
     this._publicLoad = (this._publicLoad || 0) + 1;
     ui.close(this);
-  },
-  syncChrome() {
-    let statusBarHeight = this.data.statusBarHeight;
-    let capsuleGap = this.data.capsuleGap;
-    let contentHeight = this.data.contentHeight;
-    try {
-      const info =
-        typeof wx.getWindowInfo === 'function'
-          ? wx.getWindowInfo()
-          : typeof wx.getSystemInfoSync === 'function'
-            ? wx.getSystemInfoSync()
-            : null;
-      if (
-        info &&
-        Number.isFinite(info.statusBarHeight) &&
-        info.statusBarHeight >= 0 &&
-        info.statusBarHeight <= 80
-      )
-        statusBarHeight = info.statusBarHeight;
-      let menu = null;
-      if (
-        info &&
-        Number.isFinite(info.windowWidth) &&
-        typeof wx.getMenuButtonBoundingClientRect === 'function'
-      ) {
-        menu = wx.getMenuButtonBoundingClientRect();
-        if (menu && Number.isFinite(menu.left) && menu.left > 0 && menu.left < info.windowWidth)
-          capsuleGap = Math.min(160, Math.max(72, info.windowWidth - menu.left + 8));
-      }
-      if (info && Number.isFinite(info.windowHeight) && Number.isFinite(info.windowWidth)) {
-        const screenHeight = Number.isFinite(info.screenHeight)
-          ? info.screenHeight
-          : info.windowHeight;
-        const safeBottom =
-          info.safeArea && Number.isFinite(info.safeArea.bottom)
-            ? Math.max(0, screenHeight - info.safeArea.bottom)
-            : 0;
-        const headerHeight =
-          Number.isFinite(this._headerHeight) && this._headerHeight > 0
-            ? this._headerHeight
-            : statusBarHeight + 50;
-        contentHeight = Math.max(
-          320,
-          info.windowHeight - headerHeight - 64 - Math.max(12, safeBottom),
-        );
-      }
-    } catch {
-      /* The platform draws the real status bar and capsule. */
-    }
-    this.setData({ statusBarHeight, capsuleGap, contentHeight });
-  },
-  headerLayout(e) {
-    const height = Number(e && e.detail && e.detail.height);
-    if (!Number.isFinite(height) || height <= 0 || height === this._headerHeight) return;
-    this._headerHeight = height;
-    this.syncChrome();
   },
   chooseCity() {
     if (this.uiPreview) return;
@@ -186,6 +123,7 @@ Page({
     const selection = cities.snapshot();
     this.setData({
       citySelection: selection,
+      posterCaption: '',
       publicEvents: [],
       featuredMatch: null,
       upcomingMatches: [],
@@ -205,6 +143,7 @@ Page({
       if (current())
         this.setData({
           publicEvents: result.items.slice(0, 1),
+          posterCaption: liveBoard.eventCaption(result.items[0]?.name, result.items),
           publicLoading: false,
           publicLoaded: true,
         });
@@ -215,7 +154,10 @@ Page({
           ...cities.query(selection),
         });
         if (current() && upcoming.items.length) {
-          this.setData({ publicEvents: upcoming.items.slice(0, 1) });
+          this.setData({
+            publicEvents: upcoming.items.slice(0, 1),
+            posterCaption: liveBoard.eventCaption(upcoming.items[0].name, upcoming.items),
+          });
           this.loadSchedule(upcoming.items[0].publicEventId, load);
         }
       }

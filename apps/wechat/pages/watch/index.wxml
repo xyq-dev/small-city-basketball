@@ -14,9 +14,9 @@
     <figma-skeleton wx:if="{{liveOnly && !liveBoard.loaded && !dir.loading && !dir.error}}" mode="uir01" rows="2"/>
     <view wx:if="{{liveOnly && liveBoard.loaded && !dir.loading && !dir.error}}" class="watch-live-board {{mediaTab==='highlight' ? 'watch-live-board--clips' : ''}}" aria-hidden="{{!!channelMatch || filtersOpen}}">
       <view wx:if="{{liveBoard.eventId || dir.items.length > 1}}" class="watch-filters">
-        <picker class="watch-event-picker" mode="selector" range="{{dir.items}}" range-key="name" value="{{liveBoard.eventIndex || 0}}" disabled="{{dir.items.length < 2 || uiPreview}}" bindchange="switchLiveEvent" aria-label="选择赛事">
+        <picker class="watch-event-picker" mode="selector" range="{{dir.items}}" range-key="name" value="{{liveBoard.eventIndex || 0}}" disabled="{{dir.items.length < 2 || uiPreview}}" bindchange="switchLiveEvent" aria-label="选择赛事，当前{{liveBoard.eventName}}">
           <view class="watch-event-choice">
-            <text>{{liveBoard.eventName || '选择赛事'}}</text>
+            <text>{{liveBoard.eventCaption || liveBoard.eventName || '选择赛事'}}</text>
             <scb-icon wx:if="{{dir.items.length > 1}}" name="chevron-down" tone="gray" size="16"/>
           </view>
         </picker>
@@ -62,6 +62,7 @@
       <view wx:if="{{liveBoard.preview.length}}" class="watch-live-section">
         <view class="watch-section-bar">
           <view class="watch-live-heading">直播预告</view>
+          <button wx:if="{{liveBoard.morePreviews}}" class="watch-more" bindtap="morePreviews" disabled="{{uiPreview || !!liveError}}">更多预告<scb-icon name="chevron-down" size="14" tone="gray"/></button>
           <button class="watch-more" data-id="{{liveBoard.eventId}}" bindtap="openDirectory" disabled="{{uiPreview}}">全部赛程<scb-icon name="chevron-right" size="14" tone="gray"/></button>
         </view>
         <view class="watch-previews">
@@ -84,7 +85,6 @@
               </button>
             </view>
           </block>
-          <button wx:if="{{liveBoard.morePreviews}}" class="watch-more" bindtap="morePreviews" disabled="{{uiPreview || !!liveError}}">更多预告<scb-icon name="chevron-down" size="14" tone="gray"/></button>
         </view>
         <view wx:if="{{remindNote}}" class="watch-live-note" role="status">{{remindNote}}</view>
       </view>
@@ -100,11 +100,11 @@
               <image src="{{index % 2 ? '/assets/live03/drive.jpg' : '/assets/live03/layup.jpg'}}" mode="aspectFill" aria-hidden="true"/>
               <view class="watch-replay__caption">
                 <view class="watch-replay__play"><image class="watch-play" src="/assets/simple/play.svg" mode="aspectFit" aria-hidden="true"/></view>
-                <text>{{item.durationLabel || item.title}}</text>
+                <text wx:if="{{item.durationLabel}}">{{item.durationLabel}}</text>
               </view>
             </view>
             <view class="watch-replay__title">{{item.label}}</view>
-            <view wx:if="{{mediaTab==='highlight' && item.durationLabel}}" class="watch-clip-label">{{item.title}}</view>
+            <view wx:if="{{(mediaTab==='highlight' || item.showReplayTitle) && item.title && item.title!==item.label}}" class="watch-clip-label">{{item.title}}</view>
           </button>
         </view>
         <view wx:if="{{liveBoard.mediaError}}" class="watch-live-note" role="status">{{liveBoard.mediaError}}<button class="watch-more" bindtap="reloadLiveBoard">重新读取</button></view>
@@ -144,7 +144,7 @@
           <view>观看直播</view>
           <button class="watch-platforms__close" aria-label="关闭观看平台" bindtap="closePlatforms"><view class="watch-platforms__cross" aria-hidden="true"><scb-icon name="plus" size="20" tone="gray"/></view></button>
         </view>
-        <view class="watch-platforms__hint" aria-label="长按复制，在对应平台搜索下方账号">长按复制账号，在对应平台搜索观看</view>
+        <view class="watch-platforms__hint">点击复制账号，在对应平台搜索观看</view>
         <scroll-view scroll-y class="watch-platforms__list" style="height:{{channelRows.length * 89}}px">
           <view class="watch-platform" wx:for="{{channelRows}}" wx:key="key">
             <image src="{{item.icon}}" mode="aspectFit" class="watch-platform__icon" aria-hidden="true"/>

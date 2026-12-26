@@ -1,8 +1,10 @@
 @import "../../styles/figma-pages.wxss";
 @import "../../styles/uir01-core.wxss";
 page { background:#f3f6fa; }
-.home-rebuild { max-width:600px; margin:0 auto; overflow-x:hidden; background:#f3f6fa; }
-.home-scroll { width:100%; background:#f3f6fa; }
+/* Let the actual header and bottom bar (including the safe area) consume
+   their own height. Only the middle pane scrolls. */
+.home-rebuild { display:flex; flex-direction:column; height:100vh; max-width:600px; margin:0 auto; overflow:hidden; background:#f3f6fa; }
+.home-scroll { flex:1; height:0; min-height:0; width:100%; background:#f3f6fa; }
 .uir01-page .home-content { padding:0 16px 24px; gap:10px; }
 page .uir01-page.home-rebuild .home-search { gap:8px; padding:0 12px; border:1px solid #dde5ee; border-radius:12px; font-size:13px; }
 .home-search__placeholder { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -20,6 +22,7 @@ page .uir01-page.home-rebuild .uir01-quick { gap:8px; }
 page .uir01-page.home-rebuild .uir01-quick-item { min-height:78px; padding:8px 2px; border:0; border-radius:14px; color:#142b44; font-size:11px; font-weight:600; line-height:17px; }
 .home-content .uir01-section-head { min-height:24px; }
 .home-content .uir01-section-title { display:flex; min-width:0; align-items:center; gap:8px; color:#142b44; font-size:16px; font-weight:700; line-height:24px; }
+.home-content .uir01-section-head .uir01-text-action,.home-content .home-section__more { width:auto; margin-left:auto; justify-content:flex-end; white-space:nowrap; }
 .home-content .uir01-text-action { gap:3px; color:#526983; flex:none; font-size:12px; }
 page .uir01-page.home-rebuild .home-focus { display:flex; flex-direction:column; align-items:stretch; gap:2px; width:100%; min-height:130px; margin:0; padding:10px 12px 12px; border-radius:16px; background:linear-gradient(120deg,#102a45,#244d72); background-color:#102a45; color:#fff; text-align:left; }
 page .uir01-page.home-rebuild button.home-focus[disabled] { background-color:#102a45; color:#fff; opacity:1; }
@@ -35,7 +38,7 @@ page .uir01-page.home-rebuild button.home-focus[disabled] { background-color:#10
 .home-focus__teamname { max-width:100%; color:#fff; font-size:11px; line-height:16px; text-align:center; overflow-wrap:anywhere; }
 .home-focus__middle { min-width:0; display:flex; flex-direction:column; align-items:center; }
 .home-focus__score { color:#fff; font-size:34px; font-weight:700; line-height:42px; letter-spacing:1px; text-align:center; }
-.home-focus__action { display:flex; align-self:center; align-items:center; justify-content:center; min-height:44px; padding:0 16px; border-radius:12px; background:#c94b1b; color:#fff; font-size:14px; font-weight:700; line-height:20px; }
+.home-focus__action { display:flex; min-width:84px; align-self:center; align-items:center; justify-content:center; min-height:44px; padding:0 16px; border-radius:12px; background:#e65b22; color:#fff; font-size:14px; font-weight:700; line-height:20px; }
 page .uir01-page.home-rebuild .home-highlight,page .uir01-page.home-rebuild .home-upcoming { display:flex; width:100%; min-height:64px; align-items:center; gap:10px; margin:0; padding:7px 8px; border:1px solid #dde5ee; border-radius:16px; background:#fff; text-align:left; box-shadow:0 3px 8px rgba(16,42,69,.06); }
 .home-highlight-empty { margin:0; color:#526983; font-size:13px; line-height:20px; }
 .home-highlight__thumb { display:flex; width:74px; height:48px; flex:none; align-items:center; justify-content:center; border-radius:10px; background:#102a45; }

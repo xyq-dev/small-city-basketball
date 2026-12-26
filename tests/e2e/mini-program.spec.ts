@@ -507,9 +507,9 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
     !scenario.data.phoneOpen &&
     !scenario.data.agreement;
   const uir01Nodes: Record<string, string> = {
-    home: '194:4262',
+    home: '486:10411',
     watch: '194:4263',
-    live: scenario.figmaNode || '450:8296',
+    live: scenario.figmaNode || '486:10401',
     local: '92:489',
     teams: '92:576',
     account: scenario.data.navigationMoreOpen
@@ -591,7 +591,7 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       accountProfile: measure('.account-profile'),
       accountName: measure('.account-profile__name'),
       navItems: document.querySelectorAll('.figma-nav > button').length,
-      navIcon: measure('.figma-nav__item.is-active .figma-icon--duotone,.figma-nav__camera'),
+      navIcon: measure('.figma-nav__item.is-active .figma-nav__selected'),
       navLabel: measure('.figma-nav__label'),
       navActiveLabel: measure('.figma-nav__item.is-active .figma-nav__label'),
       homeNav: measure('.figma-nav'),
@@ -655,17 +655,43 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.navItems).toBe(4);
       expect(metrics.homeSelectedNav?.height).toBe(64);
       expect(metrics.homeSelectedNav?.background).toBe('rgb(255, 255, 255)');
-      expect(metrics.navActiveLabel?.color).toBe(
-        group === 'live' ? 'rgb(222, 80, 11)' : 'rgb(201, 75, 27)',
-      );
-      expect(metrics.mutedTabs).toBe(simple ? 3 : 0);
-      expect(metrics.navIcon?.width).toBe(simple ? 26 : 30);
-      expect(metrics.navIcon?.height).toBe(simple ? 26 : 30);
-      expect(metrics.navLabel?.fontSize).toBe(group === 'live' ? 12 : 11);
+      expect(metrics.navActiveLabel?.color).toBe('rgb(222, 80, 11)');
+      expect(metrics.mutedTabs).toBe(3);
+      expect(metrics.navIcon?.width).toBe(26);
+      expect(metrics.navIcon?.height).toBe(26);
+      expect(metrics.navLabel?.fontSize).toBe(12);
       expect(metrics.navLabel?.lineHeight).toBe(17);
     } else {
       expect(metrics.navItems).toBe(0);
       expect(metrics.homeNav).toBeNull();
+    }
+    if (group === 'home') {
+      const scroll = await frame.locator('.home-scroll').boundingBox();
+      expect(scroll?.height).toBe(844 - 94 - 76);
+      const rightGaps = await frame
+        .locator('.home-content .uir01-section-head .uir01-text-action')
+        .evaluateAll((buttons) =>
+          buttons.map((button) => innerWidth - button.getBoundingClientRect().right),
+        );
+      for (const gap of rightGaps) expect(gap).toBeCloseTo(16, 0);
+    }
+    if (scenario.name === 'wxicon04-home') {
+      const fits = await frame.evaluate(() => {
+        const pane = document.querySelector('.home-scroll')!;
+        const third = document.querySelectorAll('.home-upcoming')[2];
+        const dock = document.querySelector('.figma-nav')!;
+        const old = pane.scrollTop;
+        const bottom = dock.getBoundingClientRect().top;
+        pane.scrollTop += third.getBoundingClientRect().bottom - bottom + 8;
+        const rect = third.getBoundingClientRect();
+        const visible =
+          rect.top >= pane.getBoundingClientRect().top &&
+          rect.bottom <= bottom &&
+          bottom === dock.getBoundingClientRect().top;
+        pane.scrollTop = old;
+        return visible;
+      });
+      expect(fits).toBe(true);
     }
     if (group === 'home' || group === 'watch') {
       expect(metrics.homeSearch?.x).toBe(16);
@@ -724,6 +750,18 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.scoreboard?.width).toBe(width - 16);
       expect(metrics.uir01Tabs).toBeNull();
       expect(metrics.liveFilters?.height).toBeGreaterThanOrEqual(44);
+      const filter = await frame.locator('.watch-filter-button').boundingBox();
+      expect(filter?.width).toBeLessThan(84);
+      const cityGap = await frame.evaluate(
+        () =>
+          document.querySelector('.figma-header__uir01-city')!.getBoundingClientRect().left -
+          document.querySelector('.figma-header__uir01-title')!.getBoundingClientRect().right,
+      );
+      expect(cityGap).toBeCloseTo(18, 0);
+      await expect(frame.locator('.watch-section-bar .watch-more').first()).toHaveText('更多预告');
+      await expect(
+        frame.locator('.watch-replay__caption text, .watch-replay__caption span'),
+      ).toHaveCount(1);
       expect(metrics.liveJersey?.width).toBe(width <= 360 ? 52 : 64);
       expect(metrics.reserve?.height).toBeGreaterThanOrEqual(44);
       expect(metrics.mediaTab?.height).toBeGreaterThanOrEqual(44);
@@ -734,13 +772,32 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       expect(metrics.scoreAction?.height).toBeGreaterThanOrEqual(44);
       expect(metrics.homeSearch).toBeNull();
     }
+    if (scenario.name === 'wxpair01-channels') {
+      const channels = await frame.locator('.watch-platforms__list').evaluate((list) => ({
+        widths: Array.from(
+          list.querySelectorAll('.watch-copy'),
+          (button) => button.getBoundingClientRect().width,
+        ),
+        overflow: list.scrollHeight - list.clientHeight,
+      }));
+      expect(channels.widths).toEqual([60, 60]);
+      expect(channels.overflow).toBeLessThanOrEqual(1);
+    }
     if (scenario.name === 'wxpair01-channels' || scenario.name === 'c19-account-manager') {
       expect(metrics.overlay?.width).toBe(width);
       expect(metrics.overlayCoversNav).toBe(true);
       expect(metrics.overlay?.height).toBeGreaterThanOrEqual(340);
     }
     if (scenario.name === 'wxicon04-live-empty') {
-      expect(metrics.liveEmpty?.width).toBe(width - 32);
+      expect(metrics.liveEmpty?.width).toBe(width - 16);
+      const centerOffset = await frame.locator('.watch-live-empty__events').evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const label = range.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return Math.abs(label.top + label.height / 2 - box.top - box.height / 2);
+      });
+      expect(centerOffset).toBeLessThan(4);
       expect(metrics.liveFilters).toBeNull();
       expect(metrics.scoreboard).toBeNull();
       expect(metrics.liveReplay).toBeNull();
@@ -824,9 +881,11 @@ async function checkDesignGeometry(frame: Frame, scenario: Scenario, width: numb
       ? 'latest:MINEUI01:' + uir01Nodes.account
       : uir01
         ? v4Root
-          ? group === 'live' || group === 'account'
-            ? `latest:WXPAIR01:${uir01Nodes[group]}`
-            : `latest:WXICON04:${uir01Nodes[group]}`
+          ? group === 'home' || (group === 'live' && uir01Nodes.live.startsWith('486:'))
+            ? 'latest:LIVEUI04:' + uir01Nodes[group]
+            : group === 'live' || group === 'account'
+              ? `latest:WXPAIR01:${uir01Nodes[group]}`
+              : `latest:WXICON04:${uir01Nodes[group]}`
           : `latest:MOBILE27:${uir01Nodes[group]}`
         : `latest:UI006:${map.find((entry) => entry.route === scenario.route)?.figmaNode || 'unmapped'}`,
     group,

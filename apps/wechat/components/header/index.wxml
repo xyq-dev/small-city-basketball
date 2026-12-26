@@ -6,7 +6,7 @@
     <button wx:if="{{showCity}}" class="figma-header__uir01-city" bindtap="city" disabled="{{disabled}}" aria-label="选择城市：{{cityLabel}}">
       <image wx:if="{{simple}}" class="figma-header__pin" src="/assets/simple/location.svg" mode="aspectFit" aria-hidden="true"/>
       <text class="figma-header__city-label">{{cityLabel}}</text>
-      <image wx:if="{{simple}}" class="figma-header__expand" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
+      <image wx:if="{{simple || home}}" class="figma-header__expand" src="/assets/simple/chevron-right.svg" mode="aspectFit" aria-hidden="true"/>
     </button>
   </view>
 </view>

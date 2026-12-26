@@ -47,9 +47,21 @@ function duration(ms) {
 }
 
 function append(index, videos) {
+  // One batch contains all public videos of each match. Keep parts such
+  // as first/second half distinguishable without repeating a lone title.
+  const counts = new Map();
+  for (const { publicMatchId } of videos) {
+    counts.set(publicMatchId, (counts.get(publicMatchId) || 0) + 1);
+  }
   for (const { markers = [], ...row } of videos) {
     const key = row.publicMatchId + ':' + row.publicMediaId;
-    index.replay.push({ ...row, key, durationLabel: '', publicMarkerId: '' });
+    index.replay.push({
+      ...row,
+      key,
+      durationLabel: '',
+      publicMarkerId: '',
+      showReplayTitle: counts.get(row.publicMatchId) > 1,
+    });
     // A clip can only represent an organizer-published, confirmed marker.
     // Neither names nor the video duration are guessed from the title.
     for (const marker of markers) {

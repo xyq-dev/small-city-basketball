@@ -109,7 +109,7 @@ test('LIVEUI01 anonymous viewing rechecks the selected match and exposes only ve
   assert.equal(page.data.channelRows.length, 2);
   for (const width of [320, 390, 430]) {
     const html = preview(page, width);
-    assert.match(html, /在对应平台搜索下方账号/);
+    assert.match(html, /点击复制账号，在对应平台搜索观看/);
     assert.match(html, /合成赛事_02/);
     assert.match(html, /看比分/);
     assert.match(html, /收起平台/);

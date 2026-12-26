@@ -127,7 +127,7 @@ test('every literal icon name/tone in native templates resolves to an approved a
   }
 });
 
-test('Four destinations use V4 or the LIVEUI03 spectator icons and exactly one active item', () => {
+test('LIVEUI04 uses the same four line icons with one orange selection on every root', () => {
   for (const active of ['Home', 'Events', 'Live', 'Account']) {
     const nav = loadComponent({
       root,
@@ -147,41 +147,23 @@ test('Four destinations use V4 or the LIVEUI03 spectator icons and exactly one a
   ]) {
     const preview = buildPreview({ root, route, data });
     const files = preview.assets.map((asset) => asset.path);
-    const simple = active === 'Live' || active === 'Account';
     const names = ['home', 'event', 'live', 'account'];
-    const keys = ['Home', 'Events', 'Live', 'Account'];
-    const selected = names[keys.indexOf(active)];
-    for (const name of names) {
-      const icon =
-        active === 'Live'
-          ? 'assets/live03/' + name + '.svg'
-          : simple && name !== selected
-            ? 'assets/simple/tab-' + name + '.svg'
-            : 'assets/icon-v4/' + name + '.png';
-      assert.ok(files.includes(icon), route + ': ' + icon);
-    }
-    if (active === 'Live') {
-      assert.equal(
-        (preview.phone.split('<body>')[1].match(/class="figma-nav__camera"/g) || []).length,
-        1,
-      );
-      assert.equal(
-        (preview.phone.split('<body>')[1].match(/class="figma-nav__muted"/g) || []).length,
-        3,
-      );
-    } else {
-      const tabs = preview.components
-        .filter((component) => component.tag === 'figma-icon')
-        .slice(simple ? -1 : -4);
-      assert.deepEqual(
-        tabs.map((item) => item.properties.name),
-        simple ? [selected] : names,
-      );
-      assert.deepEqual(
-        tabs.map((item) => item.properties.size),
-        simple ? [26] : keys.map((key) => (key === active ? 30 : 26)),
-      );
-    }
+    const selected = names[['Home', 'Events', 'Live', 'Account'].indexOf(active)];
+    const navFiles = files.filter((name) =>
+      /^assets\/live03\/(home|event|live|account)(-active|-muted)?\.svg$/.test(name),
+    );
+    assert.deepEqual(
+      navFiles,
+      names.map((name) => {
+        const idle = name === 'live' ? 'live-muted' : name;
+        const current = name === 'live' ? 'live' : name + '-active';
+        return 'assets/live03/' + (name === selected ? current : idle) + '.svg';
+      }),
+    );
+    const body = preview.phone.split('<body>')[1];
+    assert.equal((body.match(/class="figma-nav__selected"/g) || []).length, 1);
+    assert.equal((body.match(/class="figma-nav__muted"/g) || []).length, 3);
+    assert.equal(body.includes('figma-nav--flow'), active === 'Home');
     const current = preview.phone.matchAll(
       /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,
     );
