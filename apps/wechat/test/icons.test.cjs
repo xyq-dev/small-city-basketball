@@ -139,11 +139,12 @@ test('LIVEUI04 uses the same four line icons with one orange selection on every 
       ['home', 'event', 'live', 'account'],
     );
   }
-  for (const [route, active, data] of [
-    ['pages/home/index', 'Home'],
-    ['pages/watch/index', 'Events'],
-    ['pages/watch/index', 'Live', { liveOnly: true }],
-    ['pages/account/index', 'Account'],
+  for (const [route, active, data, inFlow] of [
+    ['pages/home/index', 'Home', {}, true],
+    ['pages/watch/index', 'Events', {}, false],
+    ['pages/watch/index', 'Live', { liveOnly: true }, false],
+    ['pages/account/index', 'Account', { user: { displayName: '测试球员' } }, false],
+    ['pages/account/index', 'Account', { user: null, loginOpen: false }, true],
   ]) {
     const preview = buildPreview({ root, route, data });
     const files = preview.assets.map((asset) => asset.path);
@@ -163,7 +164,7 @@ test('LIVEUI04 uses the same four line icons with one orange selection on every 
     const body = preview.phone.split('<body>')[1];
     assert.equal((body.match(/class="figma-nav__selected"/g) || []).length, 1);
     assert.equal((body.match(/class="figma-nav__muted"/g) || []).length, 3);
-    assert.equal(body.includes('figma-nav--flow'), active === 'Home');
+    assert.equal(body.includes('figma-nav--flow'), inFlow);
     const current = preview.phone.matchAll(
       /class="figma-nav__item is-active"[^>]*data-key="([^"]+)"/g,
     );
@@ -228,5 +229,16 @@ test('no Unicode glyph or dot is used as a functional icon inside buttons', () =
     }
     // Dropdown indicators (also in pickers) must be the chevron icon, never a glyph.
     assert.doesNotMatch(source, /[⌄⌃ˇ∨]/, path.relative(root, file));
+  }
+});
+
+test('MINEUI02 visitor login, SMS and policy views hide the root navigation', () => {
+  for (const data of [
+    { loginOpen: true },
+    { loginOpen: true, phoneOpen: true },
+    { agreement: 'privacy', policy: { privacy: '隐私政策内容' } },
+  ]) {
+    const { phone } = buildPreview({ root, route: 'pages/account/index', data });
+    assert.doesNotMatch(phone.split('<body>')[1], /figma-nav__item/);
   }
 });
