@@ -24,22 +24,36 @@ Page({
     ...privateDefaults,
   },
   onLoad(query = {}) {
+    // Only an unscoped entry may request the cross-event task list.
+    this._read = (this._read || 0) + 1;
+    this.scope = null;
+    this.invalidScope = false;
+    this.setData({ ...privateDefaults, loading: false, error: '', scopeLabel: '' });
     try {
-      if (query.orgId && query.eventId) {
+      if (query.orgId !== undefined || query.eventId !== undefined) {
         this.scope = { orgId: api.uuid(query.orgId), eventId: api.uuid(query.eventId) };
         this.setData({ scopeLabel: '仅显示本届赛事的比赛' });
       }
     } catch {
-      this.scope = null;
+      this.invalidScope = true;
+      this.setData({ ...privateDefaults, error: '赛事入口无效，请从工作台重新进入。' });
     }
   },
   onShow() {
     this.load();
   },
+  onHide() {
+    if (!this.scope) return;
+    this._read = (this._read || 0) + 1;
+    ui.close(this);
+    this.setData({ ...privateDefaults, loading: false, error: '' });
+  },
   onUnload() {
+    this._read = (this._read || 0) + 1;
     ui.close(this);
   },
   onSessionReset() {
+    this._read = (this._read || 0) + 1;
     this.setData({
       ...privateDefaults,
       loading: false,
@@ -48,17 +62,19 @@ Page({
     });
   },
   async load() {
-    if (this.data.loading) return;
+    if (this.invalidScope || this.data.loading) return;
+    const read = (this._read = (this._read || 0) + 1);
     const client = api.getClient();
     if (!client.hasSession()) {
       this.setData({ ...privateDefaults, loginRequired: true, error: '' });
       return;
     }
-    this.setData({ loading: true, error: '' });
+    this.setData({ ...(this.scope ? privateDefaults : {}), loading: true, error: '' });
     let session;
     try {
       session = await events.session(client);
     } catch (error) {
+      if (read !== this._read) return;
       this.setData({
         ...privateDefaults,
         loading: false,
@@ -67,10 +83,17 @@ Page({
       });
       return;
     }
+    if (read !== this._read) return;
     const token = ui.begin(this);
-    const orgs = events
-      .organizations(session)
-      .filter((o) => !this.scope || o.id === this.scope.orgId);
+    const orgs = events.organizations(
+      this.scope
+        ? { organizations: session.organizations.filter((o) => o && o.id === this.scope.orgId) }
+        : session,
+    );
+    if (this.scope && !orgs.length) {
+      this.setData({ ...privateDefaults, loading: false, error: '当前身份无权查看该机构。' });
+      return;
+    }
     const rows = [],
       orgErrors = [];
     let truncated = false;
@@ -86,7 +109,19 @@ Page({
               'limit=100' +
               (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
           );
+          if (read !== this._read || !ui.live(this, token)) return;
           if (!Array.isArray(response.data)) throw { message: '比赛资料格式无效' };
+          if (
+            this.scope &&
+            response.data.some(
+              (m) =>
+                !m ||
+                m.eventId !== this.scope.eventId ||
+                (m.orgId !== undefined && m.orgId !== org.id) ||
+                (m.organizationId !== undefined && m.organizationId !== org.id),
+            )
+          )
+            throw { message: '比赛资料与本届赛事不匹配' };
           for (const m of response.data)
             if (
               m.adjudication !== undefined &&
@@ -103,7 +138,12 @@ Page({
         }
         if (cursor) truncated = true;
       } catch (error) {
-        if (error && error.status === 401) break;
+        if (read !== this._read || !ui.live(this, token)) return;
+        if (this.scope) rows.length = 0;
+        if (error && error.status === 401) {
+          this.onSessionReset();
+          return;
+        }
         orgErrors.push({ key: org.id, text: org.name + '：' + ui.message(error) });
       }
       if (!ui.live(this, token)) return;
@@ -154,7 +194,13 @@ Page({
   },
   open(e) {
     const { org, match } = e.currentTarget.dataset;
-    ui.open('org-match', { orgId: org, matchId: match });
+    if (this.invalidScope || this.data.loading || (this.scope && this.scope.orgId !== org)) return;
+    if (
+      this.data.sections.some((section) =>
+        section.items.some((item) => item.orgId === org && item.matchId === match),
+      )
+    )
+      ui.open('org-match', { orgId: org, matchId: match });
   },
   changeTaskTab(e) {
     const taskTab = e.currentTarget.dataset.tab;
@@ -167,9 +213,11 @@ Page({
         : ['live', 'ready', 'scheduled'];
     const section = this.data.sections.find((item) => keys.includes(item.key) && item.items.length);
     const item = section && section.items[0];
-    if (item) ui.open('org-match', { orgId: item.orgId, matchId: item.matchId });
+    if (item) this.open({ currentTarget: { dataset: { org: item.orgId, match: item.matchId } } });
   },
   login() {
-    ui.login('/pages/scoring-tasks/index');
+    if (this.invalidScope) return;
+    const query = this.scope ? '?orgId=' + this.scope.orgId + '&eventId=' + this.scope.eventId : '';
+    ui.login('/pages/scoring-tasks/index' + query);
   },
 });

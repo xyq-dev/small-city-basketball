@@ -1,0 +1,108 @@
+{
+  "name": "multievent-live",
+  "figmaNode": "528:11614",
+  "route": "pages/org-event/index",
+  "syntheticData": true,
+  "data": {
+    "tab": "manage",
+    "loading": false,
+    "error": "",
+    "event": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "高州镇街篮球赛",
+      "format": "ROUND_ROBIN",
+      "status": "RUNNING",
+      "statusLabel": "比赛进行中",
+      "formatLabel": "单循环赛事",
+      "dateLabel": "12/20–01/12",
+      "venueName": "合成场馆"
+    },
+    "unavailable": false,
+    "matches": [],
+    "matchesTruncated": false,
+    "scheduleError": "",
+    "ranking": {
+      "kind": "standings",
+      "modeLabel": "",
+      "progress": "",
+      "rows": []
+    },
+    "rankingError": "",
+    "stats": {
+      "empty": true,
+      "rows": [],
+      "teams": []
+    },
+    "statsError": "",
+    "publicEventId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "manage": {
+      "review": true,
+      "seasonGrants": true,
+      "reviewLabel": "已提交 0 · 已通过 32 · 名单已冻结",
+      "progress": "",
+      "ready": false,
+      "blockers": [],
+      "actions": []
+    },
+    "lifecycleAction": "",
+    "lifecycleReason": "",
+    "notice": "",
+    "managementToolsOpen": false,
+    "desk": {
+      "running": true,
+      "steps": [
+        {
+          "label": "创建",
+          "no": 1,
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "报名",
+          "no": 2,
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "排赛",
+          "no": 3,
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "比赛",
+          "no": 4,
+          "done": false,
+          "current": true
+        },
+        {
+          "label": "完赛",
+          "no": 5,
+          "done": false,
+          "current": false
+        }
+      ],
+      "status": "进行中",
+      "task": {
+        "title": "比赛日工作",
+        "badge": "进行中",
+        "description": "32 支球队已通过报名。按场次查看记分安排、比分确认和直播状态。",
+        "label": "进入比赛日",
+        "action": "schedule"
+      },
+      "manager": true,
+      "reviewer": true,
+      "staff": true,
+      "role": "机构管理员",
+      "teamCount": 32
+    },
+    "matchGuide": ""
+  },
+  "expectText": [
+    "高州镇街篮球赛",
+    "切换赛事",
+    "进入比赛日",
+    "成员权限",
+    "配置成员"
+  ]
+}

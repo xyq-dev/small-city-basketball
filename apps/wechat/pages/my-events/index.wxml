@@ -1,0 +1,49 @@
+<scb-header title="我的赛事" mode="uir01" local-back="{{true}}" bind:back="back"/>
+<view class="scb-ui-page me-page">
+  <figma-skeleton wx:if="{{loading}}" rows="4"/>
+  <figma-feedback wx:elif="{{loginRequired}}" type="pending" title="登录后查看我的赛事" body="只显示当前账号有权查看的赛事和个人草稿。" action-label="去登录" bind:action="login"/>
+  <figma-feedback wx:elif="{{error}}" type="error" title="赛事暂时无法读取" body="{{error}}" action-label="重新读取" bind:action="refresh"/>
+  <block wx:elif="{{ready}}">
+    <view class="me-tabs" role="tablist">
+      <button wx:for="{{tabs}}" wx:key="key" class="me-tab {{tab === item.key ? 'me-tab-on' : ''}}" role="tab" aria-selected="{{tab === item.key}}" data-tab="{{item.key}}" bindtap="changeTab">{{item.title}}</button>
+    </view>
+    <view class="me-head">
+      <view class="me-title">{{heading}} <text class="me-count">{{total}}</text></view>
+      <picker mode="selector" value="{{sort}}" range="{{sorts}}" bindchange="sortBy" aria-label="赛事排序">
+        <view class="me-sort"><view class="me-sort-icon"><view/><view/><view/></view>{{sorts[sort]}}</view>
+      </picker>
+    </view>
+    <view wx:if="{{warning}}" class="me-note">{{warning}}</view>
+    <view wx:if="{{!rows.length && !warning}}" class="me-empty">{{empty}}</view>
+    <button wx:for="{{rows}}" wx:key="key" class="me-card" data-key="{{item.key}}" bindtap="enter" aria-label="{{item.name}}，{{item.statusLabel}}，{{item.roleLabel}}，{{item.action}}">
+      <view class="me-banner me-{{item.tone}}">
+        <image wx:if="{{item.tone === 'court'}}" class="me-photo" src="/assets/home/event-court.jpg" mode="aspectFill" aria-hidden="true"/>
+        <image wx:else class="me-photo" src="/assets/account/home-court.jpg" mode="aspectFill" aria-hidden="true"/>
+        <view class="me-shade"/>
+        <view class="me-tag"><view class="me-dot"/>{{item.statusLabel}}</view>
+        <view class="me-name">{{item.name}}</view>
+        <view class="me-meta">
+          <image class="me-pin" src="/assets/simple/location.svg" mode="aspectFit" aria-hidden="true"/>
+          <view class="me-ellipsis">{{item.meta}}</view>
+        </view>
+      </view>
+      <view class="me-summary">
+        <image class="me-people" src="/assets/simple/users.svg" mode="aspectFit" aria-hidden="true"/>
+        <view class="me-unit me-ellipsis">{{item.summary}}</view>
+        <view class="me-sep">·</view>
+        <view class="me-role me-ellipsis">{{item.roleLabel}}</view>
+        <view class="me-action">{{item.action}}<view class="me-next"/></view>
+      </view>
+    </button>
+    <button wx:if="{{total > rows.length}}" class="me-more" bindtap="more">查看更多赛事</button>
+    <button wx:if="{{canCreate && tab !== 'joined'}}" class="me-reuse" bindtap="reuse">
+      <view class="me-icon"><view class="me-copy"/></view>
+      <view class="me-option">接着办下一届<view class="me-sub">沿用上届规则，重新确认报名与赛程</view></view>
+      <view class="me-next"/>
+    </button>
+    <view class="me-footer">
+      <button class="me-primary" bindtap="create"><view class="me-plus"/>创建赛事</button>
+      <view class="me-caption">每届赛事单独管理球队、赛程和成员</view>
+    </view>
+  </block>
+</view>

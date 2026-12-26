@@ -489,7 +489,7 @@ function scopedCss(css, selector) {
 function buildPreview({ root, route, data = {}, width = 390, height = 844 }) {
   root = path.resolve(root);
   if (
-    !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+    !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
       route,
     )
   )

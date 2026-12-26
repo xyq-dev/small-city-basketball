@@ -142,7 +142,7 @@ function loadPage({ root, route, wx = createWx(), modules = {}, globals = {}, co
   const programRoot = path.resolve(root);
   const routePattern = component
     ? /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)+$/
-    : /^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/;
+    : /^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/;
   if (!routePattern.test(route) || route.includes('..')) throw new Error('Invalid native route');
   let definition;
   const moduleCache = new Map();

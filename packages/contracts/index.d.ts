@@ -37,7 +37,10 @@ export interface CreateEventInput {
   format: EventFormat;
 }
 export interface EventData {
-  permissions?: { canEditDraft: boolean };
+  permissions?: { canEditDraft: boolean; canManageEvent?: boolean };
+  /** Current actor's active assignment and approved teams, on authenticated list/detail reads. */
+  staffRole?: StaffRole | null;
+  teamCount?: number;
   id: string;
   name: string;
   startDate: string;

@@ -435,6 +435,17 @@ export class ApplicationService {
     };
   }
 
+  private eventSummary(row: EventRow, actor: OrgActor, teamCount: number): EventData {
+    const canManageEvent = isAdministrator(actor.role) || row.staff_role === 'EVENT_MANAGER';
+    const canEditDraft = canManageEvent && row.status === 'DRAFT';
+    return {
+      ...this.eventData(row, canEditDraft),
+      staffRole: row.staff_role ?? null,
+      teamCount,
+      permissions: { canManageEvent, canEditDraft },
+    };
+  }
+
   private parseCursor(
     query: EventQuery,
     orgId: string,
@@ -479,9 +490,12 @@ export class ApplicationService {
         organizationId,
       );
       const cursor = this.parseCursor(query, actor.orgId, actor.user.id);
-      const rows = await client.query<EventRow>(
+      const rows = await client.query<EventRow & { team_count: number }>(
         `
-        SELECT ${EVENT_SELECT},s.role AS staff_role FROM events e
+        SELECT ${EVENT_SELECT},s.role AS staff_role,
+          (SELECT count(*)::int FROM entries r WHERE r.org_id=e.org_id AND r.event_id=e.id
+            AND r.status='APPROVED') AS team_count
+        FROM events e
         LEFT JOIN event_staff s ON s.org_id=e.org_id AND s.event_id=e.id AND s.user_id=$2 AND s.status='ACTIVE'
         WHERE e.org_id=$1 AND ($3::boolean OR s.user_id IS NOT NULL)
           AND ($4::text='' OR position(lower($4) in lower(e.name))>0)
@@ -514,13 +528,7 @@ export class ApplicationService {
             ).toString('base64url')
           : null;
       return {
-        data: page.map((row) =>
-          this.eventData(
-            row,
-            row.status === 'DRAFT' &&
-              (isAdministrator(actor.role) || row.staff_role === 'EVENT_MANAGER'),
-          ),
-        ),
+        data: page.map((row) => this.eventSummary(row, actor, row.team_count)),
         nextCursor,
       };
     });
@@ -538,7 +546,14 @@ export class ApplicationService {
         organizationId,
       );
       const event = await this.lockEvent(client, actor, eventId);
-      return this.eventData(event.row, event.canEditDraft);
+      const summary = await client.query<{ staff_role: StaffRole | null; team_count: number }>(
+        `SELECT (SELECT role FROM event_staff WHERE org_id=$1 AND event_id=$2 AND user_id=$3
+          AND status='ACTIVE') AS staff_role,
+          (SELECT count(*)::int FROM entries WHERE org_id=$1 AND event_id=$2 AND status='APPROVED') AS team_count`,
+        [actor.orgId, event.row.id, actor.user.id],
+      );
+      const { staff_role, team_count } = summary.rows[0]!;
+      return this.eventSummary({ ...event.row, staff_role }, actor, team_count);
     });
   }
 

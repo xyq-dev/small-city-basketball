@@ -447,6 +447,51 @@ describe('P02 HTTP + real PostgreSQL security boundaries', { concurrent: false }
     );
   });
 
+  test('one user has separate capabilities in two events, including after revocation', async () => {
+    const prefix = 'Concurrent ' + RUN_ID.slice(0, 8);
+    const a = await createEvent(api, ownerA, prefix + ' A');
+    const b = await createEvent(api, ownerA, prefix + ' B');
+    await staff(api, ownerA, a, manager, 'EVENT_MANAGER');
+    await staff(api, ownerA, b, manager, 'REVIEWER');
+    const auth = { cookie: manager.cookie };
+    const list = async () =>
+      data<Event[]>(
+        await call(api, 'get', eventsPath(ownerA.orgId) + '?q=' + encodeURIComponent(prefix), auth),
+      );
+    const expected = [
+      {
+        id: a.id,
+        staffRole: 'EVENT_MANAGER',
+        teamCount: 0,
+        permissions: { canManageEvent: true, canEditDraft: true },
+      },
+      {
+        id: b.id,
+        staffRole: 'REVIEWER',
+        teamCount: 0,
+        permissions: { canManageEvent: false, canEditDraft: false },
+      },
+    ];
+    const rows = await list();
+    for (const item of expected) {
+      expect(rows.find((r) => r.id === item.id)).toMatchObject(item);
+      expect(data(await call(api, 'get', eventPath(ownerA.orgId, item.id), auth))).toMatchObject(
+        item,
+      );
+    }
+    error(
+      await call(api, 'patch', eventPath(ownerA.orgId, b.id), {
+        ...auth,
+        body: { ...eventInput('Wrong event'), expectedVersion: b.version },
+      }),
+      403,
+    );
+    error(await call(api, 'get', eventPath(ownerB.orgId, a.id), { cookie: ownerB.cookie }), 404);
+    await staff(api, ownerA, b, manager, 'REVIEWER', 'DISABLED');
+    expect(await list()).toMatchObject([expected[0]]);
+    error(await call(api, 'get', eventPath(ownerA.orgId, b.id), auth), 404);
+  });
+
   test('staff and membership revocation take effect immediately for old cookies', async () => {
     const event = await createEvent(api, ownerA, 'Revoked assignment');
     await staff(api, ownerA, event, manager, 'EVENT_MANAGER');

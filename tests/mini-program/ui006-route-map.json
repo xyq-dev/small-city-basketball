@@ -390,5 +390,13 @@
   {
     "route": "pages/display-profile/index",
     "figmaNode": "366:8174"
+  },
+  {
+    "route": "pages/my-events/index",
+    "figmaNode": "528:11248"
+  },
+  {
+    "route": "pages/my-events/create",
+    "figmaNode": "528:11363"
   }
 ]

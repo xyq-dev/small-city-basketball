@@ -178,7 +178,7 @@ export function prepare({ root = ROOT, out, appId } = {}) {
     selected.map((page) => {
       if (
         !/^[a-z0-9-]+$/.test(page.name) ||
-        !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+        !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
           page.route,
         ) ||
         !/^[a-z0-9-]+$/.test(page.primaryFixture) ||
@@ -236,7 +236,7 @@ export function prepare({ root = ROOT, out, appId } = {}) {
   const sourceRoutes = registeredRoutes(app);
   for (const route of sourceRoutes) {
     if (
-      !/^pages\/(?:[a-z0-9-]+\/index|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+      !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
         route,
       )
     )

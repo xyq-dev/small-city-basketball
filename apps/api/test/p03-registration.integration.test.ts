@@ -862,6 +862,31 @@ describe(
       );
     });
 
+    test('event summaries count only teams approved for that specific event', async () => {
+      const prefix = 'Summary ' + RUN_ID.slice(0, 8);
+      const a = await openRegistration(api, owner, prefix + ' A', reviewer);
+      const b = await openRegistration(api, owner, prefix + ' B', reviewer);
+      const target = await team(api, owner, 'Summary team', leader);
+      let row = await entry(api, owner, a.event.id, target, leader);
+      row = await roster(api, owner, row, leader, target.members.slice(0, 2));
+      row = await command(api, owner, row, leader, 'SUBMIT');
+      const count = async (id: string) =>
+        data<{ teamCount: number }>(
+          await call(api, 'get', eventPath(owner.orgId, id), { cookie: owner.cookie }),
+        ).teamCount;
+      expect(await count(a.event.id)).toBe(0);
+      await command(api, owner, row, reviewer, 'APPROVE');
+      expect(await count(a.event.id)).toBe(1);
+      expect(await count(b.event.id)).toBe(0);
+      const rows = data<{ id: string; teamCount: number }[]>(
+        await call(api, 'get', eventsPath(owner.orgId) + '?q=' + encodeURIComponent(prefix), {
+          cookie: owner.cookie,
+        }),
+      );
+      expect(rows.find((r) => r.id === a.event.id)?.teamCount).toBe(1);
+      expect(rows.find((r) => r.id === b.event.id)?.teamCount).toBe(0);
+    });
+
     test('OWNER has no self-review exception, including after losing the grant or changing leaders', async () => {
       const current = await openRegistration(api, owner, 'No owner self approval', reviewer);
       const target = await team(api, owner, 'Owner as leader', owner);

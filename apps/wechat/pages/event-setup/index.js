@@ -5,6 +5,7 @@ const scoringView = require('../../utils/scoring');
 const directoryUtil = require('../../utils/directory');
 const regions = require('../../utils/regions');
 const templates = require('../../utils/event-templates');
+const prefill = require('../../utils/event-prefill');
 
 // Native forms over the existing event-setup commands. Each section is shown only when the
 // server's capabilities allow it, and every write carries the version it was read at.
@@ -35,6 +36,7 @@ const privateDefaults = {
   templatePreview: null,
   templateCanManage: false,
   templateLoading: false,
+  prefillBlocked: false,
   templateError: '',
   templatePending: false,
   templateName: '',
@@ -143,6 +145,11 @@ Page({
     try {
       this.orgId = api.uuid(query.orgId);
       this.eventId = query.eventId ? api.uuid(query.eventId) : '';
+      if (query.prefill !== undefined) {
+        if (this.eventId) throw new Error('创建入口无效');
+        this._prefill = prefill.take(query.prefill, this.orgId);
+        ui.guard(this);
+      }
     } catch {
       this.setData({ unavailable: true, error: '入口无效，请从赛事详情重新进入。' });
       return;
@@ -151,11 +158,12 @@ Page({
       const day = ui.today();
       this.setData({
         creating: true,
+        prefillBlocked: !!this._prefill,
         draft: {
-          name: '',
+          name: this._prefill?.name || '',
           startDate: day,
           endDate: day,
-          venueName: '',
+          venueName: this._prefill?.venueName || '',
           format: 'ROUND_ROBIN',
           formatIndex: 0,
         },
@@ -171,6 +179,8 @@ Page({
     ui.close(this);
   },
   onSessionReset() {
+    if (this._prefill) this.setData({ creating: false });
+    this._prefill = null;
     this._load = (this._load || 0) + 1;
     this._directory = null;
     this._templateLoad = (this._templateLoad || 0) + 1;
@@ -363,10 +373,18 @@ Page({
     if (!this._alive || this.data.busy) return;
     const client = api.getClient(),
       generation = (this._templateLoad = (this._templateLoad || 0) + 1);
-    this.setData({ templateLoading: true, templateError: '' });
+    const handoff = this.data.creating && this._prefill;
+    this.setData({ templateLoading: true, templateError: '', prefillBlocked: !!handoff });
     try {
-      await events.session(client);
+      const identity = await events.session(client);
       if (!this._alive || generation !== this._templateLoad) return;
+      if (
+        handoff &&
+        !identity.organizations.some(
+          (org) => org.id === this.orgId && ['ORG_OWNER', 'ORG_ADMIN'].includes(org.role),
+        )
+      )
+        throw new Error('当前账号没有该机构的办赛权限，请返回重新选择');
       const token = ui.guard(this),
         actor = client.viewerId();
       this._pendingTemplate = templates.read(actor, this.orgId);
@@ -375,12 +393,19 @@ Page({
         (await client.request('/v1/orgs/' + this.orgId + '/event-templates')).data,
       );
       if (!ui.held(this, token) || generation !== this._templateLoad) return;
-      this._templateRows = result.rows;
       const previous = this._selectedTemplate && this._selectedTemplate.key;
-      const index = Math.max(
-        0,
-        result.rows.findIndex((t) => t.key === previous),
-      );
+      const exact = handoff && handoff.templateId;
+      const index = exact
+        ? result.rows.findIndex(
+            (t) => t.key === exact && t.versionId === handoff.templateVersionId && !t.preset,
+          )
+        : Math.max(
+            0,
+            result.rows.findIndex((t) => t.key === previous),
+          );
+      if (handoff && (!result.canInstantiate || index < 0))
+        throw new Error('模板版本已变化或无权使用，请返回重新选择');
+      this._templateRows = result.rows;
       this.setData({
         templateOptions: result.rows.map((t) => ({ label: t.label })),
         templateIndex: index,
@@ -389,6 +414,7 @@ Page({
         templateError: result.truncated ? '仅显示最新100个机构模板。已有版本和实例仍保留。' : '',
       });
       this.selectTemplate(index);
+      this.setData({ prefillBlocked: false });
     } catch (error) {
       if (!this._alive || generation !== this._templateLoad) return;
       this.setData({
@@ -399,7 +425,18 @@ Page({
     }
   },
   pickTemplate(e) {
-    if (!this.data.busy && !this.data.templatePending) this.selectTemplate(Number(e.detail.value));
+    if (
+      this.data.busy ||
+      this.data.templatePending ||
+      this.data.templateLoading ||
+      this.data.prefillBlocked
+    )
+      return;
+    const index = Number(e.detail.value);
+    if (!this._templateRows?.[index]) return;
+    this.selectTemplate(index);
+    // An explicit change replaces the original choice, including the manual option.
+    this._prefill = null;
   },
   selectTemplate(index) {
     const selected = this._templateRows && this._templateRows[index];
@@ -569,6 +606,20 @@ Page({
       return;
     }
     if (!body) return;
+    if (
+      (body.type === 'CREATE_FROM_EVENT' && body.eventId !== this.eventId) ||
+      (body.type === 'INSTANTIATE' &&
+        (!this.data.creating ||
+          this.eventId ||
+          (this._prefill &&
+            (body.event?.name !== this._prefill.name ||
+              (this._prefill.templateId &&
+                (body.templateId !== this._prefill.templateId ||
+                  body.templateVersionId !== this._prefill.templateVersionId))))))
+    ) {
+      this.setData({ error: '待核对操作属于其他赛事，请返回原赛事或原创建入口核对。' });
+      return;
+    }
     const op = await ui.confirmOp(
       this,
       '核对原模板请求',
@@ -808,6 +859,7 @@ Page({
     }
   },
   async create() {
+    if (this.data.prefillBlocked) return;
     let input;
     try {
       input = eventInput(this.data.draft);

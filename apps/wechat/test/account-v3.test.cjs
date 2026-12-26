@@ -32,6 +32,8 @@ test('ACCOUNT04 keeps one direct entry per primary task and four global tabs', (
       [
         'display-profile',
         'club-list',
+        'my-events',
+        'my-events-create',
         'player-center',
         'roster-profile',
         'roster-apply',
@@ -42,6 +44,8 @@ test('ACCOUNT04 keeps one direct entry per primary task and four global tabs', (
     );
     for (const label of [
       '球队管理',
+      '我的赛事',
+      '创建赛事',
       '我要接单',
       '球员档案',
       '赛事报名',

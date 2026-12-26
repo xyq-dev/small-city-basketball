@@ -3321,5 +3321,17 @@
     "figmaNode": "366:8174",
     "name": "display-profile",
     "fixture": "display-profile.json"
+  },
+  {
+    "route": "pages/my-events/index",
+    "figmaNode": "528:11248",
+    "name": "multievent-list",
+    "fixture": "multievent-list.json"
+  },
+  {
+    "route": "pages/my-events/create",
+    "figmaNode": "528:11363",
+    "name": "multievent-create",
+    "fixture": "multievent-create.json"
   }
 ]
