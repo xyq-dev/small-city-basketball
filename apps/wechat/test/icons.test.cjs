@@ -143,7 +143,7 @@ test('LIVEUI04 uses the same four line icons with one orange selection on every 
     ['pages/home/index', 'Home', {}, true],
     ['pages/watch/index', 'Events', {}, false],
     ['pages/watch/index', 'Live', { liveOnly: true }, false],
-    ['pages/account/index', 'Account', { user: { displayName: '测试球员' } }, false],
+    ['pages/account/index', 'Account', { user: { displayName: '测试球员' } }, true],
     ['pages/account/index', 'Account', { user: null, loginOpen: false }, true],
   ]) {
     const preview = buildPreview({ root, route, data });

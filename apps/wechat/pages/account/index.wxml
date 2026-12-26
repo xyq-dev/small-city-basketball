@@ -1,9 +1,9 @@
 <view class="scb-ui-page account-rebuild uir01-page {{!user ? 'account-visitor' : ''}}">
   <scb-header simple="{{true}}" mode="uir01" plain="{{!user}}" local-back="{{!user && (loginOpen || !!agreement)}}" back="{{!!figmaState || (!user && (loginOpen || !!agreement))}}" bind:back="loginBack"
     title="{{agreement ? (agreement==='terms' ? '用户服务协议' : '隐私政策') : user && securityOpen ? '账号与安全' : phoneOpen ? '手机号登录' : !user && loginOpen ? '小城市篮球' : '我的'}}"
-    bind:layoutchange="headerLayout" disabled="{{uiPreview || busy}}"/>
+    disabled="{{uiPreview || busy}}"/>
 
-  <scroll-view class="account-scroll" aria-hidden="{{navigationMoreOpen}}" scroll-y="{{!navigationMoreOpen}}" enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" style="{{user ? 'height:' + contentHeight + 'px' : ''}}" scroll-into-view="{{agreement ? 'policy' : phoneOpen ? 'sms' : loginOpen ? 'access' : 'overview'}}">
+  <scroll-view class="account-scroll" aria-hidden="{{navigationMoreOpen}}" scroll-y="{{!navigationMoreOpen}}" enhanced bindscroll="dockScroll" show-scrollbar="{{false}}" scroll-into-view="{{agreement ? 'policy' : phoneOpen ? 'sms' : loginOpen ? 'access' : 'overview'}}">
     <view id="{{agreement ? 'policy' : phoneOpen ? 'sms' : loginOpen ? 'access' : 'overview'}}" class="account-content {{!user && !agreement && loginOpen ? 'account-content--auth' : ''}} {{figmaState ? 'account-content--state' : ''}}">
     <block wx:if="{{agreement && policy}}">
       <view class="mobile-policy-sheet">
@@ -269,7 +269,7 @@
     </block>
     </view>
   </scroll-view>
-  <scb-nav simple="{{true}}" mode="uir01" in-flow="{{!user}}" wx:if="{{!figmaState && (user || (!loginOpen && !agreement))}}" active="Account" disabled="{{uiPreview || busy || navigationMoreOpen}}" compact="{{dockCompact}}"/>
+  <scb-nav simple="{{true}}" mode="uir01" in-flow="{{true}}" wx:if="{{!figmaState && (user || (!loginOpen && !agreement))}}" active="Account" disabled="{{uiPreview || busy || navigationMoreOpen}}" compact="{{dockCompact}}"/>
 
   <view wx:if="{{user && navigationMoreOpen && !securityOpen && !agreement && !loading}}" class="account-overlay" role="dialog" aria-modal="true" aria-label="更多服务">
     <button class="account-mask" bindtap="toggleMore" aria-label="收起更多服务" disabled="{{uiPreview || busy}}"></button>
