@@ -193,6 +193,7 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
   border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg);
 }
 .mobile-consent .mobile-legal-link { color:#185fae; white-space:nowrap; }
+.mobile-login .mobile-link-row .mobile-legal-link { display:inline-flex; align-items:center; justify-content:center; }
 .mobile-link-row .mobile-legal-link {
   font-size:13px; font-weight:500; min-height:44px; line-height:22px; padding:0;
   background:transparent; color:#2d5d92;
@@ -211,7 +212,7 @@ page .account-rebuild .account-workspace .account-group { width:auto; }
 .mobile-action-icon { flex:none; width:30px; height:30px; }
 .mobile-login .mobile-auth-action.is-ghost[disabled] { color:#405067; }
 .mobile-login .mobile-legal-link, .mobile-login .mobile-sms-button { width:auto; margin:0; color:#bb4008; }
-.mobile-login .mobile-sms-button[disabled] { color:#667382; }
+.mobile-login .mobile-sms-button[disabled] { color:#667382; background:transparent; }
 .account-guest-section .button-hover, .mobile-login .button-hover { opacity:.78; }
 @media (max-width:360px) {
   .guest-logo { width:56px; height:56px; margin-left:-4px; }

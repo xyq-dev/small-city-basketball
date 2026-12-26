@@ -102,6 +102,40 @@ for (const width of [320, 390, 430]) {
     }
   });
 
+  test('MINEUI03 协议居中与验证码禁用态 ' + width, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile');
+    await page.setViewportSize({ width, height: 844 });
+    for (const data of [openData, consentData, { ...consentData, phoneOpen: true }]) {
+      const { phone } = buildPreview({
+        root: nativeRoot,
+        route: 'pages/account/index',
+        width,
+        height: 844,
+        data: { ...data, loginOpen: true },
+      });
+      // Simulate the native defaults that Chromium's button renderer can mask.
+      await page.setContent(
+        phone.replace(
+          '<style>',
+          '<style>button{display:block}button:not([size="mini"])[disabled]{background:white}',
+        ),
+      );
+      const links = page.locator('.mobile-link-row .mobile-legal-link');
+      await expect(links).toHaveCount(2);
+      for (const link of await links.all()) {
+        await expect(link).toHaveCSS('display', /^(inline-)?flex$/);
+        await expect(link).toHaveCSS('align-items', 'center');
+        await expect(link).toHaveCSS('justify-content', 'center');
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      if ('phoneOpen' in data) {
+        const sms = page.locator('.mobile-login .mobile-sms-button');
+        await expect(sms).toBeDisabled();
+        await expect(sms).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      }
+    }
+  });
+
   test('原生兼容预览与游客授权状态 ' + width, async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile');
     await page.setViewportSize({ width, height: 844 });
