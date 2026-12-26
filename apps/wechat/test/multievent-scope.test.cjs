@@ -266,3 +266,111 @@ test('MULTIEVENT01 a foreign organization in a list cannot inherit the selected 
       { code: 'INVALID_RESPONSE' },
     );
 });
+
+test('MULTIEVENT01 workbench can grant, change and disable staff only in the verified event', async () => {
+  for (const [version, disabled] of [
+    [null, false],
+    ['42.001', false],
+    ['42.002', true],
+  ]) {
+    const h = device('staff-configuration');
+    const request = h.client.request;
+    h.client.request = async (...args) => {
+      const result = await request(...args);
+      if (args[0].includes('staff-configuration?') && version)
+        result.data.staff.push({ id: another, version, role: 'SCORER' });
+      return result;
+    };
+    h.page.onLoad({ scope: 'event', orgId: org, eventId: b });
+    await h.page.load();
+    assert.equal(h.page.data.workspace.members, undefined);
+    h.page.input({ currentTarget: { dataset: { field: 'userId' } }, detail: { value: another } });
+    h.page.role({ detail: { value: disabled ? 2 : 1 } });
+    h.page.status({ detail: { value: disabled } });
+    await h.page.save();
+    const posts = h.requests.filter((r) => r.method === 'POST');
+    assert.equal(posts.length, 1, h.page.data.error);
+    assert.equal(posts[0].url, '/v1/orgs/' + org + '/staff-configuration/commands');
+    assert.deepEqual(structuredClone(posts[0].body), {
+      type: 'STAFF',
+      clientRequestId: api.uuid(posts[0].body.clientRequestId),
+      eventId: b,
+      userId: another,
+      role: disabled ? 'SCORER' : 'REVIEWER',
+      status: disabled ? 'DISABLED' : 'ACTIVE',
+      expectedVersion: version,
+    });
+    assert.equal(h.page.data.pending, false);
+  }
+});
+
+async function uncertainCreation(name) {
+  const storage = new Map();
+  const h = device('event-setup', storage),
+    { token } = handoff(h);
+  h.wx.showModal = ({ success }) => success({ confirm: true });
+  const calls = [];
+  const request = h.client.request;
+  h.client.request = async (url, method = 'GET', body) => {
+    if (!url.includes('event-template-commands')) return request(url, method, body);
+    calls.push({ url, method, body });
+    if (method === 'GET') throw { status: 404 };
+    if (calls.length === 2) throw { status: 503 };
+    return {
+      data: {
+        clientRequestId: body.clientRequestId,
+        operation: 'INSTANTIATE',
+        template: { id: a, versionId: b, version: 2 },
+        event: { id: another, status: 'DRAFT' },
+      },
+    };
+  };
+  h.page.load = async () => {};
+  h.page.onLoad({ orgId: org, prefill: token });
+  await tick();
+  h.page.setData({ 'draft.name': name });
+  await h.page.create();
+  assert.equal(h.page.data.templatePending, true, h.page.data.error);
+  return { h, storage, calls };
+}
+
+test('MULTIEVENT01 renamed template draft recovers the exact submitted request after timeout', async () => {
+  const { h, calls } = await uncertainCreation('修改过的名称');
+  h.page.setData({ 'draft.name': '又编辑了一次' });
+  await h.page.loadTemplates();
+  await h.page.resumeTemplate();
+  assert.equal(h.page.eventId, another, h.page.data.error);
+  assert.deepEqual(
+    calls.map((c) => c.method),
+    ['GET', 'POST', 'GET', 'POST'],
+  );
+  assert.equal(calls[1].body.event.name, '修改过的名称');
+  assert.ok(calls[2].url.endsWith(calls[1].body.clientRequestId));
+  assert.deepEqual(calls[3].body, calls[1].body);
+  assert.equal(h.page.data.templatePending, false);
+});
+
+test('MULTIEVENT01 another handoff with identical name and template cannot adopt the pending request', async () => {
+  const { storage } = await uncertainCreation('个人草稿');
+  const h = device('event-setup', storage),
+    { token } = handoff(h);
+  h.page.onLoad({ orgId: org, prefill: token });
+  await tick();
+  await h.page.resumeTemplate();
+  assert.equal(h.requests.filter((r) => r.url.includes('event-template-commands')).length, 0);
+  assert.equal(h.page.data.templatePending, true);
+  const pending = h.requireLocal('utils/event-templates.js');
+  const original = pending.read(actor, org);
+  assert.ok(original);
+  assert.equal(
+    h.wx.calls.filter((c) => c.type === 'navigateTo').at(-1).url,
+    '/pages/event-setup/index?orgId=' + org,
+  );
+  // The original page resolved its own command. Returning unlocks this
+  // draft without changing its inputs or sending the previous command.
+  assert.ok(pending.clear(actor, org, original));
+  await h.page.onShow();
+  assert.equal(h.page.data.templatePending, false);
+  assert.equal(h.page.data.draft.name, '个人草稿');
+  assert.ok(h.requests.every((r) => r.method === 'GET'));
+});
