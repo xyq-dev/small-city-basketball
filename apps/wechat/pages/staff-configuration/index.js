@@ -140,7 +140,9 @@ Page({
       this._pending = pending;
       this.setData({
         eventLabel,
-        workspace: this._scoped ? { capabilities: w.capabilities, staff: w.staff } : w,
+        workspace: this._scoped
+          ? { orgId: w.orgId, eventId: w.eventId, capabilities: w.capabilities, staff: w.staff }
+          : w,
         members: this._scoped ? [] : w.members,
         staff: w.staff,
         pending: !!this._pending,

@@ -148,6 +148,9 @@ Page({
       if (query.prefill !== undefined) {
         if (this.eventId) throw new Error('创建入口无效');
         this._prefill = prefill.take(query.prefill, this.orgId);
+        // A handoff is a new draft even when another draft has the same
+        // name and template. Bind retries only after saving this page's command.
+        this._creationScope = { submitted: null };
         ui.guard(this);
       }
     } catch {
@@ -173,13 +176,21 @@ Page({
     }
     this.load();
   },
+  onShow() {
+    if (this._checkingOriginal && this._creationScope) {
+      this._checkingOriginal = false;
+      return this.loadTemplates();
+    }
+  },
   onUnload() {
     this._alive = false;
     this._load = (this._load || 0) + 1;
     ui.close(this);
   },
   onSessionReset() {
-    if (this._prefill) this.setData({ creating: false });
+    if (this._creationScope) this.setData({ creating: false });
+    this._creationScope = null;
+    this._checkingOriginal = false;
     this._prefill = null;
     this._load = (this._load || 0) + 1;
     this._directory = null;
@@ -544,6 +555,8 @@ Page({
       if (!sent.clientRequestId) sent = { ...sent, clientRequestId: await ui.uuid() };
       if (!valid()) return null;
       templates.save(actor, org, sent);
+      if (this._creationScope && sent.type === 'INSTANTIATE')
+        this._creationScope.submitted = JSON.stringify(sent);
       this._pendingTemplate = sent;
       this.setData({ templatePending: true });
       let result;
@@ -591,6 +604,8 @@ Page({
   async finishTemplate(receipt) {
     if (!receipt) return;
     if (receipt.event) {
+      this._creationScope = null;
+      this._prefill = null;
       this.eventId = api.uuid(receipt.event.id);
       this.setData({ creating: false, templateScheduling: null, templateExpectedTeams: '' });
       await this.load();
@@ -605,19 +620,32 @@ Page({
       this.setData({ error: ui.message(error) });
       return;
     }
-    if (!body) return;
+    if (!body) {
+      this._pendingTemplate = null;
+      this.setData({ templatePending: false });
+      return;
+    }
     if (
       (body.type === 'CREATE_FROM_EVENT' && body.eventId !== this.eventId) ||
-      (body.type === 'INSTANTIATE' &&
-        (!this.data.creating ||
-          this.eventId ||
-          (this._prefill &&
-            (body.event?.name !== this._prefill.name ||
-              (this._prefill.templateId &&
-                (body.templateId !== this._prefill.templateId ||
-                  body.templateVersionId !== this._prefill.templateVersionId))))))
+      (body.type === 'INSTANTIATE' && (!this.data.creating || this.eventId))
     ) {
       this.setData({ error: '待核对操作属于其他赛事，请返回原赛事或原创建入口核对。' });
+      return;
+    }
+    if (
+      body.type === 'INSTANTIATE' &&
+      this._creationScope &&
+      this._creationScope.submitted !== JSON.stringify(body)
+    ) {
+      const go = await ui.confirmOp(
+        this,
+        '打开原创建入口',
+        '当前草稿不能重试另一笔创建请求。是否另开本机构的赛事设置核对原请求？打开页面不会提交。',
+      );
+      if (go?.valid()) {
+        this._checkingOriginal = true;
+        ui.open('event-setup', { orgId: this.orgId });
+      }
       return;
     }
     const op = await ui.confirmOp(
