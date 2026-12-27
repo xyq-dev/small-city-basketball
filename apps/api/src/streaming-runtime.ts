@@ -53,7 +53,10 @@ export function readStreamingOptions(
         (t) =>
           !t ||
           typeof t !== 'object' ||
-          Object.keys(t).some((k) => !keys.includes(k) && k !== 'publicAccountName') ||
+          Object.keys(t).some(
+            (k) =>
+              !keys.includes(k) && !['publicAccountName', 'eventId', 'finderUserName'].includes(k),
+          ) ||
           !validPublicAccountName(t.platform, t.publicAccountName) ||
           keys.some((k) => !(k in t)),
       )

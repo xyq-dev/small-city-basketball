@@ -284,6 +284,10 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []
     },
+    "event_channel_profiles": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["enabled", "finder_user_name", "name", "updated_at", "version"]
+    },
     "event_commercial_activations": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": []

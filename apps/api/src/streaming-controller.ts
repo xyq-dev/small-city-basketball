@@ -60,6 +60,24 @@ async function content(
 @Controller('v1/orgs/:orgId')
 export class StreamingController {
   constructor(@Inject(SCB_STREAMING_SERVICE) private readonly streaming: StreamingService) {}
+  @Get('events/:eventId/channel-profile')
+  async channelProfile(
+    @Req() r: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('eventId') event: string,
+  ) {
+    return envelope(r, await this.streaming.eventProfile(r.headers.cookie, org, event));
+  }
+  @Post('events/:eventId/channel-profile')
+  @HttpCode(200)
+  async saveChannelProfile(
+    @Req() r: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('eventId') event: string,
+    @Body() body: unknown,
+  ) {
+    return envelope(r, await this.streaming.eventProfile(r.headers.cookie, org, event, { body }));
+  }
   @Get('streaming-channels') async channels(@Req() r: ApiRequest, @Param('orgId') org: string) {
     return envelope(r, await this.streaming.channels(r.headers.cookie, org));
   }

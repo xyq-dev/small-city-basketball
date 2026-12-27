@@ -890,6 +890,9 @@ export interface PublicTeamData {
 }
 export type PublicResultStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REQUIRES_RECONFIRMATION';
 export interface PublicScheduleMatchData {
+  /** Live view only. Organizer-supplied homepage, never evidence of a verified live stream. */
+  channelProfile?: { name: string; finderUserName: string };
+  periodScores?: { period: number; home: number; away: number }[];
   /** Only view=live, for non-adjudicated LIVE matches. Same anchor as match detail. */
   clock?: ScoringClock | null;
   serverTime?: string;

@@ -62,7 +62,7 @@ describe(
       for (const s of services) await s.onModuleDestroy();
       if (h) await closeHarness(h);
     }, 30000);
-    async function setup(record = false, dual = false) {
+    async function setup(record = false, dual = false, scoped = false) {
       const fixture = await published(h, h.teams.slice(0, 2)),
         match = fixture.matches[0]!.id;
       await h.api.pool.query(
@@ -74,7 +74,7 @@ describe(
         {
           key: 'test',
           orgId: h.owner.orgId,
-          platform: dual ? 'WECHAT_CHANNELS' : 'BILIBILI',
+          platform: dual || scoped ? 'WECHAT_CHANNELS' : 'BILIBILI',
           publicAccountName: dual ? '合成篮球视频号' : undefined,
           host: 'relay.example.com',
           appPath: 'live',
@@ -93,6 +93,12 @@ describe(
           accountSlot: randomUUID(),
         });
       }
+      if (scoped)
+        Object.assign(templates[0]!, {
+          eventId: fixture.event.event.id,
+          finderUserName: 'sphTest1234',
+          publicAccountName: '合成主办方',
+        });
       let sourceStopped = true;
       const service = new StreamingService(
         h.api.pool,
@@ -116,15 +122,31 @@ describe(
         },
       );
       services.push(service);
-      const channel = (
-        await service.channelCommand(h.owner.cookie, h.owner.orgId, {
-          clientRequestId: randomUUID(),
-          type: 'CREATE',
-          templateKey: 'test',
-          label: '合成频道',
-          publishKey: 'synthetic-key',
-        })
-      ).id;
+      if (scoped)
+        await service.eventProfile(h.owner.cookie, h.owner.orgId, fixture.event.event.id, {
+          body: {
+            name: '合成主办方',
+            finderUserName: 'sphTest1234',
+            enabled: true,
+            expectedVersion: 0,
+            push: { matchId: match, templateKey: 'test', publishKey: 'synthetic-match-key' },
+          },
+        });
+      const channel = scoped
+        ? ((
+            await h.api.pool.query('SELECT id FROM live_channel_accounts WHERE match_id=$1', [
+              match,
+            ])
+          ).rows[0].id as string)
+        : (
+            await service.channelCommand(h.owner.cookie, h.owner.orgId, {
+              clientRequestId: randomUUID(),
+              type: 'CREATE',
+              templateKey: 'test',
+              label: '合成频道',
+              publishKey: 'synthetic-key',
+            })
+          ).id;
       const channelIds = [channel];
       if (dual)
         channelIds.push(
@@ -177,6 +199,27 @@ describe(
         },
       };
     }
+    test('scoped target is fenced before START and again at dispatch if the operator rebinds the template', async () => {
+      const f = await setup(false, false, true);
+      const t = f.templates[0]!;
+      t.eventId = randomUUID();
+      await expect(
+        f.service.command(h.otherOwner.cookie, h.owner.orgId, f.match, f.start),
+      ).rejects.toMatchObject({ code: 'STREAM_TARGET_UNVERIFIED' });
+      t.eventId = f.eventId;
+      await f.service.command(h.otherOwner.cookie, h.owner.orgId, f.match, f.start);
+      t.finderUserName = 'sphOther123';
+      await f.service.drain();
+      expect(f.executor.starts).toBe(0);
+      expect(
+        (
+          await h.api.pool.query(
+            "SELECT error_code FROM stream_jobs WHERE session_id=$1 AND kind='START'",
+            [f.session],
+          )
+        ).rows[0],
+      ).toMatchObject({ error_code: 'FENCED_BEFORE_DISPATCH' });
+    });
     test('approval binds the UUID actor in both recording and non-recording CASE branches', async () => {
       for (const record of [false, true]) {
         const f = await setup(record);
