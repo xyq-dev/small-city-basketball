@@ -705,6 +705,45 @@ async function marketProof(kind, id) {
   return { kind, ...state, sha256: createHash('sha256').update(facts).digest('hex') };
 }
 
+// Persist a real, disabled profile through the authenticated API. No platform
+// secrets, external account lookup or live relay are required for this check.
+async function captureEventChannel(orgId, eventId, cookie) {
+  const body = { name: '合成重启验证号', finderUserName: 'sphRestartFixture', enabled: false };
+  const { data } = await call(`/v1/orgs/${orgId}/events/${eventId}/channel-profile`, {
+    method: 'POST',
+    cookie,
+    body: { ...body, expectedVersion: 0 },
+  });
+  assert.deepEqual(data, { eventId, version: 1, ...body, matches: [], templates: [] });
+  return data;
+}
+
+async function verifyEventChannel(state, quarantine = false) {
+  const { orgId, cookie, event, channelProfile } = state;
+  const { rows } = await readPool.query(
+    'SELECT event_id AS "eventId", name, finder_user_name AS "finderUserName", enabled, version FROM event_channel_profiles WHERE org_id=$1 AND event_id=$2',
+    [orgId, event.id],
+  );
+  assert.deepEqual(rows, [
+    {
+      eventId: event.id,
+      name: channelProfile.name,
+      finderUserName: channelProfile.finderUserName,
+      enabled: false,
+      version: 1,
+    },
+  ]);
+  // Quarantined restores must never retry the old authenticated session.
+  if (quarantine) return;
+  const read = async (id) =>
+    (await call(`/v1/orgs/${orgId}/events/${id}/channel-profile`, { cookie })).data;
+  assert.deepEqual(await read(event.id), channelProfile);
+  const other = await read(state.scheduling.workspace.event.id);
+  assert.equal(other.version, 0);
+  assert.equal(other.finderUserName, '');
+  assert.equal(other.enabled, false);
+}
+
 async function completionTableCounts({ quarantined = false } = {}) {
   const directory = new URL('../apps/api/migrations/', import.meta.url),
     manifest = await loadManifest(),
@@ -2628,6 +2667,7 @@ try {
       userId: registration.data.user.id,
       orgId,
       event: created.data,
+      channelProfile: await captureEventChannel(orgId, created.data.id, cookie),
       registration: frozenRegistration,
       scheduling,
       scoring,
@@ -2692,6 +2732,7 @@ try {
       participantDataKey,
     });
     await verifyParticipantQuarantine({ readPool, saved: state.participantMaterials });
+    await verifyEventChannel(state, true);
     await verifyClubRecovery(state.club, true);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyFanMediaArchive(state.orgId);
@@ -2914,6 +2955,7 @@ try {
     await verifyX22AccountRecovery({ readPool, saved: state.x22 });
     await verifyCompletedReview(state.x18Review);
     assert.deepEqual(await completionTableCounts(), state.completionTableCounts);
+    await verifyEventChannel(state);
     await verifyClubRecovery(state.club);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyFanMediaArchive(state.orgId);
