@@ -2231,7 +2231,11 @@ function RoutedWorkspace() {
           <Route
             path="/matches/:matchId/director"
             element={
-              <DirectorPage client={registration.client} orgId={registration.organizationId} />
+              <DirectorPage
+                key={registration.userId + ':' + registration.organizationId}
+                client={registration.client}
+                orgId={registration.organizationId}
+              />
             }
           />
         </Routes>

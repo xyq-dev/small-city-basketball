@@ -67,6 +67,10 @@ export interface StreamingOptions {
 }
 type Access = { ctx: OrgActor; event: Row; match: Row; manager: boolean; execute: boolean };
 const iso = (v: Date | string | null) => (v ? new Date(v).toISOString() : null);
+// Legacy organization-wide channels keep their existing approval policy. A
+// previously saved match-scoped self-approval must not authorize a new start.
+const selfApprovedMatch = (s: Row, targets: Row[]) =>
+  s.created_by === s.approved_by && targets.some((target) => target.channel_match != null);
 export class StreamingService extends ApplicationService {
   private readonly key: Buffer | null;
   private readonly config: StreamingOptions;
@@ -240,9 +244,11 @@ export class StreamingService extends ApplicationService {
       sourceExpiresAt: iso(s.source_expires_at),
       leaseOwned:
         !!actor && s.source_owner_id === actor.user.id && s.source_session_id === actor.sessionId,
+      createdByMe: !!actor && s.created_by === actor.user.id,
       approved:
         !!s.approved_at &&
         !s.rights_revoked_at &&
+        !selfApprovedMatch(s, targets) &&
         new Date(s.approval_expires_at).getTime() > Date.now(),
       approvedByMe: !!actor && s.approved_by === actor.user.id,
       recordEnabled: s.record_enabled,
@@ -281,7 +287,7 @@ export class StreamingService extends ApplicationService {
       ).rows;
       const channels = (
         await c.query<Row>(
-          'SELECT id,platform,label,version,verified_until,revoked_at FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
+          'SELECT id,match_id,platform,label,version,verified_until,revoked_at FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
           [org, a.event.id, match],
         )
       ).rows;
@@ -298,6 +304,7 @@ export class StreamingService extends ApplicationService {
         },
         channels: channels.map((x) => ({
           id: x.id,
+          matchId: x.match_id,
           platform: x.platform,
           label: x.label,
           version: x.version,
@@ -618,6 +625,18 @@ export class StreamingService extends ApplicationService {
         if (b.type === 'APPROVE') {
           if (!a.manager) throw forbidden();
           if (
+            s.created_by === a.ctx.user.id &&
+            (
+              await c.query(
+                `SELECT 1 FROM live_relays r JOIN live_channel_accounts ch
+                   ON ch.org_id=r.org_id AND ch.id=r.channel_id
+                 WHERE r.org_id=$1 AND r.session_id=$2 AND ch.match_id IS NOT NULL LIMIT 1`,
+                [org, s.id],
+              )
+            ).rowCount
+          )
+            liveFail('STREAM_APPROVAL_REQUIRED', '本场视频号推流申请须由另一名管理员审批');
+          if (
             !['DRAFT', 'PAUSED'].includes(s.desired) ||
             s.rights_revoked_at ||
             !['SCHEDULED', 'RUNNING'].includes(a.event.status)
@@ -653,6 +672,8 @@ export class StreamingService extends ApplicationService {
               [s.id],
             )
           ).rows;
+          if (selfApprovedMatch(s, relays))
+            liveFail('STREAM_APPROVAL_REQUIRED', '请由另一名管理员重新审批本场视频号推流申请');
           const templates = relays.map((r) => boundTemplate(this.config.templates, s, r));
           if (
             relays.some(

@@ -199,6 +199,55 @@ describe(
         },
       };
     }
+    test('match-specific WeChat requests require an independent approver even if the submitter is promoted', async () => {
+      const f = await setup(false, false, true);
+      const { orgId, cookie } = h.owner;
+      const submitter = h.otherOwner.cookie;
+      const own = await f.service.workspace(submitter, orgId, f.match);
+      expect(own.channels.find((c) => c.id === f.channelIds[0])?.matchId).toBe(f.match);
+      expect(own.sessions[0]).toMatchObject({ createdByMe: true, approvedByMe: false });
+      expect((await f.service.workspace(cookie, orgId, f.match)).sessions[0]).toMatchObject({
+        createdByMe: false,
+        approvedByMe: true,
+      });
+      await h.api.pool.query(
+        "UPDATE event_staff SET role='EVENT_MANAGER' WHERE org_id=$1 AND event_id=$2 AND user_id=$3",
+        [orgId, f.eventId, h.otherOwner.id],
+      );
+      const approve = {
+        type: 'APPROVE',
+        clientRequestId: randomUUID(),
+        sessionId: f.session,
+        expectedVersion: f.start.expectedVersion,
+        reason: '复核本场权限与费用',
+      };
+      await expect(f.service.command(submitter, orgId, f.match, approve)).rejects.toMatchObject({
+        code: 'STREAM_APPROVAL_REQUIRED',
+      });
+      await expect(f.service.command(cookie, orgId, f.match, f.start, true)).rejects.toMatchObject({
+        code: 'STREAM_APPROVAL_REQUIRED',
+      });
+      // Simulate an unstarted draft that was self-approved before this policy.
+      await h.api.pool.query('UPDATE broadcast_sessions SET approved_by=created_by WHERE id=$1', [
+        f.session,
+      ]);
+      expect((await f.service.workspace(cookie, orgId, f.match)).sessions[0]?.approved).toBe(false);
+      await expect(f.service.command(cookie, orgId, f.match, f.start, true)).rejects.toMatchObject({
+        code: 'STREAM_APPROVAL_REQUIRED',
+      });
+      const updated = await f.service.command(cookie, orgId, f.match, {
+        ...approve,
+        clientRequestId: randomUUID(),
+      });
+      const started = await f.service.command(
+        submitter,
+        orgId,
+        f.match,
+        { ...f.start, expectedVersion: updated.session.version },
+        true,
+      );
+      expect(started.session).toMatchObject({ desired: 'RUNNING', leaseOwned: true });
+    });
     test('scoped target is fenced before START and again at dispatch if the operator rebinds the template', async () => {
       const f = await setup(false, false, true);
       const t = f.templates[0]!;

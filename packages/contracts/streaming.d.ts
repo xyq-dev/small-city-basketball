@@ -6,6 +6,8 @@ export type RelayObserved =
 export type MediaJobKind = 'RECORDING' | 'TRANSCODE' | 'HIGHLIGHTS';
 export interface LiveChannelData {
   id: string;
+  /** Missing or null for organization-wide targets. Do not infer scope from the label. */
+  matchId?: string | null;
   platform: string;
   label: string;
   version: number;
@@ -33,6 +35,8 @@ export interface LiveSessionData {
   observed: LiveObserved;
   sourceExpiresAt: string | null;
   leaseOwned: boolean;
+  /** Actor-relative hint for independent approval. Never expose other actors' account IDs. */
+  createdByMe?: boolean;
   approved: boolean;
   approvedByMe: boolean;
   recordEnabled: boolean;

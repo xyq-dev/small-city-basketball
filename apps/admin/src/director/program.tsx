@@ -15,6 +15,7 @@ type Options = {
   matchId: string;
   getStream: () => MediaStream;
   ready: boolean;
+  monitoring?: boolean;
 };
 type StartResult = { session: LiveSessionData; grant: string };
 type Run = { id: string; epoch: number; close: () => void };
@@ -37,7 +38,7 @@ const statusLabels = {
   IDLE: '未启动',
 };
 
-export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
+export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }: Options) {
   const base = '/v1/orgs/' + encodeURIComponent(orgId) + '/matches/' + encodeURIComponent(matchId);
   const [workspace, setWorkspace] = useState<StreamingWorkspace | null>(null);
   const [opened, setOpened] = useState(false);
@@ -126,14 +127,14 @@ export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
     let timer: number;
     async function poll() {
       if (!pending.current) await reload();
-      if (!disposed) timer = window.setTimeout(poll, active || opened ? 3000 : 12000);
+      if (!disposed) timer = window.setTimeout(poll, active || opened || monitoring ? 3000 : 12000);
     }
     void poll();
     return () => {
       disposed = true;
       window.clearTimeout(timer);
     };
-  }, [base, api, active, opened]);
+  }, [base, api, active, opened, monitoring]);
   useEffect(() => {
     if (opened && !popup.current?.open) popup.current?.showModal();
   }, [opened]);
@@ -182,6 +183,9 @@ export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
       !ready ||
       !session ||
       !control?.providerReady ||
+      !control.canExecute ||
+      session.desired === 'RUNNING' ||
+      session.desired === 'STOPPED' ||
       !session.approved ||
       session.approvedByMe ||
       !window.confirm('确认把当前节目画面、混音和广告推送至所选平台？将按本场时长和预算预留费用。')
@@ -221,11 +225,18 @@ export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
     if (
       !session ||
       pending.current ||
-      !window.confirm('确认结束本场直播？所有推流目标将停止，停止状态需等待服务确认。')
+      !window.confirm(
+        session.desired === 'DRAFT'
+          ? '确认取消本次云推流申请？独立节目窗口保持打开。'
+          : '请先在官方窗口结束直播。确认停止当前任务的全部云推流？独立节目窗口保持打开，停止状态以服务回执为准。',
+      )
     )
       return;
     shut();
-    await command({ type: 'STOP', reason: '导播确认结束本场直播' });
+    await command({
+      type: 'STOP',
+      reason: session.desired === 'DRAFT' ? '管理员取消推流申请' : '导播确认结束本场云推流',
+    });
   }
   const channels =
     workspace?.channels.filter((c) => !c.revoked && Date.parse(c.verifiedUntil) > Date.now()) ?? [];
@@ -240,6 +251,11 @@ export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
     /^\d{1,5}(\.\d{1,2})?$/.test(budget) &&
     fen > 0 &&
     fen <= 1000000;
+  const ownMatchRequest =
+    !!session?.createdByMe &&
+    session.targets.some((t) =>
+      workspace?.channels.some((c) => c.id === t.channelId && c.matchId === matchId),
+    );
   const dialog = opened ? (
     <dialog
       className="scb-program"
@@ -395,7 +411,8 @@ export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
               ) : !session.approved ? (
                 <>
                   <p>尚未批准。请赛事管理员核对渠道、拍摄权与费用上限。</p>
-                  {control?.canManage && (
+                  {ownMatchRequest && <p>本场视频号推流必须由另一位管理员审批。</p>}
+                  {control?.canManage && !ownMatchRequest && (
                     <>
                       <label>
                         审批依据
@@ -453,6 +470,10 @@ export function useProgram({ api, orgId, matchId, getStream, ready }: Options) {
     busy,
     error,
     dialog,
+    command,
+    begin,
+    ready,
+    refresh: () => act(async () => {}),
     stop,
     open: () => setOpened(true),
   };

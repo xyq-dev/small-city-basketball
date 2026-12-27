@@ -85,6 +85,10 @@ export function encodeProgram(transport: RtmpTransport, onExit: () => void) {
       '6000k',
       '-bufsize',
       '6000k',
+      // Browser capture can skip audio buffers when camera windows compete for CPU.
+      // Follow the media timeline and fill missing samples before encoding AAC.
+      '-af',
+      'aresample=48000:async=1000:min_hard_comp=0.05',
       '-c:a',
       'aac',
       '-ar',

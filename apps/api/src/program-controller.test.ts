@@ -195,6 +195,9 @@ describe('Director program relay', () => {
       'realtime',
       '-threads',
       '1',
+      // Leave a gap in the WebM audio timestamps, as seen under capture load.
+      '-af',
+      "aselect='not(between(t,0.15,0.24))'",
       '-c:a',
       'libopus',
       '-f',
@@ -284,6 +287,31 @@ describe('Director program relay', () => {
       ).toString();
       expect(formats).toContain('h264');
       expect(formats).toContain('aac');
+      const audioPts = execFileSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-select_streams',
+          'a:0',
+          '-show_entries',
+          'packet=pts_time',
+          '-of',
+          'csv=p=0',
+          'pipe:0',
+        ],
+        { input: Buffer.concat(output) },
+      )
+        .toString()
+        .trim()
+        .split(/\r?\n/)
+        .map(Number);
+      expect(audioPts.length).toBeGreaterThan(15);
+      for (let i = 1; i < audioPts.length; i++) {
+        const delta = audioPts[i]! - audioPts[i - 1]!;
+        expect(delta).toBeGreaterThan(0);
+        expect(delta).toBeLessThan(0.03);
+      }
     } finally {
       listener.kill('SIGKILL');
       controller.onModuleDestroy();

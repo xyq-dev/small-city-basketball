@@ -16,6 +16,7 @@ import {
 import type { ApiClient } from '../api/client';
 import { useCameras } from './camera';
 import { CameraFeed } from './camera-phone';
+import { DualPlatform, useDualPlatform } from './dual-platform';
 import { useProgram } from './program';
 import { useData, useInputs, Sound } from './sources';
 import { cameras, Studio } from './studio';
@@ -52,17 +53,35 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
   const inputs = useInputs(studio);
   useData(studio, client, orgId, matchId);
   const [room, roomReady] = useState(false);
+  const [platformsOpen, showPlatforms] = useState(false);
+  const openPlatforms = () => showPlatforms(true);
   const program = useProgram({
+    monitoring: platformsOpen,
     api: client,
     orgId,
     matchId,
     ready: room && !!studio.program,
     getStream: () => {
-      if (studio.ads.slot) throw Error('请先撤下预演广告');
+      if (studio.ads.slot && (!studio.live || studio.ads.slot.liveAt === null))
+        throw Error('请先撤下预演广告');
       return studio.capture();
     },
   });
   const match = program.workspace?.match;
+  // The director heartbeat validates this match and role every second, independently of cloud upload.
+  const dual = useDualPlatform(
+    studio,
+    program,
+    room && program.workspace?.capabilities.canExecute !== false,
+  );
+  const onAir = program.live || dual.dy;
+  const leaveDesk = (event: React.MouseEvent) => {
+    if (
+      (program.active || dual.output.active) &&
+      !window.confirm('离开将中断本机节目输出。请先核对官方直播和云任务。仍要离开？')
+    )
+      event.preventDefault();
+  };
   const phones = useCameras({
     client,
     orgId,
@@ -70,9 +89,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
     main: inputs.streams.video,
     match,
     program:
-      program.live && !studio.replay && studio.ads.slot?.placement !== '节间全屏'
-        ? studio.program
-        : 0,
+      onAir && !studio.replay && studio.ads.slot?.placement !== '节间全屏' ? studio.program : 0,
     monitor: studio.program,
     preview: studio.preview,
     onPreview: (id) => {
@@ -90,8 +107,8 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
   };
   useLayoutEffect(() => {
     roomReady(phones.ready);
-    studio.live = program.live;
-  }, [studio, phones.ready, program.live]);
+    studio.live = onAir;
+  }, [studio, phones.ready, onAir]);
   useEffect(() => {
     const stop = studio.start(canvas.current!);
     const timer = setInterval(() => {
@@ -140,18 +157,18 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
   const synced = !!ads.score?.value.score && performance.now() - ads.score.at < 4500;
   const message = program.error || phones.error || studio.notice;
   useEffect(() => {
-    if (!program.live) {
+    if (!onAir) {
       ads.plan = null;
       if (ads.slot?.liveAt != null) ads.remove();
     }
-  }, [program.live, ads]);
+  }, [onAir, ads]);
   const targets = program.session?.targets ?? [];
   const platforms = [...new Set(['DOUYIN', 'WECHAT_CHANNELS', ...targets.map((t) => t.platform)])];
   return (
     <main className="sd-desk">
       <div className="sd-board">
         <header className="sd-head">
-          <Link to="/broadcast" title="返回直播工作台">
+          <Link to="/broadcast" onClick={leaveDesk} title="返回直播工作台">
             <img src="/favicon.svg" alt="" />
             小城市篮球
           </Link>
@@ -159,20 +176,25 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
           <Link
             className="sd-event"
             to="/broadcast"
+            onClick={leaveDesk}
             title={match?.homeTeamName + ' vs ' + match?.awayTeamName}
           >
             <span>{match?.eventName ?? ads.score?.value.eventName ?? '读取本场比赛…'}</span>
             <ChevronDown />
           </Link>
           <b>
-            <i className={program.live ? 'sd-on' : ''} />
+            <i className={onAir ? 'sd-on' : ''} />
             {program.live
-              ? '直播中 ' + elapsed(program.session?.startedAt)
-              : program.active
-                ? '正在上传'
-                : program.session?.desired === 'RUNNING'
-                  ? '会话运行中'
-                  : '本机预演'}
+              ? '推流中 ' + elapsed(program.session?.startedAt)
+              : dual.dy
+                ? '抖音已确认'
+                : dual.output.active
+                  ? '窗口输出中'
+                  : program.active
+                    ? '正在上传'
+                    : program.session?.desired === 'RUNNING'
+                      ? '会话运行中'
+                      : '本机预演'}
           </b>
           <button onClick={inputs.settings} aria-label="采集与声音">
             <Settings />
@@ -180,9 +202,9 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
           <button
             className={program.active ? 'sd-end' : 'sd-main'}
             disabled={program.busy}
-            onClick={program.active ? () => void program.stop() : program.open}
+            onClick={program.active ? () => void program.stop() : openPlatforms}
           >
-            {program.active ? '结束直播' : '推流设置'}
+            {program.active ? '停止云推流' : '双平台开播设置'}
           </button>
         </header>
         <section className="sd-monitors">
@@ -210,7 +232,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
           <div className="sd-screen sd-pgm">
             <canvas width="1920" height="1080" ref={canvas} aria-label="节目画面" />
             <div>
-              <b>{program.live ? '直播中' : '节目'} PGM</b>
+              <b>{onAir ? '播出' : '节目'} PGM</b>
               {!!pgm && <b>{studio.replay ? '精彩回放' : name(pgm)}</b>}
             </div>
             {!pgm && (
@@ -275,7 +297,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                     <b>{id}</b>
                     {cameras[id]}
                     {(id === pgm || id === preview) && (
-                      <em>{id === preview ? '预选' : program.live ? '直播中' : '节目'}</em>
+                      <em>{id === preview ? '预选' : onAir ? '播出' : '节目'}</em>
                     )}
                     <i />
                     {ok ? (
@@ -333,21 +355,31 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
           </section>
           <AdPanel
             ads={ads}
-            ready={!!pgm && !studio.replay && ((!program.active && !program.busy) || program.live)}
-            live={program.live}
+            ready={!!pgm && !studio.replay && ((!program.active && !program.busy) || onAir)}
+            live={onAir}
             enableAudio={() => studio.audio.enable()}
           />
           <section className="sd-box sd-targets">
             <header>
-              <strong>推流状态</strong>
+              <button onClick={openPlatforms}>
+                <strong>双平台开播设置</strong>
+              </button>
               <i />
               <button onClick={program.open}>管理渠道</button>
             </header>
             <div>
               {platforms.map((p) => {
                 const t = targets.find((v) => v.platform === p);
+                const local = p === 'DOUYIN' ? dual.dy : p === 'WECHAT_CHANNELS' && dual.wx;
+                const independent = p === 'DOUYIN' && dual.output.active;
                 return (
-                  <button className="sd-line" key={p} onClick={program.open}>
+                  <button
+                    className="sd-line"
+                    key={p}
+                    onClick={
+                      p === 'DOUYIN' || p === 'WECHAT_CHANNELS' ? openPlatforms : program.open
+                    }
+                  >
                     <b className={'sd-logo ' + (p === 'WECHAT_CHANNELS' ? 'sd-wechat' : '')}>
                       {p === 'DOUYIN' ? '♪' : p === 'WECHAT_CHANNELS' ? '∞' : '↗'}
                     </b>
@@ -362,15 +394,16 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                             : ''
                       }
                     >
-                      ●　{t ? status[t.state] : '未接入'}
+                      ●　{t ? status[t.state] : independent ? '窗口已打开' : '未接入'}
                     </span>
+                    {local && <small className="sd-green">已人工确认</small>}
                     {t?.platformState === 'MANUALLY_VERIFIED' ? (
                       <>
                         <Check className="sd-green" />
                         已核验
                       </>
                     ) : (
-                      <small>未核验</small>
+                      !local && <small>未核验</small>
                     )}
                   </button>
                 );
@@ -420,6 +453,21 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
         )}
         {inputs.dialog}
       </div>
+      {platformsOpen && (
+        <DualPlatform
+          client={client}
+          orgId={orgId}
+          studio={studio}
+          program={program}
+          dual={dual}
+          canvas={canvas}
+          streams={streams}
+          synced={synced}
+          audio={!!(inputs.streams.field || inputs.streams.mic)}
+          close={() => showPlatforms(false)}
+          settings={inputs.settings}
+        />
+      )}
     </main>
   );
 }

@@ -14,6 +14,12 @@
 
 [设计与截图](design/LIVEOPS01/README.md) · [任务卡](tasks/LIVEOPS01.md) · [验收记录](handoffs/LIVEOPS01.md)
 
+## LIVEOPS05 · 双平台扫码开播（独立分支）
+
+2026-12-28，`feat/liveops05-dual-platform` 在 main `6359f73a` 上重放 [#124](https://github.com/xyq-dev/small-city-basketball/pull/124) 的四机位实现，接入本场视频号配置和审批、独立 PGM、官方扫码指引与双路人工确认。未合并、未部署，真实平台与账号待现场核验。
+
+[现场流程](LIVEOPS05.md) · [任务卡](tasks/LIVEOPS05.md) · [交接与验证](handoffs/LIVEOPS05.md)
+
 ## LIVEOPS03 · 四机位导播与手机扫码接入（独立分支）
 
 2026-12-27，基于 `5635fb74`。实现采集卡与三路手机、节目切换、记分台同步、广告播放和浏览器节目上传，沿用 E01 双渠道与审批。未修改生产环境，真机、云入口及实际观众端仍需现场核验。

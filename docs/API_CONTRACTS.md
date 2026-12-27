@@ -736,3 +736,12 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 手机从 `/camera/join` 地址片段接收 120 秒一次性邀请。独立接口 POST `/v1/director/camera` 按 INSPECT、JOIN、OFFER、POLL、LEAVE 处理。试拍只在本机。JOIN 后改用设备临时令牌，30 秒无心跳清退。仅下发机位、场次简要信息、核对码、回传状态及本机应答，不下发机构会话、比分写权或推流地址。服务端不持久化 SDP 或二维码。
 
 本次无 DDL。部署约束和广告计次语义见[导播操作说明](LIVEOPS03.md)。
+
+## LIVEOPS05 · 双平台开播
+
+在 [LIVEOPS03](LIVEOPS03.md) 上复用 [LIVEWX01](design/LIVEWX01/README.md) 的按场配置。参见 [现场操作与验证](LIVEOPS05.md)。
+
+- 本场 `GET /v1/orgs/:orgId/matches/:matchId/streaming` 的渠道增加 `matchId`。按场视频号只匹配当前场次未撤销的 `WECHAT_CHANNELS`，为空或缺失的机构通用目标不作为替代。新申请与启动还须校验时效。历史多目标任务沿用「管理渠道」。
+- 会话增加与请求人有关的 `createdByMe`，与 `approvedByMe`、`leaseOwned` 区分。只返回布尔值。含按场目标的 `APPROVE` 禁止申请人自审，旧的自审记录不能再启动，须重新审批。服务端依旧禁止审批人执行 `START`，包括 `program/start`。机构通用渠道原有审批规则不变。
+- 管理员沿用本届 `channel-profile` 和 `expectedVersion` 保存本场模板及密钥。申请单目标使用 `CREATE`，时长以秒计，预算以分计，关闭录制。每项操作按当前版本回读，推流凭据只交服务端。审批、费用和开播检查仍由服务端执行。
+- 导播的两路人工确认只在本机本场内存中生效。抖音绑定当前输出窗口，视频号绑定本机持有的会话、节目源代次、渠道及转推代次。确认和撤销不调用 `VERIFY_TARGET`、`HIDE_TARGET` 或停流接口。公开核验继续走原授权路径。没有新增平台登录接口或数据库迁移。
