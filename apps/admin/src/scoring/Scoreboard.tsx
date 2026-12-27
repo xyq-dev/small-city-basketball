@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ScoreSnapshot } from '@small-city-basketball/contracts';
 import { clockLabel, clockRemaining } from './clock';
 import { localMoment, matchStatusLabels } from './shared';
-export function Scoreboard({ snapshot }: { snapshot: ScoreSnapshot }) {
+export function Scoreboard({
+  snapshot,
+  renderCourt,
+}: {
+  snapshot: ScoreSnapshot;
+  renderCourt?: (remaining: number) => ReactNode;
+}) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const started = performance.now();
@@ -11,6 +18,7 @@ export function Scoreboard({ snapshot }: { snapshot: ScoreSnapshot }) {
     return () => clearInterval(timer);
   }, [snapshot]);
   const remaining = clockRemaining(snapshot.clock, snapshot.serverTime, elapsed);
+  if (renderCourt) return renderCourt(remaining);
   return (
     <section className="score-board" aria-label="服务端权威比分">
       <div className="score-team">
