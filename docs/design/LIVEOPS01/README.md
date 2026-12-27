@@ -1,5 +1,7 @@
 # 赛事直播控制台 · 广告排期与曝光统计
 
+本届主办方视频号与观众比分入口见 [LIVEWX01](../LIVEWX01/README.md)。
+
 **LIVEOPS01　｜　v1.1　｜　2026-12-27　｜　电脑端设计交付**
 
 [在 Figma 编辑主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=551-18705) · [从导播台演示](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=551-18705&viewport=0%2C0%2C0.5&scaling=scale-down&content-scaling=fixed&starting-point-node-id=551%3A18705) · [全部画板](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=550-18885) · [组件与素材](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=550-18886) · [检查记录](../../handoffs/LIVEOPS01.md)

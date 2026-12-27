@@ -1,5 +1,13 @@
 # 数据模型与状态
 
+## LIVEWX01 · 视频号与单场推流
+
+[073_event_channel_profiles.sql](../apps/api/migrations/073_event_channel_profiles.sql) 新建 event_channel_profiles，复合主键和赛事外键均使用 (org_id,event_id)。写入时锁定对应赛事并校验版本，事务内完成账号更新、逐场凭据轮换和审计。运行角色仅需读、插入和更新指定列，无删除权限。
+
+live_channel_accounts 增加可空 event_id、match_id。原机构渠道两列都为空。新视频号渠道须同时指定两列，通过 (org_id,event_id,match_id) 外键校验归属，部分唯一索引保证每场最多一条未撤销记录。机构通用模板入口不能列出或操作赛事专属配置。新凭据沿用 E01 加密，撤销保留历史。启动、派发、续租和公开人工核验复核模板、场次及账号。公开比分复用 scoring_states，不另建比分表。
+
+以后发布需要按既有流程校验账本和备份，执行 073 并同步 [运行角色权限](../packages/contracts/runtime-privileges.json)。本轮未执行生产迁移。主页配置独立可用，推流依赖已具备准入的 E01 环境和目标模板。SCB_STREAMING_TARGETS_JSON 中的赛事模板须有成对的 eventId 和 finderUserName，平台为 WECHAT_CHANNELS，模板 key 在机构内唯一。不在仓库提交真实密钥。
+
 ## FANUI12 · 归档、回收站与审计
 
 - 071_fan_media_trash.sql 给 fan_media_assets 增加移入时间、操作人、原因和清理请求、重试列。数据库时间满 720 小时到期，恢复不回退原有审核状态，也不复活撤回的授权。移入后从工作台、预览、原片及下载入口排除。进行中的剪辑项目和已纳入剪辑包的素材均受保护，批量写入按 ID 顺序加锁并复核引用。
