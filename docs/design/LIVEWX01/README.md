@@ -6,6 +6,8 @@
 
 ## 主办方
 
+比赛当天使用四机位导播时，参见 [LIVEOPS04 双平台扫码开播](../LIVEOPS04/README.md)。主办方主页配置、当场推流凭据和平台开播确认分别管理。
+
 [桌面设计 1440 × 900](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=558-19468) · [场次推流](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=558-19471) · [反馈状态](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=558-19472)
 
 | Figma | Chromium · 模拟 API |

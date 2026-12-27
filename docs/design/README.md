@@ -59,6 +59,12 @@ P04-A实际界面记录见[草稿与正式赛程视觉证据](../evidence/P04-A/
 
 ![现场记分工作台](04-scorekeeper.png)
 
+## 双平台扫码开播 · LIVEOPS04
+
+[抖音直播伴侣与微信视频号操作流程](LIVEOPS04/README.md) · [可编辑扫码主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=621-26885) · [点击演示](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=621-26885&starting-point-node-id=621%3A26885&scaling=scale-down&content-scaling=fixed) · [画板与验收](../handoffs/LIVEOPS04.md)
+
+两路独立对接同一节目。涵盖扫码、采集或推流、单路确认、双路复核与故障恢复。官方窗口为设计示意。
+
 ## 电脑端赛事直播控制台 · LIVEOPS01
 
 [设计说明与预览图](LIVEOPS01/README.md) · [Figma 主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=551-18705) · [点击原型](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=551-18705&viewport=0%2C0%2C0.5&scaling=scale-down&content-scaling=fixed&starting-point-node-id=551%3A18705)
