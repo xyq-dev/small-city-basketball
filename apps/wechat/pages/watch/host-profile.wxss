@@ -1,0 +1,76 @@
+/* LIVEWX01. In the host view the selector lives next to the page title. */
+.host-picker { min-width:0; max-width:150px; padding:5px 0; }
+.host-picker__label, .host-picker__label text, .host-heading text,
+.host-team text, .host-caption text, .host-city text, .host-venue text, .host-column view {
+  min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.host-picker__label { max-width:100%; box-sizing:border-box; display:flex; align-items:center; gap:6px; padding:0 11px; border-radius:17px; background:#e8eff7; color:#425673; line-height:34px; font-size:14px; font-weight:600; }
+.watch-live-board--host .watch-live-current { order:-1; gap:10px; }
+.watch-live-board--host .watch-filters { margin-bottom:0; }
+.uir01-page .host-city { display:flex; align-items:center; flex:1; min-width:0; gap:5px; min-height:44px; padding:0; background:transparent; color:#344962; font-size:14px; }
+.host-city image { width:17px; height:17px; flex:none; }
+.host-card, .uir01-page .host-venue { border:1px solid #dfe6ef; border-radius:13px; background:#fff; overflow:hidden; color:#10243d; }
+.host-cover { height:220px; height:min(57vw,308px); position:relative; display:flex; justify-content:space-between; align-items:flex-start; }
+.host-cover__photo, .host-cover__shade { position:absolute; width:100%; height:100%; top:0; left:0; }
+.host-cover__shade { background:linear-gradient(180deg,rgba(6,16,32,.16),transparent 35%,transparent 62%,rgba(6,16,32,.82)); }
+.host-badge { display:flex; position:relative; align-items:center; gap:6px; margin:10px; padding:0 10px; border-radius:15px; background:#e73523; color:white; font-size:14px; line-height:28px; font-weight:700; }
+.host-pulse { width:14px; height:14px; border-left:2px solid white; border-right:2px solid white; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.host-pulse::before { content:""; width:6px; height:6px; background:white; border-radius:50%; }
+.uir01-page .host-share { position:relative; display:flex; align-items:center; justify-content:center; width:44px; height:44px; margin:3px 3px 0 0; padding:0; background:transparent; }
+.host-share image { width:21px; height:21px; }
+.host-heading { display:flex; gap:8px; align-items:center; position:absolute; left:14px; bottom:10px; right:14px; font-size:21px; line-height:28px; font-weight:800; color:white; }
+.host-heading view { border:1px solid #ffab6d; border-radius:5px; background:rgba(182,64,7,.87); color:white; flex:none; padding:0 6px; font-size:13px; line-height:20px; }
+.host-score { display:flex; align-items:center; min-height:96px; border-radius:0 0 6px 6px; background:linear-gradient(105deg,#0b223e,#081b31 50%,#102846); color:white; }
+.host-team, .host-score__board { display:flex; flex-direction:column; justify-content:center; text-align:center; min-width:0; }
+.host-team { flex:1 1 0; gap:4px; padding:6px; font-size:17px; font-weight:800; line-height:24px; }
+.host-team image { width:46px; height:50px; margin:auto; }
+.host-score__board { width:48%; align-items:center; border-left:1px solid #46586e; border-right:1px solid #46586e; }
+.host-total { font:normal 54px/55px LiveScore,Impact,sans-serif; white-space:nowrap; transform:skewX(10deg); }
+.host-total.is-wide { font-size:34px; }
+.host-timer { display:flex; gap:9px; color:#ff942d; font-weight:700; font-size:16px; line-height:24px; font-variant-numeric:tabular-nums; }
+.host-channel { display:flex; align-items:center; gap:8px; padding:13px 12px 5px; }
+.host-avatar { flex:none; width:51px; height:51px; border-radius:50%; }
+.host-caption { display:flex; flex-direction:column; flex:1; min-width:0; color:#64748b; font-size:13px; line-height:22px; }
+.host-caption text { color:#10243d; font-size:17px; line-height:24px; font-weight:700; }
+.uir01-page .host-go { display:flex; flex:none; align-items:center; justify-content:center; gap:6px; width:auto; min-height:44px; padding:0 13px; border-radius:11px; background:linear-gradient(95deg,#ff7116,#f1530d); color:#fff; font-size:16px; font-weight:700; white-space:nowrap; }
+.host-go image { width:19px; height:19px; }
+.host-hint { padding:5px 4px 12px; color:#57667a; font-size:13px; line-height:19px; text-align:center; }
+.uir01-page .host-options { display:flex; width:100%; justify-content:center; align-items:center; min-height:44px; border-top:1px solid #e6ebf2; background:#fff; color:#163e65; font-size:14px; }
+.host-stats { padding:0 10px 12px; }
+.host-stats__bar { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:19px; font-weight:800; line-height:24px; }
+.uir01-page .host-detail { display:flex; align-items:center; justify-content:flex-end; width:auto; min-height:44px; gap:6px; padding:0; background:transparent; font-size:14px; font-weight:600; color:#d94a09; }
+.host-external { position:relative; width:11px; height:11px; border-top:2px solid currentColor; border-right:2px solid currentColor; margin-left:2px; }
+.host-external::after { content:""; position:absolute; top:-1px; right:-1px; width:14px; height:2px; transform-origin:right center; transform:rotate(-45deg); background:currentColor; }
+.host-table { width:100%; border:1px solid #e0e7ef; border-radius:8px; overflow:hidden; box-sizing:border-box; }
+.host-table__grid { display:flex; min-width:100%; font-size:16px; font-variant-numeric:tabular-nums; }
+.host-column { flex:1 0 42px; min-width:0; text-align:center; line-height:32px; }
+.host-column + .host-column { border-left:1px solid #e9edf3; }
+.host-column view { padding:0 2px; }
+.host-column view:first-child { background:#f1f5f9; color:#52627a; font-size:13px; line-height:30px; font-weight:500; }
+.host-column view + view { border-top:1px solid #e9edf3; }
+.host-column--names { flex:1.6 0 66px; text-align:left; font-weight:700; }
+.host-column--names view { padding-left:9px; }
+.host-column.is-active { background:#fff6ef; }
+.host-column.is-active view:first-child { color:#b94308; background:#ffeede; }
+.host-column--totals { font-weight:800; color:#ed550e; font-size:18px; }
+.uir01-page .host-venue { display:flex; align-items:center; width:100%; min-height:48px; padding:0 14px; gap:7px; font-size:16px; font-weight:500; }
+.host-venue image { flex:none; width:19px; height:19px; }
+.host-venue text { flex:1; text-align:left; }
+@media(max-width:360px){
+  .host-heading { font-size:18px; }
+  .host-team { font-size:15px; }
+  .host-team image { width:39px; height:43px; }
+  .host-total { font-size:41px; }
+  .host-total.is-wide { font-size:27px; }
+  .host-timer { font-size:14px; }
+  .host-channel { gap:6px; padding:12px 8px 4px; }
+  .host-avatar { width:35px; height:35px; }
+  .host-caption text { font-size:14px; }
+  .host-caption { font-size:12px; }
+  .uir01-page .host-go { padding:0 9px; gap:4px; font-size:14px; }
+  .host-go image { width:16px; height:16px; }
+  .host-hint { font-size:12px; }
+  .host-stats { padding:0 9px 10px; }
+  .host-column { flex-basis:39px; font-size:14px; }
+  .host-column--names { flex-basis:60px; }
+}

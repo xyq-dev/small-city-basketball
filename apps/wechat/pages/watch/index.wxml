@@ -1,4 +1,8 @@
-<scb-header mode="uir01" simple="{{liveOnly}}" disabled="{{uiPreview || !!channelMatch || filtersOpen}}" show-city="{{true}}" title="{{figmaState==='watch-empty' ? '暂无公开赛事' : (liveOnly ? '直播' : '赛事日历')}}" back="{{!!figmaState}}" city-label="{{!figmaState ? citySelection.label : ''}}" bind:city="chooseCity"/>
+<scb-header mode="uir01" simple="{{liveOnly}}" disabled="{{uiPreview || !!channelMatch || filtersOpen}}" show-city="{{!liveBoard.hasHost}}" title="{{figmaState==='watch-empty' ? '暂无公开赛事' : (liveOnly ? '直播' : '赛事日历')}}" back="{{!!figmaState}}" city-label="{{!figmaState ? citySelection.label : ''}}" bind:city="chooseCity">
+  <picker wx:if="{{liveOnly && liveBoard.hasHost}}" mode="selector" class="host-picker" range="{{dir.items}}" range-key="name" value="{{liveBoard.eventIndex || 0}}" disabled="{{dir.items.length < 2 || uiPreview || !!channelMatch || filtersOpen}}" bindchange="switchLiveEvent" aria-label="选择赛事，当前{{liveBoard.eventName}}">
+    <view class="host-picker__label"><text>{{liveBoard.eventCaption || liveBoard.eventName}}</text><scb-icon wx:if="{{dir.items.length > 1}}" name="chevron-down" tone="gray" size="15"/></view>
+  </picker>
+</scb-header>
 <view class="figma-page watch-page uir01-page {{liveOnly ? 'watch-page--live' : ''}}">
   <view class="uir01-content">
     <block wx:if="{{figmaState==='watch-empty'}}">
@@ -12,9 +16,10 @@
     <view wx:if="{{!liveOnly}}" class="uir01-tabs" role="tablist"><button wx:for="{{dirGroups}}" wx:key="value" class="uir01-tab {{dir.group===item.value ? 'is-active' : ''}}" data-group="{{item.value}}" bindtap="pickDirGroup" disabled="{{dir.loading}}" role="tab" aria-selected="{{dir.group===item.value}}">{{item.label}}</button></view>
     <button wx:if="{{!liveOnly}}" class="uir01-search watch-search" bindtap="openSearch"><figma-icon mode="uir01" name="search" size="18"/><text>搜索赛事名称</text></button>
     <figma-skeleton wx:if="{{liveOnly && !liveBoard.loaded && !dir.loading && !dir.error}}" mode="uir01" rows="2"/>
-    <view wx:if="{{liveOnly && liveBoard.loaded && !dir.loading && !dir.error}}" class="watch-live-board {{mediaTab==='highlight' ? 'watch-live-board--clips' : ''}}" aria-hidden="{{!!channelMatch || filtersOpen}}">
+    <view wx:if="{{liveOnly && liveBoard.loaded && !dir.loading && !dir.error}}" class="watch-live-board {{liveBoard.hasHost ? 'watch-live-board--host' : ''}} {{mediaTab==='highlight' ? 'watch-live-board--clips' : ''}}" aria-hidden="{{!!channelMatch || filtersOpen}}">
       <view wx:if="{{liveBoard.eventId || dir.items.length > 1}}" class="watch-filters">
-        <picker class="watch-event-picker" mode="selector" range="{{dir.items}}" range-key="name" value="{{liveBoard.eventIndex || 0}}" disabled="{{dir.items.length < 2 || uiPreview}}" bindchange="switchLiveEvent" aria-label="选择赛事，当前{{liveBoard.eventName}}">
+        <button wx:if="{{liveBoard.hasHost}}" class="host-city" bindtap="chooseCity" disabled="{{uiPreview || !!channelMatch || filtersOpen}}" aria-label="选择城市，当前{{citySelection.label}}"><image src="/assets/simple/location.svg" aria-hidden="true"/><text>{{citySelection.label}}</text><scb-icon name="chevron-down" tone="gray" size="14"/></button>
+        <picker wx:else class="watch-event-picker" mode="selector" range="{{dir.items}}" range-key="name" value="{{liveBoard.eventIndex || 0}}" disabled="{{dir.items.length < 2 || uiPreview}}" bindchange="switchLiveEvent" aria-label="选择赛事，当前{{liveBoard.eventName}}">
           <view class="watch-event-choice">
             <text>{{liveBoard.eventCaption || liveBoard.eventName || '选择赛事'}}</text>
             <scb-icon wx:if="{{dir.items.length > 1}}" name="chevron-down" tone="gray" size="16"/>
@@ -28,7 +33,63 @@
       <button wx:if="{{liveBoard.filterLabel}}" class="watch-filter-summary" bindtap="openFilters">{{liveBoard.filterLabel}} · 修改</button>
       <figma-feedback wx:if="{{liveError}}" type="error" body="{{liveError}}" title="直播资料暂不可用" action-label="重新读取" bind:action="reloadLiveBoard"/>
       <view wx:if="{{liveBoard.current.length}}" class="watch-live-current">
-        <view wx:for="{{liveBoard.current}}" wx:key="publicMatchId" class="watch-scoreboard {{index ? 'watch-scoreboard--compact' : ''}}">
+        <block wx:for="{{liveBoard.current}}" wx:key="publicMatchId">
+        <block wx:if="{{item.channelProfile}}">
+          <view class="host-card">
+            <view class="host-cover">
+              <image class="host-cover__photo" src="/assets/livewx/cover.jpg" mode="aspectFill" aria-hidden="true"/>
+              <view class="host-cover__shade"/>
+              <view class="host-badge"><view class="host-pulse"/>比赛中</view>
+              <button class="host-share" open-type="share" data-match="{{item.publicMatchId}}" data-event="{{item.eventId}}" disabled="{{uiPreview || !!liveError}}" aria-label="分享比赛"><image src="/assets/livewx/share.svg" aria-hidden="true"/></button>
+              <view class="host-heading"><text>{{item.eventName}}</text><view wx:if="{{item.roundLabel}}">{{item.roundLabel}}</view></view>
+            </view>
+            <view class="host-score">
+              <view class="host-team">
+                <image src="/assets/livewx/home.svg" mode="aspectFit" aria-hidden="true"/>
+                <text>{{item.home.teamName}}</text>
+              </view>
+              <view class="host-score__board">
+                <view class="host-total {{item.hostScore.total.length > 7 ? 'is-wide' : ''}}">{{item.hostScore.total}}</view>
+                <view class="host-timer" wx:if="{{item.periodLabel}}">{{item.periodLabel}}<text>{{item.clockLabel}}</text></view>
+                <view class="host-timer" wx:else>计时待同步</view>
+              </view>
+              <view class="host-team">
+                <image src="/assets/livewx/away.svg" mode="aspectFit" aria-hidden="true"/>
+                <text>{{item.away.teamName}}</text>
+              </view>
+            </view>
+            <view class="host-channel">
+              <image class="host-avatar" src="/assets/livewx/host.jpg" aria-hidden="true"/>
+              <view class="host-caption"><text user-select="{{true}}">{{item.channelProfile.name}}</text>主办方视频号</view>
+              <button class="host-go" bindtap="openHostProfile" data-profile-id="{{item.channelProfile.finderUserName}}" data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" disabled="{{uiPreview || !!liveError}}" aria-label="去{{item.channelProfile.name}}的视频号主页">
+                <image src="/assets/livewx/camera.svg" aria-hidden="true"/>去视频号主页<view class="host-external" aria-hidden="true"/>
+              </button>
+            </view>
+            <view class="host-hint">进入主页后，点「直播中」观看比赛</view>
+            <button wx:if="{{item.platformLabel}}" class="host-options" data-match="{{item.publicMatchId}}" bindtap="watchLive" disabled="{{uiPreview || !!checkingMatch}}">已核验平台 · {{item.platformLabel}}<scb-icon name="chevron-right" tone="gray" size="14"/></button>
+          </view>
+          <view class="host-card host-stats">
+            <view class="host-stats__bar">各节比分<button data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openReplay" disabled="{{uiPreview}}" class="host-detail">比赛详情<scb-icon name="chevron-right" tone="orange" size="16"/></button></view>
+            <scroll-view wx:if="{{item.hostScore.columns.length}}" scroll-x class="host-table">
+              <view class="host-table__grid">
+                <view class="host-column host-column--names">
+                  <view>球队</view><view>{{item.home.teamName}}</view><view>{{item.away.teamName}}</view>
+                </view>
+                <view wx:for="{{item.hostScore.columns}}" wx:for-item="col" wx:key="period" class="host-column {{col.active ? 'is-active' : ''}}">
+                  <view>{{col.title}}</view><view>{{col.home}}</view><view>{{col.away}}</view>
+                </view>
+                <view class="host-column host-column--totals">
+                  <view>总分</view><view>{{item.hostScore.home}}</view><view>{{item.hostScore.away}}</view>
+                </view>
+              </view>
+            </scroll-view>
+            <view wx:else class="host-hint">暂无各节比分</view>
+          </view>
+          <button wx:if="{{item.venue}}" class="host-venue" data-id="{{item.eventId}}" bindtap="openDirectory" disabled="{{uiPreview}}" aria-label="赛程与场地，{{item.venue}}">
+            <image src="/assets/simple/map-pin.svg" aria-hidden="true"/><text>{{item.venue}}</text><scb-icon name="chevron-right" tone="gray" size="18"/>
+          </button>
+        </block>
+        <view wx:else class="watch-scoreboard {{index ? 'watch-scoreboard--compact' : ''}}">
           <image wx:if="{{index === 0}}" class="watch-scoreboard__court" mode="aspectFill" src="/assets/live03/court.jpg" aria-hidden="true"/>
           <view wx:if="{{index === 0}}" class="watch-scoreboard__shade"/>
           <view class="watch-scoreboard__head">
@@ -57,6 +118,7 @@
             <button data-event="{{item.eventId}}" data-match="{{item.publicMatchId}}" bindtap="openReplay" disabled="{{uiPreview}}" class="watch-scoreboard__action {{item.platformLabel ? 'is-secondary' : ''}}">看比分</button>
           </view>
         </view>
+        </block>
       </view>
       <view wx:if="{{channelNote}}" class="watch-live-note" role="status">{{channelNote}}</view>
       <view wx:if="{{liveBoard.preview.length}}" class="watch-live-section">

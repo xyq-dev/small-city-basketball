@@ -31,6 +31,7 @@ const privateDefaults = {
 };
 Page({
   ...media.methods,
+  ...require('./host-profile').methods,
   ...reservations.methods,
   onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
@@ -90,8 +91,13 @@ Page({
       'dir.cityError': '',
     });
     if (!this.data.liveOnly) this.load();
-    else if (!this._liveTimer)
+    else if (!this._liveTimer) {
+      // Live scores update on the same cadence as match detail. Leave the
+      // schedule-only view on its existing 20 s budget.
+      let tick = 0;
       this._liveTimer = setInterval(() => {
+        tick = (tick + 1) % 4;
+        if ((!this.data.liveBoard.current.length || this.data.liveError) && tick) return;
         if (
           this.data.liveBoard.loaded &&
           this._liveEvent &&
@@ -99,12 +105,17 @@ Page({
           !this.data.filtersOpen
         )
           this.refreshLiveBoard(this.data.channelMatch);
-      }, 20000);
+      }, 5000);
+    }
     // Re-entering always starts the directory from its first page.
     this.loadDirectory();
   },
   onHide() {
     this._dirHidden = true;
+    const current = this.data.liveBoard.current;
+    const active = current.find((row) => row.publicMatchId === this._hostFocus) || current[0];
+    if (active?.channelProfile)
+      this._liveEntry = { event: active.eventId, match: active.publicMatchId };
     this.resetLiveBoard();
     this._dirGen = (this._dirGen || 0) + 1;
   },
@@ -345,6 +356,8 @@ Page({
     this._clockTimer = null;
     this._media = null;
     this._focus = '';
+    this._boardReceivedAt = null;
+    this._hostFocus = '';
     this._previews = null;
     this._previewLimit = 2;
     this._liveEvent = null;
@@ -381,7 +394,16 @@ Page({
     }
     this._liveEvent = choice.event;
     this._focus = selected ? entry.match : '';
-    const published = this.publishLiveBoard(choice.matches, '', this._focus, {}, choice.receivedAt);
+    // Landing on a shared card or returning from Channels should focus that
+    // match without presenting a second platform sheet or launching WeChat.
+    const host = choice.matches.some((m) => m?.publicMatchId === this._focus && live.profileFor(m));
+    const published = this.publishLiveBoard(
+      choice.matches,
+      '',
+      host ? '' : this._focus,
+      {},
+      choice.receivedAt,
+    );
     if (entry && !selected)
       this.setData({ channelNote: '原赛事已不在当前地区的公开列表中，以下为其他赛事。' });
     return published;
@@ -413,6 +435,7 @@ Page({
       { ...filters, focus: this._focus },
       receivedAt,
     );
+    this._boardReceivedAt = receivedAt;
     const selected = opened && view.current.find((row) => row.publicMatchId === opened);
     const channelRows = selected
       ? live
@@ -597,6 +620,8 @@ Page({
       const previous = board;
       const current = previous.current.map((row) => ({
         ...row,
+        channelProfile: null,
+        hostScore: null,
         platformLabel: '',
         clockLabel: '',
       }));
@@ -609,6 +634,7 @@ Page({
               ...previous,
               loaded: true,
               current,
+              hasHost: false,
               replays: [],
               hasMedia: false,
               loadingReplays: false,

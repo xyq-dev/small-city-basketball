@@ -1,5 +1,6 @@
 @import "../../styles/figma-pages.wxss";
 @import "./score.wxss";
+@import "./host-profile.wxss";
 
 .watch-state-intro { display:flex; width:100%; min-height:112px; flex-direction:column; justify-content:center; gap:8px; padding:16px; }
 .watch-state-intro__body { color:#152c43; font-size:14px; line-height:22px; }

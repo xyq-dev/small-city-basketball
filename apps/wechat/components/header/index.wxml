@@ -3,6 +3,7 @@
     <button wx:if="{{back}}" class="figma-header__back" bindtap="goBack" disabled="{{disabled}}" aria-label="返回"><image src="/assets/figma/chevron-left.svg" mode="aspectFit" aria-hidden="true"/></button>
     <image wx:if="{{home}}" class="figma-header__uir01-brand" src="/assets/icon-v4/home.png" mode="aspectFit" aria-hidden="true"/>
     <view class="figma-header__uir01-title">{{title}}</view>
+    <slot/>
     <button wx:if="{{showCity}}" class="figma-header__uir01-city" bindtap="city" disabled="{{disabled}}" aria-label="选择城市：{{cityLabel}}">
       <image wx:if="{{simple}}" class="figma-header__pin" src="/assets/simple/location.svg" mode="aspectFit" aria-hidden="true"/>
       <text class="figma-header__city-label">{{cityLabel}}</text>

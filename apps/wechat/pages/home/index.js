@@ -182,7 +182,10 @@ Page({
       const sorted = matches
         .slice()
         .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-      const live = sorted.find((m) => liveBoard.channels(m).length) || sorted.find(liveBoard.live);
+      const live =
+        sorted.find((m) => liveBoard.channels(m).length) ||
+        sorted.find(liveBoard.profileFor) ||
+        sorted.find(liveBoard.live);
       const future = sorted.find((m) => Date.parse(m.startsAt) >= Date.now());
       const next = live || future || sorted[sorted.length - 1];
       const upcoming = sorted
@@ -204,7 +207,12 @@ Page({
       if (!current()) return;
       const liveVideo = !!liveBoard.channels(next).length;
       const featured = next ? publicResults.match(next) : null;
-      if (featured) delete featured.liveChannels;
+      const hasHost = !!liveBoard.profileFor(next);
+      if (featured) {
+        delete featured.liveChannels;
+        delete featured.channelProfile;
+        delete featured.periodScores;
+      }
       this.setData({
         scheduleLoading: false,
         highlightsLoaded: true,
@@ -214,9 +222,10 @@ Page({
           ? {
               ...featured,
               liveVideo,
+              hasHost,
               eventId: id,
               startLabel: api.publicTime(next.startsAt),
-              watchLabel: liveVideo ? '看直播' : '看比分',
+              watchLabel: liveVideo ? '看直播' : hasHost ? '去看台' : '看比分',
             }
           : null,
       });
@@ -271,7 +280,8 @@ Page({
   },
   openFeaturedMatch(scoresOnly) {
     if (this.uiPreview || !this.data.featuredMatch) return;
-    const video = scoresOnly !== true && this.data.featuredMatch.liveVideo;
+    const video =
+      scoresOnly !== true && (this.data.featuredMatch.liveVideo || this.data.featuredMatch.hasHost);
     ui.open(video ? 'watch' : 'match', {
       ...(video ? { mode: 'live' } : {}),
       event: api.publicId(this.data.featuredMatch.eventId),

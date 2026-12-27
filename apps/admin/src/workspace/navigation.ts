@@ -1,7 +1,15 @@
 import type { WorkspaceConfiguration } from '../App';
 
 export type NavigationGroup =
-  'home' | 'events' | 'library' | 'teams' | 'services' | 'posters' | 'applications' | 'system';
+  | 'home'
+  | 'events'
+  | 'live'
+  | 'library'
+  | 'teams'
+  | 'services'
+  | 'posters'
+  | 'applications'
+  | 'system';
 export interface WorkspaceNavItem {
   group: NavigationGroup;
   label: string;
@@ -41,6 +49,16 @@ export function workspaceNavigation(workspace: WorkspaceConfiguration): Workspac
   return [
     { group: 'home', label: '工作台', to: '/', hint: '机构待办与今日赛程' },
     { group: 'events', label: '赛事中心', to: '/events', hint: '报名、排赛、记分（需选定赛事）' },
+    ...(workspace.registration?.organizationId
+      ? [
+          {
+            group: 'live' as const,
+            label: '直播管理',
+            to: '/live',
+            hint: '本届视频号和各场推流配置',
+          },
+        ]
+      : []),
     {
       group: 'library',
       label: '素材库',
@@ -77,6 +95,7 @@ export function workspaceNavigation(workspace: WorkspaceConfiguration): Workspac
 export function activeWorkspaceGroup(path: string, team: boolean): NavigationGroup {
   if (path === '/') return 'home';
   if (path.startsWith('/system')) return 'system';
+  if (!team && /^\/live\/?$/.test(path)) return 'live';
   if (path.startsWith('/fan-library')) return 'library';
   if (path.startsWith('/posters')) return 'posters';
   if (
