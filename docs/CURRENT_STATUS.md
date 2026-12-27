@@ -2,7 +2,9 @@
 
 ## LIVEWX01 · 主办方视频号与小程序比分
 
-2026-12-27，基线 `5635fb74`。赛事主页按届授权，推流配置按场保存。公开看台从记分台读取总分、分节和时钟，观众点击打开主办方视频号主页。迁移 073 仅在隔离库验证。未部署、未上传体验版，跨主体真机跳转待核验，AI 导播留到下一阶段。
+2026-12-27 已合并 [#122](https://github.com/xyq-dev/small-city-basketball/pull/122) 至 main，合并提交 [e33f4f21](https://github.com/xyq-dev/small-city-basketball/commit/e33f4f211e98b294934849ee8efa854b2ef1be03)。[PR 检查](https://github.com/xyq-dev/small-city-basketball/actions/runs/52127610103) 4/4 通过。
+
+赛事主页按届授权，推流配置按场保存。公开看台从记分台读取总分、分节和时钟，观众点击打开主办方视频号主页。迁移 073 仅在隔离库验证。未部署、未上传体验版，跨主体真机跳转待核验，AI 导播留到下一阶段。
 
 [设计与对照](design/LIVEWX01/README.md) · [任务卡](tasks/LIVEWX01.md) · [交接与验证](handoffs/LIVEWX01.md)
 

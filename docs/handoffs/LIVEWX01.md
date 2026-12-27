@@ -1,6 +1,6 @@
 # LIVEWX01 交接
 
-2026-12-27 Asia/Shanghai，已核对基线和权限。按赛事隔离，既有记分台是唯一数据源，准备公开观赛与管理接口。未部署。
+2026-12-27 Asia/Shanghai，已核对基线和权限。按赛事隔离，既有记分台是唯一数据源，已实现公开观赛与管理接口。未部署。
 
 服务端已实现赛事主页、单场凭据和公开比分。隔离 PostgreSQL 18.6 下，赛事视频号、E01 和 P05-B 公开赛程回归 23/23 通过，另有就绪及迁移账本 21/21。独立检查提出模板换绑风险，已补首次派发和续租复核，并验证换绑后模拟推流调用为零。迁移 073 仅在隔离库执行。
 
@@ -22,3 +22,11 @@
 - 机构菜单完整性、素材库返回导航、跨赛事隔离和键盘流程使用 playwright.uir01-shell.config.ts 定向运行。修正初版测试对空场次提示的匹配后，1440、390、320、430 四档共 12 项通过。
 - PR 隔离打包检查 52126357990 的首次恢复演练指出新增表未写入合成样本。保留所有非空和指纹断言，在 scripts/check-database-restart.mjs 通过正式 POST 写入本届禁用的合成视频号，并同时验证本届读回、另一届空配置及恢复隔离后的属主。
 - 全新 PostgreSQL 18.6 测试库完成首个合成管理员初始化后，check-migrations、check-database-restart capture、停止并重新启动该测试实例、verify 全部通过。未初始化的空库按系统规则拒绝注册。恢复专项 15 项通过。Docker 全套隔离验收以新提交的 CI 为准。
+
+## 合并核验
+
+2026-12-27 已合并 [#122](https://github.com/xyq-dev/small-city-basketball/pull/122) 至 main，合并提交 [e33f4f21](https://github.com/xyq-dev/small-city-basketball/commit/e33f4f211e98b294934849ee8efa854b2ef1be03)。[PR 检查](https://github.com/xyq-dev/small-city-basketball/actions/runs/52127610103) 4/4 通过。
+
+- 合并 SHA `e33f4f211e98b294934849ee8efa854b2ef1be03`，PR 提交 `94ce796023aa7fb5eb750fa51a5407c2ad4fb244`，两者文件树均为 `d9ab3e51376f9ffb6bc77fe7aa1979847b106c5f`。
+- admin、account-security、api、production 均通过，覆盖浏览器端到端、隔离数据库恢复及重启持久化。production 是隔离演练。未执行生产迁移、部署、真实推流或上传体验版。
+- 发布前用两个不同主体的视频号在微信真机检查主页跳转与失败回退。
