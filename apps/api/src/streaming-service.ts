@@ -249,9 +249,12 @@ export class StreamingService extends ApplicationService {
     cookie: string | undefined,
     org: string,
     match: string,
+    requireOpenEvent = false,
   ): Promise<StreamingWorkspace> {
     return this.transaction(async (c) => {
       const a = await this.access(c, cookie, org, match);
+      if (requireOpenEvent && !['SCHEDULED', 'RUNNING'].includes(a.event.status))
+        liveFail('STREAM_EVENT_CLOSED');
       const sessions = (
         await c.query<Row>(
           'SELECT * FROM broadcast_sessions WHERE org_id=$1 AND match_id=$2 ORDER BY created_at DESC LIMIT 30',
@@ -474,9 +477,10 @@ export class StreamingService extends ApplicationService {
     org: string,
     match: string,
     raw: unknown,
+    program = false,
   ): Promise<StreamingCommandResult> {
     const b = parseStreamingCommand(raw),
-      fingerprint = streamHash(JSON.stringify(b));
+      fingerprint = streamHash(JSON.stringify(program ? { program, b } : b));
     return this.transaction(async (c) => {
       const a = await this.access(c, cookie, org, match, true);
       const receipt = (
@@ -490,7 +494,14 @@ export class StreamingService extends ApplicationService {
         )
           liveFail('STREAM_REQUEST_CONFLICT');
         const current = await this.liveSession(c, a, receipt.session_id);
-        return this.response(c, a, current, b.type === 'START' || b.type === 'HEARTBEAT');
+        // A browser program grant is single-use. An older device receipt may
+        // report the current session but never reveal a later source's keys.
+        const sameSource =
+          !program &&
+          (b.type === 'START' || b.type === 'HEARTBEAT') &&
+          current.source_epoch === receipt.result.sourceEpoch &&
+          current.source_device_id === b.deviceId;
+        return this.response(c, a, current, sameSource);
       }
       let decision: Record<string, unknown> | undefined;
       let s: Row;
@@ -628,6 +639,14 @@ export class StreamingService extends ApplicationService {
             "INSERT INTO stream_usage_ledger(id,org_id,session_id,source_key,unit,quantity) VALUES($1,$2,$3,$4,'RESERVED_FEN',$5)",
             [randomUUID(), org, s.id, s.id + ':' + s.epoch + ':reserve', reserve],
           );
+          // Do not pull a CSS URL before browser footage has reached the encoder.
+          // STOP still fences these pending jobs, including a browser that never connects.
+          if (program)
+            await c.query(
+              `UPDATE stream_jobs SET next_attempt_at='infinity'::timestamptz
+               WHERE session_id=$1 AND epoch=$2 AND kind='START' AND state='PENDING'`,
+              [s.id, s.epoch],
+            );
           if (s.record_enabled) {
             await this.mediaCapacity(c, org);
             if (!s.recording_approved_at) liveFail('STREAM_RECORDING_APPROVAL_REQUIRED');
@@ -777,10 +796,67 @@ export class StreamingService extends ApplicationService {
           a.ctx.user.id,
           fingerprint,
           s.id,
-          { sessionId: s.id, ...decision },
+          {
+            sessionId: s.id,
+            ...decision,
+            ...(program
+              ? { programEpoch: s.source_epoch }
+              : b.type === 'START' || b.type === 'HEARTBEAT'
+                ? { sourceEpoch: s.source_epoch }
+                : {}),
+          },
         ],
       );
       return this.response(c, a, s, b.type === 'START' || b.type === 'HEARTBEAT');
+    });
+  }
+  /** The browser receives no CSS credentials. Each chunk belongs to one approved
+   * source generation and the same signed-in staff session that started it. */
+  async authorizeProgram(
+    cookie: string | undefined,
+    org: string,
+    match: string,
+    grant: { sessionId: string; sourceEpoch: number; leaseToken: string },
+    firstFrame: boolean,
+  ) {
+    return this.transaction(async (c) => {
+      const a = await this.access(c, cookie, org, match);
+      const s = await this.liveSession(c, a, grant.sessionId, true);
+      if (
+        this.closing ||
+        !this.ready() ||
+        s.source_epoch !== grant.sourceEpoch ||
+        s.source_owner_id !== a.ctx.user.id ||
+        s.source_session_id !== a.ctx.sessionId ||
+        s.source_token_hash !== streamHash(grant.leaseToken)
+      )
+        liveFail('STREAM_SOURCE_FENCED', '当前节目源已失效');
+      const source = await this.workerSource(c, s.id);
+      if (!source?.authorized || !source.composed) liveFail('STREAM_SOURCE_FENCED');
+      await this.ensureFreshSession(c, a.ctx);
+      // Keep renewals dependent on incoming media. No heartbeat-only process
+      // may extend this source while the director is disconnected.
+      const lease = (
+        await c.query<Row>(
+          `UPDATE broadcast_sessions SET source_expires_at=clock_timestamp()+interval '30 seconds',
+          source_heartbeat_at=clock_timestamp()
+         WHERE id=$1 AND desired='RUNNING' AND source_expires_at>clock_timestamp()
+          AND approval_expires_at>clock_timestamp()
+          AND started_at+maximum_seconds*interval '1 second'>clock_timestamp()
+         RETURNING LEAST(source_expires_at,approval_expires_at,
+          started_at+maximum_seconds*interval '1 second') AS deadline`,
+          [s.id],
+        )
+      ).rows[0];
+      if (!lease) liveFail('STREAM_SOURCE_EXPIRED');
+      if (firstFrame)
+        await c.query(
+          `UPDATE stream_jobs SET next_attempt_at=clock_timestamp()+interval '1 second'
+         WHERE session_id=$1 AND epoch=$2 AND kind='START' AND state='PENDING'
+          AND next_attempt_at='infinity'::timestamptz`,
+          [s.id, s.epoch],
+        );
+      return new Date(lease.deadline).getTime();
     });
   }
   async receipt(cookie: string | undefined, org: string, match: string, id: string) {
@@ -808,6 +884,7 @@ export class StreamingService extends ApplicationService {
     const value = (
       await c.query<Row>(
         `SELECT s.*,m.home_team_name,m.away_team_name,m.version AS match_version,clock_timestamp() AS sampled_at,to_jsonb(st) AS scoring,
+  EXISTS(SELECT 1 FROM stream_command_receipts p WHERE p.id=s.source_device_id AND p.session_id=s.id AND p.result->>'programEpoch'=s.source_epoch::text) AS composed,
   (s.desired='RUNNING' AND s.rights_revoked_at IS NULL AND s.approval_expires_at>clock_timestamp() AND s.source_expires_at>clock_timestamp() AND s.started_at+s.maximum_seconds*interval '1 second'>clock_timestamp()
   AND o.status='ACTIVE' AND ev.status IN('SCHEDULED','RUNNING') AND u.status='ACTIVE' AND se.user_id=u.id AND se.revoked_at IS NULL AND se.expires_at>clock_timestamp() AND se.created_at>COALESCE(u.credential_reset_at,'-infinity'::timestamptz)
   AND om.status='ACTIVE' AND (om.role IN('ORG_OWNER','ORG_ADMIN') OR EXISTS(SELECT 1 FROM event_staff f WHERE f.org_id=s.org_id AND f.event_id=s.event_id AND f.user_id=u.id AND f.status='ACTIVE' AND f.role IN('EVENT_MANAGER','STREAMER')))
@@ -995,6 +1072,7 @@ export class StreamingService extends ApplicationService {
                   (Date.now() - new Date(start.s.started_at).getTime()) / 1000,
               ),
             ),
+            composed: start.s.composed === true,
             readScore: () => this.workerScore(job, token),
           });
           try {

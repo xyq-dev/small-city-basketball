@@ -248,6 +248,9 @@ import {
   EventPlayerStatisticsController,
   SCB_EVENT_PLAYER_STATISTICS_SERVICE,
 } from './event-player-statistics-controller.js';
+import { DirectorController } from './director-controller.js';
+import { ProgramController } from './program-controller.js';
+import { DirectorAdsController } from './director-ads.js';
 import { OverlayService } from './overlay-service.js';
 import { OverlayController, SCB_OVERLAY_SERVICE } from './overlay-controller.js';
 import { OverlaySourceController } from './overlay-bootstrap.js';
@@ -806,6 +809,9 @@ export async function createApi(
         RegionCatalogController,
         EventLifecycleController,
         EventPlayerStatisticsController,
+        DirectorController,
+        DirectorAdsController,
+        ProgramController,
         OverlayController,
         OverlaySourceController,
         MediaRequestController,

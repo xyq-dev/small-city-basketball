@@ -712,3 +712,19 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 ## AUTH01 · 首次强制改密
 
 `SessionData.passwordChangeRequired?:boolean`：标记账号通过用户名/邮箱或绑定微信认证后仅获受限会话，user保留本人基本信息，organizations/teamContexts为空，省略platformOperator。现有普通会话响应不新增false字段。会话查询/本人改密/退出可用；其余私有业务认证403 `PASSWORD_CHANGE_REQUIRED`。服务端按账号持久状态判定，不信任客户端路由或字段。改密成功原子清除标记并撤销全部旧会话，必须重新登录；恢复不能复用原临时密码解除要求。没有新增公开重置/默认管理员入口。见[AUTH01](tasks/AUTH01.md)。
+
+## LIVEOPS03 · 本场导播
+
+以下私有路径前缀为 `/v1/orgs/:orgId/matches/:matchId`。复用 E01 的登录、机构、已发布场次和执行权限。写操作校验 Origin，响应禁缓存。类型见 `packages/contracts/director.d.ts`、`director-ads.d.ts` 及 `streaming.d.ts`。
+
+| 方法与后缀 | 约束与返回 |
+| --- | --- |
+| POST `/director` | 当前登录会话与标签页的 directorId 共同持有房间，20 秒租期。POLL 获取候选和已接入源，更新预选、直播标记。INVITE / REVOKE 管理 02–04 各机位邀请。ANSWER、APPROVE、REJECT、REMOVE 绑定机位、设备及连接版本。CLOSE 释放。 |
+| GET `/director-ads` | 按场次反查赛事，限当前公开可见、审核通过且版本及有效期匹配的 50 条投放，只返回投放 ID、品牌、标题、截止时间、可选素材摘要与服务器时间。 |
+| POST `/program/start` | 仅接收 clientRequestId、sessionId、expectedVersion。复用 START 审批及费用检查。响应返回会话和内存授权 grant。重复请求不能取回新一代输入的授权。 |
+| POST `/program/chunk/:index` | 从 0 起顺序上传同一录制器的 WebM 字节流。请求头 X-SCB-Program 携带 grant，application/octet-stream，单片上限 2 MiB。逐片检查登录会话、节目源代次、授权和剩余时长。响应 next 和 publishing 表示下一序号及本地编码器进度。首帧确认后才开始已有云分发流程。 |
+| GET `/overlay`、GET `/streaming`、POST `/streaming/commands` | 继续使用原比分、直播状态和审批、停止、核验合同。合成入口通过服务端单独标记，禁止客户端为任意输入跳过比分处理。 |
+
+手机从 `/camera/join` 地址片段接收 120 秒一次性邀请。独立接口 POST `/v1/director/camera` 按 INSPECT、JOIN、OFFER、POLL、LEAVE 处理。试拍只在本机。JOIN 后改用设备临时令牌，30 秒无心跳清退。仅下发机位、场次简要信息、核对码、回传状态及本机应答，不下发机构会话、比分写权或推流地址。服务端不持久化 SDP 或二维码。
+
+本次无 DDL。部署约束和广告计次语义见[导播操作说明](LIVEOPS03.md)。

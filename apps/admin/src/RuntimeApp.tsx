@@ -34,6 +34,7 @@ import { validNewPassword } from './auth/PasswordField';
 import { FirstPasswordChangePage } from './auth/FirstPasswordChangePage';
 import { SetupPage } from './auth/SetupPage';
 
+const CameraJoinPage = lazy(() => import('./director/camera'));
 const BookingStandaloneApp = lazy(() =>
   import('./booking/BookingPages').then((m) => ({ default: m.BookingStandaloneApp })),
 );
@@ -1266,6 +1267,12 @@ export default function RuntimeApp({
   publicFetcher?: typeof fetch;
   overlayFetcher?: typeof fetch;
 }) {
+  if (window.location.pathname === '/camera/join')
+    return (
+      <Suspense fallback={<main role="status">正在核对机位…</main>}>
+        <CameraJoinPage />
+      </Suspense>
+    );
   if (window.location.pathname === '/setup') return <SetupPage client={client} />;
   if (window.location.pathname === '/overlay' || window.location.pathname.startsWith('/overlay/'))
     return <OverlayEntry key={window.location.pathname} fetcher={overlayFetcher} />;

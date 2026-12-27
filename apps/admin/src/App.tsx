@@ -149,6 +149,7 @@ const EventPlayerStatisticsPage = lazy(() =>
 const BroadcastIndexPage = lazy(() =>
   import('./overlay/PrivatePages').then((m) => ({ default: m.BroadcastIndexPage })),
 );
+const DirectorPage = lazy(() => import('./director/DirectorPage'));
 const MatchOverlayPage = lazy(() =>
   import('./overlay/PrivatePages').then((m) => ({ default: m.MatchOverlayPage })),
 );
@@ -2172,6 +2173,23 @@ function WorkspaceLayout() {
 function RoutedWorkspace() {
   const workspace = useWorkspace();
   const location = useLocation();
+  if (/^\/matches\/[^/]+\/director\/?$/.test(location.pathname)) {
+    const registration = workspace.registration;
+    if (!registration?.organizationId || registration.teamContext)
+      return <Navigate to="/" replace />;
+    return (
+      <Suspense fallback={overlayFallback}>
+        <Routes>
+          <Route
+            path="/matches/:matchId/director"
+            element={
+              <DirectorPage client={registration.client} orgId={registration.organizationId} />
+            }
+          />
+        </Routes>
+      </Suspense>
+    );
+  }
   if (isBookingPath(location.pathname)) {
     if (workspace.mode === 'api' && !workspace.registration?.client)
       return <p role="alert">当前预约服务上下文不可用，请重新登录。</p>;

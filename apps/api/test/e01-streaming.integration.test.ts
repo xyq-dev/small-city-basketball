@@ -191,6 +191,62 @@ describe(
         expect(row.recording_approved_at !== null).toBe(record);
       }
     });
+    test('a composed program renews only its approved browser session and gates target dispatch on real encoder progress', async () => {
+      const { service, executor, start, match, session } = await setup();
+      const { orgId } = h.owner;
+      const operator = h.otherOwner.cookie;
+      const request = { ...start, deviceId: start.clientRequestId };
+      await expect(
+        service.command(h.owner.cookie, orgId, match, request, true),
+      ).rejects.toMatchObject({
+        code: 'STREAM_APPROVAL_REQUIRED',
+      });
+      const live = await service.command(operator, orgId, match, request, true);
+      expect(live.session.leaseOwned).toBe(true);
+      expect((await service.command(operator, orgId, match, request, true)).source).toBeUndefined();
+      await expect(service.command(operator, orgId, match, request)).rejects.toMatchObject({
+        code: 'STREAM_REQUEST_CONFLICT',
+      });
+      const grant = {
+        sessionId: session,
+        sourceEpoch: live.source!.sourceEpoch,
+        leaseToken: live.source!.leaseToken,
+      };
+      const renew = (progress: boolean, cookie = operator, token = grant) =>
+        service.authorizeProgram(cookie, orgId, match, token, progress);
+      await expect(renew(true, h.owner.cookie)).rejects.toMatchObject({
+        code: 'STREAM_SOURCE_FENCED',
+      });
+      await expect(
+        renew(true, operator, { ...grant, sourceEpoch: grant.sourceEpoch + 1 }),
+      ).rejects.toMatchObject({ code: 'STREAM_SOURCE_FENCED' });
+      await expect(
+        renew(true, operator, { ...grant, leaseToken: 'invalid' }),
+      ).rejects.toMatchObject({ code: 'STREAM_SOURCE_FENCED' });
+      expect(await renew(false)).toBeGreaterThan(Date.now());
+      await service.drain();
+      expect(executor.starts).toBe(0);
+      await renew(true);
+      await eventually(
+        async () => {
+          await service.drain();
+          return executor.starts;
+        },
+        (starts) => starts === 1,
+        'The first encoded frame did not release the target',
+      );
+      expect(executor.runs[0]?.composed).toBe(true);
+      await service.command(operator, orgId, match, {
+        type: 'STOP',
+        clientRequestId: randomUUID(),
+        sessionId: session,
+        expectedVersion: live.session.version,
+        reason: '合成导播结束直播',
+      });
+      await expect(renew(false)).rejects.toMatchObject({ code: 'STREAM_SOURCE_FENCED' });
+      await service.drain();
+      expect(executor.starts).toBe(1);
+    }, 15000);
     test('same START receipt returns the same source generation, never duplicates a job or stores raw push credentials', async () => {
       const f = await setup(),
         a = await f.service.command(h.otherOwner.cookie, h.owner.orgId, f.match, f.start),

@@ -367,6 +367,30 @@ export class SponsorshipService extends GovernanceService {
       serverTime: iso(row.server_time),
     };
   }
+  /** The controller derives the event from the authorized match. No regional fallback. */
+  async directorAds(orgId: string, eventId: string) {
+    return this.transaction(async (c) => {
+      const result = await c.query<{ id: string; brand: string; title: string; ends_at: Date }>(
+        `SELECT p.id,s.brand,s.title,s.ends_at FROM sponsorship_campaigns s
+         JOIN sponsorship_publications p ON p.campaign_id=s.id AND p.campaign_version=s.version
+         JOIN organizations o ON o.id=s.org_id AND o.status='ACTIVE'
+         WHERE s.org_id=$1 AND s.event_id=$2 AND s.status='APPROVED'
+           AND s.starts_at<=clock_timestamp() AND s.ends_at>clock_timestamp() AND p.revoked_at IS NULL
+         ORDER BY s.ends_at,p.id LIMIT 50 FOR SHARE OF s,p`,
+        [orgId, eventId],
+      );
+      if (result.rows.length) await this.sponsorEvent(c, orgId, eventId, true);
+      return {
+        serverTime: iso(await this.now(c)),
+        items: result.rows.map((row) => ({
+          publicationId: row.id,
+          brand: row.brand,
+          title: row.title,
+          endsAt: iso(row.ends_at),
+        })),
+      };
+    });
+  }
   async publicOne(key: string) {
     return this.transaction(async (c) => this.publicDto(await this.publicRow(c, key)));
   }
