@@ -2,9 +2,24 @@ import { Link, useLocation } from 'react-router-dom';
 import './event-workspace.css';
 
 type EventSection =
-  'overview' | 'registration' | 'scheduling' | 'scoring' | 'standings' | 'broadcast' | 'fan-media';
+  | 'overview'
+  | 'registration'
+  | 'scheduling'
+  | 'scoring'
+  | 'standings'
+  | 'broadcast'
+  | 'live'
+  | 'fan-media';
 /** Context navigation changes presentation only; each destination retains its own authorization. */
-export function EventContextNav({ eventId, active }: { eventId: string; active?: EventSection }) {
+export function EventContextNav({
+  eventId,
+  active,
+  canManageChannels,
+}: {
+  eventId: string;
+  active?: EventSection;
+  canManageChannels?: boolean;
+}) {
   const { pathname } = useLocation();
   const tabs: [EventSection, string, string][] = [
     ['overview', '概览', `/events/${eventId}`],
@@ -15,6 +30,8 @@ export function EventContextNav({ eventId, active }: { eventId: string; active?:
     ['broadcast', '直播包装', '/broadcast'],
     ['fan-media', '球迷素材', `/events/${eventId}/fan-media`],
   ];
+  if (canManageChannels)
+    tabs.push(['live', '直播管理', '/live?eventId=' + encodeURIComponent(eventId)]);
   return (
     <nav className="uir-event-tabs" aria-label="当前赛事工作区">
       {tabs.map(([key, label, to]) => {

@@ -9,20 +9,46 @@ export interface PublicLiveChannel {
   verifiedAt: string;
 }
 
-export function publicAccount(
+// The account slot and event binding must still match when a queued job
+// is dispatched, its lease renews, and a verified account is published.
+export const accountFields = `a.template_key, a.platform, a.slot_key AS account_slot_key,
+  a.event_id AS channel_event, a.match_id AS channel_match,
+  (SELECT p.finder_user_name FROM event_channel_profiles p
+    WHERE p.org_id=a.org_id AND p.event_id=a.event_id) AS channel_finder`;
+
+export function boundTemplate(
   templates: StreamingTargetTemplate[] | undefined,
-  orgId: string,
+  session: Row,
   channel: Row,
 ) {
-  const template = templates?.find((t) => t.orgId === orgId && t.key === channel.template_key);
+  const t = templates?.find((x) => x.orgId === session.org_id && x.key === channel.template_key);
+  if (
+    !t ||
+    t.platform !== channel.platform ||
+    streamHash(t.platform + ':' + t.accountSlot) !== channel.account_slot_key ||
+    !(Date.parse(t.verifiedUntil) > Date.now()) ||
+    (t.eventId ?? null) !== channel.channel_event ||
+    (t.eventId &&
+      (t.eventId !== session.event_id ||
+        channel.channel_match !== session.match_id ||
+        !channel.channel_finder ||
+        t.finderUserName !== channel.channel_finder))
+  )
+    return undefined;
+  return t;
+}
+
+export function publicAccount(
+  templates: StreamingTargetTemplate[] | undefined,
+  session: Row,
+  channel: Row,
+) {
+  const template = boundTemplate(templates, session, channel);
   if (
     !template?.publicAccountName ||
     (template.platform !== 'DOUYIN' && template.platform !== 'WECHAT_CHANNELS') ||
     !validPublicAccountName(template.platform, template.publicAccountName) ||
-    template.platform !== channel.platform ||
-    streamHash(template.platform + ':' + template.accountSlot) !== channel.account_slot_key ||
     channel.revoked_at ||
-    !(Date.parse(template.verifiedUntil) > Date.now()) ||
     !(new Date(channel.verified_until).getTime() > Date.now())
   )
     return undefined;
@@ -44,9 +70,8 @@ function binding(r: Row, account: string) {
 }
 
 const selection = `
-  SELECT r.channel_id, r.epoch, r.session_id, s.match_id, s.epoch AS session_epoch,
-         s.source_epoch, s.approved_at, a.template_key, a.platform, a.version AS channel_version,
-         a.slot_key AS account_slot_key, a.revoked_at, a.verified_until
+  SELECT r.channel_id, r.epoch, r.session_id, s.org_id, s.event_id, s.match_id, s.epoch AS session_epoch,
+         s.source_epoch, s.approved_at, ${accountFields}, a.version AS channel_version, a.revoked_at, a.verified_until
     FROM broadcast_sessions s
     JOIN live_relays r ON r.org_id=s.org_id AND r.session_id=s.id
     JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id AND a.slot_key=r.slot_key
@@ -79,7 +104,7 @@ export async function targetDecision(
     )
   ).rows[0];
   if (!target) liveFail('STREAM_TARGET_UNAVAILABLE', '请核对当前推送状态及频道授权');
-  const name = publicAccount(templates, session.org_id, target);
+  const name = publicAccount(templates, session, target);
   if (verify && !name) liveFail('STREAM_TARGET_UNVERIFIED', '该频道没有有效的公开账号配置');
   // Withdrawing must remain possible even when the former account has expired or disappeared.
   return { action, ...binding(target, name ?? ''), version: session.version + 1 };
@@ -114,7 +139,7 @@ export async function verifiedTargets(
     )
   ).rows;
   for (const r of rows) {
-    const publicAccountName = publicAccount(templates, orgId, r);
+    const publicAccountName = publicAccount(templates, r, r);
     if (
       !publicAccountName ||
       !Object.entries(binding(r, publicAccountName)).every(

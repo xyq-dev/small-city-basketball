@@ -1,3 +1,4 @@
+import { channelProfile } from './event-channel-profile.js';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { ApplicationService, isAdministrator } from './service.js';
@@ -17,7 +18,13 @@ import {
   channelEndpoint,
   highlightIntervals,
 } from './streaming-domain.js';
-import { publicAccount, targetDecision, verifiedTargets } from './streaming-verification.js';
+import {
+  accountFields,
+  boundTemplate,
+  publicAccount,
+  targetDecision,
+  verifiedTargets,
+} from './streaming-verification.js';
 import type { PublicLiveChannel } from './streaming-verification.js';
 import type { IngressProvider } from './streaming-provider.js';
 import { LivePreflightError } from './live-media-executor.js';
@@ -39,6 +46,9 @@ export interface StreamingTargetTemplate {
   appPath: string;
   accountSlot: string;
   publicAccountName?: string;
+  /** Scoped address templates can only be used for this verified event/account pair. */
+  eventId?: string;
+  finderUserName?: string;
   verifiedUntil: string;
   fenPerMinute: number;
 }
@@ -80,6 +90,16 @@ export class StreamingService extends ApplicationService {
     const templateKeys = new Set<string>();
     for (const t of config.templates ?? []) {
       resourceId(t.orgId);
+      if (t.eventId !== undefined || t.finderUserName !== undefined) {
+        if (
+          t.platform !== 'WECHAT_CHANNELS' ||
+          typeof t.eventId !== 'string' ||
+          resourceId(t.eventId) !== t.eventId ||
+          typeof t.finderUserName !== 'string' ||
+          !/^sph[A-Za-z0-9]{5,64}$/.test(t.finderUserName)
+        )
+          throw Error('Invalid event channel configuration');
+      }
       endpoint('rtmps://' + t.host + '/' + t.appPath, 'rtmps:', [t.host]);
       if (
         !/^[A-Za-z0-9_-]{1,60}$/.test(t.key) ||
@@ -198,16 +218,14 @@ export class StreamingService extends ApplicationService {
   private async sessionDto(c: PoolClient, s: Row, actor?: OrgActor): Promise<LiveSessionData> {
     const targets = (
       await c.query<Row>(
-        'SELECT r.*,a.platform,a.label,a.slot_key AS account_slot_key,a.verified_until,a.revoked_at,a.template_key FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id',
+        `SELECT r.*,${accountFields},a.label,a.verified_until,a.revoked_at FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id`,
         [s.org_id, s.id],
       )
     ).rows;
     const verified =
       s.desired === 'RUNNING' &&
       this.ready() &&
-      targets.some(
-        (r) => r.state === 'CONNECTED' && publicAccount(this.config.templates, s.org_id, r),
-      ) &&
+      targets.some((r) => r.state === 'CONNECTED' && publicAccount(this.config.templates, s, r)) &&
       (await this.workerSource(c, s.id))?.authorized
         ? await verifiedTargets(c, this.config.templates, s.org_id, [s.id])
         : undefined;
@@ -239,7 +257,7 @@ export class StreamingService extends ApplicationService {
         epoch: r.epoch,
         state: r.state,
         observedAt: iso(r.observed_at),
-        publicAccountName: publicAccount(this.config.templates, s.org_id, r),
+        publicAccountName: publicAccount(this.config.templates, s, r),
         platformState: verified?.has(r.channel_id) ? 'MANUALLY_VERIFIED' : 'UNKNOWN',
         verifiedAt: verified?.get(r.channel_id)?.verifiedAt ?? null,
       })),
@@ -260,8 +278,8 @@ export class StreamingService extends ApplicationService {
       ).rows;
       const channels = (
         await c.query<Row>(
-          'SELECT id,platform,label,version,verified_until,revoked_at FROM live_channel_accounts WHERE org_id=$1 ORDER BY created_at DESC LIMIT 100',
-          [org],
+          'SELECT id,platform,label,version,verified_until,revoked_at FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
+          [org, a.event.id, match],
         )
       ).rows;
       const result = {
@@ -295,12 +313,58 @@ export class StreamingService extends ApplicationService {
       return result;
     });
   }
+  async eventProfile(
+    cookie: string | undefined,
+    org: string,
+    event: string,
+    write?: { body: unknown },
+  ) {
+    return this.transaction(async (c) => {
+      const ctx = await this.lockOrganization(c, await this.lockActor(c, cookie), org);
+      const eventId = resourceId(event);
+      const found = (
+        await c.query<{ status: string }>(
+          `SELECT status FROM events WHERE org_id=$1 AND id=$2 FOR ${write ? 'UPDATE' : 'SHARE'}`,
+          [ctx.orgId, eventId],
+        )
+      ).rows[0];
+      if (!found) throw notFound();
+      if (
+        !isAdministrator(ctx.role) &&
+        !(
+          await c.query(
+            "SELECT 1 FROM event_staff WHERE org_id=$1 AND event_id=$2 AND user_id=$3 AND role='EVENT_MANAGER' AND status='ACTIVE' FOR SHARE",
+            [ctx.orgId, eventId, ctx.user.id],
+          )
+        ).rowCount
+      )
+        throw notFound();
+      const result = await channelProfile(
+        c,
+        {
+          ctx,
+          eventId,
+          status: found.status,
+          key: this.key,
+          templates: this.config.templates ?? [],
+        },
+        write,
+      );
+      if (write)
+        await this.audit(c, ctx.user.id, ctx.orgId, 'EVENT_CHANNEL_UPDATED', 'event', eventId, {
+          version: result.version,
+          enabled: result.enabled,
+        });
+      await this.ensureFreshSession(c, ctx);
+      return result;
+    });
+  }
   async channels(cookie: string | undefined, org: string) {
     return this.transaction(async (c) => {
       const ctx = await this.lockOrganization(c, await this.lockActor(c, cookie), org);
       if (!isAdministrator(ctx.role)) throw forbidden();
       const options = (this.config.templates ?? [])
-        .filter((x) => x.orgId === org)
+        .filter((x) => x.orgId === org && !x.eventId)
         .map((x) => ({ key: x.key, platform: x.platform, verifiedUntil: x.verifiedUntil }));
       await this.ensureFreshSession(c, ctx);
       return { templates: options };
@@ -323,7 +387,7 @@ export class StreamingService extends ApplicationService {
       if (b.type === 'CREATE') {
         if (!this.key) liveFail('STREAMING_DISABLED', '直播凭据安全配置未就绪', 503);
         const t = (this.config.templates ?? []).find(
-          (x) => x.key === b.templateKey && x.orgId === org,
+          (x) => x.key === b.templateKey && x.orgId === org && !x.eventId,
         );
         if (!t || Date.parse(t.verifiedUntil) <= Date.now())
           liveFail('STREAM_TARGET_UNVERIFIED', '外站账号/渠道尚未核验', 422);
@@ -339,6 +403,7 @@ export class StreamingService extends ApplicationService {
         if (old) {
           if (
             old.org_id !== org ||
+            old.event_id !== null ||
             old.template_key !== t!.key ||
             old.label !== label ||
             openStreamSecret(this.key!, id, old.credential_ciphertext) !== target.toString()
@@ -365,7 +430,7 @@ export class StreamingService extends ApplicationService {
       if (b.type !== 'REVOKE') liveFail('INVALID_STREAM_COMMAND', '无效渠道命令', 422);
       const channel = (
         await c.query<Row>(
-          'SELECT * FROM live_channel_accounts WHERE org_id=$1 AND id=$2 FOR UPDATE',
+          'SELECT * FROM live_channel_accounts WHERE org_id=$1 AND id=$2 AND event_id IS NULL FOR UPDATE',
           [org, resourceId(String(b.id))],
         )
       ).rows[0];
@@ -499,8 +564,8 @@ export class StreamingService extends ApplicationService {
         const channelIds = b.channelIds as string[],
           channels = (
             await c.query<Row>(
-              'SELECT * FROM live_channel_accounts WHERE org_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR SHARE',
-              [org, channelIds],
+              'SELECT * FROM live_channel_accounts WHERE org_id=$1 AND id=ANY($2::uuid[]) AND (event_id IS NULL OR (event_id=$3 AND match_id=$4)) ORDER BY id FOR SHARE',
+              [org, channelIds, a.event.id, match],
             )
           ).rows;
         if (
@@ -573,13 +638,11 @@ export class StreamingService extends ApplicationService {
             liveFail('STREAM_STOP_UNCONFIRMED', '原源或外站停流尚未确认');
           const relays = (
             await c.query<Row>(
-              'SELECT r.*,a.template_key,a.revoked_at,a.verified_until FROM live_relays r JOIN live_channel_accounts a ON a.id=r.channel_id WHERE r.session_id=$1 ORDER BY r.id FOR UPDATE OF r',
+              `SELECT r.*,${accountFields},a.revoked_at,a.verified_until FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.session_id=$1 ORDER BY r.id FOR UPDATE OF r`,
               [s.id],
             )
           ).rows;
-          const templates = relays.map((r) =>
-            (this.config.templates ?? []).find((t) => t.key === r.template_key && t.orgId === org),
-          );
+          const templates = relays.map((r) => boundTemplate(this.config.templates, s, r));
           if (
             relays.some(
               (r, i) =>
@@ -715,13 +778,12 @@ export class StreamingService extends ApplicationService {
             if (!this.ready() || !(await this.workerSource(c, s.id))?.authorized)
               liveFail('STREAM_SOURCE_EXPIRED');
             const channel = (
-              await c.query<Row>('SELECT * FROM live_channel_accounts WHERE id=$1 FOR SHARE', [
-                relay.channel_id,
-              ])
+              await c.query<Row>(
+                `SELECT ${accountFields},a.revoked_at,a.verified_until FROM live_channel_accounts a WHERE id=$1 FOR SHARE OF a`,
+                [relay.channel_id],
+              )
             ).rows[0]!;
-            const template = (this.config.templates ?? []).find(
-              (t) => t.key === channel.template_key && t.orgId === org,
-            );
+            const template = boundTemplate(this.config.templates, s, channel);
             if (
               channel.revoked_at ||
               new Date(channel.verified_until).getTime() <= Date.now() ||
@@ -834,14 +896,11 @@ export class StreamingService extends ApplicationService {
         liveFail('STREAM_WORKER_FENCED');
       const relay = (
         await c.query<Row>(
-          `UPDATE live_relays r SET worker_until=clock_timestamp()+interval '20 seconds' FROM live_channel_accounts a WHERE r.id=$1 AND r.channel_id=a.id AND a.revoked_at IS NULL AND a.verified_until>clock_timestamp() AND r.epoch=$2 AND r.desired='RUNNING' AND r.worker_token=$3 AND r.worker_until>clock_timestamp() RETURNING r.*,a.template_key`,
+          `UPDATE live_relays r SET worker_until=clock_timestamp()+interval '20 seconds' FROM live_channel_accounts a WHERE r.id=$1 AND r.channel_id=a.id AND a.revoked_at IS NULL AND a.verified_until>clock_timestamp() AND r.epoch=$2 AND r.desired='RUNNING' AND r.worker_token=$3 AND r.worker_until>clock_timestamp() RETURNING r.*,${accountFields}`,
           [job.relay_id, job.target_epoch, token],
         )
       ).rows[0];
-      const template = (this.config.templates ?? []).find(
-        (t) => t.key === relay?.template_key && t.orgId === s.org_id,
-      );
-      if (!relay || !template || Date.parse(template.verifiedUntil) <= Date.now())
+      if (!relay || !boundTemplate(this.config.templates, s, relay))
         liveFail('STREAM_WORKER_FENCED');
       if (s.scoring && s.scoring.source_version !== s.match_version)
         liveFail('STREAM_SCORE_INVALID');
@@ -961,11 +1020,11 @@ export class StreamingService extends ApplicationService {
             if (!s?.authorized || s.epoch !== job.epoch || !this.ready()) return null;
             const r = (
               await c.query<Row>(
-                `UPDATE live_relays r SET worker_token=$3,worker_until=clock_timestamp()+interval '20 seconds',provider_id=$4 FROM live_channel_accounts a WHERE r.id=$1 AND r.epoch=$2 AND r.desired='RUNNING' AND a.id=r.channel_id AND a.revoked_at IS NULL AND a.verified_until>clock_timestamp() RETURNING r.*,a.credential_ciphertext`,
+                `UPDATE live_relays r SET worker_token=$3,worker_until=clock_timestamp()+interval '20 seconds',provider_id=$4 FROM live_channel_accounts a WHERE r.id=$1 AND r.epoch=$2 AND r.desired='RUNNING' AND a.id=r.channel_id AND a.revoked_at IS NULL AND a.verified_until>clock_timestamp() RETURNING r.*,a.credential_ciphertext,${accountFields}`,
                 [job.relay_id, job.target_epoch, token, job.operation_key],
               )
             ).rows[0];
-            return r ? { s, r } : null;
+            return r && boundTemplate(this.config.templates, s, r) ? { s, r } : null;
           });
           if (!start || this.closing) {
             await this.pool.query(

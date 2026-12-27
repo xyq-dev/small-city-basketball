@@ -305,7 +305,11 @@ test('素材库沿用工作台导航，专注模式退出后恢复相同菜单',
   await page.getByRole('button', { name: '退出专注' }).click();
   await openMenu();
   await expect(library).toHaveAttribute('aria-current', 'page');
-  await expect(nav.getByRole('link')).toHaveCount(8);
+  await expect(nav.getByRole('link')).toHaveCount(9);
+  await expect(nav.getByRole('link', { name: '直播管理', exact: true })).toHaveAttribute(
+    'href',
+    '/live',
+  );
   expect(await dimensions()).toEqual(standard);
   await expect(sidebar.locator('.sidebar-brand svg, nav svg')).toHaveCount(0);
   if (!mobile) {
@@ -315,6 +319,57 @@ test('素材库沿用工作台导航，专注模式退出后恢复相同菜单',
   await capture(page, info, 'library-navigation');
   await nav.getByRole('link', { name: '工作台', exact: true }).click();
   await expect(page.getByLabel('待审核报名：3')).toBeVisible();
+});
+
+test('LIVEWX01 switches between scoped organizer forms and never reuses an unsaved draft', async ({
+  page,
+}, info) => {
+  await fixture(page);
+  await page.route('**/v1/orgs/org-a/events?*', async (route) => {
+    const data = ['event-a', 'event-b'].map((id, i) => ({
+      id,
+      name: i ? '周末联赛' : '青锋杯',
+      startDate: '2026-12-01',
+      endDate: '2026-12-09',
+      timezone: 'Asia/Shanghai',
+      venueName: '合成场馆',
+      format: 'ROUND_ROBIN',
+      status: 'RUNNING',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      permissions: { canEditDraft: false, canManageEvent: true },
+    }));
+    await route.fulfill({ json: { data, meta: { requestId: 'livewx-list', nextCursor: null } } });
+  });
+  await page.route('**/v1/orgs/org-a/events/*/channel-profile', async (route) => {
+    const eventId = new URL(route.request().url()).pathname.split('/').at(-2);
+    const data = {
+      eventId,
+      version: 1,
+      name: eventId === 'event-a' ? '合成甲号' : '合成乙号',
+      finderUserName: eventId === 'event-a' ? 'sphSyntheticA' : 'sphSyntheticB',
+      enabled: true,
+      matches: [],
+      templates: [],
+    };
+    await route.fulfill({ json: { data, meta: { requestId: 'livewx-profile' } } });
+  });
+  await page.goto('/live?eventId=event-a');
+  const input = page.getByPlaceholder('填写视频号主页名称');
+  await expect(input).toHaveValue('合成甲号');
+  await input.fill('未保存的甲号草稿');
+  await page.getByLabel('切换赛事', { exact: true }).selectOption('event-b');
+  await expect(input).toHaveValue('合成乙号');
+  await expect(page.getByLabel('视频号 ID', { exact: true })).toHaveValue('sphSyntheticB');
+  await expect(
+    page.getByText('暂无已发布场次。保存本届视频号后，发布赛程即可按场配置。'),
+  ).toBeVisible();
+  await expect(page.getByText('未保存的甲号草稿')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    page.viewportSize()!.width,
+  );
+  await capture(page, info, 'channel-profile');
 });
 
 test('B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭环', async ({ page }, info) => {
@@ -334,7 +389,7 @@ test('B01/B07真实接口合同的合成数据布局、B04入口与B12键盘闭�
     expect((await page.locator('.topbar').boundingBox())!.height).toBe(72);
     expect((await page.locator('.main-content').boundingBox())!.x).toBe(224);
     await expect(page.getByRole('navigation', { name: '主要导航' }).getByRole('link')).toHaveCount(
-      8,
+      9,
     );
   } else {
     const trigger = page.getByRole('button', { name: '打开导航' });

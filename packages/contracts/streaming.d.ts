@@ -117,3 +117,31 @@ export interface LiveMediaWorkspace {
   artifacts: MediaArtifactData[];
   canManage: boolean;
 }
+
+/** Only the event manager or an organization administrator can read/write these fields. */
+export interface EventChannelProfileData {
+  eventId: string;
+  version: number;
+  name: string;
+  finderUserName: string;
+  enabled: boolean;
+  matches: {
+    id: string;
+    homeTeamName: string;
+    awayTeamName: string;
+    startsAt: string;
+    courtName: string;
+    status: string;
+    score: { home: number; away: number } | null;
+    pushConfigured: boolean;
+  }[];
+  templates: { key: string; label: string }[];
+}
+export interface UpdateEventChannelProfile {
+  expectedVersion: number;
+  name: string;
+  finderUserName: string;
+  enabled: boolean;
+  push?:
+    { matchId: string; templateKey: string; publishKey: string } | { matchId: string; clear: true };
+}

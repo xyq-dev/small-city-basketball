@@ -506,7 +506,13 @@ describe(
         );
         expect(projected.flatMap((row) => row.liveChannels ?? [])).toEqual([display]);
         const live = projected.find((row) => row.status === 'LIVE')!;
-        publicScheduleMatch(live, ['clock', 'serverTime', 'regulationPeriods', 'liveChannels']);
+        publicScheduleMatch(live, [
+          'clock',
+          'serverTime',
+          'regulationPeriods',
+          'periodScores',
+          'liveChannels',
+        ]);
         expect(live.liveChannels).toEqual([display]);
         const detail = await anonymous(h, publicMatchPath(key, live.publicMatchId));
         publicEnvelope(detail);

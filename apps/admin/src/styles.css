@@ -4821,6 +4821,9 @@ p {
   .uir-nav-events {
     order: 20;
   }
+  .uir-nav-live {
+    order: 22;
+  }
   .uir-nav-library {
     order: 25;
   }

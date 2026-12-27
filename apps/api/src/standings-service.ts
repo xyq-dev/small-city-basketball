@@ -1078,6 +1078,16 @@ export class StandingsService extends ApplicationService {
         const videos = await publicVideoMatches(c, b.event.org_id, b.event.id, finalIds);
         // Read under the same public publication guard. Only this page's live matches
         // are eligible. Never project operator labels, channel IDs or playback secrets.
+        // This is the organizer's public homepage. It does not certify a broadcast
+        // and must not be merged into verified liveChannels or normal schedule rows.
+        const profile = liveIds.length
+          ? (
+              await c.query<{ name: string; finder_user_name: string }>(
+                'SELECT name,finder_user_name FROM event_channel_profiles WHERE org_id=$1 AND event_id=$2 AND enabled',
+                [b.event.org_id, b.event.id],
+              )
+            ).rows[0]
+          : undefined;
         const channels = liveIds.length
           ? await this.broadcast?.publicLiveChannels(c, b.event.org_id, b.event.id, liveIds)
           : undefined;
@@ -1095,6 +1105,14 @@ export class StandingsService extends ApplicationService {
           if (match.status === 'FINAL')
             match.hasPublicVideo = videos.has(row.id) && canListVideo(row);
           if (match.status !== 'LIVE') continue;
+          if (profile)
+            match.channelProfile = { name: profile.name, finderUserName: profile.finder_user_name };
+          if (row.state)
+            match.periodScores = row.state.period_stats.map((p: Row) => ({
+              period: p.period,
+              home: p.home.score,
+              away: p.away.score,
+            }));
           match.clock = publicClock(row.state);
           match.serverTime = b.now;
           if (row.scoring_rules) match.regulationPeriods = row.scoring_rules.regulation_periods;

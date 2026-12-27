@@ -240,6 +240,7 @@ describe('UIR01 工作台只读统计与入口边界', () => {
     expect(workspaceNavigation(config).map((item) => item.label)).toEqual([
       '工作台',
       '赛事中心',
+      '直播管理',
       '素材库',
       '球队与球员',
       '同城服务',
@@ -249,6 +250,8 @@ describe('UIR01 工作台只读统计与入口边界', () => {
     ]);
     expect(activeWorkspaceGroup('/events/a/scheduling/history/r', false)).toBe('events');
     expect(activeWorkspaceGroup('/matches/a/scoring', false)).toBe('events');
+    expect(activeWorkspaceGroup('/live', false)).toBe('live');
+    expect(activeWorkspaceGroup('/live', true)).not.toBe('live');
     expect(activeWorkspaceGroup('/system/location', false)).toBe('system');
     expect(activeWorkspaceGroup('/entries/a', true)).toBe('teams');
     config.storageSettings!.platformOperator = false;

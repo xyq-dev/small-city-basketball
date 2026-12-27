@@ -1,5 +1,13 @@
 # API 契约
 
+## LIVEWX01 · 按赛事配置视频号
+
+[交互与公开条件](design/LIVEWX01/README.md) · [类型](../packages/contracts/streaming.d.ts)
+
+- `GET /v1/orgs/:orgId/events/:eventId/channel-profile` 返回 eventId、version、name、finderUserName、enabled、已发布 matches 和允许的 templates。初始版本 0、两字段为空、开关关闭。比赛含双方、时间、场地、状态、记分台总分或 null 以及 pushConfigured。模板只有 key、label。机构负责人、机构管理员和本届在任 EVENT_MANAGER 可操作，跨届越权或无权场次按 404 处理。
+- 同路径 POST 提交 expectedVersion、name、finderUserName、enabled。名称 1–40 字，ID 为 sph 后跟 5–64 位字母数字。可选 push 为 {matchId,templateKey,publishKey} 或 {matchId,clear:true}。省略时保留原推流配置。成功返回新的完整视图。旧版本、场次占用、仍有旧号凭据时换号均拒绝，冲突后必须重读。密钥及完整推流地址不进入响应、公开赛程、审计元数据或分享。
+- `GET /v1/public/events/:publicEventId/schedule?view=live` 仅为已公开且 LIVE、无裁定的行附加可选 channelProfile（name、finderUserName）和 periodScores（从第一节至当前节的 period、home、away）。前者要求入口启用，后者要求有记分状态。两者互相独立。原有 liveChannels 仍需活跃链路和人工核验。普通赛程不扩字段。
+
 ## MULTIEVENT01
 
 读取本人可见赛事的 GET `/v1/orgs/:orgId/events` 和 GET `/v1/orgs/:orgId/events/:eventId` 在 EventData 上补充只读字段。只面向已登录且通过原机构与本届访问检查的调用方。保留原分页、游标作用域和错误语义。

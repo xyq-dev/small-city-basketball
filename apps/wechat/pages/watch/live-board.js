@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const { profileFor, hostScore } = require('./host-profile');
 
 // Only the public schedule is a source of spectator access. Never use an
 // organizer's relay credentials, an external URL or an arbitrary deep link.
@@ -84,7 +85,7 @@ function dateKey(starts) {
 function eventCaption(name, items = []) {
   if (typeof name !== 'string') return '';
   const compact = (value) => {
-    const cup = value.match(/^(.+?杯)[”」』]?(?:篮球赛|篮球比赛|篮球联赛)(?:[（(]模拟[）)])?$/u);
+    const cup = value.match(/^(.+?杯)[”」』]?(?:篮球赛|篮球比赛|篮球联赛)?(?:[（(]模拟[）)])?$/u);
     if (!cup) return value;
     return cup[1].replace(/第[一二三四五六七八九十百零〇两0-9]+届/u, '').replace(/[“「『]/gu, '');
   };
@@ -151,7 +152,19 @@ function board(event, matches, group, publicTime, filters = {}, receivedAt = Dat
     const ends = Date.parse(match.endsAt);
     const snapshot = clockFor(match);
     if (snapshot?.clock.running) clocks.set(match.publicMatchId, snapshot);
+    const channelProfile = profileFor(match);
     destination.push({
+      ...(channelProfile
+        ? {
+            channelProfile,
+            hostScore: hostScore(match, snapshot),
+            roundLabel:
+              groupLabel ||
+              (Number.isSafeInteger(match.roundNo) && match.roundNo > 0
+                ? '第' + match.roundNo + '轮'
+                : ''),
+          }
+        : {}),
       eventId: event.publicEventId,
       eventName: event.name || '公开赛程',
       stageLabel: groupLabel ? '小组赛 · ' + groupLabel : venue,
@@ -183,6 +196,7 @@ function board(event, matches, group, publicTime, filters = {}, receivedAt = Dat
   current.sort(
     (a, b) =>
       Number(b.publicMatchId === filters.focus) - Number(a.publicMatchId === filters.focus) ||
+      Number(!!b.channelProfile) - Number(!!a.channelProfile) ||
       Number(!!b.platformLabel) - Number(!!a.platformLabel),
   );
   // An overdue fixture is still waiting for a tipoff. Do not bury the next
@@ -208,6 +222,7 @@ function board(event, matches, group, publicTime, filters = {}, receivedAt = Dat
         .join(' · '),
       teamCount: teams.size,
       current: current.slice(0, 16),
+      hasHost: current.slice(0, 16).some((m) => !!m.channelProfile),
       preview,
       replays: [],
     },
@@ -227,7 +242,7 @@ async function chooseEvent(items, current, read) {
   async function inspect(event) {
     try {
       const matches = await read(event.publicEventId);
-      const rank = matches.some((match) => channels(match).length)
+      const rank = matches.some((match) => channels(match).length || profileFor(match))
         ? 4
         : matches.some(live)
           ? 3
@@ -263,4 +278,4 @@ async function chooseEvent(items, current, read) {
   return choice;
 }
 
-module.exports = { eventCaption, board, channels, live, clockLabel, chooseEvent };
+module.exports = { eventCaption, board, channels, live, clockLabel, chooseEvent, profileFor };

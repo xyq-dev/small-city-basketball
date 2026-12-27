@@ -114,6 +114,7 @@ const EventLifecyclePage = lazy(() =>
 const EventGroupKnockoutPage = lazy(() =>
   import('./groups/GroupKnockoutPage').then((m) => ({ default: m.EventGroupKnockoutPage })),
 );
+const ChannelPage = lazy(() => import('./live/ChannelPage'));
 const FanMediaPage = lazy(() =>
   import('./fan-media/FanMediaPage').then((m) => ({ default: m.FanMediaPage })),
 );
@@ -1155,7 +1156,12 @@ function EventDetailPage() {
           <CourtArt tone={1} />
         </div>
       </section>
-      {workspace.registration && <EventContextNav eventId={event.id} />}
+      {workspace.registration && (
+        <EventContextNav
+          eventId={event.id}
+          canManageChannels={event.permissions?.canManageEvent === true}
+        />
+      )}
       <div className="detail-grid">
         <section className="panel detail-info">
           <SectionTitle title="赛事基本信息">
@@ -1429,6 +1435,18 @@ function NotFoundPage() {
   );
 }
 
+const channelMenuIcons = {
+  home: LayoutGrid,
+  events: Trophy,
+  live: Video,
+  library: FolderOpen,
+  teams: UsersRound,
+  services: CalendarDays,
+  posters: PencilLine,
+  applications: List,
+  system: Settings2,
+};
+
 function WorkspaceLayout() {
   const workspace = useWorkspace();
   const repository = useRepository();
@@ -1453,6 +1471,7 @@ function WorkspaceLayout() {
           STREAMER: '直播员',
         }[workspace.role]
       : '工作空间';
+  const isLive = activeGroup === 'live' && !teamWorkspace && !!registration;
   const isLibrary = activeGroup === 'library' && !teamWorkspace && !!registration;
   // Retain unsaved edits across internal links, never across users or organizations.
   const selectionSession = useMemo(
@@ -1595,7 +1614,7 @@ function WorkspaceLayout() {
   }
   return (
     <div
-      className={`app-shell uir-shell ${isLibrary ? 'library-shell' : ''} ${api ? 'api-mode' : ''}`}
+      className={`app-shell uir-shell ${isLive ? 'channel-shell' : ''} ${isLibrary ? 'library-shell' : ''} ${api ? 'api-mode' : ''}`}
     >
       <a className="skip-link" href="#main-content">
         跳转至主要内容
@@ -1657,19 +1676,23 @@ function WorkspaceLayout() {
           {nav.some((item) => item.group === 'system') && (
             <span className="uir-nav-section uir-nav-platform-label">平台</span>
           )}
-          {nav.map(({ group, label, to, hint }) => (
-            <Link
-              key={group}
-              aria-label={label}
-              to={to}
-              onClick={() => setMenuOpen(false)}
-              aria-current={activeGroup === group ? 'page' : undefined}
-              className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
-            >
-              <span>{label}</span>
-              <small>{hint}</small>
-            </Link>
-          ))}
+          {nav.map(({ group, label, to, hint }) => {
+            const Icon = channelMenuIcons[group];
+            return (
+              <Link
+                key={group}
+                aria-label={label}
+                to={to}
+                onClick={() => setMenuOpen(false)}
+                aria-current={activeGroup === group ? 'page' : undefined}
+                className={`nav-item uir-nav-${group} ${activeGroup === group ? 'active' : ''}`}
+              >
+                {isLive && <Icon aria-hidden="true" size={21} />}
+                <span>{label}</span>
+                <small>{hint}</small>
+              </Link>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <div className="uir-workspace-context">
@@ -1704,12 +1727,20 @@ function WorkspaceLayout() {
             >
               菜单
             </button>
-            <Link className="topbar-home" to="/">
-              {workspace.organizationName} / {teamWorkspace ? '球队工作空间' : '机构工作空间'}
-            </Link>
+            {isLive ? (
+              <div id="channel-event-picker" />
+            ) : (
+              <Link className="topbar-home" to="/">
+                {workspace.organizationName} / {teamWorkspace ? '球队工作空间' : '机构工作空间'}
+              </Link>
+            )}
           </div>
           <span className="uir-mobile-brand">
-            {location.pathname === '/' ? '小城市篮球' : currentLabel.split(' / ').at(-1)}
+            {isLive
+              ? '直播管理'
+              : location.pathname === '/'
+                ? '小城市篮球'
+                : currentLabel.split(' / ').at(-1)}
           </span>
           <div className="topbar-right">
             <span className="user-profile">
@@ -2056,6 +2087,23 @@ function WorkspaceLayout() {
                       <Navigate to="/my-team" replace />
                     ) : (
                       <ScoringWorkbenchPage context={registration} />
+                    )
+                  }
+                />
+                <Route
+                  path="/live"
+                  element={
+                    teamWorkspace || !registration.organizationId ? (
+                      <Navigate to="/my-team" replace />
+                    ) : (
+                      <Suspense fallback={<p role="status">正在读取直播管理…</p>}>
+                        <ChannelPage
+                          key={registration.userId + ':' + registration.organizationId}
+                          organizationId={registration.organizationId}
+                          client={registration.client}
+                          repository={repository}
+                        />
+                      </Suspense>
                     )
                   }
                 />
