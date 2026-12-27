@@ -59,6 +59,8 @@ P04-A实际界面记录见[草稿与正式赛程视觉证据](../evidence/P04-A/
 
 ![现场记分工作台](04-scorekeeper.png)
 
-## OBS 后续界面
+## 电脑端赛事直播控制台 · LIVEOPS01
 
-新增直播工作台，覆盖比赛绑定、只读包装地址、画面预览、比分与名单模板、冠名和赞助展示、推流配置及状态。当前尚未绘制该页面，也未实现接入。
+[设计说明与预览图](LIVEOPS01/README.md) · [Figma 主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=551-18705) · [点击原型](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=551-18705&viewport=0%2C0%2C0.5&scaling=scale-down&content-scaling=fixed&starting-point-node-id=551%3A18705)
+
+已完成电脑端 OBS 导播、记分台只读同步、广告排期与曝光统计设计。区分节目上屏次数和观众曝光人次，支持按单个赞助商核对。所示平台状态为演示，未在本次交付中接入真实直播、广告上屏或报告服务。手机直接开播仍按 [直播专项](MINI_PROGRAM_MULTIPLATFORM_LIVE.md) 独立推进。
