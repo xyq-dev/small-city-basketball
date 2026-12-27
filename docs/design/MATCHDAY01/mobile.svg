@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-label="网页窄屏 · 比赛日工作台功能设计，模拟数据"><title>网页窄屏 · 比赛日工作台功能设计，模拟数据</title>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F2F5F9" stroke="none"/>
+<rect x="0" y="0" width="390" height="60" rx="0" fill="#FFFFFF" stroke="none"/>
+<g transform="translate(29 30) rotate(-30) scale(0.65)">
+<circle cx="0" cy="0" r="20" fill="#FF803F" stroke="none"/>
+<path d="M0 -20V20M-20 0H20M-14 -14Q-1 0 -14 14M14 -14Q1 0 14 14" fill="none" stroke="#102740" stroke-width="2.1"/></g>
+<text x="52" y="37" text-anchor="start" font-size="19" fill="#142E49" font-weight="700">比赛日工作台</text>
+<rect x="279" y="15" width="96" height="30" rx="8" fill="#FFF1E6" stroke="none"/>
+<text x="327" y="34.55" text-anchor="middle" font-size="13" fill="#B94012" font-weight="700">设计示例</text>
+<text x="16" y="98" text-anchor="start" font-size="22" fill="#142E49" font-weight="700">今日赛程</text>
+<text x="118" y="98" text-anchor="start" font-size="14" fill="#526A81" font-weight="500">3 场</text>
+<text x="368" y="97" text-anchor="end" font-size="14" fill="#526A81" font-weight="600">12 月 31 日</text>
+<text x="16" y="127" text-anchor="start" font-size="14" fill="#526A81" font-weight="500">石鼓镇第三届“小城市·渔网杯”篮球赛</text>
+<rect x="14" y="146" width="362" height="240" rx="15" fill="#102740" stroke="none"/>
+<rect x="30" y="161" width="69" height="26" rx="8" fill="#164E4D" stroke="none"/>
+<text x="64.5" y="178.55" text-anchor="middle" font-size="13" fill="#89F4DA" font-weight="700">比赛中</text>
+<text x="112" y="180" text-anchor="start" font-size="14" fill="#C7D6E6" font-weight="500">19:30  ·  1 号场</text>
+<text x="358" y="180" text-anchor="end" font-size="13" fill="#B9D5EA" font-weight="500">已同步</text>
+<text x="76" y="224" text-anchor="middle" font-size="19" fill="#FFFFFF" font-weight="600">黄坡村</text>
+<text x="76" y="278" text-anchor="middle" font-size="48" fill="#93C8FF" font-weight="700" font-family="Arial, Liberation Sans, sans-serif">54</text>
+<text x="314" y="224" text-anchor="middle" font-size="19" fill="#FFFFFF" font-weight="600">石鼓村</text>
+<text x="314" y="278" text-anchor="middle" font-size="48" fill="#FFB48A" font-weight="700" font-family="Arial, Liberation Sans, sans-serif">52</text>
+<text x="195" y="218" text-anchor="middle" font-size="15" fill="#D3E1F4" font-weight="600">第 3 节</text>
+<text x="195" y="255" text-anchor="middle" font-size="30" fill="#FFD288" font-weight="700" font-family="Arial, Liberation Sans, sans-serif">06:30</text>
+<text x="195" y="281" text-anchor="middle" font-size="13" fill="#CDDBE9" font-weight="600">时钟已暂停</text>
+<rect x="30" y="308" width="156" height="48" rx="10" fill="#FF803F" stroke="none"/>
+<text x="108" y="337.6" text-anchor="middle" font-size="16" fill="#102740" font-weight="700">进入记分</text>
+<rect x="198" y="308" width="162" height="48" rx="10" fill="#25435F" stroke="#486889"/>
+<text x="279" y="337.25" text-anchor="middle" font-size="15" fill="#FFFFFF" font-weight="700">查看直播状态</text>
+<rect x="14" y="400" width="362" height="198" rx="14" fill="#FFFFFF" stroke="#DDE6EF"/>
+<text x="30" y="435" text-anchor="start" font-size="17" fill="#142E49" font-weight="700">本场待办</text>
+<path d="M30 450 L360 450" stroke="#DDE6EF" fill="none"/>
+<circle cx="35" cy="475" r="4" fill="#FF803F" stroke="none"/>
+<text x="49" y="480" text-anchor="start" font-size="15" fill="#142E49" font-weight="700">视频号待核对</text>
+<text x="49" y="503" text-anchor="start" font-size="13" fill="#526A81" font-weight="500">抖音正常，核对视频号观众画面</text>
+<path transform="translate(337 476) scale(0.75)" d="M9 5L16 12L9 19" fill="none" stroke="#526A81" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="35" cy="545" r="4" fill="#1663BD" stroke="none"/>
+<text x="49" y="550" text-anchor="start" font-size="15" fill="#142E49" font-weight="700">广告已上屏 18 次</text>
+<text x="49" y="573" text-anchor="start" font-size="13" fill="#526A81" font-weight="500">已确认 07:50，另有 1 条待核对</text>
+<path transform="translate(337 546) scale(0.75)" d="M9 5L16 12L9 19" fill="none" stroke="#526A81" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="14" y="612" width="362" height="201" rx="14" fill="#FFFFFF" stroke="#DDE6EF"/>
+<text x="30" y="649" text-anchor="start" font-size="17" fill="#142E49" font-weight="700">其他场次</text>
+<text x="355" y="648" text-anchor="end" font-size="14" fill="#1663BD" font-weight="600">全部赛程  ›</text>
+<path d="M30 664 L360 664" stroke="#DDE6EF" fill="none"/>
+<text x="30" y="695" text-anchor="start" font-size="16" fill="#142E49" font-weight="700">东岸村 vs 西岸村</text>
+<text x="30" y="719" text-anchor="start" font-size="13" fill="#526A81" font-weight="500">18:00  ·  待确认</text>
+<rect x="262" y="677" width="98" height="44" rx="8" fill="#EAF3FF" stroke="none"/>
+<text x="311" y="703.9" text-anchor="middle" font-size="14" fill="#1663BD" font-weight="700">复核赛果</text>
+<text x="30" y="765" text-anchor="start" font-size="16" fill="#142E49" font-weight="700">新城村 vs 南桥村</text>
+<text x="30" y="789" text-anchor="start" font-size="13" fill="#526A81" font-weight="500">21:00  ·  待准备</text>
+<rect x="262" y="747" width="98" height="44" rx="8" fill="#EAF3FF" stroke="none"/>
+<text x="311" y="773.9" text-anchor="middle" font-size="14" fill="#1663BD" font-weight="700">赛前准备</text>
+<text x="195" y="834" text-anchor="middle" font-size="12" fill="#526A81" font-weight="400">网页窄屏 · 模拟比赛数据</text>
+</svg>

@@ -1,5 +1,11 @@
 # UI 设计入口
 
+## 比赛日工作台 · MATCHDAY01
+
+[功能设计、电脑与手机图](MATCHDAY01/README.md) · [任务卡](../tasks/MATCHDAY01.md) · [交接](../handoffs/MATCHDAY01.md)
+
+从机构工作台的「今日赛程」选场次，分开进入记分、导播、广告和赛果复核。首页只读。现有路由、[网页现场模式 PR #120](https://github.com/xyq-dev/small-city-basketball/pull/120) 和待实现功能已分别标注。
+
 ## 当前微信小程序视觉规范：WXICON04 V4
 
 [原创双色 SVG 图标与四项主页面设计](WECHAT_DUOTONE_V4.md) · [Figma 可编辑稿](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=194-4259)。四栏首页/赛事/直播/我的；适用全小程序共享主题，既有业务和授权规则不变。
