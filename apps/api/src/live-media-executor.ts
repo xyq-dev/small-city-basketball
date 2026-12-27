@@ -38,6 +38,7 @@ export interface RelayRun {
   inputUrl: string;
   targetUrl: string;
   maximumSeconds: number;
+  composed?: boolean;
   readScore: () => Promise<string>;
 }
 export interface LiveExecutor {
@@ -342,8 +343,13 @@ export class FfmpegMediaExecutor implements LiveExecutor, MediaExecutor {
         'pipe:0',
         '-t',
         String(run.maximumSeconds),
-        '-vf',
-        `drawtext=fontfile='${escaped(this.options.fontFile)}':textfile='${escaped(scoreFile)}':reload=1:expansion=none:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:x=20:y=20`,
+        // Read/validate scores as usual; the director already rendered its scoreboard.
+        ...(run.composed
+          ? []
+          : [
+              '-vf',
+              `drawtext=fontfile='${escaped(this.options.fontFile)}':textfile='${escaped(scoreFile)}':reload=1:expansion=none:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:x=20:y=20`,
+            ]),
         '-map',
         '0:v:0',
         '-map',

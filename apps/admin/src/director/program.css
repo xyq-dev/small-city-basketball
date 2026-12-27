@@ -1,0 +1,93 @@
+dialog.scb-program {
+  box-sizing: border-box;
+  width: min(590px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid #35506b;
+  border-radius: 18px;
+  background: #111f2f;
+  color: #f4f8fc;
+  box-shadow: 0 20px 48px #0007;
+  padding: 26px;
+  margin: auto;
+  font:
+    500 16px/1.55 'Noto Sans SC',
+    sans-serif;
+  color-scheme: dark;
+}
+dialog.scb-program::backdrop {
+  background: #030b13cf;
+}
+.scb-program h2,
+.scb-program h3 {
+  color: inherit;
+  margin: 0;
+}
+.scb-program h2 {
+  font-size: 24px;
+}
+.scb-program h3 {
+  font-size: 18px;
+  margin: 18px 0;
+}
+.scb-program .scb-program-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.scb-program p {
+  font-size: 15px;
+  color: #b1c6dd;
+  overflow-wrap: anywhere;
+}
+.scb-program [role='alert'] {
+  color: #ffb477;
+}
+.scb-program label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  color: inherit;
+}
+.scb-program button,
+.scb-program input:not([type='checkbox']) {
+  padding: 10px 13px;
+  min-height: 44px;
+  border: 1px solid #36516c;
+  background: #152a3d;
+  color: inherit;
+  border-radius: 8px;
+  font: inherit;
+}
+.scb-program input[type='number'] {
+  width: 110px;
+}
+.scb-program input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #ff842d;
+}
+.scb-program button {
+  cursor: pointer;
+  font-weight: bold;
+  margin-right: 6px;
+}
+.scb-program button.primary {
+  background: #ff842d;
+  color: #07111d;
+}
+.scb-program button.danger {
+  border-color: #ff575b;
+  color: #ff8487;
+}
+.scb-program button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.scb-program button:hover:not(:disabled) {
+  filter: brightness(1.22);
+}
