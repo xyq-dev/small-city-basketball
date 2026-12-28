@@ -23,7 +23,9 @@
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "tencentcloud-sdk-nodejs-trtc": "4.1.368",
+    "tls-sig-api-v2": "1.0.2"
   },
   "devDependencies": {
     "@types/express": "5.0.6",

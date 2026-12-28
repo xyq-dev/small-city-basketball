@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
@@ -25,6 +25,8 @@ import './director.css';
 import { activeAudio, type BroadcastPanel } from './broadcast';
 import { BroadcastControls } from './BroadcastControls';
 import { PlatformTitle } from './platform-preview';
+
+const CloudDirector = lazy(() => import('./CloudDirector'));
 
 type Props = { client: ApiClient; orgId: string };
 function Source({ id, studio, stream }: { id: number; studio: Studio; stream: MediaStream }) {
@@ -454,6 +456,9 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
             </>
           )}
           <i />
+          <Link to="?mode=cloud" onClick={leaveDesk}>
+            云端导播台
+          </Link>
           <button onClick={() => help(true)}>
             <Grid2X2 />
             快捷键
@@ -497,5 +502,8 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
 
 export default function DirectorPage(props: Props) {
   const { matchId } = useParams();
+  const { search } = useLocation();
+  if (matchId && new URLSearchParams(search).get('mode') === 'cloud')
+    return <CloudDirector key={props.orgId + '/' + matchId} {...props} matchId={matchId} />;
   return matchId ? <Desk key={props.orgId + '/' + matchId} {...props} matchId={matchId} /> : null;
 }

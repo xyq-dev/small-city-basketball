@@ -34,6 +34,7 @@ import { validNewPassword } from './auth/PasswordField';
 import { FirstPasswordChangePage } from './auth/FirstPasswordChangePage';
 import { SetupPage } from './auth/SetupPage';
 
+const CloudPhone = lazy(() => import('./director/CloudPhone'));
 const CameraJoinPage = lazy(() => import('./director/camera'));
 const BookingStandaloneApp = lazy(() =>
   import('./booking/BookingPages').then((m) => ({ default: m.BookingStandaloneApp })),
@@ -1267,6 +1268,12 @@ export default function RuntimeApp({
   publicFetcher?: typeof fetch;
   overlayFetcher?: typeof fetch;
 }) {
+  if (window.location.pathname === '/camera/cloud')
+    return (
+      <Suspense fallback={<main role="status">正在核对云端机位…</main>}>
+        <CloudPhone />
+      </Suspense>
+    );
   if (window.location.pathname === '/camera/join')
     return (
       <Suspense fallback={<main role="status">正在核对机位…</main>}>
