@@ -63,6 +63,27 @@ export async function localSdp(pc: RTCPeerConnection) {
   return sdp;
 }
 
+// A fast peer can finish ICE checks before this browser emits its first local
+// candidate. Gather the answer before starting checks against the offered
+// addresses. Both endpoints still exchange one complete video-only SDP.
+export async function answerSdp(pc: RTCPeerConnection, offer: string) {
+  const candidates: string[] = [];
+  const description = offer
+    .split(/\r?\n/)
+    .filter((line) => {
+      if (line.startsWith('a=candidate:')) candidates.push(line.slice(2));
+      else if (line === 'a=end-of-candidates') candidates.push('');
+      else return true;
+      return false;
+    })
+    .join('\r\n');
+  await pc.setRemoteDescription({ type: 'offer', sdp: description });
+  const answer = await localSdp(pc);
+  // The signaling contract accepts exactly one video media section.
+  for (const candidate of candidates) await pc.addIceCandidate({ candidate, sdpMLineIndex: 0 });
+  return answer;
+}
+
 export function liveTrack(stream?: MediaStream) {
   const track = stream?.getVideoTracks()[0];
   return track?.readyState === 'live' && !track.muted && track.enabled;

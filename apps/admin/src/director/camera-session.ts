@@ -5,7 +5,7 @@ import type {
   DirectorSnapshot,
 } from '@small-city-basketball/contracts';
 import { ApiError, type ApiClient } from '../api/client';
-import { failure, lanPeer, liveTrack, localSdp, pollMs, post, stopCapture } from './camera-rtc';
+import { answerSdp, failure, lanPeer, liveTrack, pollMs, post, stopCapture } from './camera-rtc';
 
 export type Source = Omit<DirectorPeer, 'offer'> & { stream?: MediaStream };
 export type Selection = { program: number; preview: number; monitor?: number };
@@ -150,8 +150,7 @@ export class CameraSession {
       refresh();
     };
     try {
-      await pc.setRemoteDescription({ type: 'offer', sdp: offer });
-      const sdp = await localSdp(pc);
+      const sdp = await answerSdp(pc, offer);
       if (this.receivers.get(peerId) !== receiver) return;
       await this.send({ ...peerAction('ANSWER', peer), sdp });
     } catch {

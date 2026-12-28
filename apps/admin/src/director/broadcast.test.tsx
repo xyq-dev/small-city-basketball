@@ -369,7 +369,7 @@ it('误点、回车与取消均不停止。勾选完整才发一次 STOP，等�
   expect(
     h.request.mock.calls.some(([url]) => url.endsWith('/receipts/' + cmd.clientRequestId)),
   ).toBe(true);
-  click('完成并返回');
+  fireEvent.click(await screen.findByRole('button', { name: '完成并返回' }));
   expect(button('开始直播')).toBeEnabled();
 });
 it('停止超时不关本机输出，查询不重复停流，拒绝跨任务回执', async () => {

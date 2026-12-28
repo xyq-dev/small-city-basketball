@@ -11,7 +11,7 @@ import type {
 import { ApiError, type ApiClient } from '../api/client';
 import CameraJoinPage from './camera';
 import { CameraSession, type SessionView } from './camera-session';
-import { localSdp } from './camera-rtc';
+import { answerSdp, localSdp } from './camera-rtc';
 
 const invite = 'I'.repeat(43);
 const device = 'D'.repeat(43);
@@ -51,6 +51,7 @@ class Connection {
     this.ontrack?.({ track: video });
   }
   async setLocalDescription() {}
+  addIceCandidate = vi.fn();
   addTransceiver = vi.fn();
   close = close;
 }
@@ -164,6 +165,21 @@ describe('手机机位接入', () => {
 });
 
 describe('导播接入控制', () => {
+  it('先收集本地应答地址再应用手机候选，避免快速连通时提前结束收集', async () => {
+    const pc = new Connection();
+    const remote = vi.spyOn(pc, 'setRemoteDescription');
+    const local = vi.spyOn(pc, 'setLocalDescription');
+    const offer = sdp + 'a=candidate:2\r\na=end-of-candidates\r\n';
+    expect(await answerSdp(pc as unknown as RTCPeerConnection, offer)).toBe(sdp);
+    expect(remote).toHaveBeenCalledWith({
+      type: 'offer',
+      sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n',
+    });
+    expect(local).toHaveBeenCalledBefore(pc.addIceCandidate);
+    expect(pc.addIceCandidate.mock.calls).toEqual(
+      ['candidate:1', 'candidate:2', ''].map((candidate) => [{ candidate, sdpMLineIndex: 0 }]),
+    );
+  });
   it.each([1, 2, 3, 4] as const)(
     '机位 %i 审核前隔离新设备，审批后复用视频轨，失去控制权立即关闭',
     async (slot) => {
