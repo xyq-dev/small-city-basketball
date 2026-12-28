@@ -5,6 +5,7 @@ import pg from 'pg';
 import { loadManifest } from '../ops/db/privileges.mjs';
 import { exactTableRows } from '../ops/recovery/fingerprint-rows.mjs';
 import {
+  assertExpansionTarget,
   captureExpansion,
   verifyExpansion,
   verifyExpansionQuarantine,
@@ -181,6 +182,77 @@ async function fingerprint() {
     hash.update(table + '\n' + JSON.stringify(rows) + '\n');
   }
   return hash.digest('hex');
+}
+// The real state machine and runtime role persist a stopped rehearsal. All media
+// callbacks are in memory, even in the isolated HTTPS package. Never load cloud credentials.
+async function captureCloudRehearsal(orgId, matchId, cookie) {
+  await assertExpansionTarget({
+    runtimePool: instance.pool,
+    readPool,
+    databaseUrl,
+    appOrigin: origin,
+    requireRuntimeRole: !!remoteUrl,
+  });
+  const { CloudDirector } = await import('../apps/api/dist/cloud-director.js');
+  const { PgCloudStore } = await import('../apps/api/dist/cloud-store.js');
+  const { readSessionToken, hashToken } = await import('../apps/api/dist/security.js');
+  const owner = hashToken(readSessionToken(cookie));
+  const task = 'restart-' + randomUUID();
+  const service = new CloudDirector(new PgCloudStore(instance.pool, orgId, matchId), {
+    org: orgId,
+    match: matchId,
+    binding: task,
+    target: 'test.invalid',
+    until: Date.now() + 120000,
+    maxSeconds: 60,
+    push: async () => 'rtmp://test.invalid/isolated',
+    revoke: async () => true,
+    port: {
+      ticket: (strRoomId, userId) => ({ strRoomId, userId }),
+      start: async () => task,
+      update: async (id, seq) => {
+        assert.equal(id, task);
+        assert.equal(seq, 1);
+      },
+      stop: async (id) => assert.equal(id, task),
+      kick: async () => {},
+    },
+  });
+  const command = (action) => service.desk(orgId, { id: matchId }, owner, action);
+  for (const slot of [1, 4]) {
+    const { invite } = await command({ type: 'INVITE', slot });
+    const { token, code } = await service.camera({ type: 'JOIN', token: invite.token });
+    const peer = (await command({ type: 'POLL' })).peers.find((p) => p.slot === slot);
+    assert.equal(peer.code, code);
+    await command({ type: 'APPROVE', peerId: peer.peerId });
+    await service.camera({ type: 'TICKET', token });
+    await service.camera({ type: 'PUBLISH', token, audio: slot === 1 });
+  }
+  const { version } = await command({ type: 'POLL' });
+  const started = await command({ type: 'START', version, confirm: true });
+  assert.equal(started.state, 'ACCEPTED');
+  const cut = await command({ type: 'CUT', slot: 4, version: started.version });
+  assert.equal(cut.state, 'ACCEPTED');
+  const stopped = await command({ type: 'STOP', version: cut.version, confirm: true });
+  assert.equal(stopped.state, 'STOPPED');
+  const saved = { matchId, task, version: stopped.version };
+  await verifyCloudRehearsal(orgId, saved);
+  return saved;
+}
+async function verifyCloudRehearsal(orgId, saved) {
+  const { rows } = await readPool.query(
+    'SELECT document FROM cloud_director_tests WHERE org_id=$1 AND match_id=$2',
+    [orgId, saved.matchId],
+  );
+  assert.equal(rows.length, 1);
+  const doc = rows[0].document;
+  assert.equal(doc.task, saved.task);
+  assert.equal(doc.version, saved.version);
+  assert.equal(doc.sequence, 1);
+  assert.equal(doc.program, 4);
+  assert.equal(doc.state, 'STOPPED');
+  assert.ok(doc.stopSent && doc.forbidden);
+  for (const field of ['invites', 'peers', 'kicks']) assert.deepEqual(doc[field], []);
 }
 async function captureLocationConfiguration(pool, actorId) {
   const revisionId = randomUUID();
@@ -2668,6 +2740,7 @@ try {
       orgId,
       event: created.data,
       channelProfile: await captureEventChannel(orgId, created.data.id, cookie),
+      cloudRehearsal: await captureCloudRehearsal(orgId, scoring.saved[0].id, cookie),
       registration: frozenRegistration,
       scheduling,
       scoring,
@@ -2733,6 +2806,7 @@ try {
     });
     await verifyParticipantQuarantine({ readPool, saved: state.participantMaterials });
     await verifyEventChannel(state, true);
+    await verifyCloudRehearsal(state.orgId, state.cloudRehearsal);
     await verifyClubRecovery(state.club, true);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyFanMediaArchive(state.orgId);
@@ -2956,6 +3030,7 @@ try {
     await verifyCompletedReview(state.x18Review);
     assert.deepEqual(await completionTableCounts(), state.completionTableCounts);
     await verifyEventChannel(state);
+    await verifyCloudRehearsal(state.orgId, state.cloudRehearsal);
     await verifyClubRecovery(state.club);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
     await verifyFanMediaArchive(state.orgId);
