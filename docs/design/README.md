@@ -59,6 +59,12 @@ P04-A实际界面记录见[草稿与正式赛程视觉证据](../evidence/P04-A/
 
 ![现场记分工作台](04-scorekeeper.png)
 
+## 四机位导播台 · 开始与结束直播 · LIVEOPS06
+
+[操作流程与截图](LIVEOPS06/README.md) · [Figma 可编辑设计](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=640-39009) · [点击演练](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=641-39295&scaling=scale-down&content-scaling=fixed&starting-point-node-id=641%3A39295)
+
+2026-12-28 独立分支设计交付。包含右上角双按钮、开播前检查、双平台核对、直播状态、结束二次确认及停流回执。抖音与视频号仍分别在官方端开关播。
+
 ## 电脑端赛事直播控制台 · LIVEOPS01
 
 [设计说明与预览图](LIVEOPS01/README.md) · [Figma 主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=551-18705) · [点击原型](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=551-18705&viewport=0%2C0%2C0.5&scaling=scale-down&content-scaling=fixed&starting-point-node-id=551%3A18705)
