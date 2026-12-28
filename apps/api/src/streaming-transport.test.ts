@@ -6,17 +6,34 @@ import { tmpdir } from 'node:os';
 import { type Socket, createServer } from 'node:net';
 import { createServer as tlsServer } from 'node:tls';
 import { it, expect, vi } from 'vitest';
-import { pinnedRtmp } from './streaming-provider.js';
+import { createServer as httpsServer, type RequestOptions } from 'node:https';
+import type { IncomingMessage } from 'node:http';
+import { pinnedRtmp, secureInput, TencentCssIngress } from './streaming-provider.js';
 import { spawnPublisher } from './streaming-publisher.js';
 
 const wire = vi.hoisted(() => ({
   port: 0,
   ca: Buffer.alloc(0) as Buffer,
+  https: vi.fn(),
   tcp: vi.fn(),
   tls: vi.fn(),
 }));
 // Keep production URL validation, pinning and SNI. Substitute only the public network.
 vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '8.8.8.8', family: 4 }] }));
+vi.mock('node:https', async (original) => {
+  const https = await original<typeof import('node:https')>();
+  return {
+    ...https,
+    request: (options: RequestOptions, callback: (r: IncomingMessage) => void) => {
+      const { hostname, port, servername, agent, rejectUnauthorized } = options;
+      wire.https({ hostname, port, servername, agent, rejectUnauthorized });
+      return https.request(
+        { ...options, hostname: '127.0.0.1', port: wire.port, ca: wire.ca },
+        callback,
+      );
+    },
+  };
+});
 vi.mock('node:net', async (original) => {
   const net = await original<typeof import('node:net')>();
   return {
@@ -54,6 +71,91 @@ const supported =
       0,
   );
 
+function testCredentials(folder: string) {
+  const cert = join(folder, 'test.crt'),
+    key = join(folder, 'test.key');
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '1',
+      '-subj',
+      '/CN=relay.example.com',
+      '-addext',
+      'subjectAltName=DNS:relay.example.com,DNS:live.tencentcloudapi.com',
+      '-keyout',
+      key,
+      '-out',
+      cert,
+    ],
+    { stdio: 'ignore' },
+  );
+  wire.ca = readFileSync(cert);
+  return { cert: wire.ca, key: readFileSync(key) };
+}
+
+it.skipIf(!supported)(
+  'pins HTTPS input and stop requests without a second DNS lookup and preserves the original TLS and HTTP names',
+  async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-input-'));
+    const seen: string[] = [];
+    const server = httpsServer(testCredentials(folder), (req, res) => {
+      seen.push([req.headers.host, req.headers['x-tc-action'] ?? req.url].join(' '));
+      req.resume();
+      res.end(
+        req.method === 'GET'
+          ? 'sample'
+          : JSON.stringify({ Response: { RequestId: 'sample', StreamState: 'forbid' } }),
+      );
+    });
+    try {
+      wire.port = await listen(server);
+      const input = await secureInput(
+        new URL('https://relay.example.com/live/test.flv?sig=sample'),
+      );
+      let body = '';
+      for await (const chunk of input) body += chunk;
+      expect(body).toBe('sample');
+      const demo = 'synthetic-only-example';
+      const adapter = new TencentCssIngress({
+        pushHost: 'push.example.com',
+        playbackHost: 'relay.example.com',
+        appName: 'live',
+        pushKey: demo,
+        playbackKey: demo,
+        secretId: demo,
+        secretKey: demo,
+        pushProtocol: 'rtmps:',
+      });
+      expect(await adapter.revoke('scb-11111111-1111-4111-8111-111111111111-1')).toBe(true);
+      expect(seen).toEqual([
+        'relay.example.com /live/test.flv?sig=sample',
+        'live.tencentcloudapi.com ForbidLiveStream',
+        'live.tencentcloudapi.com DescribeLiveStreamState',
+      ]);
+      expect(wire.https.mock.calls.map(([options]) => options)).toEqual(
+        ['relay.example.com', 'live.tencentcloudapi.com', 'live.tencentcloudapi.com'].map(
+          (servername) => ({
+            hostname: '8.8.8.8',
+            port: 443,
+            servername,
+            agent: false,
+            rejectUnauthorized: true,
+          }),
+        ),
+      );
+    } finally {
+      server.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  },
+);
+
 it.skipIf(!supported).each(['rtmp', 'rtmps', 'invalid-certificate'])(
   'isolated %s publish, signed playpath, no fallback or secret in argv',
   async (mode) => {
@@ -62,8 +164,6 @@ it.skipIf(!supported).each(['rtmp', 'rtmps', 'invalid-certificate'])(
     const tls = mode !== 'rtmp',
       bad = mode === 'invalid-certificate';
     const folder = mkdtempSync(join(tmpdir(), 'scb-rtmp-'));
-    const cert = join(folder, 'test.crt'),
-      key = join(folder, 'test.key');
     const packets: Buffer[] = [];
     const sockets = new Set<Socket>();
     const net = await vi.importActual<typeof import('node:net')>('node:net');
@@ -114,29 +214,7 @@ it.skipIf(!supported).each(['rtmp', 'rtmps', 'invalid-certificate'])(
     let sender: ReturnType<typeof spawnPublisher> | undefined;
     try {
       if (tls) {
-        execFileSync(
-          'openssl',
-          [
-            'req',
-            '-x509',
-            '-newkey',
-            'rsa:2048',
-            '-nodes',
-            '-days',
-            '1',
-            '-subj',
-            '/CN=relay.example.com',
-            '-addext',
-            'subjectAltName=DNS:relay.example.com',
-            '-keyout',
-            key,
-            '-out',
-            cert,
-          ],
-          { stdio: 'ignore' },
-        );
-        wire.ca = readFileSync(cert);
-        server = tlsServer({ cert: wire.ca, key: readFileSync(key) }, forward);
+        server = tlsServer(testCredentials(folder), forward);
       } else server = createServer(forward);
       wire.port = await listen(server);
       const host = bad ? 'wrong.example.com' : 'relay.example.com';

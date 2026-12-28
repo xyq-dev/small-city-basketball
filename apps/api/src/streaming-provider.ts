@@ -16,17 +16,28 @@ export async function resolvePublic(host: string, resolver = lookup): Promise<Pu
     throw Error('STREAM_ENDPOINT_UNSAFE');
   return { address: found[0]!.address, family: found[0]!.family as 4 | 6 };
 }
+// Do not use a single-address lookup callback: modern Node may request all
+// addresses for dual-stack connections. Use only the already validated IP,
+// with the original TLS identity and Host header, on a fresh socket.
+function pinnedHttps(host: string, pin: PublicPin) {
+  return {
+    hostname: pin.address,
+    port: 443,
+    servername: host,
+    agent: false as const,
+    rejectUnauthorized: true,
+  };
+}
 /** TLS always authenticates the configured hostname while TCP uses the checked fixed address. No redirects. */
 export async function secureInput(url: URL): Promise<IncomingMessage> {
   const pin = await resolvePublic(url.hostname);
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
-      url,
       {
+        ...pinnedHttps(url.hostname, pin),
+        path: url.pathname + url.search,
+        headers: { Host: url.host },
         method: 'GET',
-        servername: url.hostname,
-        lookup: (_h, _o, cb) => cb(null, pin.address, pin.family),
-        rejectUnauthorized: true,
         timeout: 10000,
       },
       (r) => {
@@ -163,14 +174,10 @@ async function cssHttp(r: Parameters<CssTransport>[0]): Promise<Record<string, a
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       {
-        hostname: host,
-        port: 443,
+        ...pinnedHttps(host, pin),
         path: '/',
         method: 'POST',
         headers: r.headers,
-        servername: host,
-        lookup: (_h, _o, cb) => cb(null, pin.address, pin.family),
-        rejectUnauthorized: true,
         timeout: 7000,
       },
       (response) => {
