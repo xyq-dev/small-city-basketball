@@ -1,5 +1,11 @@
 # 任务看板
 
+## LIVEOPS09 · 云端四机位导播台设计
+
+2026-12-28　独立分支 `docs/liveops09-cloud-director` 完成设计验收，未合并。Figma 覆盖接入、监看、选切、合成、推流与停止。没有业务改动、真实开播或部署。
+
+[设计说明](design/LIVEOPS09/README.md) · [任务卡](tasks/LIVEOPS09.md) · [交接与验证](handoffs/LIVEOPS09.md)
+
 ## LIVEWX01 · 主办方视频号与小程序比分
 
 2026-12-27 已合并 [#122](https://github.com/xyq-dev/small-city-basketball/pull/122) 至 main，合并提交 [e33f4f21](https://github.com/xyq-dev/small-city-basketball/commit/e33f4f211e98b294934849ee8efa854b2ef1be03)。[PR 检查](https://github.com/xyq-dev/small-city-basketball/actions/runs/52127610103) 4/4 通过。
