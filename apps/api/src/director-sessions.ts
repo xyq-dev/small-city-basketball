@@ -17,7 +17,7 @@ const INVITE_MS = 120_000;
 const LEASE_MS = 20_000;
 const DEVICE_MS = 30_000;
 const MAX_ROOMS = 128;
-const slots = [2, 3, 4] as const;
+const slots = [1, 2, 3, 4] as const;
 
 interface Peer extends DirectorPeer {
   digest: string;
@@ -45,14 +45,15 @@ function description(raw: unknown) {
     !/^v=0\r?\n/.test(raw) ||
     raw.includes('\0') ||
     (raw.match(/^m=/gm) ?? []).length !== 1 ||
-    !/^m=video /m.test(raw)
+    !/^m=video /m.test(raw) ||
+    /^a=candidate:[^\r\n]*\styp[ \t]+relay\b/im.test(raw)
   )
-    invalid('只接受单路视频的会话描述');
+    invalid('只接受直连的单路视频会话');
   return raw;
 }
 
 function slot(raw: unknown): CameraSlot {
-  if (raw !== 2 && raw !== 3 && raw !== 4) invalid('请选择 02、03 或 04 号手机机位');
+  if (raw !== 1 && raw !== 2 && raw !== 3 && raw !== 4) invalid('请选择 01 至 04 号手机机位');
   return raw;
 }
 
@@ -175,7 +176,9 @@ function cameraView(room: Room, p: Peer): CameraSnapshot {
 }
 
 function choose(room: Room, value: number) {
-  if (value === 0 || value === 1) return value;
+  if (value === 0) return 0;
+  // A local card can represent 01 only while no phone occupies that slot.
+  if (value === 1 && ![...room.peers.values()].some((p) => p.slot === 1)) return 1;
   for (const p of room.peers.values()) if (p.slot === value && p.approved && p.answer) return value;
   return 0;
 }

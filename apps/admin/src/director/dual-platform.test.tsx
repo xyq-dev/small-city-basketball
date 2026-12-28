@@ -177,13 +177,56 @@ describe('双平台开播的人工确认', () => {
     render(<DualPlatform {...h.props()} />);
     const links = screen.getAllByRole('link');
     expect(new Set(links.map((node) => node.getAttribute('href')))).toEqual(
-      new Set(['https://streamingtool.douyin.com/', 'https://channels.weixin.qq.com/']),
+      new Set(['https://streamingtool.douyin.com/']),
     );
     links.forEach((link) => expect(link).toHaveAttribute('rel', 'noopener noreferrer'));
-    expect(screen.getAllByText(/示意图/)).toHaveLength(2);
+    expect(screen.queryByText(/示意图/)).toBeNull();
+    expect(screen.getByText(/Windows 微信 → 视频号直播工具/)).toBeInTheDocument();
     fireEvent.click(button('打开独立节目窗口'));
     expect(h.output.open).toHaveBeenCalledTimes(1);
     expect(h.hook.result.current.count).toBe(0);
+    expect(h.request).not.toHaveBeenCalled();
+  });
+  it('本地两端分别核对，同一窗口关闭时清除两端记录，不会启动云推流', () => {
+    const h = harness();
+    h.setup();
+    const { hook, output, program } = h;
+    act(() => hook.result.current.advanceWx());
+    expect(hook.result.current.wxChecked).toBe(false);
+    output.active = true;
+    hook.rerender(true);
+    h.props().studio.program = 1;
+    const view = render(<DualPlatform {...h.props()} />);
+    const press = (name: string) => {
+      fireEvent.click(button(name));
+      view.rerender(<DualPlatform {...h.props()} />);
+    };
+    press('已核对微信画面与声音');
+    expect(hook.result.current).toMatchObject({ count: 0, wxChecked: true, captureChecked: false });
+    press('我已在视频号确认开播');
+    expect(button('关闭窗口')).toBeDisabled();
+    expect(hook.result.current).toMatchObject({
+      count: 1,
+      localWechat: true,
+      wx: false,
+      dy: false,
+    });
+    press('已扫码并核对采集与声音');
+    press('我已在抖音确认开播');
+    expect(hook.result.current.count).toBe(2);
+    press('撤销视频号确认');
+    expect(hook.result.current).toMatchObject({ count: 1, dy: true, localWechat: false });
+    press('我已在视频号确认开播');
+    output.active = false;
+    hook.rerender(true);
+    expect(hook.result.current).toMatchObject({
+      count: 0,
+      captureChecked: false,
+      wxChecked: false,
+    });
+    expect(program.begin).not.toHaveBeenCalled();
+    expect(program.command).not.toHaveBeenCalled();
+    expect(program.stop).not.toHaveBeenCalled();
     expect(h.request).not.toHaveBeenCalled();
   });
   it('只允许已连接的本机目标，重复点击、单路撤销和窗口丢失互不干扰', () => {

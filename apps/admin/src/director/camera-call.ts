@@ -1,6 +1,6 @@
 import type { CameraSnapshot } from '@small-city-basketball/contracts';
 import { ApiError } from '../api/client';
-import { failure, localSdp, pollMs, sendCamera } from './camera-rtc';
+import { failure, lanPeer, localSdp, pollMs, sendCamera } from './camera-rtc';
 
 function leave(token: string) {
   void sendCamera({ type: 'LEAVE', token }).catch(() => {
@@ -35,7 +35,7 @@ export class CameraCall {
 
   private async offer(invite?: string) {
     this.connection?.close();
-    const pc = new RTCPeerConnection();
+    const pc = lanPeer();
     this.connection = pc;
     this.disconnectedAt = Date.now();
     this.status(invite ? '正在提交画面' : '信号中断，正在重连');

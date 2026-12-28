@@ -5,7 +5,7 @@ import type {
   DirectorSnapshot,
 } from '@small-city-basketball/contracts';
 import { ApiError, type ApiClient } from '../api/client';
-import { failure, liveTrack, localSdp, pollMs, post, stopCapture } from './camera-rtc';
+import { failure, lanPeer, liveTrack, localSdp, pollMs, post, stopCapture } from './camera-rtc';
 
 export type Source = Omit<DirectorPeer, 'offer'> & { stream?: MediaStream };
 export type Selection = { program: number; preview: number; monitor?: number };
@@ -136,7 +136,7 @@ export class CameraSession {
 
   private async answer(peer: DirectorPeer, offer: string) {
     const { peerId, revision } = peer;
-    const pc = new RTCPeerConnection();
+    const pc = lanPeer();
     const receiver: Receiver = { pc, revision };
     this.receivers.set(peerId, receiver);
     const refresh = () => {

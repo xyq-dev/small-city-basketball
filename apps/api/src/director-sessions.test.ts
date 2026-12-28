@@ -72,19 +72,26 @@ describe('director pairing', () => {
 
   it('keeps phone sources distinct, requires a real answer and only signals PROGRAM for the selected approved source', () => {
     const { join, direct, poll } = setup();
-    const [a, b, c] = [join(2), join(3), join(4)];
+    expect(() => join(1)).toThrowError(expect.objectContaining({ code: 'SLOT_ON_AIR' }));
+    direct('POLL', { program: 0 });
+    const [a, b, c, d] = [join(1), join(2), join(3), join(4)];
     expect(() => direct('APPROVE', a.ref)).toThrowError(
       expect.objectContaining({ code: 'SIGNAL_PENDING' }),
     );
-    for (const device of [a, b, c]) {
+    for (const device of [a, b, c, d]) {
       direct('ANSWER', { ...device.ref, sdp: answer });
       expect(poll(device.token)).toMatchObject({ state: 'PENDING', answer });
       direct('APPROVE', device.ref);
       expect(poll(device.token).state).toBe('PREVIEW');
     }
-    const snapshot = direct('POLL', { program: 2, preview: 4 });
-    expect(snapshot.peers.map((p) => p.offer)).toEqual([null, null, null]);
-    expect([a, b, c].map((d) => poll(d.token).state)).toEqual(['PROGRAM', 'READY', 'PREVIEW']);
+    const snapshot = direct('POLL', { program: 1, preview: 4 });
+    expect(snapshot.peers.map((p) => p.offer)).toEqual([null, null, null, null]);
+    expect([a, b, c, d].map((device) => poll(device.token).state)).toEqual([
+      'PROGRAM',
+      'READY',
+      'READY',
+      'PREVIEW',
+    ]);
     expect(() => direct('REMOVE', a.ref)).toThrowError(
       expect.objectContaining({ code: 'SLOT_ON_AIR' }),
     );
@@ -93,6 +100,14 @@ describe('director pairing', () => {
     expect(poll(a.token).state).toBe('PROGRAM');
   });
 
+  it('rejects TURN candidates in both phone and director descriptions', () => {
+    const { sessions, direct, issue, join } = setup();
+    const relay = 'a=candidate:1 1 UDP 1 192.0.2.1 1234 typ relay\r\n';
+    const token = issue();
+    expect(() => sessions.camera({ type: 'JOIN', token, sdp: offer + relay })).toThrow();
+    const device = join(3);
+    expect(() => direct('ANSWER', { ...device.ref, sdp: answer + relay })).toThrow();
+  });
   it('retains original feed on rejection and fences approval if the old device is now on air', () => {
     const { issue, join, direct, poll } = setup();
     const old = join();
@@ -217,7 +232,8 @@ describe('director pairing', () => {
         expect.objectContaining({ status: 422 }),
       );
     expect(() => sessions.camera({ type: 'INSPECT', token, orgId: 'injected' })).toThrow();
-    expect(() => directorCommand({ type: 'INVITE', directorId: randomUUID(), slot: 1 })).toThrow();
+    for (const slot of [0, 5, '1'])
+      expect(() => directorCommand({ type: 'INVITE', directorId: randomUUID(), slot })).toThrow();
     expect(() => directorCommand({ type: 'POLL', directorId: randomUUID(), preview: 6 })).toThrow();
     expect(sessions.camera({ type: 'INSPECT', token }).slot).toBe(2);
   });

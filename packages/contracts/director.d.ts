@@ -1,5 +1,5 @@
 /** LIVEOPS02: short-lived control plane. Only camera media travels over WebRTC. */
-export type CameraSlot = 2 | 3 | 4;
+export type CameraSlot = 1 | 2 | 3 | 4;
 export interface DirectorPeer {
   peerId: string;
   slot: CameraSlot;
@@ -30,7 +30,7 @@ export interface DirectorCommand {
   peerId?: string;
   revision?: number;
   sdp?: string;
-  /** 0 = not selected/on air, 1 = capture card, 2–4 = phones. */
+  /** 0 = not selected/on air, 1–4 = phones, 1 can alternatively be a local capture device. */
   program?: number;
   preview?: number;
 }

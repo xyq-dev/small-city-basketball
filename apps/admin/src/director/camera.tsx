@@ -21,6 +21,7 @@ type Options = Selection & {
   matchId: string;
   client: ApiClient;
   main?: MediaStream;
+  inputBusy?: boolean;
   match?: CameraSnapshot['match'];
   onPreview: (slot: number) => void;
 };
@@ -99,7 +100,14 @@ export function useCameras(options: Options) {
         approved={select}
       />
     ) : null;
-  return { streams, dialog, open, error: view.error, ready: view.ready };
+  return {
+    streams,
+    dialog,
+    open,
+    error: view.error,
+    ready: view.ready,
+    mainPaired: view.sources.some((p) => p.slot === 1 && p.approved),
+  };
 }
 
 function sameView(a: SessionView, b: SessionView) {
@@ -184,7 +192,7 @@ function InviteCard({
         <ol>
           <li>
             <strong>扫码核对机位</strong>
-            <p>只交给本场 0{invite.slot} 号机位的拍摄人员。</p>
+            <p>手机与导播电脑接入同一局域网，扫码后用浏览器打开。</p>
           </li>
           <li>
             <strong>横放手机试拍</strong>
@@ -192,7 +200,11 @@ function InviteCard({
           </li>
           <li>
             <strong>导播核对后接入</strong>
-            <p>核对画面与四位核对码，接入后不自动切播。</p>
+            <p>
+              {invite.slot === 1
+                ? '核对画面和四位码。节目无信号时自动回到 01。'
+                : '核对画面与四位核对码，接入后先预选。'}
+            </p>
           </li>
         </ol>
         <b>仅本场有效　·　一次使用　·　2 分钟过期</b>
@@ -237,7 +249,9 @@ function Review({
         <p>
           {old
             ? '确认后断开原设备并预选新设备。取消将保留原画面。'
-            : '确认后仅进入预选，需在导播台手动切换节目画面。'}
+            : source.slot === 1
+              ? '确认后可作全场主机位。节目没有信号时将自动使用 01。'
+              : '确认后仅进入预选，需在导播台手动切换节目画面。'}
         </p>
       </aside>
     </div>
@@ -272,6 +286,7 @@ function PairDialog({
   const old = sources.find((p) => p.approved && p.slot === slot);
   const title = candidate ? (old ? '确认更换' : '确认接入') : invite ? '扫码接入' : '手机接入';
   const protectedSlot = slot && liveSlot(options, slot);
+  const occupied = slot === 1 && (main || options.inputBusy);
 
   useEffect(() => {
     const dialog = modal.current!;
@@ -336,7 +351,7 @@ function PairDialog({
       </header>
       <p>
         {candidate
-          ? '核对手机显示的四位数字及画面。确认接入只开放给导播预览。'
+          ? '核对手机显示的四位数字及画面，确认与本场机位一致。'
           : invite
             ? '手机和导播电脑需连接同一局域网。新设备经导播核对并确认前，旧设备继续工作。'
             : count + ' 个机位已在线。更换手机前，现有画面将继续保留。'}
@@ -351,9 +366,9 @@ function PairDialog({
           <small>{match.courtName}</small>
         </div>
       )}
-      {(error || view.error) && (
+      {(error || view.error || occupied) && (
         <p role="alert" className="cam-alert">
-          {error || view.error}
+          {error || view.error || '请先断开电脑视频采集，再核对 01 号手机。'}
         </p>
       )}
       {candidate ? (
@@ -363,7 +378,7 @@ function PairDialog({
           key={invite.token}
           invite={invite}
           renew={() => generate(invite.slot)}
-          disabled={disabled || !!protectedSlot}
+          disabled={disabled || !!occupied || !!protectedSlot}
         />
       ) : (
         <div className="cam-list">
@@ -373,20 +388,20 @@ function PairDialog({
             <b>状态</b>
             <b>操作</b>
           </div>
-          {([1, ...cameraSlots] as const).map((index) => {
+          {cameraSlots.map((index) => {
             const connected = sources.find((p) => p.slot === index && p.approved);
             const pending = sources.find((p) => p.slot === index && !p.approved);
-            const stream = index === 1 ? main : connected?.stream;
+            const card = index === 1 && !!main;
+            const stream = card ? main : connected?.stream;
             const onAir = index === program;
             const locked = onAir || options.monitor === index;
             return (
               <div className="cam-row" data-camera-slot={index} key={index}>
                 <strong>
-                  <CameraFeed stream={stream} />0{index} 
-                  {index === 1 ? '全场主机位' : cameraNames[index]}
+                  <CameraFeed stream={stream} />0{index} {cameraNames[index]}
                 </strong>
                 <span>
-                  {index === 1 ? (
+                  {card ? (
                     <>
                       <Video size={20} />
                       本机采集
@@ -416,8 +431,8 @@ function PairDialog({
                     </button>
                   ) : locked ? (
                     <span>{onAir ? '直播保护中' : '节目保护中'}</span>
-                  ) : index === 1 ? (
-                    <span>本机管理</span>
+                  ) : card ? (
+                    <span>已接电脑视频</span>
                   ) : (
                     <>
                       {connected && (
@@ -468,7 +483,11 @@ function PairDialog({
             </button>
             <button
               disabled={
-                disabled || !candidate.stream || candidate.stream !== seen || !!protectedSlot
+                disabled ||
+                !!occupied ||
+                !candidate.stream ||
+                candidate.stream !== seen ||
+                !!protectedSlot
               }
               className="cam-go"
               onClick={() =>
@@ -482,7 +501,13 @@ function PairDialog({
               }
             >
               <Check size={18} />
-              {protectedSlot ? '请先切走节目' : old ? '确认更换并预选' : '确认接入并预选'}
+              {protectedSlot
+                ? '请先切走节目'
+                : old
+                  ? '确认更换并预选'
+                  : slot === 1
+                    ? '确认接入主机位'
+                    : '确认接入并预选'}
             </button>
           </>
         ) : invite ? (
@@ -490,7 +515,10 @@ function PairDialog({
             <button disabled={busy} onClick={() => cancel(false)}>
               撤销并返回
             </button>
-            <button disabled={disabled || !!protectedSlot} onClick={() => generate(invite.slot)}>
+            <button
+              disabled={disabled || !!occupied || !!protectedSlot}
+              onClick={() => generate(invite.slot)}
+            >
               刷新接入码
             </button>
           </>

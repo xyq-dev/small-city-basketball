@@ -164,52 +164,55 @@ describe('手机机位接入', () => {
 });
 
 describe('导播接入控制', () => {
-  it('审核前隔离新设备，审批后复用视频轨，失去控制权立即关闭', async () => {
-    const peer: DirectorPeer = {
-      slot: 2,
-      peerId: 'peer',
-      code: '4826',
-      approved: false,
-      revision: 1,
-      offer: sdp,
-    };
-    const actions: DirectorCommand[] = [];
-    let busy = false;
-    const request = vi.fn(async (_path: string, init: RequestInit) => {
-      if (busy) throw new ApiError(409, 'DIRECTOR_BUSY', '已有导播');
-      const action = JSON.parse(String(init.body)) as DirectorCommand;
-      actions.push(action);
-      if (action.type === 'ANSWER') peer.offer = null;
-      if (action.type === 'APPROVE') peer.approved = true;
-      return { data: { peers: [{ ...peer }] } };
-    });
-    let view: SessionView = { sources: [], ready: false, error: '' };
-    const selection = { program: 1, preview: 0, monitor: 1 };
-    const room = new CameraSession(
-      { request } as unknown as ApiClient,
-      '/v1/test',
-      () => selection,
-      (next) => {
-        view = next;
-      },
-    );
-    await room.send({ type: 'POLL' });
-    await waitFor(() => expect(actions.at(-1)?.type).toBe('ANSWER'));
-    const candidate = view.sources[0];
-    expect(candidate.approved).toBe(false);
-    expect(candidate.stream).toBeDefined();
-    await room.send({ type: 'APPROVE', slot: 2, revision: 1, peerId: 'peer' });
-    expect(view.sources[0].stream).toBe(candidate.stream);
-    expect(view.sources[0].approved).toBe(true);
-    selection.monitor = 2;
-    await expect(
-      room.send({ type: 'REMOVE', slot: 2, revision: 1, peerId: 'peer' }),
-    ).rejects.toThrow('请先切走节目机位');
-    expect(actions.map((a) => a.type)).toEqual(['POLL', 'ANSWER', 'APPROVE']);
-    busy = true;
-    await room.send({ type: 'POLL' });
-    expect(view).toEqual({ ready: false, error: '已有导播', sources: [] });
-    expect(close).toHaveBeenCalledOnce();
-    room.close();
-  });
+  it.each([1, 2, 3, 4] as const)(
+    '机位 %i 审核前隔离新设备，审批后复用视频轨，失去控制权立即关闭',
+    async (slot) => {
+      const peer: DirectorPeer = {
+        slot,
+        peerId: 'peer',
+        code: '4826',
+        approved: false,
+        revision: 1,
+        offer: sdp,
+      };
+      const actions: DirectorCommand[] = [];
+      let busy = false;
+      const request = vi.fn(async (_path: string, init: RequestInit) => {
+        if (busy) throw new ApiError(409, 'DIRECTOR_BUSY', '已有导播');
+        const action = JSON.parse(String(init.body)) as DirectorCommand;
+        actions.push(action);
+        if (action.type === 'ANSWER') peer.offer = null;
+        if (action.type === 'APPROVE') peer.approved = true;
+        return { data: { peers: [{ ...peer }] } };
+      });
+      let view: SessionView = { sources: [], ready: false, error: '' };
+      const selection = { program: 0, preview: 0, monitor: 0 };
+      const room = new CameraSession(
+        { request } as unknown as ApiClient,
+        '/v1/test',
+        () => selection,
+        (next) => {
+          view = next;
+        },
+      );
+      await room.send({ type: 'POLL' });
+      await waitFor(() => expect(actions.at(-1)?.type).toBe('ANSWER'));
+      const candidate = view.sources[0];
+      expect(candidate.approved).toBe(false);
+      expect(candidate.stream).toBeDefined();
+      await room.send({ type: 'APPROVE', slot, revision: 1, peerId: 'peer' });
+      expect(view.sources[0].stream).toBe(candidate.stream);
+      expect(view.sources[0].approved).toBe(true);
+      selection.monitor = slot;
+      await expect(
+        room.send({ type: 'REMOVE', slot, revision: 1, peerId: 'peer' }),
+      ).rejects.toThrow('请先切走节目机位');
+      expect(actions.map((a) => a.type)).toEqual(['POLL', 'ANSWER', 'APPROVE']);
+      busy = true;
+      await room.send({ type: 'POLL' });
+      expect(view).toEqual({ ready: false, error: '已有导播', sources: [] });
+      expect(close).toHaveBeenCalledOnce();
+      room.close();
+    },
+  );
 });

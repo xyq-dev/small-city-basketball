@@ -2,7 +2,7 @@ import type { CloudPeer, TrtcTicket } from '@small-city-basketball/contracts';
 import type TRTC from 'trtc-sdk-v5';
 import { cameraNames } from './camera-rtc';
 
-export const labels = { 1: '全场主机位', ...cameraNames };
+export const labels = cameraNames;
 export const slots = [1, 2, 3, 4] as const;
 export type Tracks = Record<string, MediaStream | undefined>;
 

@@ -139,60 +139,67 @@ export function useInputs(studio: Studio) {
     show(true);
     void list();
   };
-  const dialog = open && (
-    <Popup close={() => show(false)} title="采集与声音">
-      <p>
-        主机位使用连接电脑的采集卡或摄像头。现场声与解说独立混音，手机只传画面。未接入音源时节目静音。
-      </p>
-      {(['video', 'field', 'mic'] as const).map((key) => {
-        const forbidden =
-          busy || (key === 'video' && !!streams.video && studio.program === 1 && studio.live);
-        const label = { video: '全场主机位', field: '现场声', mic: '解说' }[key];
-        return (
-          <div key={key}>
-            <label>
-              {label}
-              <select id={'sd-' + key} disabled={forbidden}>
-                <option value="">默认设备</option>
-                {devices
-                  .filter(
-                    (d) => d.deviceId && d.kind === (key === 'video' ? 'videoinput' : 'audioinput'),
-                  )
-                  .map((d, i) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || label + (i + 1)}
-                    </option>
-                  ))}
-              </select>
-              <button
-                className="sd-main"
-                disabled={forbidden}
-                onClick={() =>
-                  void connect(
-                    key,
-                    (document.getElementById('sd-' + key) as HTMLSelectElement).value,
-                  )
-                }
-              >
-                接入{label}
-              </button>
-            </label>
-            {streams[key] && (
-              <p>
-                {streams[key]?.getTracks()[0].label}　
-                <button className="sd-outline" disabled={forbidden} onClick={() => replace(key)}>
-                  断开
+  const dialog = (phoneMain: boolean) =>
+    open && (
+      <Popup close={() => show(false)} title="采集与声音">
+        <p>
+          {phoneMain
+            ? '01 已接入手机。改用电脑视频前，请先切走并解绑。'
+            : '01 可扫码接入手机，或选用电脑摄像头、采集卡。'}
+          手机只传画面，现场声与解说在电脑接入。
+        </p>
+        {(['video', 'field', 'mic'] as const).map((key) => {
+          const forbidden =
+            busy ||
+            (key === 'video' &&
+              (phoneMain || (!!streams.video && studio.program === 1 && studio.live)));
+          const label = { video: '全场主机位', field: '现场声', mic: '解说' }[key];
+          return (
+            <div key={key}>
+              <label>
+                {label}
+                <select id={'sd-' + key} disabled={forbidden}>
+                  <option value="">默认设备</option>
+                  {devices
+                    .filter(
+                      (d) =>
+                        d.deviceId && d.kind === (key === 'video' ? 'videoinput' : 'audioinput'),
+                    )
+                    .map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || label + (i + 1)}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  className="sd-main"
+                  disabled={forbidden}
+                  onClick={() =>
+                    void connect(
+                      key,
+                      (document.getElementById('sd-' + key) as HTMLSelectElement).value,
+                    )
+                  }
+                >
+                  接入{label}
                 </button>
-              </p>
-            )}
-          </div>
-        );
-      })}
-      {error && <p role="alert">{error}</p>}
-      <p>直播时请保持本页在前台。切走主机位后才能更换采集卡。</p>
-    </Popup>
-  );
-  return { settings, dialog, streams };
+              </label>
+              {streams[key] && (
+                <p>
+                  {streams[key]?.getTracks()[0].label}　
+                  <button className="sd-outline" disabled={forbidden} onClick={() => replace(key)}>
+                    断开
+                  </button>
+                </p>
+              )}
+            </div>
+          );
+        })}
+        {error && <p role="alert">{error}</p>}
+        <p>直播时请保持本页在前台。切走主机位后才能更换采集卡。</p>
+      </Popup>
+    );
+  return { settings, dialog, streams, busy };
 }
 
 export function Sound({

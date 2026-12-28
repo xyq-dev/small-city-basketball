@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   cleanup,
   render,
@@ -267,22 +267,28 @@ function setup() {
     ready: true,
     getStream: () => ({}) as MediaStream,
   };
-  function TestDesk() {
+  const platforms = vi.fn();
+  function TestDesk({ local = false }: { local?: boolean }) {
     const [panel, show] = useState<BroadcastPanel>(null);
     const program = useProgram({ ...params, review: show, monitoring: !!panel });
     const dual = useDualPlatform(studio, program, true);
+    const { setWechatStarted } = dual;
+    useEffect(() => {
+      if (!local) setWechatStarted(true);
+    }, [local, setWechatStarted]);
     return (
       <BroadcastControls
         {...{ panel, show, studio, program, dual: { ...dual, captureChecked: true } }}
         synced
         sound
         settings={() => {}}
-        platforms={() => {}}
+        platforms={platforms}
       />
     );
   }
   return {
     TestDesk,
+    platforms,
     workspace,
     session,
     actions,
@@ -295,6 +301,22 @@ function setup() {
     params,
   };
 }
+it('默认本机模式即使已有云草稿也只引导窗口采集，核对关播不写云任务', async () => {
+  const h = setup();
+  render(<h.TestDesk local />);
+  await screen.findByText('窗口已开');
+  click('开始直播');
+  expect(h.platforms).toHaveBeenCalledOnce();
+  click('结束直播');
+  expect(button('确认结束直播')).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('Windows 微信直播已关闭或未开播'));
+  expect(button('确认结束直播')).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('抖音直播伴侣已关闭或未开播'));
+  click('确认结束直播');
+  expect(h.output.close).toHaveBeenCalledOnce();
+  expect(h.actions).toEqual([]);
+  expect(await screen.findByText('本场直播已结束')).toBeInTheDocument();
+});
 async function launch() {
   const h = setup();
   render(<h.TestDesk />);

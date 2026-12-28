@@ -361,6 +361,7 @@ function Status({ program: p, dual: d, show, platforms, canEnd }: Props & { canE
 }
 
 function End({
+  platforms,
   program: p,
   dual: d,
   show,
@@ -375,7 +376,8 @@ function End({
     if (touched.current) {
       d.confirmDy(false);
       d.confirmWx(false);
-      show('status');
+      if (d.local) platforms();
+      else show('status');
     } else show(null);
   };
   const count = Number(dy) + Number(wx);
@@ -428,7 +430,7 @@ function End({
       {(['dy', 'wx'] as const).map((lane) => {
         const dyRow = lane === 'dy',
           checked = dyRow ? dy : wx;
-        const title = dyRow ? '抖音直播伴侣' : '微信视频号助手';
+        const title = dyRow ? '抖音直播伴侣' : d.local ? 'Windows 微信直播' : '微信视频号助手';
         return (
           <label key={lane} className={'bc-lane dp-' + lane + (checked ? ' checked' : '')}>
             <div>
@@ -624,6 +626,10 @@ export function BroadcastControls(props: Props) {
   const [ending, setEnding] = useState<Summary | null>(null);
 
   const [dyWasLive, setDyWasLive] = useState(false);
+  const [windowStart, markWindow] = useState<string>();
+  useEffect(() => {
+    markWindow(d.output.active ? new Date().toISOString() : undefined);
+  }, [d.output.active]);
   useEffect(() => {
     if (!d.output.active) setDyWasLive(false);
     else if (d.dy) setDyWasLive(true);
@@ -635,10 +641,11 @@ export function BroadcastControls(props: Props) {
     !unresolvedStart &&
     (s && s.desired !== 'DRAFT'
       ? s.leaseOwned || p.workspace.capabilities.canManage
-      : d.dy || (d.output.active && dyWasLive));
+      : d.dy || (d.output.active && (d.local || dyWasLive)));
   const canStart =
     !!p.workspace?.capabilities.canExecute &&
     !d.dy &&
+    !d.localWechat &&
     !running &&
     !p.busy &&
     !awaitingStop &&
@@ -650,7 +657,7 @@ export function BroadcastControls(props: Props) {
     !!(running && s?.observed === 'STARTING' && p.active && d.target?.state === 'STARTING');
   const fault =
     !!d.output.error ||
-    ['FAILED', 'UNKNOWN'].includes(d.target?.state ?? '') ||
+    (!d.local && ['FAILED', 'UNKNOWN'].includes(d.target?.state ?? '')) ||
     s?.observed === 'INTERRUPTED' ||
     s?.observed === 'UNKNOWN' ||
     (s?.desired === 'RUNNING' && !p.active);
@@ -672,7 +679,9 @@ export function BroadcastControls(props: Props) {
             : starting
               ? '启动中'
               : live
-                ? '直播中'
+                ? d.local
+                  ? '已核对 2/2'
+                  : '直播中'
                 : d.count
                   ? '已核对 1/2'
                   : running
@@ -681,7 +690,9 @@ export function BroadcastControls(props: Props) {
                       ? '待核实'
                       : !p.workspace.capabilities.canExecute
                         ? '仅查看'
-                        : '待开播';
+                        : d.local && d.output.active
+                          ? '窗口已开'
+                          : '待开播';
   const closeLocal = () => {
     d.output.close();
     d.confirmDy(false);
@@ -694,7 +705,7 @@ export function BroadcastControls(props: Props) {
     if (!canEnd) return;
     const cloud = !!s && s.desired !== 'DRAFT';
     const snapshot = {
-      duration: elapsed(s?.startedAt),
+      duration: elapsed(cloud ? s?.startedAt : windowStart),
       ads: studio.ads.log.filter((a) => a.confirmed).length,
       cloud,
     };
@@ -733,17 +744,19 @@ export function BroadcastControls(props: Props) {
     }
   }, [panel, p.live, p.busy, stopping, s?.id, ending]);
   const inspect = () =>
-    show(
-      summary
-        ? 'summary'
-        : awaitingStop
-          ? 'stop'
-          : unresolvedStart || starting
-            ? 'start'
-            : running || d.dy || fault
-              ? 'status'
-              : 'check',
-    );
+    d.local && !summary
+      ? props.platforms()
+      : show(
+          summary
+            ? 'summary'
+            : awaitingStop
+              ? 'stop'
+              : unresolvedStart || starting
+                ? 'start'
+                : running || d.dy || fault
+                  ? 'status'
+                  : 'check',
+        );
   return (
     <>
       <button
@@ -757,7 +770,11 @@ export function BroadcastControls(props: Props) {
       <button className="bc-settings" onClick={settings} aria-label="采集与声音">
         <Settings />
       </button>
-      <button className="bc-start" disabled={!canStart} onClick={() => show('check')}>
+      <button
+        className="bc-start"
+        disabled={!canStart}
+        onClick={() => (d.local ? props.platforms() : show('check'))}
+      >
         <Play />
         {starting ? '启动中' : check && p.busy ? '检查中' : '开始直播'}
       </button>

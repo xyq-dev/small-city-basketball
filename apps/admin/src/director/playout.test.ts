@@ -25,8 +25,10 @@ function sample(remainingMs = 8000, running = true) {
   return p;
 }
 
-it('never airs a phone by default, swaps PVW on CUT and returns to a healthy master on loss', () => {
+it('only auto-selects an available 01, swaps PVW on CUT and returns to a healthy master on loss', () => {
   expect(successor(0, [2, 3])).toBe(0);
+  expect(successor(0, [1, 2, 3, 4])).toBe(1);
+  expect(successor(4, [1, 2, 3, 4])).toBe(4);
   expect(successor(2, [1, 3])).toBe(1);
   expect(successor(2, [4])).toBe(0);
   const s = new Studio();

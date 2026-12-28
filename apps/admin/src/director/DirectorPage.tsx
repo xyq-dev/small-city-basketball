@@ -86,7 +86,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
     program,
     room && program.workspace?.capabilities.canExecute !== false,
   );
-  const onAir = program.live || dual.dy;
+  const onAir = program.live || dual.dy || dual.localWechat;
   const leaveDesk = (event: React.MouseEvent) => {
     if (
       (program.active || dual.output.active) &&
@@ -99,6 +99,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
     orgId,
     matchId,
     main: inputs.streams.video,
+    inputBusy: inputs.busy,
     match,
     program:
       onAir && !studio.replay && studio.ads.slot?.placement !== '节间全屏' ? studio.program : 0,
@@ -111,7 +112,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
   const replay = useReplay(
     studio,
     program.live && !!program.session?.recordingApproved && !!program.session.recordEnabled,
-    inputs.streams.video,
+    phones.streams[1] ?? inputs.streams.video,
   );
   const streams: Partial<Record<number, MediaStream>> = {
     1: inputs.streams.video,
@@ -174,7 +175,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
       if (ads.slot?.liveAt != null) ads.remove();
     }
   }, [onAir, ads]);
-  const targets = program.session?.targets ?? [];
+  const targets = dual.local ? [] : (program.session?.targets ?? []);
   const platforms = [...new Set(['DOUYIN', 'WECHAT_CHANNELS', ...targets.map((t) => t.platform)])];
   return (
     <main className="sd-desk">
@@ -235,8 +236,8 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
               {!!pgm && <b>{studio.replay ? '精彩回放' : name(pgm)}</b>}
             </div>
             {!pgm && (
-              <button className="sd-main sd-connect" onClick={inputs.settings}>
-                接入主机位
+              <button className="sd-main sd-connect" onClick={phones.open}>
+                扫码接入机位
               </button>
             )}
             <button
@@ -277,22 +278,13 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                     e.currentTarget.blur();
                     pending.current = 0;
                     if (ok) studio.select(id);
-                    else if (id === 1) inputs.settings();
                     else phones.open();
                     update();
                   }}
                 >
-                  <div>
-                    {s ? (
-                      <Source studio={studio} id={id} stream={s} />
-                    ) : id === 1 ? (
-                      '＋ 接入采集卡'
-                    ) : (
-                      '＋ 扫码接入'
-                    )}
-                  </div>
+                  <div>{s ? <Source studio={studio} id={id} stream={s} /> : '＋ 扫码接入'}</div>
                   <span>
-                    {id === 1 ? <Video /> : <Smartphone />}
+                    {id === 1 && inputs.streams.video ? <Video /> : <Smartphone />}
                     <b>{id}</b>
                     {cameras[id]}
                     {(id === pgm || id === preview) && (
@@ -366,10 +358,14 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
               <i />
               {program.session?.desired === 'RUNNING' ||
               program.request?.action === 'stop' ||
-              dual.dy ? (
+              dual.count > 0 ? (
                 <button
                   className="sd-detail"
-                  onClick={() => show(program.request?.action === 'stop' ? 'stop' : 'status')}
+                  onClick={
+                    dual.local
+                      ? openPlatforms
+                      : () => show(program.request?.action === 'stop' ? 'stop' : 'status')
+                  }
                 >
                   查看详情
                 </button>
@@ -378,9 +374,14 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
             </header>
             <div>
               {platforms.map((p) => {
-                const t = targets.find((v) => v.platform === p);
-                const local = p === 'DOUYIN' ? dual.dy : p === 'WECHAT_CHANNELS' && dual.wx;
-                const independent = p === 'DOUYIN' && dual.output.active;
+                const t = dual.local ? undefined : targets.find((v) => v.platform === p);
+                const local =
+                  p === 'DOUYIN'
+                    ? dual.dy
+                    : p === 'WECHAT_CHANNELS' && (dual.wx || dual.localWechat);
+                const independent =
+                  (p === 'DOUYIN' || (dual.local && p === 'WECHAT_CHANNELS')) && dual.output.active;
+                const checked = p === 'DOUYIN' ? dual.captureChecked : dual.wxChecked;
                 return (
                   <button
                     className="sd-line"
@@ -401,7 +402,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                     <i />
                     <span
                       className={
-                        t?.state === 'CONNECTED' || (independent && dual.captureChecked)
+                        t?.state === 'CONNECTED' || (independent && checked)
                           ? 'sd-green'
                           : t?.state === 'FAILED'
                             ? 'sd-orange'
@@ -412,7 +413,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                       {t
                         ? status[t.state]
                         : independent
-                          ? dual.captureChecked
+                          ? checked
                             ? '已采集'
                             : '窗口已打开'
                           : '未接入'}
@@ -443,12 +444,14 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
             </span>
           ) : (
             <>
-              <span>{program.active ? '节目上传中' : '本机合成'}</span>
+              <span>{program.active ? '节目上传中' : '局域网直连 · 本机合成'}</span>
               <span>1080p　目标 30 fps</span>
               <span>
                 {program.sentKbps
                   ? '上行 ' + (program.sentKbps / 1000).toFixed(1) + ' Mbps'
-                  : '未测得上行码率'}
+                  : dual.local
+                    ? '官方客户端推流'
+                    : '未测得上行码率'}
               </span>
               <span>
                 {inputs.streams.mic || inputs.streams.field ? '已接入音源' : '未接入现场音源'}
@@ -469,7 +472,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
             <p>1–4　预选机位</p>
             <p>空格　切换到预选画面</p>
             <p>H　撤下广告、退出回放并回全场</p>
-            <p>手机接入只进入预选。比分在现场记分台修改。</p>
+            <p>01 是全场主机位，其他手机接入后先预选。比分在现场记分台修改。</p>
           </Popup>
         )}
         {createPortal(
@@ -479,7 +482,7 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
           </>,
           document.body,
         )}
-        {inputs.dialog}
+        {inputs.dialog(phones.mainPaired)}
       </div>
       {platformsOpen && (
         <DualPlatform

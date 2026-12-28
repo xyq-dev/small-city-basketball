@@ -33,14 +33,18 @@ test('four cameras use the selected live match, the scorekeeper and approved eve
     ).toBeGreaterThanOrEqual(400);
     expect((await read()).items).toEqual([]);
     data(await desk('POLL'));
-    const invite = data<DirectorSnapshot>(await desk('INVITE', { slot: 2 })).invite!;
-    const inspect = () =>
-      call(h.api, 'post', '/v1/director/camera', {
-        body: { type: 'INSPECT', token: invite.token },
-      });
-    expect(data(await inspect())).toMatchObject({ slot: 2, state: 'INVITED' });
+    const inspections = [];
+    for (const slot of [1, 2, 3, 4]) {
+      const invite = data<DirectorSnapshot>(await desk('INVITE', { slot })).invite!;
+      const inspect = () =>
+        call(h.api, 'post', '/v1/director/camera', {
+          body: { type: 'INSPECT', token: invite.token },
+        });
+      expect(data(await inspect())).toMatchObject({ slot, state: 'INVITED' });
+      inspections.push(inspect);
+    }
     data(await desk('CLOSE'));
-    expect((await inspect()).status).toBeGreaterThanOrEqual(400);
+    for (const inspect of inspections) expect((await inspect()).status).toBeGreaterThanOrEqual(400);
     const campaign = randomUUID(),
       publication = randomUUID();
     await h.api.pool.query(

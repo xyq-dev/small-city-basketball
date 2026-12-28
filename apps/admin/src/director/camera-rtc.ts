@@ -2,11 +2,17 @@ import type { CameraCommand, CameraSnapshot, CameraSlot } from '@small-city-bask
 import { ApiError, createApiClient } from '../api/client';
 
 export const cameraNames: Record<CameraSlot, string> = {
+  1: '全场主机位',
   2: '左侧篮下',
   3: '右侧篮下',
   4: '场边特写',
 };
-export const cameraSlots = [2, 3, 4] as const;
+export const cameraSlots = [1, 2, 3, 4] as const;
+
+// Keep media on the peer link. No external STUN discovery or TURN fallback.
+export function lanPeer() {
+  return new RTCPeerConnection({ iceServers: [] });
+}
 export const pollMs = 1000;
 
 export function failure(error: unknown) {

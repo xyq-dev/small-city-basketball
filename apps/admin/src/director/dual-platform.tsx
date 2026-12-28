@@ -8,7 +8,6 @@ import {
   LockKeyhole,
   Mic,
   Monitor,
-  Radio,
   RefreshCw,
   Settings,
   Volume2,
@@ -47,6 +46,15 @@ export function useDualPlatform(studio: Studio, program: Program, authorized: bo
   const [ack, remember] = useState('');
   const [trouble, help] = useState<Lane | null>(null);
   const session = program.session;
+  const local =
+    !wechatStarted &&
+    !program.active &&
+    !program.request &&
+    (!session || session.desired === 'DRAFT');
+  const [wxPhase, setWxPhase] = useState<'idle' | 'checked' | 'live'>('idle');
+  useEffect(() => {
+    if (!local || !authorized || !output.active) setWxPhase('idle');
+  }, [local, authorized, output.active]);
   const wechatChannel = program.workspace?.channels.find(
     (c) =>
       c.matchId === program.workspace?.match.id && c.platform === 'WECHAT_CHANNELS' && !c.revoked,
@@ -87,11 +95,20 @@ export function useDualPlatform(studio: Studio, program: Program, authorized: bo
   }, [identity]);
   const dy = authorized && output.active && douyin;
   const wx = !!identity && identity === ack;
+  const canCaptureWx = local && authorized && output.active;
+  const localWechat = canCaptureWx && wxPhase === 'live';
   return {
     authorized,
     dy,
     wx,
-    count: Number(dy) + Number(wx),
+    local,
+    localWechat,
+    wxChecked: canCaptureWx && wxPhase !== 'idle',
+    advanceWx: () => {
+      if (canCaptureWx)
+        setWxPhase(wxPhase === 'idle' ? 'checked' : localWechat ? 'checked' : 'live');
+    },
+    count: Number(dy) + Number(wx || localWechat),
     target,
     wechatChannel,
     output,
@@ -100,7 +117,10 @@ export function useDualPlatform(studio: Studio, program: Program, authorized: bo
     confirmDy,
     wechatStarted,
     setWechatStarted,
-    confirmWx: (value: boolean) => remember(value ? identity : ''),
+    confirmWx: (value: boolean) => {
+      remember(value ? identity : '');
+      if (!value) setWxPhase('idle');
+    },
     trouble,
     help,
   };
@@ -133,7 +153,7 @@ function MonitorPanel({ canvas, studio, streams, synced, audio, dual, settings }
         className="dp-screen"
       >
         <Preview canvas={canvas} />
-        {!studio.program && <small>接入主机位</small>}
+        {!studio.program && <small>采集与声音设置</small>}
       </button>
       <div className="dp-between">
         <strong>机位监看</strong>
@@ -244,21 +264,23 @@ function Login({ lane }: { lane: Lane }) {
   );
 }
 function Help({ lane, dual }: { lane: Lane; dual: Platforms }) {
-  const dy = lane === 'dy';
+  const windowMode = lane === 'dy' || dual.local;
   return (
     <>
       <div className="dp-content">
-        <PlatformTitle lane={lane}>{names[lane]}</PlatformTitle>
-        <h3>{dy ? '窗口采集排障' : '推流排障'}</h3>
+        <PlatformTitle lane={lane}>
+          {dual.local && lane === 'wx' ? 'Windows 微信直播' : names[lane]}
+        </PlatformTitle>
+        <h3>{windowMode ? '窗口采集排障' : '推流排障'}</h3>
         <p className="dp-alert">请先检查官方窗口，避免重复开播。</p>
         <p>1　登录码过期时，请在官方窗口刷新扫码并核对本场账号和开播权限。</p>
         <p>
-          {dy
+          {windowMode
             ? '2　确保节目窗口可见，检查系统屏幕录制权限，再选择「节目输出 PGM」。'
             : '2　核对本届地址模板和当场密钥。无推流权限时，需向平台申请。'}
         </p>
         <p>
-          {dy
+          {windowMode
             ? '3　核对预览和声源，避免重复采集。'
             : '3　连接中断时，先查询任务。确认旧任务已结束后，再更新凭据或重新推流。'}
         </p>
@@ -270,71 +292,149 @@ function Help({ lane, dual }: { lane: Lane; dual: Platforms }) {
     </>
   );
 }
-function Douyin({ canvas, dual, settings, studio, program }: Props) {
-  const { output, dy, captureChecked } = dual;
+function WindowCapture({ canvas, dual, settings, studio, program, lane }: Props & { lane: Lane }) {
+  const { output } = dual;
+  const wechat = lane === 'wx';
+  const title = wechat ? 'Windows 微信直播' : '抖音直播伴侣';
+  const label = wechat ? '视频号' : '抖音';
+  const live = wechat ? dual.localWechat : dual.dy;
+  const checked = wechat ? dual.wxChecked : dual.captureChecked;
+  const previewAd = !!studio.ads.slot && !program.live && !dual.count;
+  const guide = wechat
+    ? 'Windows 微信 → 视频号直播工具 → 电脑窗口'
+    : '抖音直播伴侣 → 添加素材 → 窗口采集';
   if (!output.active)
     return (
       <>
-        <Login lane="dy" />
+        {dual.local ? (
+          <div className="dp-content">
+            <PlatformTitle lane={lane}>
+              {title}
+              <span>本机采集</span>
+            </PlatformTitle>
+            <h3>在{wechat ? '微信' : '直播伴侣'}扫码登录</h3>
+            <p>{guide}</p>
+            <div className="dp-steps dp-local-steps">
+              <div>
+                <b>1</b>
+                <div>
+                  <strong>选取「节目输出 PGM」</strong>
+                  <p>两个客户端共用此窗口。请保持窗口可见。</p>
+                </div>
+              </div>
+              <div>
+                <b>2</b>
+                <div>
+                  <strong>检查画面和声音</strong>
+                  <p>
+                    {wechat
+                      ? '核对比分、方向和音量，避免重复收音。'
+                      : '只采集节目画面，避免露出导播台和接入码。'}
+                  </p>
+                </div>
+              </div>
+              <div>
+                <b>3</b>
+                <div>
+                  <strong>在{wechat ? '微信' : '直播伴侣'}开播</strong>
+                  <p>从观众端核对声音和画面，再回来确认。</p>
+                </div>
+              </div>
+            </div>
+            <small>
+              {wechat
+                ? '使用电脑窗口采集，无需填写推流地址或密钥。'
+                : '节目窗口默认静音。使用系统音频时，请先开启窗口声音。'}
+            </small>
+          </div>
+        ) : (
+          <Login lane="dy" />
+        )}
         <button
           className="dp-action"
           disabled={!program.ready || !dual.authorized}
           onClick={output.open}
         >
           <ArrowUpRight />
-          打开独立节目窗口
+          {wechat ? '打开共用节目窗口' : '打开独立节目窗口'}
         </button>
       </>
     );
   return (
     <>
       <div className="dp-content">
-        <PlatformTitle lane="dy">
-          抖音直播伴侣<span>{dy ? '已确认' : '窗口采集'}</span>
+        <PlatformTitle lane={lane}>
+          {title}
+          <span>{live ? '已确认' : '窗口采集'}</span>
         </PlatformTitle>
-        <h3>{dy ? '抖音已人工确认' : captureChecked ? '回到直播伴侣开播' : '设置窗口采集'}</h3>
+        <h3>{live ? label + '已人工确认' : checked ? '回到' + title + '开播' : '设置窗口采集'}</h3>
         <p>
-          {dy
+          {live
             ? '撤销只更正本次记录，不会结束官方直播。'
-            : captureChecked
-              ? '在伴侣点击「开始直播」，用观众端复核画面和声音。'
-              : '扫码登录后，添加素材 → 窗口采集 → 节目输出 PGM'}
+            : checked
+              ? '在官方客户端开始直播，用观众端复核画面和声音。'
+              : guide + ' → 节目输出 PGM'}
         </p>
-        <button className="dp-preview" onClick={output.open} aria-label="聚焦节目窗口">
+        <button
+          className="dp-preview"
+          onClick={output.open}
+          aria-label={wechat ? '查看共用节目窗口' : '聚焦节目窗口'}
+        >
           <Preview canvas={canvas} />
         </button>
-        <div className="dp-tools">
-          <button onClick={output.toggleAudio}>
-            {output.muted ? '开启窗口声音' : '静音节目窗口'}
-          </button>
-          <button onClick={settings}>音源设置</button>
-          <button
-            onClick={() => {
-              if (window.confirm('请先在直播伴侣结束直播。确认关闭独立窗口？')) output.close();
-            }}
-          >
-            关闭窗口
-          </button>
-        </div>
+        {wechat ? (
+          <div className="dp-tools">
+            <button onClick={output.open}>查看共用窗口</button>
+            <button onClick={settings}>音源设置</button>
+          </div>
+        ) : (
+          <div className="dp-tools">
+            <button onClick={output.toggleAudio}>
+              {output.muted ? '开启窗口声音' : '静音节目窗口'}
+            </button>
+            <button onClick={settings}>音源设置</button>
+            <button
+              disabled={dual.local && dual.count > 0}
+              title={
+                dual.local && dual.count > 0
+                  ? '请返回导播台，点击「结束直播」核对两端状态'
+                  : undefined
+              }
+              onClick={() => {
+                if (window.confirm('请先在两个官方客户端结束直播。确认关闭共用节目窗口？'))
+                  output.close();
+              }}
+            >
+              关闭窗口
+            </button>
+          </div>
+        )}
         <small>
-          {studio.ads.slot && !program.live && !dy
+          {previewAd
             ? '请先撤下预演广告，再核对画面。'
             : output.muted
-              ? '节目窗口静音。请另接伴侣音源，或开启窗口声音后采集系统音频。'
+              ? '节目窗口静音。请另接客户端音源，或开启窗口声音后采集系统音频。'
               : '已播放主混音。请勿重复采集，注意避免现场回声。'}
         </small>
       </div>
       <button
-        className={'dp-action' + (dy ? ' dp-undo' : '')}
-        disabled={!studio.program || (!dy && !!studio.ads.slot && !program.live)}
-        title={studio.ads.slot && !program.live ? '请先撤下预演广告' : undefined}
+        className={'dp-action' + (live ? ' dp-undo' : '')}
+        disabled={!studio.program || !dual.authorized || (!live && previewAd)}
+        title={previewAd ? '请先撤下预演广告' : undefined}
         onClick={() => {
-          if (!captureChecked) dual.checkCapture(true);
-          else dual.confirmDy(!dy);
+          if (wechat) dual.advanceWx();
+          else if (!checked) dual.checkCapture(true);
+          else dual.confirmDy(!live);
         }}
       >
-        {captureChecked ? <Check /> : <Monitor />}
-        {dy ? '撤销抖音确认' : captureChecked ? '我已在抖音确认开播' : '已扫码并核对采集与声音'}
+        {checked ? <Check /> : <Monitor />}
+        {live
+          ? '撤销' + label + '确认'
+          : checked
+            ? '我已在' + label + '确认开播'
+            : wechat
+              ? '已核对微信画面与声音'
+              : '已扫码并核对采集与声音'}
       </button>
     </>
   );
@@ -394,30 +494,26 @@ export function DualPlatform(props: Props) {
         <div className="dp-main">
           <MonitorPanel {...props} />
           {(['dy', 'wx'] as const).map((lane) => (
-            <section key={lane} aria-label={names[lane]} className={'dp-box dp-lane dp-' + lane}>
+            <section
+              key={lane}
+              aria-label={dual.local && lane === 'wx' ? 'Windows 微信直播' : names[lane]}
+              className={'dp-box dp-lane dp-' + lane}
+            >
               <div className="dp-window">
                 <img src={windows} alt="" />
-                <OfficialLink lane={lane}>
-                  {names[lane]}
-                  <ArrowUpRight />
-                </OfficialLink>
+                {dual.local && lane === 'wx' ? (
+                  <span>Windows 微信直播</span>
+                ) : (
+                  <OfficialLink lane={lane}>
+                    {names[lane]}
+                    <ArrowUpRight />
+                  </OfficialLink>
+                )}
               </div>
               {dual.trouble === lane ? (
                 <Help lane={lane} dual={dual} />
-              ) : lane === 'dy' ? (
-                <Douyin {...props} />
-              ) : !dual.wechatStarted && !program.session ? (
-                <>
-                  <Login lane="wx" />
-                  <button
-                    className="dp-action"
-                    disabled={!match}
-                    onClick={() => dual.setWechatStarted(true)}
-                  >
-                    <Radio />
-                    设置视频号推流
-                  </button>
-                </>
+              ) : lane === 'dy' || dual.local ? (
+                <WindowCapture lane={lane} {...props} />
               ) : (
                 <WechatPush {...props} />
               )}
@@ -427,8 +523,24 @@ export function DualPlatform(props: Props) {
         <div className="dp-footer">
           <span role={notice ? 'alert' : 'status'}>
             <Info />
-            {notice || '两个平台分别开播，导播台只记录人工确认。'}
+            {notice ||
+              (dual.local && dual.count
+                ? '结束时请先在两端关播，再回导播台点「结束直播」。'
+                : '两个平台分别开播，导播台只记录人工确认。')}
           </span>
+          {!program.active &&
+            !program.request &&
+            (!program.session || program.session.desired === 'DRAFT') &&
+            !dual.output.active && (
+              <button
+                onClick={() => {
+                  dual.help(null);
+                  dual.setWechatStarted(dual.local);
+                }}
+              >
+                {dual.local ? '改用视频号推流（可能计费）' : '返回本机采集'}
+              </button>
+            )}
           <button onClick={() => dual.help(dual.trouble === 'dy' ? null : 'dy')}>
             <RefreshCw />
             抖音排障
