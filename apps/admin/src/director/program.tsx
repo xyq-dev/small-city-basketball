@@ -5,7 +5,8 @@ import type {
   StreamingCommand,
   StreamingCommandResult,
 } from '@small-city-basketball/contracts';
-import type { ApiClient } from '../api/client';
+import { mayStart, sameSource, type RequestRecord, type Review } from './broadcast';
+import { ApiError, type ApiClient } from '../api/client';
 import { prepareProgram, uploadProgram } from './program-upload';
 import './program.css';
 
@@ -16,8 +17,8 @@ type Options = {
   getStream: () => MediaStream;
   ready: boolean;
   monitoring?: boolean;
+  review: (action: Review) => void;
 };
-type StartResult = { session: LiveSessionData; grant: string };
 type Run = { id: string; epoch: number; close: () => void };
 const post = (data: unknown) => ({
   method: 'POST',
@@ -38,9 +39,10 @@ const statusLabels = {
   IDLE: '未启动',
 };
 
-export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }: Options) {
+export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, review }: Options) {
   const base = '/v1/orgs/' + encodeURIComponent(orgId) + '/matches/' + encodeURIComponent(matchId);
   const [workspace, setWorkspace] = useState<StreamingWorkspace | null>(null);
+  const [request, track] = useState<RequestRecord | null>(null);
   const [opened, setOpened] = useState(false);
   const [active, setActive] = useState(false);
   const [sentKbps, setRate] = useState(0);
@@ -75,7 +77,8 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
     setError(detail);
   }
   function receive(w: StreamingWorkspace) {
-    if (w.match.id !== matchId) throw Error('比赛与当前节目不匹配');
+    if (w.match.id !== matchId || w.sessions.some((s) => s.matchId !== matchId))
+      throw Error('比赛与当前节目不匹配');
     const s = current(w),
       running = run.current;
     if (
@@ -86,8 +89,10 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
         s.desired !== 'RUNNING' ||
         !w.capabilities.canExecute ||
         !w.capabilities.providerReady)
-    )
-      fail('本场授权或节目源已变更，已停止本机上传。');
+    ) {
+      if (s?.id === running.id && s.desired === 'STOPPED') shut();
+      else fail('本场授权或节目源已变更，已停止本机上传。');
+    }
     setWorkspace(w);
   }
   async function reload() {
@@ -99,13 +104,17 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
       if (fetchId.current === id) receive(result.data);
     } catch (e) {
       if (fetchId.current === id) {
-        fail(message(e));
+        // A transient status read is not a stop instruction. Upload has its own
+        // authenticated heartbeat and timeout; still fail closed on lost access.
+        if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) setError(message(e));
+        else fail(message(e));
         setWorkspace(null);
       }
     }
   }
   useEffect(() => {
     setWorkspace(null);
+    track(null);
     setActive(false);
     setRate(0);
     setError('');
@@ -177,33 +186,102 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
       if (valid() && result.data.session.desired === 'STOPPED') setOpened(false);
     });
   }
-  async function begin() {
+  // The server keeps command receipts. A lost response must never trigger a second POST.
+  async function send(action: 'start' | 'stop', s: LiveSessionData, valid: () => boolean) {
+    const entry: RequestRecord = {
+      action,
+      sessionId: s.id,
+      matchId,
+      sourceEpoch: s.sourceEpoch + (action === 'start' ? 1 : 0),
+      requestId: crypto.randomUUID(),
+      at: Date.now(),
+    };
+    track(entry);
+    try {
+      const { data } = await api.request<StreamingCommandResult & { grant?: string }>(
+        base + (action === 'start' ? '/program/start' : '/streaming/commands'),
+        post({
+          sessionId: s.id,
+          expectedVersion: s.version,
+          clientRequestId: entry.requestId,
+          ...(action === 'stop' ? { type: 'STOP', reason: '导播确认结束本场云推流' } : {}),
+        }),
+      );
+      if (!valid()) return;
+      if (
+        !sameSource(entry, data.session) ||
+        data.session.desired !== (action === 'start' ? 'RUNNING' : 'STOPPED')
+      )
+        throw Error('任务或节目源已变更，请核对原任务。');
+      track({ ...entry, result: data.session });
+      return data;
+    } catch (e) {
+      if (valid()) {
+        const rejected = e instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(e.status);
+        track(rejected ? null : { ...entry, uncertain: true });
+      }
+      throw e;
+    }
+  }
+  async function queryReceipt() {
+    if (!request) return refresh();
+    await act(async (valid) => {
+      const { data } = await api.request<StreamingCommandResult>(
+        base + '/streaming/receipts/' + encodeURIComponent(request.requestId),
+        { signal: AbortSignal.timeout(7000) },
+      );
+      if (!valid()) return;
+      if (!sameSource(request, data.session)) throw Error('原任务或节目源已变更，请核对本场渠道。');
+      track({ ...request, uncertain: false, result: data.session });
+    });
+  }
+  const refresh = () => act(async () => {});
+  function reviewAction(action: Review) {
+    setOpened(false);
+    review(action);
+  }
+  async function begin(checked = false) {
+    if (
+      request?.action === 'stop' ||
+      (request?.uncertain &&
+        session?.id === request.sessionId &&
+        session.sourceEpoch < request.sourceEpoch)
+    )
+      return;
+    if (
+      !checked &&
+      session?.targets.length === 1 &&
+      session.targets[0].platform === 'WECHAT_CHANNELS' &&
+      workspace?.channels.some(
+        (c) => c.id === session.targets[0].channelId && c.matchId === matchId,
+      )
+    ) {
+      reviewAction('wechat');
+      return;
+    }
     if (
       active ||
       !ready ||
       !session ||
       !control?.providerReady ||
       !control.canExecute ||
-      session.desired === 'RUNNING' ||
-      session.desired === 'STOPPED' ||
+      !mayStart(session) ||
+      control.blockers.length > 0 ||
       !session.approved ||
       session.approvedByMe ||
-      !window.confirm('确认把当前节目画面、混音和广告推送至所选平台？将按本场时长和预算预留费用。')
+      (!checked &&
+        !window.confirm(
+          '确认把当前节目画面、混音和广告推送至所选平台？将按本场时长和预算预留费用。',
+        ))
     )
       return;
     await act(async (valid) => {
+      track(null);
       const recorder = prepareProgram(getStream());
       let handedOff = false;
       try {
-        const { data } = await api.request<StartResult>(
-          base + '/program/start',
-          post({
-            sessionId: session.id,
-            expectedVersion: session.version,
-            clientRequestId: crypto.randomUUID(),
-          }),
-        );
-        if (!valid()) return;
+        const data = await send('start', session, valid);
+        if (!data) return;
         if (
           data.session?.id !== session.id ||
           data.session.desired !== 'RUNNING' ||
@@ -221,21 +299,27 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
       }
     });
   }
-  async function stop() {
+  async function stop(checked = false) {
+    if (request?.action === 'stop') return;
     if (
       !session ||
       pending.current ||
-      !window.confirm(
-        session.desired === 'DRAFT'
-          ? '确认取消本次云推流申请？独立节目窗口保持打开。'
-          : '请先在官方窗口结束直播。确认停止当前任务的全部云推流？独立节目窗口保持打开，停止状态以服务回执为准。',
-      )
+      session.desired === 'STOPPED' ||
+      (!session.leaseOwned && !control?.canManage)
     )
       return;
-    shut();
-    await command({
-      type: 'STOP',
-      reason: session.desired === 'DRAFT' ? '管理员取消推流申请' : '导播确认结束本场云推流',
+    if (session.desired === 'DRAFT') {
+      if (!checked && window.confirm('确认取消本次云推流申请？独立节目窗口保持打开。'))
+        await command({ type: 'STOP', reason: '管理员取消推流申请' });
+      return;
+    }
+    if (!checked) {
+      reviewAction('end');
+      return;
+    }
+    await act(async (valid) => {
+      const data = await send('stop', session, valid);
+      if (data) shut();
     });
   }
   const channels =
@@ -449,7 +533,7 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
               )}
               {(session.leaseOwned || control?.canManage) && (
                 <button className="danger" disabled={busy} onClick={() => void stop()}>
-                  结束直播
+                  {session.desired === 'DRAFT' ? '取消推流申请' : '结束直播'}
                 </button>
               )}
             </>
@@ -473,7 +557,10 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring }
     command,
     begin,
     ready,
-    refresh: () => act(async () => {}),
+    refresh,
+    request,
+    queryReceipt,
+    clearRequest: () => track(null),
     stop,
     open: () => setOpened(true),
   };

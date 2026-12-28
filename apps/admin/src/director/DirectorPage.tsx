@@ -9,7 +9,6 @@ import {
   Layers,
   Maximize,
   Repeat,
-  Settings,
   Smartphone,
   Video,
 } from 'lucide-react';
@@ -23,6 +22,9 @@ import { cameras, Studio } from './studio';
 import { AdPanel, Popup } from './AdPanel';
 import { useReplay } from './replay';
 import './director.css';
+import { activeAudio, type BroadcastPanel } from './broadcast';
+import { BroadcastControls } from './BroadcastControls';
+import { PlatformTitle } from './platform-preview';
 
 type Props = { client: ApiClient; orgId: string };
 function Source({ id, studio, stream }: { id: number; studio: Studio; stream: MediaStream }) {
@@ -31,10 +33,6 @@ function Source({ id, studio, stream }: { id: number; studio: Studio; stream: Me
   return <video muted playsInline autoPlay ref={video} />;
 }
 const name = (n: number) => (n ? '0' + n + '　' + cameras[n] : '');
-const elapsed = (start: string | null | undefined) =>
-  new Date(Math.max(0, Date.now() - Date.parse(start ?? new Date().toISOString())))
-    .toISOString()
-    .slice(11, 19);
 const status = {
   IDLE: '待推流',
   CONNECTED: '推流已连接',
@@ -54,9 +52,21 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
   useData(studio, client, orgId, matchId);
   const [room, roomReady] = useState(false);
   const [platformsOpen, showPlatforms] = useState(false);
-  const openPlatforms = () => showPlatforms(true);
+  const [panel, show] = useState<BroadcastPanel>(null);
+  const openPlatforms = () => {
+    show(null);
+    showPlatforms(true);
+  };
+  const review = (action: BroadcastPanel) => {
+    showPlatforms(false);
+    show(action);
+  };
+  const sound =
+    activeAudio(inputs.streams.field, studio.audio.gains.field) ||
+    activeAudio(inputs.streams.mic, studio.audio.gains.mic);
   const program = useProgram({
-    monitoring: platformsOpen,
+    monitoring: platformsOpen || !!panel,
+    review,
     api: client,
     orgId,
     matchId,
@@ -182,30 +192,17 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
             <span>{match?.eventName ?? ads.score?.value.eventName ?? '读取本场比赛…'}</span>
             <ChevronDown />
           </Link>
-          <b>
-            <i className={onAir ? 'sd-on' : ''} />
-            {program.live
-              ? '推流中 ' + elapsed(program.session?.startedAt)
-              : dual.dy
-                ? '抖音已确认'
-                : dual.output.active
-                  ? '窗口输出中'
-                  : program.active
-                    ? '正在上传'
-                    : program.session?.desired === 'RUNNING'
-                      ? '会话运行中'
-                      : '本机预演'}
-          </b>
-          <button onClick={inputs.settings} aria-label="采集与声音">
-            <Settings />
-          </button>
-          <button
-            className={program.active ? 'sd-end' : 'sd-main'}
-            disabled={program.busy}
-            onClick={program.active ? () => void program.stop() : openPlatforms}
-          >
-            {program.active ? '停止云推流' : '双平台开播设置'}
-          </button>
+          <BroadcastControls
+            panel={panel}
+            show={review}
+            studio={studio}
+            program={program}
+            dual={dual}
+            sound={sound}
+            synced={synced && !!ads.score?.value.clock}
+            settings={inputs.settings}
+            platforms={openPlatforms}
+          />
         </header>
         <section className="sd-monitors">
           <div className="sd-screen sd-pvw">
@@ -365,6 +362,16 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                 <strong>双平台开播设置</strong>
               </button>
               <i />
+              {program.session?.desired === 'RUNNING' ||
+              program.request?.action === 'stop' ||
+              dual.dy ? (
+                <button
+                  className="sd-detail"
+                  onClick={() => show(program.request?.action === 'stop' ? 'stop' : 'status')}
+                >
+                  查看详情
+                </button>
+              ) : null}
               <button onClick={program.open}>管理渠道</button>
             </header>
             <div>
@@ -380,30 +387,46 @@ function Desk({ client, orgId, matchId }: Props & { matchId: string }) {
                       p === 'DOUYIN' || p === 'WECHAT_CHANNELS' ? openPlatforms : program.open
                     }
                   >
-                    <b className={'sd-logo ' + (p === 'WECHAT_CHANNELS' ? 'sd-wechat' : '')}>
-                      {p === 'DOUYIN' ? '♪' : p === 'WECHAT_CHANNELS' ? '∞' : '↗'}
-                    </b>
-                    {p === 'DOUYIN' ? '抖音' : p === 'WECHAT_CHANNELS' ? '微信视频号' : t?.label}
+                    {p === 'DOUYIN' || p === 'WECHAT_CHANNELS' ? (
+                      <span className={p === 'DOUYIN' ? 'dp-dy' : 'dp-wx'}>
+                        <PlatformTitle lane={p === 'DOUYIN' ? 'dy' : 'wx'}>
+                          {p === 'DOUYIN' ? '抖音' : '微信视频号'}
+                        </PlatformTitle>
+                      </span>
+                    ) : (
+                      t?.label
+                    )}
                     <i />
                     <span
                       className={
-                        t?.state === 'CONNECTED'
+                        t?.state === 'CONNECTED' || (independent && dual.captureChecked)
                           ? 'sd-green'
                           : t?.state === 'FAILED'
                             ? 'sd-orange'
                             : ''
                       }
                     >
-                      ●　{t ? status[t.state] : independent ? '窗口已打开' : '未接入'}
+                      ●　
+                      {t
+                        ? status[t.state]
+                        : independent
+                          ? dual.captureChecked
+                            ? '已采集'
+                            : '窗口已打开'
+                          : '未接入'}
                     </span>
-                    {local && <small className="sd-green">已人工确认</small>}
+                    {local && <small className="sd-green">人工确认</small>}
                     {t?.platformState === 'MANUALLY_VERIFIED' ? (
                       <>
                         <Check className="sd-green" />
                         已核验
                       </>
                     ) : (
-                      !local && <small>未核验</small>
+                      !local && (
+                        <small>
+                          {independent || t?.state === 'CONNECTED' ? '待核对' : '未核验'}
+                        </small>
+                      )
                     )}
                   </button>
                 );

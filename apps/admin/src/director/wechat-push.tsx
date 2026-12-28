@@ -380,7 +380,7 @@ function Session({ program, dual, canvas }: Props) {
           {!preparing && !connected && <button onClick={program.open}>管理渠道</button>}
           {(control.canManage || session.leaseOwned) && session.desired !== 'STOPPED' && (
             <button disabled={program.busy} onClick={() => void program.stop()}>
-              {preparing ? '取消任务' : '停止本路推流'}
+              {session.desired === 'DRAFT' ? '取消任务' : '结束直播'}
             </button>
           )}
         </div>
