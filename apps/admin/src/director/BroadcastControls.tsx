@@ -21,7 +21,14 @@ import type { Program, Platforms } from './dual-platform';
 import type { Studio } from './studio';
 import { cameras } from './studio';
 import { PlatformTitle } from './platform-preview';
-import { elapsed, observedRequest, preflight, stopped, type BroadcastPanel } from './broadcast';
+import {
+  canReviewAgain,
+  elapsed,
+  observedRequest,
+  preflight,
+  stopped,
+  type BroadcastPanel,
+} from './broadcast';
 import './broadcast.css';
 
 type Props = {
@@ -112,7 +119,7 @@ function Preflight({
   platforms,
 }: Props) {
   const [initial, setInitial] = useState(true);
-  const wxOnly = panel === 'wechat' && !d.output.active;
+  const [wxOnly] = useState(() => panel === 'wechat' && !d.output.active);
   useEffect(() => {
     let done = false;
     void p.refresh().finally(() => {
@@ -452,7 +459,8 @@ function End({
 function Waiting({ program: p, dual: d, show, panel, canEnd }: Props & { canEnd: boolean }) {
   const stopping = panel === 'stop';
   const request = p.request?.action === panel ? p.request : null;
-  const seen = observedRequest(request, p.workspace);
+  const seen = request ? observedRequest(request, p.workspace) : p.session;
+  const external = stopping && !request && seen?.desired === 'STOPPED';
   const [guarded, guard] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => guard(false), 400);
@@ -462,12 +470,13 @@ function Waiting({ program: p, dual: d, show, panel, canEnd }: Props & { canEnd:
   const timeout = !!request && Date.now() - request.at > 15000;
   const unknown =
     !p.busy &&
-    (!request ||
-      request.uncertain ||
+    ((!request && !external) ||
+      request?.uncertain ||
       timeout ||
       !!p.error ||
       (!stopping && (!p.active || d.target?.state === 'FAILED')));
-  const rejected = !p.busy && !request;
+  const rejected = !p.busy && !request && !external;
+  const retry = !p.busy && canReviewAgain(request, p.session);
   const title = stopping
     ? unknown
       ? '尚未确认停止'
@@ -493,9 +502,20 @@ function Waiting({ program: p, dual: d, show, panel, canEnd }: Props & { canEnd:
               结束直播
             </button>
           )}
-          <button disabled={p.busy} onClick={() => show(null)}>
-            返回导播台
-          </button>
+          {retry ? (
+            <button
+              onClick={() => {
+                p.clearRequest();
+                show(stopping ? 'end' : 'check');
+              }}
+            >
+              返回重新确认
+            </button>
+          ) : (
+            <button disabled={p.busy} onClick={() => show(null)}>
+              返回导播台
+            </button>
+          )}
           <button
             className="positive"
             disabled={p.busy || justSent}
@@ -511,15 +531,17 @@ function Waiting({ program: p, dual: d, show, panel, canEnd }: Props & { canEnd:
         <Radio />
         <div>
           <b>
-            {rejected
-              ? '操作未完成，请按提示核对'
-              : accepted
-                ? '停止请求已接受，等待云端停流'
-                : unknown
-                  ? '尚未取得明确结果'
-                  : stopping
-                    ? '正在提交停止请求'
-                    : '正在等待视频号首帧回执'}
+            {retry
+              ? '未查到回执，原任务状态未变'
+              : rejected
+                ? '操作未完成，请按提示核对'
+                : accepted
+                  ? '停止请求已接受，等待云端停流'
+                  : unknown
+                    ? '尚未取得明确结果'
+                    : stopping
+                      ? '正在提交停止请求'
+                      : '正在等待视频号首帧回执'}
           </b>
           <p>{p.error || '查询只读取原请求和本场任务，不会再次发起推流。'}</p>
         </div>
@@ -613,7 +635,13 @@ export function BroadcastControls(props: Props) {
       ? s.leaseOwned || p.workspace.capabilities.canManage
       : d.dy || (d.output.active && dyWasLive));
   const canStart =
-    !!p.workspace && !d.dy && !running && !p.busy && !awaitingStop && !unresolvedStart && !summary;
+    !!p.workspace?.capabilities.canExecute &&
+    !d.dy &&
+    !running &&
+    !p.busy &&
+    !awaitingStop &&
+    !unresolvedStart &&
+    !summary;
   const check = panel === 'check' || panel === 'wechat';
   const starting =
     panel === 'start' ||
@@ -696,16 +724,17 @@ export function BroadcastControls(props: Props) {
     }
   }, [stopping, observed, ending]);
   useEffect(() => {
+    if (panel === 'stop' && !stopping && !s && !p.busy && !ending && p.workspace) show(null);
     if (panel === 'start' && p.live && !p.busy) show('status');
     if (panel === 'stop' && !p.busy && !stopping) {
       setEnding(null);
     }
-  }, [panel, p.live, p.busy, stopping]);
+  }, [panel, p.live, p.busy, stopping, s?.id, ending]);
   const inspect = () =>
     show(
       summary
         ? 'summary'
-        : stopping
+        : awaitingStop
           ? 'stop'
           : unresolvedStart || starting
             ? 'start'

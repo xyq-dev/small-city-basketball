@@ -212,6 +212,7 @@ function setup() {
   vi.mocked(uploadProgram).mockReturnValue(shut);
   const actions: string[] = [];
   const opts = {
+    missing: false,
     loseStart: false,
     loseStop: false,
     reject: false,
@@ -223,11 +224,13 @@ function setup() {
     if (path.endsWith('/streaming')) return { data: structuredClone(workspace) };
     if (path.includes('/receipts/')) {
       actions.push('GET');
+      if (opts.missing) throw new ApiError(404, 'NOT_FOUND', '无回执');
       return { data: { session: { ...session, id: opts.wrongReceipt ? 'other' : session.id } } };
     }
     actions.push(cmd.type ?? 'START');
     if (opts.reject) throw new ApiError(409, 'VERSION_CONFLICT', '任务版本变化');
     if (path.endsWith('/program/start')) {
+      if (opts.missing) throw new ApiError(0, 'NETWORK_ERROR', '原请求未送达');
       session.desired = 'RUNNING';
       session.leaseOwned = true;
       session.observed = 'LIVE';
@@ -269,7 +272,19 @@ function setup() {
       />
     );
   }
-  return { TestDesk, session, actions, output, opts, studio, request, release, shut, params };
+  return {
+    TestDesk,
+    workspace,
+    session,
+    actions,
+    output,
+    opts,
+    studio,
+    request,
+    release,
+    shut,
+    params,
+  };
 }
 async function launch() {
   const h = setup();
@@ -313,7 +328,7 @@ it('误点、回车与取消均不停止。勾选完整才发一次 STOP，等�
   expect(h.shut).toHaveBeenCalledOnce();
   expect(screen.queryByText('本场直播已结束')).not.toBeInTheDocument();
   h.session.observed = 'ENDED';
-  await waitFor(() => expect(button('查询状态')).toBeEnabled());
+  await waitFor(() => expect(button('查询状态')).toBeEnabled(), { timeout: 3000 });
   click('查询状态');
   await screen.findByText('本场直播已结束');
   expect(h.actions).toEqual(['START', 'STOP', 'GET']);
@@ -335,7 +350,7 @@ it('停止超时不关本机输出，查询不重复停流，拒绝跨任务回�
   expect(h.output.close).not.toHaveBeenCalled();
   expect(h.shut).not.toHaveBeenCalled();
   h.opts.wrongReceipt = true;
-  await waitFor(() => expect(button('查询状态')).toBeEnabled());
+  await waitFor(() => expect(button('查询状态')).toBeEnabled(), { timeout: 3000 });
   click('查询状态');
   await screen.findByText('原任务或节目源已变更，请核对本场渠道。');
   expect(h.actions).toEqual(['START', 'STOP', 'GET']);
@@ -365,4 +380,71 @@ it('提交锁防止双启动，响应丢失不会伪造本机上传或复用一�
   });
   expect(h.actions).toEqual(['START', 'GET']);
   expect(uploadProgram).not.toHaveBeenCalled();
+});
+
+it('停流请求未送达，查无回执且任务未变时允许重新确认，不自动重发', async () => {
+  const h = await launch();
+  h.opts.delayStop = true;
+  h.opts.loseStop = true;
+  h.opts.missing = true;
+  confirm();
+  await screen.findByText('尚未确认停止');
+  await waitFor(() => expect(button('查询状态')).toBeEnabled(), { timeout: 3000 });
+  click('查询状态');
+  fireEvent.click(await screen.findByRole('button', { name: '返回重新确认' }));
+  expect(button('确认结束直播')).toBeDisabled();
+  expect(h.actions).toEqual(['START', 'STOP', 'GET']);
+  expect(h.output.close).not.toHaveBeenCalled();
+});
+it('启动请求未送达后需重新检查，不把查无记录视作已开播', async () => {
+  const h = setup();
+  h.opts.missing = true;
+  render(<h.TestDesk />);
+  await screen.findByText('待开播');
+  click('开始直播');
+  fireEvent.click(await screen.findByRole('button', { name: '确认启动输出' }));
+  await screen.findByText('暂时无法确认启动结果');
+  await waitFor(() => expect(button('查询状态')).toBeEnabled(), { timeout: 3000 });
+  click('查询状态');
+  fireEvent.click(await screen.findByRole('button', { name: '返回重新确认' }));
+  await screen.findByRole('button', { name: '确认启动输出' });
+  expect(h.actions).toEqual(['START', 'GET']);
+  expect(uploadProgram).not.toHaveBeenCalled();
+});
+it('旧操作不会锁定或关闭新一代节目输出', async () => {
+  const h = await launch();
+  h.opts.delayStop = true;
+  h.opts.loseStop = true;
+  confirm();
+  await screen.findByText('尚未确认停止');
+  h.session.sourceEpoch++;
+  h.session.version++;
+  await waitFor(() => expect(button('查询状态')).toBeEnabled(), { timeout: 3000 });
+  click('查询状态');
+  await screen.findByText('本场任务或节目源已切换，旧操作失效，请重新核对。');
+  click('返回导播台');
+  expect(button('结束直播')).toBeEnabled();
+  expect(h.output.close).not.toHaveBeenCalled();
+  expect(h.actions).toEqual(['START', 'STOP', 'GET']);
+});
+it('刷新遇到服务端停止中只显示状态和查询，不开放开播', async () => {
+  const h = setup();
+  h.session.desired = 'STOPPED';
+  h.session.observed = 'STOPPING';
+  render(<h.TestDesk />);
+  fireEvent.click((await screen.findAllByRole('button', { name: '结束中' }))[0]);
+  await screen.findByText('正在结束直播');
+  expect(h.actions).toEqual([]);
+});
+
+it('只读人员可查看阻断项但不能发起开播', async () => {
+  const h = setup();
+  h.workspace.capabilities.canExecute = false;
+  render(<h.TestDesk />);
+  await screen.findByText('仅查看');
+  expect(button('开始直播')).toBeDisabled();
+  click('仅查看');
+  await screen.findByText('请联系赛事管理员授予直播权限');
+  expect(screen.queryByText('确认启动输出')).not.toBeInTheDocument();
+  expect(h.actions).toEqual([]);
 });

@@ -10,6 +10,9 @@ export type RequestRecord = {
   requestId: string;
   at: number;
   result?: LiveSessionData;
+  expectedVersion?: number;
+  before?: LiveSessionData['desired'];
+  missing?: boolean;
   uncertain?: boolean;
 };
 
@@ -22,11 +25,22 @@ export function sameSource(request: RequestRecord, s?: LiveSessionData | null) {
   );
 }
 
+export function replaced(req: RequestRecord | null, s: LiveSessionData | null) {
+  return (
+    !!req &&
+    !!s &&
+    (s.matchId !== req.matchId || s.id !== req.sessionId || s.sourceEpoch > req.sourceEpoch)
+  );
+}
 export function observedRequest(
   request: RequestRecord | null,
   workspace: StreamingWorkspace | null,
 ) {
-  if (!request) return;
+  if (
+    !request ||
+    replaced(request, workspace?.sessions.find((s) => s.observed !== 'ENDED') ?? null)
+  )
+    return;
   const current = workspace?.sessions.find((s) => sameSource(request, s));
   const reply = request.result;
   if (!current) return reply;
@@ -34,6 +48,20 @@ export function observedRequest(
   return current;
 }
 
+// Only after an explicit receipt lookup plus a fresh, unchanged workspace read.
+export function canReviewAgain(req: RequestRecord | null, s: LiveSessionData | null) {
+  return !!(
+    req?.uncertain &&
+    req.missing &&
+    !req.result &&
+    s &&
+    s.id === req.sessionId &&
+    s.matchId === req.matchId &&
+    s.version === req.expectedVersion &&
+    s.desired === req.before &&
+    s.sourceEpoch + (req.action === 'start' ? 1 : 0) === req.sourceEpoch
+  );
+}
 export function stopped(s?: LiveSessionData | null) {
   return s?.desired === 'STOPPED' && s.observed === 'ENDED';
 }

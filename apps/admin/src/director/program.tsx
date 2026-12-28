@@ -5,7 +5,7 @@ import type {
   StreamingCommand,
   StreamingCommandResult,
 } from '@small-city-basketball/contracts';
-import { mayStart, sameSource, type RequestRecord, type Review } from './broadcast';
+import { replaced, mayStart, sameSource, type RequestRecord, type Review } from './broadcast';
 import { ApiError, type ApiClient } from '../api/client';
 import { prepareProgram, uploadProgram } from './program-upload';
 import './program.css';
@@ -95,6 +95,12 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
     }
     setWorkspace(w);
   }
+  useEffect(() => {
+    if (replaced(request, session)) {
+      track(null);
+      setError('本场任务或节目源已切换，旧操作失效，请重新核对。');
+    }
+  }, [request, session]);
   async function reload() {
     const id = ++fetchId.current;
     try {
@@ -194,6 +200,8 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
       matchId,
       sourceEpoch: s.sourceEpoch + (action === 'start' ? 1 : 0),
       requestId: crypto.randomUUID(),
+      expectedVersion: s.version,
+      before: s.desired,
       at: Date.now(),
     };
     track(entry);
@@ -226,12 +234,23 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
   async function queryReceipt() {
     if (!request) return refresh();
     await act(async (valid) => {
-      const { data } = await api.request<StreamingCommandResult>(
-        base + '/streaming/receipts/' + encodeURIComponent(request.requestId),
-        { signal: AbortSignal.timeout(7000) },
-      );
+      let data: StreamingCommandResult;
+      try {
+        ({ data } = await api.request<StreamingCommandResult>(
+          base + '/streaming/receipts/' + encodeURIComponent(request.requestId),
+          { signal: AbortSignal.timeout(7000) },
+        ));
+      } catch (e) {
+        if (valid() && request.uncertain && e instanceof ApiError && e.status === 404) {
+          track({ ...request, missing: true });
+          throw Error('未查到原请求回执，请核实本场任务。');
+        }
+        throw e;
+      }
       if (!valid()) return;
       if (!sameSource(request, data.session)) throw Error('原任务或节目源已变更，请核对本场渠道。');
+      if (request.action === 'stop' && data.session.desired !== 'STOPPED')
+        throw Error('未确认停流，请核实原任务。');
       track({ ...request, uncertain: false, result: data.session });
     });
   }
