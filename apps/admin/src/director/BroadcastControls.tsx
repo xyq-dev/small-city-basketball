@@ -20,6 +20,7 @@ import {
 import type { Program, Platforms } from './dual-platform';
 import type { Studio } from './studio';
 import { cameras } from './studio';
+import { relayLabel, sameRelayProtocol } from '../api/channelProfile';
 import { PlatformTitle } from './platform-preview';
 import {
   canReviewAgain,
@@ -150,7 +151,7 @@ function Preflight({
     '0' + studio.program + ' ' + cameras[studio.program] + ' · 已接入有效混音',
     '第 ' + score?.clock?.period + ' 节 · ' + score?.score?.home + ' – ' + score?.score?.away,
     wxOnly ? '仅启动视频号推流，不打开抖音窗口' : '节目窗口与声音已人工核对',
-    '本场 RTMPS 渠道 · 已获独立审批',
+    '本场 ' + relayLabel(session?.targets[0]?.protocol) + ' 渠道 · 已获独立审批',
   ];
   const failed = rows.filter((r) => r.error).length;
   const ready = !checking && !failed && !!session && !p.active;
@@ -248,7 +249,8 @@ function Status({ program: p, dual: d, show, platforms, canEnd }: Props & { canE
     d.authorized &&
     !!p.session?.leaseOwned &&
     p.session.targets.length === 1 &&
-    d.target?.state === 'CONNECTED';
+    d.target?.state === 'CONNECTED' &&
+    sameRelayProtocol(d.target.protocol, d.wechatChannel?.protocol);
   const dyReady = d.authorized && d.output.active && d.captureChecked;
   const both = d.count === 2;
   const fault = d.target?.state === 'FAILED' || d.target?.state === 'UNKNOWN' || !!d.output.error;
@@ -289,7 +291,7 @@ function Status({ program: p, dual: d, show, platforms, canEnd }: Props & { canE
         const msg = ready
           ? dy
             ? '独立节目窗口已采集'
-            : 'RTMPS 已连接'
+            : relayLabel(d.target?.protocol) + ' 已连接'
           : dy
             ? '请先打开并核对独立节目窗口'
             : d.target?.state === 'FAILED'

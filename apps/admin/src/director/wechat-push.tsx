@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Check, Radio, RefreshCw, LockKeyhole } from 'lucide-react';
 import type { ApiClient } from '../api/client';
-import { channelProfile, type ChannelProfile } from '../api/channelProfile';
+import {
+  channelProfile,
+  sameRelayProtocol,
+  relayLabel,
+  relayWarning,
+  type ChannelProfile,
+} from '../api/channelProfile';
 import { PlatformTitle, Preview } from './platform-preview';
 import type { Program, Platforms } from './dual-platform';
 
@@ -42,6 +48,7 @@ function KeyEditor({ client, orgId, program, dual, cancel }: Props & { cancel: (
     );
     return () => controller.abort();
   }, [client, orgId, match.eventId, revision]);
+  const protocol = profile?.templates.find((t) => t.key === template)?.protocol;
   const available =
     profile?.version &&
     profile.matches.some((m) => m.id === match.id) &&
@@ -75,7 +82,7 @@ function KeyEditor({ client, orgId, program, dual, cancel }: Props & { cancel: (
           name,
           finderUserName,
           enabled,
-          push: { matchId: match.id, templateKey: template, publishKey },
+          push: { matchId: match.id, templateKey: template, publishKey, protocol },
         },
       );
       if (signal.aborted) return;
@@ -118,7 +125,7 @@ function KeyEditor({ client, orgId, program, dual, cancel }: Props & { cancel: (
                   <option value="">选择本届已核验地址</option>
                   {profile.templates.map((t) => (
                     <option key={t.key} value={t.key}>
-                      {t.label}
+                      {relayLabel(t.protocol)} · {t.label}
                     </option>
                   ))}
                 </select>
@@ -135,7 +142,13 @@ function KeyEditor({ client, orgId, program, dual, cancel }: Props & { cancel: (
                 />
               </label>
               <small>
-                <LockKeyhole /> 仅写入本场，保存后不回显。更换模板会清空输入。
+                {protocol === 'rtmp' ? (
+                  <span role="alert">{relayWarning}</span>
+                ) : (
+                  <>
+                    <LockKeyhole /> 仅写入本场，保存后不回显。更换模板会清空输入。
+                  </>
+                )}
               </small>
             </>
           ) : (
@@ -186,7 +199,8 @@ function Setup(props: Props) {
   const [minutes, duration] = useState('');
   const [yuan, budget] = useState('');
   const channel = dual.wechatChannel;
-  const valid = !!channel && Date.parse(channel.verifiedUntil) > Date.now();
+  const valid =
+    !!channel && channel.protocol !== null && Date.parse(channel.verifiedUntil) > Date.now();
   const fen = Math.round(Number(yuan) * 100);
   const canApply =
     valid &&
@@ -213,7 +227,9 @@ function Setup(props: Props) {
         <PlatformTitle lane="wx">申请视频号推流</PlatformTitle>
         {valid ? (
           <>
-            <h3>{channel.label}</h3>
+            <h3>
+              {relayLabel(channel.protocol)} · {channel.label}
+            </h3>
             <p>
               本场已配置密钥。请按实际需要填写上限，由另一位管理员独立审批。本场不启用云端录像。
             </p>
@@ -293,8 +309,10 @@ function Session({ program, dual, canvas }: Props) {
     );
   const preparing = session.desired === 'DRAFT' || session.desired === 'PAUSED';
   const reviewing = preparing && !session.approved;
-  const canApprove = control.canManage && session.createdByMe === false;
+  const matches = !!wechatChannel && sameRelayProtocol(target.protocol, wechatChannel.protocol);
+  const canApprove = matches && control.canManage && session.createdByMe === false;
   const canStart =
+    matches &&
     program.ready &&
     control.canExecute &&
     control.providerReady &&
@@ -302,22 +320,28 @@ function Session({ program, dual, canvas }: Props) {
     !program.active &&
     Date.parse(wechatChannel!.verifiedUntil) > Date.now();
   const connected =
-    dual.authorized && program.live && session.leaseOwned && target.state === 'CONNECTED';
-  const title = reviewing
-    ? '等待独立审批'
-    : preparing
-      ? '开播前核对'
-      : connected
-        ? wx
-          ? '视频号已人工确认'
-          : '回视频号助手开播'
-        : session.desired === 'STOPPED'
-          ? '正在核对停止状态'
-          : target.state === 'FAILED'
-            ? '推流失败'
-            : target.state === 'UNKNOWN' || !program.active
-              ? '请核对当前任务'
-              : '等待推流连接';
+    matches &&
+    dual.authorized &&
+    program.live &&
+    session.leaseOwned &&
+    target.state === 'CONNECTED';
+  const title = !matches
+    ? '请重新核验推流协议'
+    : reviewing
+      ? '等待独立审批'
+      : preparing
+        ? '开播前核对'
+        : connected
+          ? wx
+            ? '视频号已人工确认'
+            : '回视频号助手开播'
+          : session.desired === 'STOPPED'
+            ? '正在核对停止状态'
+            : target.state === 'FAILED'
+              ? '推流失败'
+              : target.state === 'UNKNOWN' || !program.active
+                ? '请核对当前任务'
+                : '等待推流连接';
   return (
     <>
       <div className="dp-content">
@@ -326,10 +350,12 @@ function Session({ program, dual, canvas }: Props) {
         </PlatformTitle>
         <h3>{title}</h3>
         <p className="dp-label">
-          {target.label}　·　{session.maximumSeconds / 60} 分钟　·　上限 ¥
-          {(session.budgetFen / 100).toFixed(2)}
+          {relayLabel(target.protocol)} · {target.label}　·　{session.maximumSeconds / 60}{' '}
+          分钟　·　上限 ¥{(session.budgetFen / 100).toFixed(2)}
         </p>
-        {reviewing ? (
+        {!matches ? (
+          <p>当前渠道与任务的协议无法核对，请先结束或取消原任务，重新配置渠道。</p>
+        ) : reviewing ? (
           <>
             {canApprove ? (
               <label>

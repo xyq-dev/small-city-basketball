@@ -1,6 +1,6 @@
 # 四机位导播台 · 抖音和视频号分别开播
 
-[扫码页设计](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=621-26885) · [设计交接 #125](https://github.com/xyq-dev/small-city-basketball/pull/125) · [四机位操作](LIVEOPS03.md) · [测试范围](handoffs/LIVEOPS05.md)
+[扫码页设计](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=621-26885) · [设计交接 #125](https://github.com/xyq-dev/small-city-basketball/pull/125) · [四机位操作](LIVEOPS03.md) · [测试范围](handoffs/LIVEOPS05.md) · [RTMP 与 RTMPS 推流](LIVEOPS08.md)
 
 在后台「直播与 OBS」选定本场，打开四机位导播台。检查本场转播授权、画面、比分、现场声和解说，撤下预演广告，再点右下角「双平台开播设置」。两路共用同一份 PGM，顺序不限。
 

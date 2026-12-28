@@ -114,6 +114,15 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('已批准的渠道协议必须和本场目标一致', () => {
+  const f = fixture();
+  f.workspace.channels[0]!.protocol = 'rtmp';
+  expect(preflight(f)[4].error).toBeTruthy();
+  f.session.targets[0]!.protocol = 'rtmp';
+  expect(preflight(f)[4].error).toBe('');
+  f.session.targets[0]!.protocol = null;
+  expect(preflight(f)[4].error).toBeTruthy();
+});
 it('按场校验权限、机位、音轨、记分台、采集和独立审批', () => {
   const base = fixture(),
     check = () =>

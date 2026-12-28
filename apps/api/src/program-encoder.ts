@@ -1,7 +1,6 @@
-import { spawn } from 'node:child_process';
-import { isIP } from 'node:net';
+import { spawnPublisher } from './streaming-publisher.js';
 import { isAbsolute } from 'node:path';
-import { pinnedRtmp, resolvePublic } from './streaming-provider.js';
+import { pinnedRtmp } from './streaming-provider.js';
 import type { RtmpTransport } from './streaming-provider.js';
 
 /** Only called with the short-lived URL returned by the configured CSS adapter.
@@ -18,15 +17,7 @@ export async function programTransport(signed: string): Promise<RtmpTransport> {
     !/^\/[\w-]+\/scb-[a-f0-9-]{36}-\d+$/.test(target.pathname)
   )
     throw Error('PROGRAM_INVALID_INGRESS');
-  if (target.protocol === 'rtmps:') return pinnedRtmp(target);
-  if (target.protocol !== 'rtmp:') throw Error('PROGRAM_INVALID_INGRESS');
-  const { address } = await resolvePublic(target.hostname);
-  const ip = isIP(address) === 6 ? '[' + address + ']' : address;
-  return {
-    localUrl: 'rtmp://' + ip + target.pathname + target.search,
-    tcUrl: 'rtmp://' + target.host + target.pathname.slice(0, target.pathname.lastIndexOf('/')),
-    async close() {},
-  };
+  return pinnedRtmp(target);
 }
 
 /** One continuous WebM byte stream. Never concatenate independently encoded files.
@@ -34,7 +25,7 @@ export async function programTransport(signed: string): Promise<RtmpTransport> {
 export function encodeProgram(transport: RtmpTransport, onExit: () => void) {
   const binary = process.env.SCB_FFMPEG_PATH || '/usr/bin/ffmpeg';
   if (!isAbsolute(binary)) throw Error('PROGRAM_FFMPEG_PATH');
-  const child = spawn(
+  const child = spawnPublisher(
     binary,
     [
       '-hide_banner',
@@ -97,13 +88,8 @@ export function encodeProgram(transport: RtmpTransport, onExit: () => void) {
       '128k',
       '-progress',
       'pipe:3',
-      '-rtmp_tcurl',
-      transport.tcUrl,
-      '-f',
-      'flv',
-      transport.localUrl,
     ],
-    { stdio: ['pipe', 'ignore', 'ignore', 'pipe'], shell: false, env: { LANG: 'C' } },
+    transport,
   );
   let stopped = false;
   let frames = 0;

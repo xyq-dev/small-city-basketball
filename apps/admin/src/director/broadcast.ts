@@ -1,5 +1,7 @@
 import type { LiveSessionData, StreamingWorkspace } from '@small-city-basketball/contracts';
 
+import { sameRelayProtocol } from '../api/channelProfile';
+
 export type Review = 'check' | 'end' | 'wechat';
 export type BroadcastPanel = Review | 'start' | 'status' | 'stop' | 'summary' | null;
 export type RequestRecord = {
@@ -106,6 +108,7 @@ export function preflight({
   const channel = workspace?.channels.find(
     (c) =>
       c.id === target?.channelId &&
+      sameRelayProtocol(c.protocol, target?.protocol) &&
       c.platform === 'WECHAT_CHANNELS' &&
       c.matchId === workspace.match.id &&
       !c.revoked &&

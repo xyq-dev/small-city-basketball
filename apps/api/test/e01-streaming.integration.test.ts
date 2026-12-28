@@ -62,7 +62,7 @@ describe(
       for (const s of services) await s.onModuleDestroy();
       if (h) await closeHarness(h);
     }, 30000);
-    async function setup(record = false, dual = false, scoped = false) {
+    async function setup(record = false, dual = false, scoped = false, plain = false) {
       const fixture = await published(h, h.teams.slice(0, 2)),
         match = fixture.matches[0]!.id;
       await h.api.pool.query(
@@ -73,6 +73,7 @@ describe(
       const templates: StreamingTargetTemplate[] = [
         {
           key: 'test',
+          protocol: plain ? 'rtmp' : undefined,
           orgId: h.owner.orgId,
           platform: dual || scoped ? 'WECHAT_CHANNELS' : 'BILIBILI',
           publicAccountName: dual ? '合成篮球视频号' : undefined,
@@ -87,6 +88,7 @@ describe(
         await liveMatch(h, fixture);
         templates.push({
           ...templates[0]!,
+          protocol: 'rtmps',
           key: 'douyin',
           platform: 'DOUYIN',
           publicAccountName: '合成篮球抖音号',
@@ -129,7 +131,12 @@ describe(
             finderUserName: 'sphTest1234',
             enabled: true,
             expectedVersion: 0,
-            push: { matchId: match, templateKey: 'test', publishKey: 'synthetic-match-key' },
+            push: {
+              matchId: match,
+              templateKey: 'test',
+              publishKey: 'synthetic-match-key',
+              protocol: plain ? 'rtmp' : undefined,
+            },
           },
         });
       const channel = scoped
@@ -145,6 +152,7 @@ describe(
               templateKey: 'test',
               label: '合成频道',
               publishKey: 'synthetic-key',
+              protocol: plain ? 'rtmp' : undefined,
             })
           ).id;
       const channelIds = [channel];
@@ -269,6 +277,44 @@ describe(
         ).rows[0],
       ).toMatchObject({ error_code: 'FENCED_BEFORE_DISPATCH' });
     });
+    test('publishes scoped plaintext only as requested, without returning a key, and fences protocol changes', async () => {
+      const f = await setup(false, false, true, true);
+      const workspace = await f.service.workspace(h.otherOwner.cookie, h.owner.orgId, f.match);
+      expect(workspace.channels.find((c) => c.id === f.channelIds[0])?.protocol).toBe('rtmp');
+      expect(workspace.sessions[0]!.targets[0]?.protocol).toBe('rtmp');
+      expect(JSON.stringify(workspace)).not.toMatch(
+        /synthetic-match-key|relay\.example|credential_ciphertext/,
+      );
+      const t = f.templates[0]!;
+      for (const changed of [
+        { protocol: 'rtmps' as const },
+        { appPath: 'another' },
+        { host: 'other.example.com' },
+      ]) {
+        const original = { ...t };
+        Object.assign(t, changed);
+        await expect(
+          f.service.command(h.otherOwner.cookie, h.owner.orgId, f.match, f.start),
+        ).rejects.toMatchObject({ code: 'STREAM_TARGET_UNVERIFIED' });
+        Object.assign(t, original);
+      }
+      await f.service.command(h.otherOwner.cookie, h.owner.orgId, f.match, f.start);
+      await f.service.drain();
+      expect(f.executor.runs[0]?.targetUrl).toBe(
+        'rtmp://relay.example.com/live/synthetic-match-key',
+      );
+      t.protocol = 'rtmps';
+      await expect(f.executor.runs[0]!.readScore()).rejects.toMatchObject({
+        code: 'STREAM_WORKER_FENCED',
+      });
+    });
+    test('never silently downgrades a queued organization relay', async () => {
+      const f = await setup();
+      await f.service.command(h.otherOwner.cookie, h.owner.orgId, f.match, f.start);
+      f.templates[0]!.protocol = 'rtmp';
+      await f.service.drain();
+      expect(f.executor.starts).toBe(0);
+    });
     test('approval binds the UUID actor in both recording and non-recording CASE branches', async () => {
       for (const record of [false, true]) {
         const f = await setup(record);
@@ -367,7 +413,7 @@ describe(
       ).rejects.toThrow('append only');
     });
     test('one source fans out independently and only active, manually verified public accounts are exposed', async () => {
-      const f = await setup(false, true);
+      const f = await setup(false, true, false, true);
       const { eventId, service, executor, match, templates } = f;
       const [wx, dy] = f.channelIds as [string, string];
       const org = h.owner.orgId;
@@ -412,6 +458,9 @@ describe(
       expect(executor.runs).toHaveLength(2);
       expect(new Set(executor.runs.map((x) => x.inputUrl)).size).toBe(1);
       expect(new Set(executor.runs.map((x) => x.targetUrl)).size).toBe(2);
+      expect(new Set(executor.runs.map((x) => new URL(x.targetUrl).protocol))).toEqual(
+        new Set(['rtmp:', 'rtmps:']),
+      );
       const workspace = await service.workspace(h.owner.cookie, org, match);
       expect(workspace.match).toMatchObject({
         eventName: expect.any(String),

@@ -39,11 +39,12 @@ function parseUpdate(raw: unknown): UpdateEventChannelProfile {
     expectedVersion: b.expectedVersion,
   };
   if (b.push !== undefined) {
-    const p = objectInput(b.push, ['matchId', 'templateKey', 'publishKey', 'clear']);
+    const p = objectInput(b.push, ['matchId', 'templateKey', 'publishKey', 'clear', 'protocol']);
     if (typeof p.matchId !== 'string') invalid('请选择本届比赛');
     const matchId = resourceId(p.matchId);
     if (p.clear === true) {
-      if (p.templateKey !== undefined || p.publishKey !== undefined) invalid('清除时不得提交密钥');
+      if (p.templateKey !== undefined || p.publishKey !== undefined || p.protocol !== undefined)
+        invalid('清除时不得提交密钥');
       update.push = { matchId, clear: true };
     } else {
       if (p.clear !== undefined) invalid('请检查推流操作');
@@ -54,7 +55,14 @@ function parseUpdate(raw: unknown): UpdateEventChannelProfile {
         publishKey.includes('://')
       )
         invalid('推流密钥格式有误');
-      update.push = { matchId, templateKey: text(p.templateKey, 'templateKey', 1, 60), publishKey };
+      if (p.protocol !== undefined && p.protocol !== 'rtmp' && p.protocol !== 'rtmps')
+        invalid('请核对推流协议');
+      update.push = {
+        matchId,
+        templateKey: text(p.templateKey, 'templateKey', 1, 60),
+        publishKey,
+        protocol: p.protocol,
+      };
     }
   }
   return update;
@@ -156,7 +164,11 @@ export async function channelProfile(
       pushConfigured: m.configured,
     })),
     templates: ['SCHEDULED', 'RUNNING'].includes(status)
-      ? templates.map((t) => ({ key: t.key, label: t.publicAccountName || t.key }))
+      ? templates.map((t) => ({
+          key: t.key,
+          label: t.publicAccountName || t.key,
+          protocol: t.protocol ?? 'rtmps',
+        }))
       : [],
   };
 }
@@ -198,10 +210,10 @@ async function configurePush(
   )
     liveFail('STREAM_EVENT_CLOSED', '当前场次不可设置推流');
   const target = templates.find((t) => t.key === push.templateKey && t.finderUserName === finder);
-  if (!target || !key)
+  if (!target || !key || (push.protocol ?? 'rtmps') !== (target.protocol ?? 'rtmps'))
     liveFail('STREAM_TARGET_UNVERIFIED', '请选择本届已核验且与视频号 ID 一致的渠道', 422);
   const id = randomUUID();
-  const endpoint = channelEndpoint(target.host, target.appPath, push.publishKey);
+  const endpoint = channelEndpoint(target.host, target.appPath, push.publishKey, target.protocol);
   await c.query(
     `INSERT INTO live_channel_accounts
  (org_id,event_id,match_id,id,template_key,platform,label,slot_key,credential_ciphertext,verified_until,created_by)

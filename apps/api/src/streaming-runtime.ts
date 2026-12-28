@@ -2,7 +2,7 @@ import { accessSync, constants } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { readRequiredSecret } from './env.js';
 import { FfmpegMediaExecutor } from './live-media-executor.js';
-import { validPublicAccountName } from './streaming-domain.js';
+import { relayBase, validPublicAccountName } from './streaming-domain.js';
 import { TencentCssIngress } from './streaming-provider.js';
 import type { StreamingOptions, StreamingTargetTemplate } from './streaming-service.js';
 const flag = (name: string) => {
@@ -55,13 +55,15 @@ export function readStreamingOptions(
           typeof t !== 'object' ||
           Object.keys(t).some(
             (k) =>
-              !keys.includes(k) && !['publicAccountName', 'eventId', 'finderUserName'].includes(k),
+              !keys.includes(k) &&
+              !['publicAccountName', 'eventId', 'finderUserName', 'protocol'].includes(k),
           ) ||
           !validPublicAccountName(t.platform, t.publicAccountName) ||
           keys.some((k) => !(k in t)),
       )
     )
       throw Error();
+    for (const template of raw) relayBase(template);
     templates = raw;
   } catch {
     throw Error('Invalid organization-bound streaming targets');
@@ -92,7 +94,7 @@ export function readStreamingOptions(
       constants.R_OK,
     ),
     inputHosts: [playbackHost],
-    targetHosts: [...new Set(templates.map((t) => t.host))],
+    targets: templates.map(({ host, appPath, protocol }) => ({ host, appPath, protocol })),
   });
   return {
     encryptionKey: readRequiredSecret('SCB_STREAMING_DATA_KEY'),

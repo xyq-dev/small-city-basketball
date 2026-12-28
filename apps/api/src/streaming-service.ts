@@ -14,7 +14,9 @@ import {
   sealStreamSecret,
   streamHash,
   streamKey,
-  endpoint,
+  type RelayDestination,
+  relayBase,
+  verifiedRelay,
   channelEndpoint,
   highlightIntervals,
 } from './streaming-domain.js';
@@ -38,12 +40,10 @@ import type {
   StreamingWorkspace,
 } from '../../../packages/contracts/streaming.js';
 type Row = Record<string, any>;
-export interface StreamingTargetTemplate {
+export interface StreamingTargetTemplate extends RelayDestination {
   key: string;
   orgId: string;
   platform: 'DOUYIN' | 'WECHAT_CHANNELS' | 'KUAISHOU' | 'BILIBILI';
-  host: string;
-  appPath: string;
   accountSlot: string;
   publicAccountName?: string;
   /** Scoped address templates can only be used for this verified event/account pair. */
@@ -104,12 +104,11 @@ export class StreamingService extends ApplicationService {
         )
           throw Error('Invalid event channel configuration');
       }
-      endpoint('rtmps://' + t.host + '/' + t.appPath, 'rtmps:', [t.host]);
+      relayBase(t);
       if (
         !/^[A-Za-z0-9_-]{1,60}$/.test(t.key) ||
         !validPublicAccountName(t.platform, t.publicAccountName) ||
         templateKeys.has(t.orgId + ':' + t.key) ||
-        !/^\/[A-Za-z0-9/_-]{1,100}$/.test('/' + t.appPath) ||
         !t.accountSlot ||
         t.accountSlot.length > 100 ||
         !Number.isInteger(t.fenPerMinute) ||
@@ -219,10 +218,31 @@ export class StreamingService extends ApplicationService {
     }
     return channels;
   }
+  // A saved credential is immutable. Changing a template never retargets or downgrades it.
+  private destination(org: string, row: Row, session?: Row) {
+    const template = session
+      ? boundTemplate(this.config.templates, session, row)
+      : this.config.templates?.find(
+          (t) => t.orgId === org && t.key === row.template_key && t.platform === row.platform,
+        );
+    if (!template || !this.key) return null;
+    try {
+      const sealed = openStreamSecret(
+        this.key,
+        row.channel_id ?? row.id,
+        row.credential_ciphertext,
+      );
+      const url = verifiedRelay(sealed, [template]);
+      return { template, url, protocol: template.protocol ?? ('rtmps' as const) };
+    } catch {
+      // Reads and STOP must remain available even if the key has been rotated.
+      return null;
+    }
+  }
   private async sessionDto(c: PoolClient, s: Row, actor?: OrgActor): Promise<LiveSessionData> {
     const targets = (
       await c.query<Row>(
-        `SELECT r.*,${accountFields},a.label,a.verified_until,a.revoked_at FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id`,
+        `SELECT r.*,${accountFields},a.label,a.verified_until,a.revoked_at,a.credential_ciphertext FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id`,
         [s.org_id, s.id],
       )
     ).rows;
@@ -258,6 +278,7 @@ export class StreamingService extends ApplicationService {
       startedAt: iso(s.started_at),
       targets: targets.map((r) => ({
         channelId: r.channel_id,
+        protocol: this.destination(s.org_id, r, s)?.protocol ?? null,
         platform: r.platform,
         label: r.label,
         epoch: r.epoch,
@@ -287,7 +308,7 @@ export class StreamingService extends ApplicationService {
       ).rows;
       const channels = (
         await c.query<Row>(
-          'SELECT id,match_id,platform,label,version,verified_until,revoked_at FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
+          'SELECT id,match_id,platform,label,version,verified_until,revoked_at,template_key,credential_ciphertext FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
           [org, a.event.id, match],
         )
       ).rows;
@@ -305,6 +326,7 @@ export class StreamingService extends ApplicationService {
         channels: channels.map((x) => ({
           id: x.id,
           matchId: x.match_id,
+          protocol: x.revoked_at ? null : (this.destination(org, x)?.protocol ?? null),
           platform: x.platform,
           label: x.label,
           version: x.version,
@@ -375,7 +397,12 @@ export class StreamingService extends ApplicationService {
       if (!isAdministrator(ctx.role)) throw forbidden();
       const options = (this.config.templates ?? [])
         .filter((x) => x.orgId === org && !x.eventId)
-        .map((x) => ({ key: x.key, platform: x.platform, verifiedUntil: x.verifiedUntil }));
+        .map((x) => ({
+          key: x.key,
+          platform: x.platform,
+          protocol: x.protocol ?? 'rtmps',
+          verifiedUntil: x.verifiedUntil,
+        }));
       await this.ensureFreshSession(c, ctx);
       return { templates: options };
     });
@@ -389,6 +416,7 @@ export class StreamingService extends ApplicationService {
       'templateKey',
       'label',
       'publishKey',
+      'protocol',
     ]);
     resourceId(String(b.clientRequestId));
     return this.transaction(async (c) => {
@@ -399,14 +427,18 @@ export class StreamingService extends ApplicationService {
         const t = (this.config.templates ?? []).find(
           (x) => x.key === b.templateKey && x.orgId === org && !x.eventId,
         );
-        if (!t || Date.parse(t.verifiedUntil) <= Date.now())
+        if (
+          !t ||
+          (b.protocol === undefined ? 'rtmps' : b.protocol) !== (t.protocol ?? 'rtmps') ||
+          Date.parse(t.verifiedUntil) <= Date.now()
+        )
           liveFail('STREAM_TARGET_UNVERIFIED', '外站账号/渠道尚未核验', 422);
         const label = text(b.label, 'label', 1, 80),
           publish = text(b.publishKey, 'publishKey', 1, 1024);
         if (/[\u0000-\u0020\\#]/.test(publish))
           liveFail('STREAM_ENDPOINT_INVALID', '推流参数不合法', 422);
         const id = resourceId(String(b.clientRequestId)),
-          target = channelEndpoint(t!.host, t!.appPath, publish);
+          target = channelEndpoint(t!.host, t!.appPath, publish, t!.protocol);
         const old = (await c.query<Row>('SELECT * FROM live_channel_accounts WHERE id=$1', [id]))
           .rows[0];
         const cipher = sealStreamSecret(this.key!, id, target.toString());
@@ -588,7 +620,12 @@ export class StreamingService extends ApplicationService {
           ).rows;
         if (
           channels.length !== channelIds.length ||
-          channels.some((x) => x.revoked_at || new Date(x.verified_until).getTime() <= Date.now())
+          channels.some(
+            (x) =>
+              x.revoked_at ||
+              new Date(x.verified_until).getTime() <= Date.now() ||
+              !this.destination(org, x),
+          )
         )
           liveFail('STREAM_TARGET_UNVERIFIED');
         if (
@@ -624,17 +661,17 @@ export class StreamingService extends ApplicationService {
           liveFail('VERSION_CONFLICT', '直播资料已更新，请重新读取');
         if (b.type === 'APPROVE') {
           if (!a.manager) throw forbidden();
-          if (
-            s.created_by === a.ctx.user.id &&
-            (
-              await c.query(
-                `SELECT 1 FROM live_relays r JOIN live_channel_accounts ch
-                   ON ch.org_id=r.org_id AND ch.id=r.channel_id
-                 WHERE r.org_id=$1 AND r.session_id=$2 AND ch.match_id IS NOT NULL LIMIT 1`,
-                [org, s.id],
-              )
-            ).rowCount
-          )
+          const requested = (
+            await c.query<Row>(
+              `SELECT r.channel_id,${accountFields},a.credential_ciphertext FROM live_relays r
+             JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id
+             WHERE r.org_id=$1 AND r.session_id=$2`,
+              [org, s.id],
+            )
+          ).rows;
+          if (!requested.length || requested.some((r) => !this.destination(org, r, s)))
+            liveFail('STREAM_TARGET_UNVERIFIED');
+          if (s.created_by === a.ctx.user.id && requested.some((r) => r.channel_match))
             liveFail('STREAM_APPROVAL_REQUIRED', '本场视频号推流申请须由另一名管理员审批');
           if (
             !['DRAFT', 'PAUSED'].includes(s.desired) ||
@@ -668,13 +705,13 @@ export class StreamingService extends ApplicationService {
             liveFail('STREAM_STOP_UNCONFIRMED', '原源或外站停流尚未确认');
           const relays = (
             await c.query<Row>(
-              `SELECT r.*,${accountFields},a.revoked_at,a.verified_until FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.session_id=$1 ORDER BY r.id FOR UPDATE OF r`,
+              `SELECT r.*,${accountFields},a.credential_ciphertext,a.revoked_at,a.verified_until FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.session_id=$1 ORDER BY r.id FOR UPDATE OF r`,
               [s.id],
             )
           ).rows;
           if (selfApprovedMatch(s, relays))
             liveFail('STREAM_APPROVAL_REQUIRED', '请由另一名管理员重新审批本场视频号推流申请');
-          const templates = relays.map((r) => boundTemplate(this.config.templates, s, r));
+          const templates = relays.map((r) => this.destination(org, r, s)?.template);
           if (
             relays.some(
               (r, i) =>
@@ -819,11 +856,11 @@ export class StreamingService extends ApplicationService {
               liveFail('STREAM_SOURCE_EXPIRED');
             const channel = (
               await c.query<Row>(
-                `SELECT ${accountFields},a.revoked_at,a.verified_until FROM live_channel_accounts a WHERE id=$1 FOR SHARE OF a`,
+                `SELECT a.id,${accountFields},a.credential_ciphertext,a.revoked_at,a.verified_until FROM live_channel_accounts a WHERE id=$1 FOR SHARE OF a`,
                 [relay.channel_id],
               )
             ).rows[0]!;
-            const template = boundTemplate(this.config.templates, s, channel);
+            const template = this.destination(org, channel, s)?.template;
             if (
               channel.revoked_at ||
               new Date(channel.verified_until).getTime() <= Date.now() ||
@@ -986,7 +1023,7 @@ export class StreamingService extends ApplicationService {
     }
     return value;
   }
-  private async workerScore(job: Row, token: string) {
+  private async workerScore(job: Row, token: string, destinationBase: string) {
     if (this.shutdownFenced) liveFail('STREAM_WORKER_FENCED');
     return this.transaction(async (c) => {
       const s = await this.workerSource(c, job.session_id);
@@ -998,8 +1035,8 @@ export class StreamingService extends ApplicationService {
           [job.relay_id, job.target_epoch, token],
         )
       ).rows[0];
-      if (!relay || !boundTemplate(this.config.templates, s, relay))
-        liveFail('STREAM_WORKER_FENCED');
+      const template = relay && boundTemplate(this.config.templates, s, relay);
+      if (!template || relayBase(template) !== destinationBase) liveFail('STREAM_WORKER_FENCED');
       if (s.scoring && s.scoring.source_version !== s.match_version)
         liveFail('STREAM_SCORE_INVALID');
       return scoreText(
@@ -1122,7 +1159,10 @@ export class StreamingService extends ApplicationService {
                 [job.relay_id, job.target_epoch, token, job.operation_key],
               )
             ).rows[0];
-            return r && boundTemplate(this.config.templates, s, r) ? { s, r } : null;
+            const destination = r && this.destination(s.org_id, r, s);
+            return destination
+              ? { s, targetUrl: destination.url.href, base: relayBase(destination.template) }
+              : null;
           });
           if (!start || this.closing) {
             await this.pool.query(
@@ -1140,11 +1180,7 @@ export class StreamingService extends ApplicationService {
           await this.config.executor!.start({
             operationKey: job.operation_key,
             inputUrl: lease.pullUrl,
-            targetUrl: openStreamSecret(
-              this.key!,
-              start.r.channel_id,
-              start.r.credential_ciphertext,
-            ),
+            targetUrl: start.targetUrl,
             maximumSeconds: Math.max(
               1,
               Math.floor(
@@ -1153,10 +1189,10 @@ export class StreamingService extends ApplicationService {
               ),
             ),
             composed: start.s.composed === true,
-            readScore: () => this.workerScore(job, token),
+            readScore: () => this.workerScore(job, token, start.base),
           });
           try {
-            await this.workerScore(job, token);
+            await this.workerScore(job, token, start.base);
             ok = true;
           } catch {
             ok = await this.config.executor!.stop(job.operation_key);

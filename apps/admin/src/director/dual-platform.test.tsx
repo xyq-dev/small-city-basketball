@@ -292,6 +292,39 @@ describe('视频号设置和独立审批', () => {
     });
     expect(h.program.command).not.toHaveBeenCalled();
   });
+  it('区分两种同名模板，选择 RTMP 提醒明文并显式确认，换模板清空密钥', async () => {
+    const h = harness();
+    h.setup();
+    h.request
+      .mockResolvedValueOnce({
+        data: {
+          ...profile,
+          templates: [
+            { key: 'tls', label: '主办方', protocol: 'rtmps' },
+            { key: 'plain', label: '主办方', protocol: 'rtmp' },
+          ],
+        },
+      })
+      .mockRejectedValueOnce(Error('test'));
+    render(<WechatPush {...h.props()} />);
+    const select = await screen.findByLabelText('推流地址模板');
+    expect(screen.getByRole('option', { name: 'RTMPS · 主办方' })).toBeInTheDocument();
+    const input = screen.getByLabelText('本场推流密钥');
+    fireEvent.change(select, { target: { value: 'tls' } });
+    fireEvent.change(input, { target: { value: 'old' } });
+    fireEvent.change(select, { target: { value: 'plain' } });
+    expect(input).toHaveValue('');
+    expect(screen.getByRole('alert')).toHaveTextContent('RTMP 明文传输');
+    fireEvent.change(input, { target: { value: 'synthetic' } });
+    fireEvent.click(button('保存本场推流设置'));
+    await screen.findByText(/保存未确认/);
+    expect(JSON.parse(h.request.mock.calls[1][1].body).push).toEqual({
+      matchId: 'match',
+      templateKey: 'plain',
+      protocol: 'rtmp',
+      publishKey: 'synthetic',
+    });
+  });
   it('配置成功后重新核验渠道，提交需手填预算和时长，不自动开播', async () => {
     const h = harness();
     h.setup();
@@ -340,6 +373,16 @@ describe('视频号设置和独立审批', () => {
     h.workspace.capabilities.canManage = true;
     view.rerender(<WechatPush {...h.props()} />);
     expect(await screen.findByLabelText('本场推流密钥')).toHaveValue('');
+  });
+  it('模板协议失配时禁止确认开播，保留停流', () => {
+    const h = harness();
+    h.session.targets[0]!.protocol = 'rtmp';
+    h.hook.rerender(true);
+    render(<WechatPush {...h.props()} />);
+    expect(screen.getByText('请重新核验推流协议')).toBeInTheDocument();
+    expect(button('我已在视频号确认开播')).toBeDisabled();
+    fireEvent.click(button('结束直播'));
+    expect(h.program.stop).toHaveBeenCalledOnce();
   });
   it('申请人不能自审，审批人不能开播，未接入服务时禁止启动', () => {
     const h = harness();

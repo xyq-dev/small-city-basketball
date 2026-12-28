@@ -8,6 +8,7 @@ import type {
 import { replaced, mayStart, sameSource, type RequestRecord, type Review } from './broadcast';
 import { ApiError, type ApiClient } from '../api/client';
 import { prepareProgram, uploadProgram } from './program-upload';
+import { relayLabel, sameRelayProtocol, relayWarning } from '../api/channelProfile';
 import './program.css';
 
 type Options = {
@@ -342,7 +343,9 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
     });
   }
   const channels =
-    workspace?.channels.filter((c) => !c.revoked && Date.parse(c.verifiedUntil) > Date.now()) ?? [];
+    workspace?.channels.filter(
+      (c) => !c.revoked && c.protocol !== null && Date.parse(c.verifiedUntil) > Date.now(),
+    ) ?? [];
   const fen = Math.round(Number(budget) * 100);
   const canCreate =
     chosen.length > 0 &&
@@ -354,6 +357,9 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
     /^\d{1,5}(\.\d{1,2})?$/.test(budget) &&
     fen > 0 &&
     fen <= 1000000;
+  const targetsVerified = session?.targets.every((t) =>
+    channels.some((c) => c.id === t.channelId && sameRelayProtocol(c.protocol, t.protocol)),
+  );
   const ownMatchRequest =
     !!session?.createdByMe &&
     session.targets.some((t) =>
@@ -397,7 +403,7 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
                   setChosen(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))
                 }
               />
-              {c.label} · {c.platform}
+              {relayLabel(c.protocol)} · {c.label} · {c.platform}
             </label>
           ))}
           <div className="scb-program-row">
@@ -424,6 +430,9 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
               />
             </label>
           </div>
+          {channels.some((c) => chosen.includes(c.id) && c.protocol === 'rtmp') && (
+            <p role="alert">{relayWarning}</p>
+          )}
           <p>创建后由赛事管理员批准，另一名授权人员开播。本场不启用云端录像。</p>
           <button
             className="primary"
@@ -447,10 +456,13 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
           <h3>
             本场渠道 · {session.maximumSeconds / 60} 分钟 · 预算 ¥{price(session.budgetFen)}
           </h3>
+          {!targetsVerified && session.desired !== 'STOPPED' && (
+            <p role="alert">请重新核验渠道协议及有效期。仍可停止原任务。</p>
+          )}
           {session.targets.map((t) => (
             <div className="scb-program-row" key={t.channelId}>
               <span>
-                {t.label} · {statusLabels[t.state]} ·{' '}
+                {relayLabel(t.protocol)} · {t.label} · {statusLabels[t.state]} ·{' '}
                 {t.platformState === 'MANUALLY_VERIFIED' ? '已核验' : '未核验'}
               </span>
               {session.desired === 'RUNNING' && (control?.canManage || session.leaseOwned) && (
@@ -478,7 +490,12 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
                   )}
                   {t.state === 'STOPPED' && (
                     <button
-                      disabled={busy}
+                      disabled={
+                        busy ||
+                        !channels.some(
+                          (c) => c.id === t.channelId && sameRelayProtocol(c.protocol, t.protocol),
+                        )
+                      }
                       onClick={() => {
                         if (window.confirm('确认在剩余预算内重新连接该目标？'))
                           void command({ type: 'RECONNECT_TARGET', channelId: t.channelId });
@@ -528,7 +545,7 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
                         />
                       </label>
                       <button
-                        disabled={busy || reason.trim().length < 4}
+                        disabled={busy || !targetsVerified || reason.trim().length < 4}
                         onClick={() => void command({ type: 'APPROVE', reason })}
                       >
                         批准直播
@@ -543,7 +560,13 @@ export function useProgram({ api, orgId, matchId, getStream, ready, monitoring, 
                   {!ready && <p>请确认主机位画面及节目输出就绪。</p>}
                   <button
                     className="primary"
-                    disabled={busy || !ready || !control?.providerReady || !control.canExecute}
+                    disabled={
+                      busy ||
+                      !targetsVerified ||
+                      !ready ||
+                      !control?.providerReady ||
+                      !control.canExecute
+                    }
                     onClick={() => void begin()}
                   >
                     开始推流

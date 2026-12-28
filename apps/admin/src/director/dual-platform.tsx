@@ -14,6 +14,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { ApiClient } from '../api/client';
+import { sameRelayProtocol } from '../api/channelProfile';
 import { CameraFeed } from './camera-phone';
 import { cameras, type Studio } from './studio';
 import type { useProgram } from './program';
@@ -59,8 +60,15 @@ export function useDualPlatform(studio: Studio, program: Program, authorized: bo
     program.live &&
     session?.leaseOwned &&
     session.targets.length === 1 &&
-    target?.state === 'CONNECTED'
-      ? [session.id, session.sourceEpoch, target.channelId, target.epoch].join('/')
+    target?.state === 'CONNECTED' &&
+    sameRelayProtocol(target.protocol, wechatChannel?.protocol)
+      ? [
+          session.id,
+          session.sourceEpoch,
+          target.channelId,
+          target.epoch,
+          target.protocol ?? 'rtmps',
+        ].join('/')
       : '';
   const close = output.close;
   useEffect(() => {

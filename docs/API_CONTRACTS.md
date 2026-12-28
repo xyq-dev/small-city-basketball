@@ -745,3 +745,9 @@ data为MatchReschedulingData：event、当前ScheduledMatchData、原policy、hi
 - 会话增加与请求人有关的 `createdByMe`，与 `approvedByMe`、`leaseOwned` 区分。只返回布尔值。含按场目标的 `APPROVE` 禁止申请人自审，旧的自审记录不能再启动，须重新审批。服务端依旧禁止审批人执行 `START`，包括 `program/start`。机构通用渠道原有审批规则不变。
 - 管理员沿用本届 `channel-profile` 和 `expectedVersion` 保存本场模板及密钥。申请单目标使用 `CREATE`，时长以秒计，预算以分计，关闭录制。每项操作按当前版本回读，推流凭据只交服务端。审批、费用和开播检查仍由服务端执行。
 - 导播的两路人工确认只在本机本场内存中生效。抖音绑定当前输出窗口，视频号绑定本机持有的会话、节目源代次、渠道及转推代次。确认和撤销不调用 `VERIFY_TARGET`、`HIDE_TARGET` 或停流接口。公开核验继续走原授权路径。没有新增平台登录接口或数据库迁移。
+
+## LIVEOPS08 · 推流协议
+
+- `channel-profile` 和机构模板返回 `protocol`，值为 `rtmps` 或 `rtmp`。配置本场密钥的 `push.protocol` 以及机构渠道 `CREATE` 的 `protocol` 用于核对选择，均须与服务器模板相符。省略时按 `rtmps` 验证。客户端无法传任意目标地址、端口或修改协议。清除配置的请求保持不变。
+- `streaming` 中的渠道、会话目标与机构渠道按密文和模板复核协议。旧响应省略字段视为 RTMPS，明确为 `null` 代表不可核验，禁止通过前置检查。无需回传原地址、完整流名或签名。只在已授权会话内部使用这些凭据。
+- 无新增路由、表或列。创建、审批、启动、重试及派发时复核目标，模板变更不能使旧凭据自动换址或降级。失配仍允许原有停止和对账操作。见[服务器约束](LIVEOPS08.md)。
