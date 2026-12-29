@@ -1,4 +1,4 @@
-<scb-header mode="uir01" local-back="{{true}}" bind:back="goBack" title="{{figmaState==='event-access' ? '访问受限' : figmaState==='event-standings' ? '赛程与积分' : event ? '赛事主页' : '赛事详情'}}" disabled="{{loading || follow.busy}}"/>
+<scb-header mode="uir01" local-back="{{true}}" bind:back="goBack" title="{{figmaState==='event-access' ? '访问受限' : figmaState==='event-standings' || (!overview && tab==='ranking') ? '赛程与积分' : event ? '赛事主页' : '赛事详情'}}" disabled="{{loading || follow.busy}}"/>
 <view class="figma-page event-page uir01-page spectator">
   <view class="figma-page__content uir01-content {{event || figmaState ? 'figma-page__content--actions' : ''}}">
     <block wx:if="{{figmaState==='event-standings'}}">
