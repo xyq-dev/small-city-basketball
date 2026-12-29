@@ -91,6 +91,7 @@ export class GroupKnockoutService extends KnockoutService {
         draws: evidence.draws,
         qualification: evidence.qualification,
         roundPublications,
+        playinSlotRows: evidence.playinSlotRows,
       });
     }
     const can = event.canManage && ['SCHEDULED', 'RUNNING'].includes(event.row.status);

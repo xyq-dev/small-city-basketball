@@ -1,8 +1,31 @@
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const { setupPage } = require('./setup-page');
-const fields = ['home', 'away', 'date', 'time', 'group', 'court'];
-const canonical = (row) => Object.fromEntries(fields.map((k) => [k, String(row[k] ?? '').trim()]));
+const fields = [
+  'home',
+  'away',
+  'date',
+  'time',
+  'group',
+  'court',
+  'officialOrder',
+  'durationMinutes',
+];
+const canonical = (row) => {
+  const out = {
+    home: String(row.home ?? '').trim(),
+    away: String(row.away ?? '').trim(),
+    date: String(row.date ?? '').trim(),
+    time: String(row.time ?? '').trim(),
+    group: String(row.group ?? '').trim(),
+    court: String(row.court ?? '').trim(),
+  };
+  const order = Number(row.officialOrder);
+  if (Number.isInteger(order) && order >= 1 && order <= 999) out.officialOrder = order;
+  const dur = Number(row.durationMinutes);
+  if (Number.isInteger(dur) && dur >= 20 && dur <= 1440) out.durationMinutes = dur;
+  return out;
+};
 
 function related(rows, index, duration) {
   const a = rows[index];
@@ -36,6 +59,10 @@ Page(
       rows: [],
       visible: [],
       conflicts: [],
+      shortGapWarnings: [],
+      mode: 'STANDARD',
+      confirmShortGaps: false,
+      shortGapReason: '',
       editor: null,
       expanded: false,
       pendingOnly: false,
@@ -125,23 +152,53 @@ Page(
       });
       if (this.data.rows.length) return this.recheck();
     },
+    toggleMode(e) {
+      if (!this.ready()) return;
+      const mode =
+        e.currentTarget.dataset.mode === 'EXTERNAL_OFFICIAL' ? 'EXTERNAL_OFFICIAL' : 'STANDARD';
+      this.setData({
+        mode,
+        hash: '',
+        conflicts: [],
+        shortGapWarnings: [],
+        confirmShortGaps: false,
+        pendingOnly: false,
+      });
+      if (this.data.rows.length) return this.recheck();
+    },
+    toggleShortGapConfirm() {
+      if (!this.ready()) return;
+      this.setData({ confirmShortGaps: !this.data.confirmShortGaps });
+    },
+    shortGapReasonInput(e) {
+      if (!this.ready()) return;
+      this.setData({ shortGapReason: String(e.detail.value || '').slice(0, 200) });
+    },
     recheck() {
       return this.run((current) => this.review(this.data.rows, current));
     },
     async review(input, current) {
       const rows = input.map(canonical);
-      const { plan, durationMinutes } = this.data;
+      const { plan, durationMinutes, mode } = this.data;
       this.setData({
         ...present(rows, plan),
         editor: null,
         hash: '',
         conflicts: [],
+        shortGapWarnings: [],
+        confirmShortGaps: false,
         pendingOnly: false,
       });
       this.filter();
       const { data } = await api
         .getClient()
-        .request(this.base + '/organizer/preview', 'POST', { rows, durationMinutes }, false, 30000);
+        .request(
+          this.base + '/organizer/preview',
+          'POST',
+          { rows, durationMinutes, mode },
+          false,
+          30000,
+        );
       if (!current()) return;
       if (!data?.hash || !Array.isArray(data.conflicts) || data.rows?.length !== rows.length)
         throw new Error('本次预览不完整，请重新检查');
@@ -151,12 +208,35 @@ Page(
         const relatedRow = related(state.rows, c.index, durationMinutes);
         return { ...c, target, clashes: relatedRow ? [relatedRow, target] : [target] };
       });
-      this.setData({ ...state, hash: data.hash, conflicts, pendingOnly: conflicts.length > 0 });
+      const shortGapWarnings = Array.isArray(data.shortGapWarnings) ? data.shortGapWarnings : [];
+      this.setData({
+        ...state,
+        hash: data.hash,
+        conflicts,
+        shortGapWarnings,
+        confirmShortGaps: false,
+        pendingOnly: conflicts.length > 0,
+      });
       this.filter();
     },
     commit() {
-      const { rows, hash, conflicts, durationMinutes, plan, editor, canImport } = this.data;
-      if (!hash || !canImport || conflicts.length || editor || !rows.length) return;
+      const {
+        rows,
+        hash,
+        conflicts,
+        shortGapWarnings,
+        confirmShortGaps,
+        shortGapReason,
+        durationMinutes,
+        mode,
+        plan,
+        editor,
+        canImport,
+      } = this.data;
+      const needsShortGapAck =
+        shortGapWarnings.some((w) => w.requiresConfirmation) && !confirmShortGaps;
+      if (!hash || !canImport || conflicts.length || needsShortGapAck || editor || !rows.length)
+        return;
       return this.run(async (current) => {
         const op = await ui.confirmOp(
           this,
@@ -165,9 +245,11 @@ Page(
             plan.event.name +
             '」创建 ' +
             rows.length +
-            ' 场赛程草稿，每场 ' +
-            durationMinutes +
-            ' 分钟。发布前仍可核对调整。',
+            ' 场赛程草稿' +
+            (mode === 'EXTERNAL_OFFICIAL'
+              ? '（保留正式定稿开赛时间与场序）'
+              : '，每场 ' + durationMinutes + ' 分钟') +
+            '。发布前仍可核对调整。',
         );
         if (!op?.valid() || !current()) return;
         try {
@@ -177,6 +259,13 @@ Page(
             {
               rows: rows.map(canonical),
               durationMinutes,
+              mode,
+              ...(confirmShortGaps
+                ? {
+                    shortGapConfirmed: true,
+                    shortGapReason: shortGapReason.trim() || '主办方已核对并确认正式定稿短间隔安排',
+                  }
+                : {}),
               hash,
               expectedEventVersion: plan.event.version,
             },

@@ -7,9 +7,15 @@ const drafts = require('./drafts');
 const { privatePage, organizing } = require('./private-page');
 
 const formats = ['单循环', '单淘汰', '小组循环 + 淘汰赛', '双循环'];
+const advancementModes = [
+  { value: 'DIRECT_TOP2', label: '小组前二直接晋级' },
+  { value: 'GROUP_PLAYIN_TOP16', label: '小组赛 + 附加淘汰赛（十六强）' },
+];
 const regulation = { rulesOpen: false, rulesText: '', method: '' };
 function settings(source = {}) {
   const day = ui.today();
+  const advancementIndex =
+    source.advancementMode === 'GROUP_PLAYIN_TOP16' || source.advancementIndex === 1 ? 1 : 0;
   return {
     region: typeof source.region === 'string' ? source.region.slice(0, 20) : '',
     cover: source.cover === 'live' ? 'live' : 'court',
@@ -20,6 +26,8 @@ function settings(source = {}) {
         : 32,
     formatIndex:
       Number.isInteger(source.formatIndex) && formats[source.formatIndex] ? source.formatIndex : 2,
+    advancementIndex,
+    advancementMode: advancementModes[advancementIndex].value,
     startDate: /^\d{4}-\d{2}-\d{2}$/.test(source.startDate) ? source.startDate : day,
     endDate: /^\d{4}-\d{2}-\d{2}$/.test(source.endDate) ? source.endDate : day,
   };
@@ -41,6 +49,7 @@ Page(
       ...regulation,
       ...settings(),
       formats,
+      advancementModes,
       actorOptions: [personal],
       actorIndex: 0,
       mode: 'manual',
@@ -216,6 +225,10 @@ Page(
         this.setData({ teamCount: Math.min(32, Math.max(2, this.data.teamCount + Number(step))) });
       if (field === 'formatIndex' && formats[Number(e.detail.value)])
         this.setData({ formatIndex: Number(e.detail.value) });
+      if (field === 'advancementIndex' && advancementModes[Number(e.detail.value)]) {
+        const idx = Number(e.detail.value);
+        this.setData({ advancementIndex: idx, advancementMode: advancementModes[idx].value });
+      }
       if (field === 'startDate' || field === 'endDate') {
         const date = e.detail.value;
         this.setData({

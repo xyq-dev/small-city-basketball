@@ -214,8 +214,84 @@ export async function captureX05Recruitment({
   assert.equal(file.headers.get('cache-control'), 'private, no-store');
   const bytes = Buffer.from(await file.arrayBuffer());
   assertPosterPng(bytes);
+  const playinEvent = (
+    await call(root + '/events', {
+      method: 'POST',
+      cookie: owner,
+      body: {
+        name: '合成附加赛恢复验收-' + randomUUID().slice(0, 8),
+        startDate: '2028-07-01',
+        endDate: '2028-07-10',
+        timezone: 'Asia/Shanghai',
+        format: 'GROUP_KNOCKOUT',
+        organizer: {
+          region: '合成附加赛区',
+          playersPerSide: 5,
+          teamCount: 16,
+          cover: 'court',
+          advancementMode: 'GROUP_PLAYIN_TOP16',
+        },
+      },
+    })
+  ).data;
+  const playinCourt =
+    (await call(root + '/courts', { cookie: owner })).data[0] ??
+    (await post(root + '/courts', { name: '合成附加赛馆-' + randomUUID().slice(0, 6) }));
+  await call(root + '/events/' + playinEvent.id + '/organizer/playin-slots', {
+    method: 'PUT',
+    cookie: owner,
+    body: {
+      slots: [
+        {
+          slotCode: 'P01',
+          homeGroupKey: 'A',
+          homeGroupRank: 2,
+          awayGroupKey: 'C',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-05T19:00:00+08:00',
+          endsAt: '2028-07-05T20:25:00+08:00',
+          officialOrder: 25,
+        },
+        {
+          slotCode: 'P02',
+          homeGroupKey: 'B',
+          homeGroupRank: 2,
+          awayGroupKey: 'D',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-05T20:25:00+08:00',
+          endsAt: '2028-07-05T21:55:00+08:00',
+          officialOrder: 26,
+        },
+        {
+          slotCode: 'P03',
+          homeGroupKey: 'C',
+          homeGroupRank: 2,
+          awayGroupKey: 'A',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-06T19:00:00+08:00',
+          endsAt: '2028-07-06T20:25:00+08:00',
+          officialOrder: 27,
+        },
+        {
+          slotCode: 'P04',
+          homeGroupKey: 'D',
+          homeGroupRank: 2,
+          awayGroupKey: 'B',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-06T20:25:00+08:00',
+          endsAt: '2028-07-06T21:55:00+08:00',
+          officialOrder: 28,
+        },
+      ],
+    },
+  });
   const saved = {
     eventId: event.id,
+    playinEventId: playinEvent.id,
     publicationId: published.publication.id,
     publicationVersion: published.publication.version,
     publicKeyHash: sha(published.publication.publicId),
@@ -253,6 +329,13 @@ async function verifyOrganizerImport(readPool, saved) {
       declared_count: 12,
     },
   ]);
+  const playinRows = await readPool.query(
+    'SELECT slot_code,home_group_key,home_group_rank,away_group_key,away_group_rank,official_order FROM event_playin_slots WHERE event_id=$1 ORDER BY slot_code',
+    [saved.playinEventId],
+  );
+  assert.equal(playinRows.rows.length, 4);
+  assert.equal(playinRows.rows[0].slot_code, 'P01');
+  assert.equal(playinRows.rows[0].official_order, 25);
 }
 
 export async function verifyX05Recruitment({ call, state, readPool, fetchFile, saved }) {

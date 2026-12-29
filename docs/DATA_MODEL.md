@@ -1,5 +1,15 @@
 # 数据模型与状态
 
+## YUWANG02 · 正式赛程与附加赛晋级
+
+[076_yuwang02_official_tournament.sql](../apps/api/migrations/076_yuwang02_official_tournament.sql) 为增量迁移，不改历史迁移。生产未执行。
+
+- `organizer_settings.advancement_mode` 默认 `DIRECT_TOP2`。仅显式选择 `GROUP_PLAYIN_TOP16` 时启用小组第一直接晋级、第二和第三名交叉附加赛。短间隔确认写入 `short_gap_confirmed`、原因、操作者和时间。
+- `event_playin_slots` 保存附加赛占位：小组名次来源、场地、计划时间和场序。解析前不创建虚假球队。解析后写入 `resolved_match_id`。
+- `schedule_fixtures` 与 `published_matches` 增加可空 `official_order`。`published_matches` 另记 `actual_started_at`、`actual_ended_at`，不覆盖计划 `starts_at`。
+- `event_rulesets` 的球衣号策略默认关闭。开启后外援和本土号码区间不得重叠。`entry_roster_players.player_kind` 默认 `LOCAL`。
+- 运行角色对新表和新列只有所需的读、插入和更新权限，无删除权限。
+
 ## ORGWX01 · 主办方与赛后内容
 
 [075_organizer_workbench.sql](../apps/api/migrations/075_organizer_workbench.sql) 新增三张表，[权限清单](../packages/contracts/runtime-privileges.json) 随迁移同步。运行角色无新增删除权限。既有赛事没有设置行时按原有逻辑读取。

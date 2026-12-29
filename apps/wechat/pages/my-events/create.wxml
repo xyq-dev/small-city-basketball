@@ -70,6 +70,9 @@
         <picker mode="selector" range="{{formats}}" value="{{formatIndex}}" data-field="formatIndex" bindchange="choice">
           <view class="me-line">比赛赛制<view class="me-value">{{formats[formatIndex]}}</view><scb-icon name="chevron-right" size="16"/></view>
         </picker>
+        <picker wx:if="{{formatIndex === 2}}" mode="selector" range="{{advancementModes}}" range-key="label" value="{{advancementIndex}}" data-field="advancementIndex" bindchange="choice">
+          <view class="me-line">晋级模式<view class="me-value me-ellipsis">{{advancementModes[advancementIndex].label}}</view><scb-icon name="chevron-right" size="16"/></view>
+        </picker>
       </block>
     </view>
     <view class="me-privacy">{{actorIndex ? '创建后仅管理人员可见，下一步确认赛事设置。' : '个人草稿仅本账号在本机可见。请选择办赛机构创建正式赛事。'}}</view>

@@ -566,7 +566,7 @@ export class ApplicationService {
   ) {
     if (!settings) return;
     await client.query(
-      'INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover) VALUES($1,$2,$3,$4,$5,$6)',
+      'INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover,advancement_mode) VALUES($1,$2,$3,$4,$5,$6,$7)',
       [
         orgId,
         eventId,
@@ -574,6 +574,7 @@ export class ApplicationService {
         settings.playersPerSide,
         settings.teamCount,
         settings.cover,
+        settings.advancementMode ?? 'DIRECT_TOP2',
       ],
     );
   }

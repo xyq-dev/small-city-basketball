@@ -91,6 +91,16 @@ const CONFIGURABLE_EVENTS = [
 ];
 const iso = (v: Date | string) => (v instanceof Date ? v.toISOString() : new Date(v).toISOString());
 export class ScoringService extends ApplicationService {
+  private onConfirmHook?: (
+    cookie: string | undefined,
+    org: string,
+    eventId: string,
+  ) => Promise<void>;
+  setConfirmHook(
+    hook: (cookie: string | undefined, org: string, eventId: string) => Promise<void>,
+  ) {
+    this.onConfirmHook = hook;
+  }
   private readonly transactionActors = new WeakMap<PoolClient, Actor>();
   protected override async lockActor(c: PoolClient, cookie: string | undefined): Promise<Actor> {
     const actor = await super.lockActor(c, cookie);
@@ -875,6 +885,9 @@ export class ScoringService extends ApplicationService {
         snap.matchId,
         snap.latestConfirmation.id,
       ]).catch(() => console.warn('MATCH_REPORT_PENDING'));
+      if (this.onConfirmHook) {
+        await this.onConfirmHook(cookie, org, snap.eventId).catch(() => undefined);
+      }
     }
     return result;
   }
@@ -944,6 +957,38 @@ export class ScoringService extends ApplicationService {
       checkVersion(a.event.version, command.payload.expectedEventVersion);
       if (!['SCHEDULED', 'RUNNING'].includes(a.event.status))
         conflict('INVALID_EVENT_STATE', '赛事当前不能开赛');
+      // Prevent true parallel live matches on the same court or involving the same team.
+      await c.query('SELECT id FROM courts WHERE org_id=$1 AND id=$2 FOR SHARE', [
+        ctx.orgId,
+        a.match.court_id,
+      ]);
+      const courtBusy = await c.query<{
+        id: string;
+        home_team_name: string;
+        away_team_name: string;
+        status: string;
+      }>(
+        "SELECT id,home_team_name,away_team_name,status FROM published_matches WHERE org_id=$1 AND court_id=$2 AND id<>$3 AND status IN ('LIVE','PENDING_CONFIRMATION') LIMIT 1",
+        [ctx.orgId, a.match.court_id, id],
+      );
+      if (courtBusy.rowCount) {
+        const active = courtBusy.rows[0]!;
+        conflict(
+          'COURT_MATCH_IN_PROGRESS',
+          `该场地上一场比赛（${active.home_team_name} VS ${active.away_team_name}）尚未结束确认，不能并行开赛`,
+        );
+      }
+      const teamBusy = await c.query<{
+        id: string;
+        home_team_name: string;
+        away_team_name: string;
+      }>(
+        "SELECT id,home_team_name,away_team_name FROM published_matches WHERE org_id=$1 AND id<>$2 AND status='LIVE' AND (home_team_id=ANY($3::uuid[]) OR away_team_id=ANY($3::uuid[])) LIMIT 1",
+        [ctx.orgId, id, [a.match.home_team_id, a.match.away_team_id]],
+      );
+      if (teamBusy.rowCount) {
+        conflict('TEAM_MATCH_IN_PROGRESS', '参赛球队正在进行另一场比赛，不能同时开赛');
+      }
     }
     if (!ruleId) conflict('MATCH_NOT_PREPARED', '比赛尚未准备');
     const rules = await this.rules(c, ctx.orgId, ruleId);
@@ -1084,12 +1129,21 @@ export class ScoringService extends ApplicationService {
       a.event.status = 'RUNNING';
       a.event.version++;
     }
-    await c.query('UPDATE published_matches SET status=$3,version=$4 WHERE org_id=$1 AND id=$2', [
-      ctx.orgId,
-      id,
-      plan.status,
-      newVersion,
-    ]);
+    await c.query(
+      `UPDATE published_matches SET status=$3,version=$4,
+       actual_started_at=CASE WHEN $5::boolean THEN COALESCE(actual_started_at,$7::timestamptz) ELSE actual_started_at END,
+       actual_ended_at=CASE WHEN $6::boolean THEN COALESCE(actual_ended_at,$7::timestamptz) ELSE actual_ended_at END
+       WHERE org_id=$1 AND id=$2`,
+      [
+        ctx.orgId,
+        id,
+        plan.status,
+        newVersion,
+        command.type === 'START_MATCH',
+        command.type === 'END_MATCH' || command.type === 'CONFIRM_RESULT',
+        now,
+      ],
+    );
     a.match.status = plan.status;
     a.match.version = newVersion;
     await c.query(

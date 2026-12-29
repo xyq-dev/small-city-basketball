@@ -32,6 +32,24 @@
         </view>
         <view wx:else class="sub">首行填写日期、时间、主队、客队、场地和分组。请提供完整循环赛程，场地名称与本届设置一致。</view>
       </view>
+      <view class="paper">
+        <view class="tabs">
+          <button class="{{mode === 'STANDARD' ? 'active' : ''}}" data-mode="STANDARD" bindtap="toggleMode" disabled="{{busy}}">标准排赛校验</button>
+          <button class="{{mode === 'EXTERNAL_OFFICIAL' ? 'active' : ''}}" data-mode="EXTERNAL_OFFICIAL" bindtap="toggleMode" disabled="{{busy}}">正式定稿导入</button>
+        </view>
+        <view class="sub">{{mode === 'EXTERNAL_OFFICIAL' ? '保留正式开赛时间、主客队与场序，按相邻间隔计算预计场地占用，仍严禁同场并行开赛。' : '按统一单场预计占用严格校验全部冲突。'}}</view>
+      </view>
+      <view wx:if="{{shortGapWarnings.length}}" class="paper">
+        <view class="heading">短间隔风险提示（{{shortGapWarnings.length}} 处）</view>
+        <view wx:for="{{shortGapWarnings}}" wx:key="index" class="warning">
+          <view>{{item.date}} · {{item.court}} · 间隔 {{item.gapMinutes}} 分钟（预计占用 {{item.recommendedDurationMinutes}} 分钟）</view>
+          <view>{{item.message}}</view>
+        </view>
+        <view class="row line">
+          <input value="{{shortGapReason}}" bindinput="shortGapReasonInput" placeholder="主办方确认说明（如：已确认1月10日双赛安排）" maxlength="200"/>
+        </view>
+        <button class="{{confirmShortGaps ? 'primary' : 'light'}}" bindtap="toggleShortGapConfirm" disabled="{{busy}}">{{confirmShortGaps ? '已确认保留正式时间并记录风险' : '确认保留正式时间（需主办方确认）'}}</button>
+      </view>
       <view wx:if="{{rows.length}}" class="paper">
         <view class="row">
           <view class="heading">赛程预览</view>
@@ -86,7 +104,7 @@
       <button wx:if="{{locked}}" class="primary" bindtap="load">刷新赛程</button>
       <button wx:elif="{{done || plan.revisionId || plan.published}}" class="primary" data-page="organizer-check" bindtap="go">发布前检查<scb-icon name="arrow-right" tone="white" size="17"/></button>
       <button wx:elif="{{blocker}}" class="primary" bindtap="go" data-page="{{nextPage}}">{{nextLabel}}</button>
-      <button wx:else class="primary" bindtap="commit" disabled="{{busy || !hash || conflicts.length}}">确认导入 {{rows.length}} 场</button>
+      <button wx:else class="primary" bindtap="commit" disabled="{{busy || !hash || conflicts.length || (shortGapWarnings.length && !confirmShortGaps)}}">确认导入 {{rows.length}} 场</button>
     </view>
     <view wx:if="{{editor}}" class="overlay">
       <view class="paper sheet">

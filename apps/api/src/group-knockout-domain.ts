@@ -15,6 +15,9 @@ import type {
   GroupKnockoutProjection,
   GroupTieDrawData,
   GroupQualificationProof,
+  PlayinPairRule,
+  PlayinSlotData,
+  RoundOf16QualifierData,
 } from '@small-city-basketball/contracts';
 import { MATCH_STATUSES } from '@small-city-basketball/contracts';
 import { invalid, objectInput, resourceId } from './validation.js';
@@ -70,14 +73,105 @@ const canonicalSources = (sources: GroupResultSource[]): GroupResultSource[] =>
       return canonicalKnockoutSources([s as KnockoutSource])[0]!;
     })
     .sort((a, b) => ascii(a.fixtureKey, b.fixtureKey));
+export const DEFAULT_PLAYIN_PAIRS_8: readonly PlayinPairRule[] = [
+  { slotCode: 'P01', homeGroupKey: 'A', homeGroupRank: 2, awayGroupKey: 'C', awayGroupRank: 3 },
+  { slotCode: 'P02', homeGroupKey: 'B', homeGroupRank: 2, awayGroupKey: 'D', awayGroupRank: 3 },
+  { slotCode: 'P03', homeGroupKey: 'E', homeGroupRank: 2, awayGroupKey: 'G', awayGroupRank: 3 },
+  { slotCode: 'P04', homeGroupKey: 'F', homeGroupRank: 2, awayGroupKey: 'H', awayGroupRank: 3 },
+  { slotCode: 'P05', homeGroupKey: 'C', homeGroupRank: 2, awayGroupKey: 'A', awayGroupRank: 3 },
+  { slotCode: 'P06', homeGroupKey: 'D', homeGroupRank: 2, awayGroupKey: 'B', awayGroupRank: 3 },
+  { slotCode: 'P07', homeGroupKey: 'G', homeGroupRank: 2, awayGroupKey: 'E', awayGroupRank: 3 },
+  { slotCode: 'P08', homeGroupKey: 'H', homeGroupRank: 2, awayGroupKey: 'F', awayGroupRank: 3 },
+];
+export const DEFAULT_PLAYIN_PAIRS_4: readonly PlayinPairRule[] = [
+  { slotCode: 'P01', homeGroupKey: 'A', homeGroupRank: 2, awayGroupKey: 'C', awayGroupRank: 3 },
+  { slotCode: 'P02', homeGroupKey: 'B', homeGroupRank: 2, awayGroupKey: 'D', awayGroupRank: 3 },
+  { slotCode: 'P03', homeGroupKey: 'C', homeGroupRank: 2, awayGroupKey: 'A', awayGroupRank: 3 },
+  { slotCode: 'P04', homeGroupKey: 'D', homeGroupRank: 2, awayGroupKey: 'B', awayGroupRank: 3 },
+];
+export function defaultPlayinPairs(groupCount: 4 | 8): PlayinPairRule[] {
+  return (groupCount === 8 ? DEFAULT_PLAYIN_PAIRS_8 : DEFAULT_PLAYIN_PAIRS_4).map((p) => ({
+    ...p,
+  }));
+}
+export function parsePlayinPairs(raw: unknown, groupCount: 4 | 8): PlayinPairRule[] {
+  if (!Array.isArray(raw) || raw.length !== groupCount)
+    invalid(`附加赛对阵配置必须精确包含 ${groupCount} 场`);
+  const validGroups = new Set(
+    Array.from({ length: groupCount }, (_, i) => String.fromCharCode(65 + i)),
+  );
+  const seenCodes = new Set<string>();
+  const seenSeeds = new Set<string>();
+  return raw.map((item, idx) => {
+    const p = objectInput(item, [
+      'slotCode',
+      'homeGroupKey',
+      'homeGroupRank',
+      'awayGroupKey',
+      'awayGroupRank',
+    ]);
+    const expectedCode = `P0${idx + 1}`;
+    const slotCode =
+      typeof p.slotCode === 'string' ? p.slotCode.trim().toUpperCase() : expectedCode;
+    if (!/^P0[1-8]$/.test(slotCode) || seenCodes.has(slotCode)) invalid('附加赛场次编号无效或重复');
+    seenCodes.add(slotCode);
+    const homeGroupKey =
+      typeof p.homeGroupKey === 'string' ? p.homeGroupKey.trim().toUpperCase() : '';
+    const awayGroupKey =
+      typeof p.awayGroupKey === 'string' ? p.awayGroupKey.trim().toUpperCase() : '';
+    const homeGroupRank = Number(p.homeGroupRank);
+    const awayGroupRank = Number(p.awayGroupRank);
+    if (
+      !validGroups.has(homeGroupKey) ||
+      !validGroups.has(awayGroupKey) ||
+      homeGroupKey === awayGroupKey ||
+      !Number.isInteger(homeGroupRank) ||
+      !Number.isInteger(awayGroupRank) ||
+      homeGroupRank < 2 ||
+      homeGroupRank > 3 ||
+      awayGroupRank < 2 ||
+      awayGroupRank > 3
+    )
+      invalid('附加赛必须为不同小组第2名与第3名的交叉对阵');
+    const hs = `${homeGroupKey}${homeGroupRank}`;
+    const as = `${awayGroupKey}${awayGroupRank}`;
+    if (seenSeeds.has(hs) || seenSeeds.has(as)) invalid('同一小组名次不能重复参加多场附加赛');
+    seenSeeds.add(hs);
+    seenSeeds.add(as);
+    return { slotCode, homeGroupKey, homeGroupRank, awayGroupKey, awayGroupRank };
+  });
+}
 export function parseGroupConfig(
   freeze: RegistrationFreezeData,
   raw: unknown,
 ): GroupKnockoutConfig {
-  const input = objectInput(raw, ['groupCount', 'seededEntryIds', 'importedOrder']);
+  const input = objectInput(raw, [
+    'groupCount',
+    'seededEntryIds',
+    'importedOrder',
+    'advancementMode',
+    'playinPairs',
+  ]);
   if (![2, 4, 8].includes(Number(input.groupCount)) || !Number.isInteger(input.groupCount))
     invalid('分组数须为2、4或8');
   const groupCount = input.groupCount as 2 | 4 | 8;
+  const advancementMode =
+    input.advancementMode === undefined || input.advancementMode === 'DIRECT_TOP2'
+      ? 'DIRECT_TOP2'
+      : input.advancementMode === 'GROUP_PLAYIN_TOP16'
+        ? 'GROUP_PLAYIN_TOP16'
+        : invalid('不支持的晋级模式');
+  if (advancementMode === 'GROUP_PLAYIN_TOP16') {
+    if (groupCount !== 4 && groupCount !== 8) invalid('小组赛+附加赛晋级模式仅支持4组或8组');
+    if (freeze.entries.length < groupCount * 4)
+      invalid('小组赛+附加赛晋级模式要求每组至少4支冻结球队');
+  } else if (input.playinPairs !== undefined) {
+    invalid('仅小组赛+附加赛晋级模式可配置附加赛对阵');
+  }
+  const playinPairs =
+    advancementMode === 'GROUP_PLAYIN_TOP16' && input.playinPairs !== undefined
+      ? parsePlayinPairs(input.playinPairs, groupCount as 4 | 8)
+      : undefined;
   const seeded = input.seededEntryIds;
   if (
     !Array.isArray(seeded) ||
@@ -94,6 +188,13 @@ export function parseGroupConfig(
     seededEntryIds.some((id) => !entries.has(id))
   )
     invalid('每组至少2队，种子队须为不重复冻结球队');
+  const extra =
+    advancementMode === 'GROUP_PLAYIN_TOP16'
+      ? {
+          advancementMode: 'GROUP_PLAYIN_TOP16' as const,
+          ...(playinPairs ? { playinPairs } : {}),
+        }
+      : {};
   if (input.importedOrder !== undefined) {
     const ids = input.importedOrder;
     if (
@@ -104,9 +205,9 @@ export function parseGroupConfig(
       ids.some((id) => !entries.has(id))
     )
       invalid('导入分组必须完整覆盖本届冻结球队');
-    return { groupCount, seededEntryIds: [], importedOrder: [...ids] };
+    return { groupCount, seededEntryIds: [], importedOrder: [...ids], ...extra };
   }
-  return { groupCount, seededEntryIds: [...seededEntryIds].sort(ascii) };
+  return { groupCount, seededEntryIds: [...seededEntryIds].sort(ascii), ...extra };
 }
 export function groupTieOrder(seed: string, tiedEntryIds: string[]): string[] {
   if (
@@ -259,6 +360,22 @@ function fixedBracket(input: {
       : null,
   };
 }
+export interface PlayinSlotRow {
+  id: string;
+  slot_code: string;
+  position_no: number;
+  official_order: number | null;
+  home_group_key: string;
+  home_group_rank: number;
+  away_group_key: string;
+  away_group_rank: number;
+  court_id: string;
+  court_name: string;
+  starts_at: Date | string;
+  ends_at: Date | string;
+  resolved_match_id: string | null;
+  version: number;
+}
 export function calculateGroupKnockout(input: {
   publicationId: string;
   source: RegistrationFreezeData;
@@ -271,6 +388,7 @@ export function calculateGroupKnockout(input: {
   draws?: GroupTieDrawData[];
   qualification?: GroupQualificationProof | null;
   roundPublications?: { roundNo: number; sources: GroupResultSource[] }[];
+  playinSlotRows?: PlayinSlotRow[];
 }): GroupKnockoutProjection {
   let draw: ReturnType<typeof generateGroupPairings>;
   try {
@@ -363,6 +481,11 @@ export function calculateGroupKnockout(input: {
       });
     }
   }
+  const isPlayin = draw.config.advancementMode === 'GROUP_PLAYIN_TOP16';
+  const qualifyCutoff = isPlayin ? 3 : 2;
+  const playinPairs = isPlayin
+    ? (draw.config.playinPairs ?? defaultPlayinPairs(draw.config.groupCount as 4 | 8))
+    : [];
   const usedDrawIds: string[] = [];
   const groups = draw.groups.map((g) => {
     const participants = g.entryIds.map((id) => {
@@ -383,7 +506,7 @@ export function calculateGroupKnockout(input: {
     if (standings.isComplete) {
       const topRanks = new Set(
         standings.rows
-          .slice(0, 2)
+          .slice(0, qualifyCutoff)
           .filter((r) => r.tied)
           .map((r) => r.rank),
       );
@@ -417,7 +540,7 @@ export function calculateGroupKnockout(input: {
               a.rank! - b.rank! || (order.get(a.entryId) ?? 0) - (order.get(b.entryId) ?? 0),
           );
         }
-        qualifiedEntryIds = ordered.slice(0, 2).map((r) => r.entryId);
+        qualifiedEntryIds = ordered.slice(0, qualifyCutoff).map((r) => r.entryId);
       }
     }
     return {
@@ -430,14 +553,26 @@ export function calculateGroupKnockout(input: {
       draw: applied,
     };
   });
+  const groupByKey = new Map(groups.map((g) => [g.groupKey, g]));
   const allComplete = groups.every((g) => g.standings.isComplete),
     ready = allComplete && groups.every((g) => !!g.qualifiedEntryIds);
   const slots: string[] = [];
   if (ready) {
-    for (let i = 0; i < groups.length; i += 2)
-      slots.push(groups[i]!.qualifiedEntryIds![0]!, groups[i + 1]!.qualifiedEntryIds![1]!);
-    for (let i = 0; i < groups.length; i += 2)
-      slots.push(groups[i + 1]!.qualifiedEntryIds![0]!, groups[i]!.qualifiedEntryIds![1]!);
+    if (isPlayin) {
+      for (const pair of playinPairs) {
+        const homeGroup = groupByKey.get(pair.homeGroupKey);
+        const awayGroup = groupByKey.get(pair.awayGroupKey);
+        const homeId = homeGroup?.qualifiedEntryIds?.[pair.homeGroupRank - 1];
+        const awayId = awayGroup?.qualifiedEntryIds?.[pair.awayGroupRank - 1];
+        if (!homeId || !awayId) resultSourceInvalid();
+        slots.push(homeId, awayId);
+      }
+    } else {
+      for (let i = 0; i < groups.length; i += 2)
+        slots.push(groups[i]!.qualifiedEntryIds![0]!, groups[i + 1]!.qualifiedEntryIds![1]!);
+      for (let i = 0; i < groups.length; i += 2)
+        slots.push(groups[i + 1]!.qualifiedEntryIds![0]!, groups[i]!.qualifiedEntryIds![1]!);
+    }
   }
   const qualificationHash = hash({
     algorithmVersion: 'GK_BALANCED_V1',
@@ -465,19 +600,22 @@ export function calculateGroupKnockout(input: {
     resultSourceInvalid();
   if (!qualification && (elimination.length || (input.roundPublications ?? []).length))
     resultSourceInvalid();
-  const bracket = qualification
-    ? fixedBracket({
-        publicationId: input.publicationId,
-        source: input.source,
-        seed: input.seed,
-        policy: input.policy,
-        seats: slots,
-        offset: draw.groupRoundCount,
-        matches: elimination,
-        roundPublications: input.roundPublications ?? [],
-        asOf: input.asOf,
-      })
-    : null;
+  if (isPlayin && elimination.some((m) => m.round_no > draw.groupRoundCount + 1))
+    resultSourceInvalid();
+  const bracket =
+    qualification && !isPlayin
+      ? fixedBracket({
+          publicationId: input.publicationId,
+          source: input.source,
+          seed: input.seed,
+          policy: input.policy,
+          seats: slots,
+          offset: draw.groupRoundCount,
+          matches: elimination,
+          roundPublications: input.roundPublications ?? [],
+          asOf: input.asOf,
+        })
+      : null;
   if (qualification) {
     for (const m of elimination.filter((m) => m.round_no === draw.groupRoundCount + 1)) {
       for (const entry of [m.home_entry_id, m.away_entry_id]) {
@@ -488,14 +626,173 @@ export function calculateGroupKnockout(input: {
       }
     }
   }
-  const totalMatchCount =
-    draw.fixtures.length +
-    draw.config.groupCount * 2 -
-    1 +
-    ((input.policy as SchedulePolicy & { thirdPlaceMatch?: boolean }).thirdPlaceMatch ? 1 : 0);
-  const isComplete = !!bracket?.isComplete && allComplete;
+  const participantOf = (entryId: string | null) => {
+    if (!entryId) return null;
+    const e = entrants.get(entryId);
+    return e
+      ? {
+          entryId: e.entryId,
+          teamId: e.teamId,
+          teamName: e.teamName,
+          rosterRevisionId: e.rosterRevisionId,
+        }
+      : null;
+  };
+  let playinSlots: PlayinSlotData[] | undefined;
+  let roundOf16: GroupKnockoutProjection['roundOf16'] | undefined;
+  let playinConfirmedCount = 0;
+  let playinAdjudicatedCount = 0;
+  let playinCancelledCount = 0;
+  if (isPlayin) {
+    const playinMatchesByPos = new Map<number, ResultRow>();
+    for (const m of elimination) {
+      if (m.round_no !== draw.groupRoundCount + 1) resultSourceInvalid();
+      playinMatchesByPos.set(m.position_no, m);
+    }
+    const slotRowByPos = new Map((input.playinSlotRows ?? []).map((r) => [r.position_no, r]));
+    const playinQualifiers: RoundOf16QualifierData[] = [];
+    playinSlots = playinPairs.map((pair, idx) => {
+      const pos = idx + 1;
+      const row = slotRowByPos.get(pos);
+      const publishedMatch = playinMatchesByPos.get(pos) ?? null;
+      const homeGroup = groupByKey.get(pair.homeGroupKey);
+      const awayGroup = groupByKey.get(pair.awayGroupKey);
+      const homeEntryId =
+        publishedMatch?.home_entry_id ??
+        homeGroup?.qualifiedEntryIds?.[pair.homeGroupRank - 1] ??
+        null;
+      const awayEntryId =
+        publishedMatch?.away_entry_id ??
+        awayGroup?.qualifiedEntryIds?.[pair.awayGroupRank - 1] ??
+        null;
+      let winnerEntryId: string | null = null;
+      if (publishedMatch) {
+        if (publishedMatch.state && publishedMatch.scoring_rules?.tie_policy !== 'OVERTIME')
+          resultSourceInvalid();
+        const admin = administrativeResult(publishedMatch);
+        const res = admin ? null : confirmedResult(publishedMatch);
+        if (admin) {
+          if (admin.kind === 'CANCELLED') playinCancelledCount++;
+          else {
+            playinAdjudicatedCount++;
+            winnerEntryId = admin.source?.winnerEntryId ?? null;
+          }
+        } else if (res) {
+          if (res.homeScore === res.awayScore) resultSourceInvalid();
+          playinConfirmedCount++;
+          winnerEntryId =
+            res.homeScore > res.awayScore
+              ? publishedMatch.home_entry_id
+              : publishedMatch.away_entry_id;
+        }
+      }
+      if (winnerEntryId && publishedMatch) {
+        const w = participantOf(winnerEntryId);
+        if (w) {
+          const wGroup = groups.find((g) => g.participants.some((p) => p.entryId === w.entryId));
+          playinQualifiers.push({
+            entryId: w.entryId,
+            teamId: w.teamId,
+            teamName: w.teamName,
+            sourceType: 'PLAYIN_WINNER',
+            sourceLabel: `附加赛${pair.slotCode}胜者`,
+            groupKey: wGroup?.groupKey ?? pair.homeGroupKey,
+            slotCode: pair.slotCode,
+            matchId: publishedMatch.id,
+          });
+        }
+      }
+      const startsAt = publishedMatch
+        ? new Date(publishedMatch.starts_at).toISOString()
+        : row
+          ? new Date(row.starts_at).toISOString()
+          : '';
+      const endsAt = publishedMatch
+        ? new Date(publishedMatch.ends_at).toISOString()
+        : row
+          ? new Date(row.ends_at).toISOString()
+          : '';
+      const plannedDurationMinutes =
+        startsAt && endsAt
+          ? Math.max(1, Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60000))
+          : input.policy.slotDurationMinutes;
+      const eitherTie =
+        !!homeGroup?.unresolvedTieEntryIds.length || !!awayGroup?.unresolvedTieEntryIds.length;
+      const status: PlayinSlotData['status'] = winnerEntryId
+        ? 'FINAL'
+        : publishedMatch
+          ? 'PUBLISHED'
+          : homeEntryId && awayEntryId
+            ? 'READY'
+            : eitherTie
+              ? 'TIE_BREAK_REQUIRED'
+              : 'WAITING_GROUPS';
+      return {
+        id: row?.id ?? `virtual:${pair.slotCode}`,
+        slotCode: pair.slotCode,
+        positionNo: pos,
+        officialOrder: row?.official_order ?? null,
+        homeGroupKey: pair.homeGroupKey,
+        homeGroupRank: pair.homeGroupRank,
+        awayGroupKey: pair.awayGroupKey,
+        awayGroupRank: pair.awayGroupRank,
+        homeSourceLabel: `${pair.homeGroupKey}组第${pair.homeGroupRank}名`,
+        awaySourceLabel: `${pair.awayGroupKey}组第${pair.awayGroupRank}名`,
+        courtId: publishedMatch?.court_id ?? row?.court_id ?? '',
+        courtName: publishedMatch?.court_name ?? row?.court_name ?? '',
+        startsAt,
+        endsAt,
+        plannedDurationMinutes,
+        status,
+        resolvedMatchId: publishedMatch?.id ?? row?.resolved_match_id ?? null,
+        homeTeam: participantOf(homeEntryId),
+        awayTeam: participantOf(awayEntryId),
+        winner: participantOf(winnerEntryId),
+        version: row?.version ?? 1,
+      };
+    });
+    const directQualifiers: RoundOf16QualifierData[] = [];
+    for (const g of groups) {
+      const firstId = g.qualifiedEntryIds?.[0] ?? null;
+      const first = participantOf(firstId);
+      if (first) {
+        directQualifiers.push({
+          entryId: first.entryId,
+          teamId: first.teamId,
+          teamName: first.teamName,
+          sourceType: 'GROUP_WINNER',
+          sourceLabel: `${g.groupKey}组第1名`,
+          groupKey: g.groupKey,
+        });
+      }
+    }
+    const qualifiedTeams = [...directQualifiers, ...playinQualifiers];
+    const uniqueQualifiedIds = new Set(qualifiedTeams.map((t) => t.entryId));
+    if (uniqueQualifiedIds.size !== qualifiedTeams.length) resultSourceInvalid();
+    const expectedTotal = draw.config.groupCount * 2;
+    roundOf16 = {
+      ready:
+        allComplete &&
+        !!qualification &&
+        directQualifiers.length === draw.config.groupCount &&
+        playinQualifiers.length === playinPairs.length &&
+        uniqueQualifiedIds.size === expectedTotal,
+      directQualifiers,
+      playinQualifiers,
+      qualifiedTeams,
+    };
+  }
+  const totalMatchCount = isPlayin
+    ? draw.fixtures.length + playinPairs.length
+    : draw.fixtures.length +
+      draw.config.groupCount * 2 -
+      1 +
+      ((input.policy as SchedulePolicy & { thirdPlaceMatch?: boolean }).thirdPlaceMatch ? 1 : 0);
+  const isComplete = isPlayin
+    ? !!roundOf16?.ready && allComplete
+    : !!bracket?.isComplete && allComplete;
   const placements: GroupKnockoutProjection['placements'] = [];
-  if (isComplete) {
+  if (isComplete && !isPlayin) {
     const qualified = new Map(bracket!.placements.map((p) => [p.entryId, p]));
     for (const g of groups)
       for (const row of g.standings.rows) {
@@ -516,11 +813,38 @@ export function calculateGroupKnockout(input: {
         ascii(a.groupKey, b.groupKey) ||
         ascii(a.entryId, b.entryId),
     );
+  } else if (isComplete && isPlayin && roundOf16) {
+    const qualifiedSet = new Set(roundOf16.qualifiedTeams.map((t) => t.entryId));
+    for (const g of groups) {
+      for (const row of g.standings.rows) {
+        const inR16 = qualifiedSet.has(row.entryId);
+        placements.push({
+          entryId: row.entryId,
+          teamName: row.teamName,
+          groupKey: g.groupKey,
+          groupRank: row.rank,
+          stage: inR16 ? 'KNOCKOUT' : 'GROUP_ELIMINATED',
+          rank: null,
+          tied: false,
+        });
+      }
+    }
+    placements.sort(
+      (a, b) =>
+        (a.stage === 'KNOCKOUT' ? 0 : 1) - (b.stage === 'KNOCKOUT' ? 0 : 1) ||
+        ascii(a.groupKey, b.groupKey) ||
+        (a.groupRank ?? 99) - (b.groupRank ?? 99),
+    );
   }
   const sourceHash = hash({
     qualificationHash,
     qualificationId: qualification?.id ?? null,
     bracket: bracket?.sourceHash ?? null,
+    ...(isPlayin
+      ? {
+          playinWinners: playinSlots?.map((s) => [s.slotCode, s.winner?.entryId ?? null]) ?? [],
+        }
+      : {}),
   });
   const initialFixtures = ready
     ? Array.from({ length: slots.length / 2 }, (_, i): ScheduleFixtureData => ({
@@ -534,8 +858,11 @@ export function calculateGroupKnockout(input: {
         endsAt: null,
       }))
     : [];
+  // In GROUP_PLAYIN_TOP16, NEVER auto-generate unconfirmed post-R16 rounds after the 8 play-in games.
   const nextRound = qualification
-    ? (bracket?.nextRound ?? null)
+    ? isPlayin
+      ? null
+      : (bracket?.nextRound ?? null)
     : ready
       ? {
           roundNo: draw.groupRoundCount + 1,
@@ -546,10 +873,10 @@ export function calculateGroupKnockout(input: {
       : null;
   const adjudicatedMatchCount =
       groups.reduce((sum, g) => sum + (g.standings.adjudicatedMatchCount ?? 0), 0) +
-      (bracket?.adjudicatedMatchCount ?? 0),
+      (bracket?.adjudicatedMatchCount ?? playinAdjudicatedCount),
     cancelledMatchCount =
       groups.reduce((sum, g) => sum + (g.standings.cancelledMatchCount ?? 0), 0) +
-      (bracket?.cancelledMatchCount ?? 0);
+      (bracket?.cancelledMatchCount ?? playinCancelledCount);
   return {
     ...(adjudicatedMatchCount + cancelledMatchCount
       ? {
@@ -559,10 +886,14 @@ export function calculateGroupKnockout(input: {
             groups.reduce(
               (sum, g) => sum + (g.standings.resolvedMatchCount ?? g.standings.confirmedMatchCount),
               0,
-            ) + (bracket?.resolvedMatchCount ?? bracket?.confirmedMatchCount ?? 0),
+            ) +
+            (bracket
+              ? (bracket.resolvedMatchCount ?? bracket.confirmedMatchCount)
+              : playinConfirmedCount + playinAdjudicatedCount + playinCancelledCount),
         }
       : {}),
     algorithmVersion: 'GK_BALANCED_V1',
+    ...(isPlayin ? { advancementMode: 'GROUP_PLAYIN_TOP16' as const } : {}),
     groupCount: draw.config.groupCount,
     sourceHash,
     asOf: input.asOf,
@@ -570,7 +901,8 @@ export function calculateGroupKnockout(input: {
     totalMatchCount,
     publishedMatchCount: input.matches.length,
     confirmedMatchCount:
-      sources.filter((s) => !('kind' in s)).length + (bracket?.confirmedMatchCount ?? 0),
+      sources.filter((s) => !('kind' in s)).length +
+      (bracket ? bracket.confirmedMatchCount : playinConfirmedCount),
     isComplete,
     groups,
     qualification: {
@@ -588,6 +920,7 @@ export function calculateGroupKnockout(input: {
       publicationId: qualification?.id ?? null,
     },
     bracket,
+    ...(isPlayin ? { playinSlots, roundOf16 } : {}),
     placements,
     nextRound,
   };

@@ -1,5 +1,16 @@
 # API 契约
 
+## YUWANG02 · 正式赛程、附加赛与名单冻结
+
+以下接口均校验当前机构、赛事和管理权限。观众接口不返回机构内部编号。
+
+- 创建分组淘汰赛事时，`organizer.advancementMode` 可为 `DIRECT_TOP2` 或 `GROUP_PLAYIN_TOP16`。省略时保持原直接晋级。
+- 赛程预览和确认可传 `mode: EXTERNAL_OFFICIAL`，保留导入行的日期、时间、场序和主客队。响应含 `shortGapWarnings`。存在须确认的短间隔且未传 `shortGapConfirmed` 与原因时，确认返回 409。
+- `GET /organizer/freeze-readiness` 返回各队审核、名单、分组和球衣号问题，以及能否冻结。
+- `POST /organizer/rosters/preview` 与 `/commit` 由主办方按队名代录球员。`PUT /organizer/entries/:entryId/roster` 代录单队。`POST /organizer/entries/batch-review` 批量通过或退回；主办方代录的名单须显式允许代审。
+- `GET/PUT /organizer/playin-slots` 读写附加赛占位。`POST /organizer/playin-slots/resolve` 在小组排名确定后解析对阵。小组赛全部确认后，系统也会尝试自动解析。
+- 公开小组接口在附加赛模式下返回占位对阵或已解析球队，以及十六强名单。不生成未确认的后续淘汰赛程。
+
 ## OPENLIVE01 · 赛事级开幕式
 
 继承 LIVEWX01 赛事隔离和 LIVEOPS11 单实例机位会话。沿用同源、会话、请求标识和禁止缓存的接口约束，无新增迁移或付费推流命令。

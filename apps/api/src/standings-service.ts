@@ -769,6 +769,23 @@ export class StandingsService extends ApplicationService {
       publicMatchId: m.public_match_id,
       roundNo: m.round_no,
       positionNo: m.position_no,
+      ...((m as unknown as { official_order?: number | null }).official_order != null
+        ? { officialOrder: (m as unknown as { official_order: number }).official_order }
+        : {}),
+      ...((m as unknown as { actual_started_at?: Date | string | null }).actual_started_at
+        ? {
+            actualStartedAt: iso(
+              (m as unknown as { actual_started_at: Date | string }).actual_started_at,
+            ),
+          }
+        : {}),
+      ...((m as unknown as { actual_ended_at?: Date | string | null }).actual_ended_at
+        ? {
+            actualEndedAt: iso(
+              (m as unknown as { actual_ended_at: Date | string }).actual_ended_at,
+            ),
+          }
+        : {}),
       home: this.team(pub, m.home_entry_id, m.home_team_name),
       away: this.team(pub, m.away_entry_id, m.away_team_name),
       courtName: m.court_name,
@@ -904,9 +921,12 @@ export class StandingsService extends ApplicationService {
         competition = b.groupCompetition;
       if (!competition || !b.rules)
         throw new ApiError(422, 'UNSUPPORTED_GROUP_FORMAT', '当前赛事不是分组接淘汰');
+      const isPlayin = competition.advancementMode === 'GROUP_PLAYIN_TOP16';
+      const matchById = new Map(b.rows.map((m) => [m.id, m]));
       return {
         publicEventId: id,
         algorithmVersion: 'GK_BALANCED_V1',
+        ...(isPlayin ? { advancementMode: 'GROUP_PLAYIN_TOP16' as const } : {}),
         sourceHash: competition.sourceHash,
         asOf: b.now,
         groupCount: competition.groupCount,
@@ -946,6 +966,71 @@ export class StandingsService extends ApplicationService {
           tieDrawApplied: !!g.draw,
         })),
         bracket: b.bracket ? this.publicBracket(b, id) : null,
+        ...(isPlayin && competition.playinSlots
+          ? {
+              playinSlots: competition.playinSlots.map((slot) => {
+                const m = slot.resolvedMatchId ? matchById.get(slot.resolvedMatchId) : undefined;
+                const score = m?.state
+                  ? { home: m.state.home_score, away: m.state.away_score }
+                  : null;
+                return {
+                  slotCode: slot.slotCode,
+                  positionNo: slot.positionNo,
+                  officialOrder: slot.officialOrder,
+                  homeSourceLabel: slot.homeSourceLabel,
+                  awaySourceLabel: slot.awaySourceLabel,
+                  courtName: slot.courtName,
+                  startsAt: slot.startsAt,
+                  endsAt: slot.endsAt,
+                  status: slot.status,
+                  publicMatchId: m?.public_match_id ?? null,
+                  home: slot.homeTeam
+                    ? this.team(b.pub, slot.homeTeam.entryId, slot.homeTeam.teamName)
+                    : null,
+                  away: slot.awayTeam
+                    ? this.team(b.pub, slot.awayTeam.entryId, slot.awayTeam.teamName)
+                    : null,
+                  winner: slot.winner
+                    ? this.team(b.pub, slot.winner.entryId, slot.winner.teamName)
+                    : null,
+                  score,
+                };
+              }),
+            }
+          : {}),
+        ...(isPlayin && competition.roundOf16
+          ? {
+              roundOf16: {
+                ready: competition.roundOf16.ready,
+                directQualifiers: competition.roundOf16.directQualifiers.map((q) => ({
+                  team: this.team(b.pub, q.entryId, q.teamName),
+                  sourceType: q.sourceType,
+                  sourceLabel: q.sourceLabel,
+                  groupKey: q.groupKey,
+                })),
+                playinQualifiers: competition.roundOf16.playinQualifiers.map((q) => ({
+                  team: this.team(b.pub, q.entryId, q.teamName),
+                  sourceType: q.sourceType,
+                  sourceLabel: q.sourceLabel,
+                  groupKey: q.groupKey,
+                  slotCode: q.slotCode,
+                  publicMatchId: q.matchId
+                    ? (matchById.get(q.matchId)?.public_match_id ?? undefined)
+                    : undefined,
+                })),
+                qualifiedTeams: competition.roundOf16.qualifiedTeams.map((q) => ({
+                  team: this.team(b.pub, q.entryId, q.teamName),
+                  sourceType: q.sourceType,
+                  sourceLabel: q.sourceLabel,
+                  groupKey: q.groupKey,
+                  ...(q.slotCode ? { slotCode: q.slotCode } : {}),
+                  ...(q.matchId && matchById.get(q.matchId)?.public_match_id
+                    ? { publicMatchId: matchById.get(q.matchId)!.public_match_id! }
+                    : {}),
+                })),
+              },
+            }
+          : {}),
         placements: competition.placements.map((p) => ({
           team: this.team(b.pub, p.entryId, p.teamName),
           groupKey: p.groupKey,
@@ -978,6 +1063,7 @@ export class StandingsService extends ApplicationService {
       draws: evidence.draws,
       qualification: evidence.qualification,
       roundPublications: plan.round_publications,
+      playinSlotRows: evidence.playinSlotRows,
     });
   }
   private cursor(

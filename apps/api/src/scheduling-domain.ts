@@ -75,6 +75,8 @@ export function parseSchedulePolicy(value: unknown): SchedulePolicy {
     'courtWindows',
     'thirdPlaceMatch',
     'importedHomePairs',
+    'scheduleMode',
+    'fixtureDurations',
   ]);
   const slotDurationMinutes = integer(input.slotDurationMinutes, 'slotDurationMinutes', 1, 1440);
   const minRestMinutes = integer(input.minRestMinutes, 'minRestMinutes', 0, 43200);
@@ -120,6 +122,25 @@ export function parseSchedulePolicy(value: unknown): SchedulePolicy {
       return [a, b];
     });
   }
+  if (input.scheduleMode !== undefined && input.scheduleMode !== 'EXTERNAL_OFFICIAL')
+    invalid('不支持的排赛模式');
+  let fixtureDurations: Record<string, number> | undefined;
+  if (input.fixtureDurations !== undefined) {
+    if (
+      input.scheduleMode !== 'EXTERNAL_OFFICIAL' ||
+      !input.fixtureDurations ||
+      typeof input.fixtureDurations !== 'object' ||
+      Array.isArray(input.fixtureDurations)
+    )
+      invalid('按场次占用时长仅用于正式外部定稿赛程模式');
+    const entries = Object.entries(input.fixtureDurations as Record<string, unknown>);
+    if (entries.length > 992) invalid('场次占用时长过多');
+    fixtureDurations = {};
+    for (const [k, v] of entries.sort(([a], [b]) => ascii(a, b))) {
+      if (!/^R\d+-P\d+$/.test(k)) invalid('场次编号格式无效');
+      fixtureDurations[k] = integer(v, 'fixtureDurations', 30, 1440);
+    }
+  }
   // Preserve the exact legacy policy/hash shape for omitted or false values.
   return {
     slotDurationMinutes,
@@ -127,6 +148,8 @@ export function parseSchedulePolicy(value: unknown): SchedulePolicy {
     minLocalDayGap,
     courtWindows,
     ...(importedHomePairs ? { importedHomePairs } : {}),
+    ...(input.scheduleMode === 'EXTERNAL_OFFICIAL' ? { scheduleMode: 'EXTERNAL_OFFICIAL' } : {}),
+    ...(fixtureDurations && Object.keys(fixtureDurations).length ? { fixtureDurations } : {}),
     ...(input.thirdPlaceMatch === true ? { thirdPlaceMatch: true } : {}),
   };
 }
@@ -371,7 +394,13 @@ export function validateSchedule(context: ScheduleValidationContext): ScheduleCo
     }
     const start = Date.parse(fixture.startsAt);
     const end = Date.parse(fixture.endsAt);
-    if (end - start !== policy.slotDurationMinutes * MINUTE) sourceMismatch();
+    const expectedMinutes =
+      policy.scheduleMode === 'EXTERNAL_OFFICIAL' &&
+      policy.fixtureDurations &&
+      policy.fixtureDurations[fixture.fixtureKey] !== undefined
+        ? policy.fixtureDurations[fixture.fixtureKey]!
+        : policy.slotDurationMinutes;
+    if (end - start !== expectedMinutes * MINUTE) sourceMismatch();
     const item: Assigned = {
       ...fixture,
       courtId: fixture.courtId,

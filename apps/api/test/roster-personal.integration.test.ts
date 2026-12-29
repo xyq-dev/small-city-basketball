@@ -57,6 +57,7 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
       '073_event_channel_profiles.sql',
       '074_cloud_director_tests.sql',
       '075_organizer_workbench.sql',
+      '076_yuwang02_official_tournament.sql',
     ]);
     expect(await migrate(ownerPool)).toEqual([]);
     const password = randomBytes(18).toString('base64url');

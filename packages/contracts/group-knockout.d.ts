@@ -13,11 +13,79 @@ import type {
   PublicStandingsRules,
 } from './index.js';
 
+export interface PlayinPairRule {
+  slotCode: string;
+  homeGroupKey: string;
+  homeGroupRank: number;
+  awayGroupKey: string;
+  awayGroupRank: number;
+}
+export interface PlayinSlotData {
+  id: string;
+  slotCode: string;
+  positionNo: number;
+  officialOrder: number | null;
+  homeGroupKey: string;
+  homeGroupRank: number;
+  awayGroupKey: string;
+  awayGroupRank: number;
+  homeSourceLabel: string;
+  awaySourceLabel: string;
+  courtId: string;
+  courtName: string;
+  startsAt: string;
+  endsAt: string;
+  plannedDurationMinutes: number;
+  status: 'WAITING_GROUPS' | 'TIE_BREAK_REQUIRED' | 'READY' | 'PUBLISHED' | 'FINAL';
+  resolvedMatchId: string | null;
+  homeTeam: ScheduleParticipant | null;
+  awayTeam: ScheduleParticipant | null;
+  winner: ScheduleParticipant | null;
+  version: number;
+}
+export interface PublicPlayinSlotData {
+  slotCode: string;
+  positionNo: number;
+  officialOrder: number | null;
+  homeSourceLabel: string;
+  awaySourceLabel: string;
+  courtName: string;
+  startsAt: string;
+  endsAt: string;
+  status: 'WAITING_GROUPS' | 'TIE_BREAK_REQUIRED' | 'READY' | 'PUBLISHED' | 'FINAL';
+  publicMatchId: string | null;
+  home: PublicTeamData | null;
+  away: PublicTeamData | null;
+  winner: PublicTeamData | null;
+  score: { home: number; away: number } | null;
+}
+export interface RoundOf16QualifierData {
+  entryId: string;
+  teamId: string;
+  teamName: string;
+  sourceType: 'GROUP_WINNER' | 'PLAYIN_WINNER';
+  sourceLabel: string;
+  groupKey: string;
+  slotCode?: string;
+  matchId?: string;
+}
+export interface PublicRoundOf16QualifierData {
+  team: PublicTeamData;
+  sourceType: 'GROUP_WINNER' | 'PLAYIN_WINNER';
+  sourceLabel: string;
+  groupKey: string;
+  slotCode?: string;
+  publicMatchId?: string;
+}
 export interface GroupKnockoutConfig {
   groupCount: 2 | 4 | 8;
   importedOrder?: string[];
   /** At most one per group. Frozen entry IDs; the fixed draw separates these seeds. */
   seededEntryIds: string[];
+  /** Explicit opt-in; omitted means legacy DIRECT_TOP2 (preserves legacy hashes). */
+  advancementMode?: 'DIRECT_TOP2' | 'GROUP_PLAYIN_TOP16';
+  /** Custom cross-group play-in pairs when advancementMode is GROUP_PLAYIN_TOP16. */
+  playinPairs?: PlayinPairRule[];
 }
 export interface GroupTieDrawData {
   id: string;
@@ -60,6 +128,7 @@ export interface GroupCompetitionPlacement {
 }
 export interface GroupKnockoutProjection {
   algorithmVersion: 'GK_BALANCED_V1';
+  advancementMode?: 'DIRECT_TOP2' | 'GROUP_PLAYIN_TOP16';
   groupCount: 2 | 4 | 8;
   sourceHash: string;
   asOf: string;
@@ -81,6 +150,15 @@ export interface GroupKnockoutProjection {
     publicationId: string | null;
   };
   bracket: KnockoutBracket | null;
+  /** Play-in placeholder/resolved slots when advancementMode is GROUP_PLAYIN_TOP16. */
+  playinSlots?: PlayinSlotData[];
+  /** Generated once all 8 play-in matches are FINAL (exact 16 unique teams, no unconfirmed post-R16 schedule). */
+  roundOf16?: {
+    ready: boolean;
+    directQualifiers: RoundOf16QualifierData[];
+    playinQualifiers: RoundOf16QualifierData[];
+    qualifiedTeams: RoundOf16QualifierData[];
+  };
   placements: GroupCompetitionPlacement[];
   /** Qualification is a distinct explicit command; later rounds reuse PUBLISH_ROUND. */
   nextRound: {
@@ -120,6 +198,7 @@ export interface PublishGroupQualificationInput {
 export interface PublicGroupKnockoutData {
   publicEventId: string;
   algorithmVersion: 'GK_BALANCED_V1';
+  advancementMode?: 'DIRECT_TOP2' | 'GROUP_PLAYIN_TOP16';
   sourceHash: string;
   asOf: string;
   groupCount: 2 | 4 | 8;
@@ -147,6 +226,13 @@ export interface PublicGroupKnockoutData {
   }[];
   qualificationStatus: GroupKnockoutProjection['qualification']['status'];
   bracket: PublicKnockoutData | null;
+  playinSlots?: PublicPlayinSlotData[];
+  roundOf16?: {
+    ready: boolean;
+    directQualifiers: PublicRoundOf16QualifierData[];
+    playinQualifiers: PublicRoundOf16QualifierData[];
+    qualifiedTeams: PublicRoundOf16QualifierData[];
+  };
   placements: {
     team: PublicTeamData;
     groupKey: string;

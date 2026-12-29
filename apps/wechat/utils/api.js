@@ -75,9 +75,16 @@ function pathAllowed(path, method = 'GET') {
   )
     return method === 'GET';
   const organizerRoot = '/v1/orgs/' + uuidPattern + '/events/' + uuidPattern + '/organizer';
-  if (matches(organizerRoot)) return noQuery && method === 'GET';
+  if (matches(organizerRoot + '(?:/freeze-readiness)?')) return noQuery && method === 'GET';
+  if (matches(organizerRoot + '/playin-slots'))
+    return noQuery && (method === 'GET' || method === 'PUT');
+  if (matches(organizerRoot + '/entries/' + uuidPattern + '/roster'))
+    return noQuery && method === 'PUT';
   if (
-    matches(organizerRoot + '/(parse|preview|confirm)') ||
+    matches(
+      organizerRoot +
+        '/(?:parse|preview|confirm|playin-slots/resolve|rosters/(?:preview|commit)|entries/batch-review)',
+    ) ||
     matches('/v1/orgs/' + uuidPattern + '/organizer/regulations')
   )
     return noQuery && method === 'POST';

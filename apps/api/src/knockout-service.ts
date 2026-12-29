@@ -4,7 +4,7 @@ import {
   exceptionResultSelect,
   exceptionResultJoins,
 } from './match-exception-domain.js';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { captureEventMatchNotifications } from './notification-source.js';
 import { notificationLeadMinutes } from './notification-runtime.js';
 import type { PoolClient } from 'pg';
@@ -219,6 +219,23 @@ export class KnockoutService extends SchedulingService {
           next!.sourceHash !== input.expectedSourceHash
         )
           fail('KNOCKOUT_SOURCE_CONFLICT', '晋级来源已更新，请重新读取签位后再发布');
+        const isPlayinQual =
+          qualification && revision!.group_config?.advancementMode === 'GROUP_PLAYIN_TOP16';
+        const playinSlotRows = isPlayinQual
+          ? (
+              await c.query<{
+                position_no: number;
+                official_order: number | null;
+                court_id: string;
+                starts_at: Date;
+                ends_at: Date;
+              }>(
+                'SELECT position_no,official_order,court_id,starts_at,ends_at FROM event_playin_slots WHERE org_id=$1 AND event_id=$2 ORDER BY position_no FOR UPDATE',
+                [ctx.orgId, id],
+              )
+            ).rows
+          : [];
+        const playinByPos = new Map(playinSlotRows.map((s) => [s.position_no, s]));
         const allocations = parseAllocationInput(
           input.allocations,
           next!.fixtures.map((f) => f.fixtureKey),
@@ -227,7 +244,67 @@ export class KnockoutService extends SchedulingService {
         if (allocations.some((a) => !a.courtId || !a.startsAt))
           invalid('本轮每场比赛均须分配场地和时间');
         const allocated = new Map(allocations.map((a) => [a.fixtureKey, a]));
-        const fixtures = next!.fixtures.map((f) => ({ ...f, ...allocated.get(f.fixtureKey)! }));
+        const fixtures = next!.fixtures.map((f) => {
+          const alloc = allocated.get(f.fixtureKey)!;
+          const slot = playinByPos.get(f.positionNo);
+          let endsAt = alloc.endsAt;
+          if (
+            slot &&
+            slot.starts_at.toISOString() === alloc.startsAt &&
+            slot.court_id === alloc.courtId
+          ) {
+            endsAt = slot.ends_at.toISOString();
+          }
+          return {
+            ...f,
+            ...alloc,
+            endsAt,
+            ...(slot?.official_order != null ? { officialOrder: slot.official_order } : {}),
+          };
+        });
+        // For external official / play-in doubleheaders (e.g. 19:00 & 20:25 = 85m gap), apply per-fixture occupancy
+        // without altering real basketball clock rules or weakening court_reservations GiST constraints.
+        let validationPolicy = revision!.policy;
+        if (isPlayinQual || revision!.policy.scheduleMode === 'EXTERNAL_OFFICIAL') {
+          const byCourt = new Map<string, typeof fixtures>();
+          for (const f of fixtures) {
+            const list = byCourt.get(f.courtId!) ?? [];
+            list.push(f);
+            byCourt.set(f.courtId!, list);
+          }
+          const extraDurations: Record<string, number> = {
+            ...(revision!.policy.fixtureDurations ?? {}),
+          };
+          for (const list of byCourt.values()) {
+            list.sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!));
+            for (let i = 0; i < list.length; i++) {
+              const cur = list[i]!;
+              const nxt = list[i + 1];
+              let durMin = Math.round(
+                (Date.parse(cur.endsAt!) - Date.parse(cur.startsAt!)) / 60000,
+              );
+              if (nxt) {
+                const gapMin = Math.round(
+                  (Date.parse(nxt.startsAt!) - Date.parse(cur.startsAt!)) / 60000,
+                );
+                if (gapMin >= 30 && gapMin < durMin) {
+                  durMin = gapMin;
+                  cur.endsAt = new Date(Date.parse(cur.startsAt!) + durMin * 60000).toISOString();
+                }
+              }
+              if (durMin !== revision!.policy.slotDurationMinutes) {
+                extraDurations[cur.fixtureKey] = durMin;
+              }
+            }
+          }
+          if (Object.keys(extraDurations).length) {
+            validationPolicy = {
+              ...revision!.policy,
+              scheduleMode: 'EXTERNAL_OFFICIAL',
+              fixtureDurations: extraDurations,
+            };
+          }
+        }
         const allFixtures: ScheduleFixtureData[] = matches
           .map((m) => ({
             fixtureKey: m.fixture_key,
@@ -292,7 +369,7 @@ export class KnockoutService extends SchedulingService {
             timezone: event.row.timezone,
           },
           freeze: revision!.source,
-          policy: revision!.policy,
+          policy: validationPolicy,
           fixtures: allFixtures,
           courts,
           reservations: booked
@@ -364,7 +441,7 @@ export class KnockoutService extends SchedulingService {
         );
         for (const f of proofFixtures) {
           await c.query(
-            `INSERT INTO schedule_fixtures(org_id,event_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,court_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            `INSERT INTO schedule_fixtures(org_id,event_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,court_id,starts_at,ends_at,official_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
             [
               ctx.orgId,
               id,
@@ -379,10 +456,11 @@ export class KnockoutService extends SchedulingService {
               f.courtId,
               f.startsAt,
               f.endsAt,
+              f.officialOrder ?? null,
             ],
           );
           await c.query(
-            `INSERT INTO published_matches(id,org_id,event_id,publication_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,home_team_name,away_team_name,home_roster_revision_id,away_roster_revision_id,court_id,court_name,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+            `INSERT INTO published_matches(id,org_id,event_id,publication_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,home_team_name,away_team_name,home_roster_revision_id,away_roster_revision_id,court_id,court_name,starts_at,ends_at,official_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
             [
               f.matchId,
               ctx.orgId,
@@ -404,8 +482,17 @@ export class KnockoutService extends SchedulingService {
               f.courtName,
               f.startsAt,
               f.endsAt,
+              f.officialOrder ?? null,
             ],
           );
+          if (isPlayinQual && playinByPos.has(f.positionNo)) {
+            await c.query(
+              `UPDATE event_playin_slots
+               SET resolved_match_id=$4,resolved_at=clock_timestamp(),resolved_by=$5,source_hash=$6,version=version+1,updated_at=clock_timestamp()
+               WHERE org_id=$1 AND event_id=$2 AND position_no=$3`,
+              [ctx.orgId, id, f.positionNo, f.matchId, ctx.user.id, next!.sourceHash],
+            );
+          }
           await c.query(
             'INSERT INTO court_reservations(org_id,publication_id,match_id,court_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6)',
             [ctx.orgId, publication!.id, f.matchId, f.courtId, f.startsAt, f.endsAt],
@@ -416,10 +503,34 @@ export class KnockoutService extends SchedulingService {
               [ctx.orgId, publication!.id, f.matchId, team, f.startsAt, f.endsAt],
             );
         }
-        await c.query(
-          "UPDATE public_event_publications SET revoked_at=clock_timestamp(),revoked_by=$3 WHERE org_id=$1 AND event_id=$2 AND revoked_at IS NULL AND purpose='LIVE'",
-          [ctx.orgId, id, ctx.user.id],
-        );
+        if (isPlayinQual) {
+          const livePublic = (
+            await c.query<{ id: string; schedule_publication_id: string }>(
+              "SELECT id,schedule_publication_id FROM public_event_publications WHERE org_id=$1 AND event_id=$2 AND revoked_at IS NULL AND purpose='LIVE' FOR UPDATE",
+              [ctx.orgId, id],
+            )
+          ).rows[0];
+          if (livePublic) {
+            for (const f of proofFixtures) {
+              await c.query(
+                'INSERT INTO public_match_links(org_id,event_id,publication_id,schedule_publication_id,match_id,public_match_id) VALUES($1,$2,$3,$4,$5,$6)',
+                [
+                  ctx.orgId,
+                  id,
+                  livePublic.id,
+                  livePublic.schedule_publication_id,
+                  f.matchId,
+                  randomBytes(32).toString('base64url'),
+                ],
+              );
+            }
+          }
+        } else {
+          await c.query(
+            "UPDATE public_event_publications SET revoked_at=clock_timestamp(),revoked_by=$3 WHERE org_id=$1 AND event_id=$2 AND revoked_at IS NULL AND purpose='LIVE'",
+            [ctx.orgId, id, ctx.user.id],
+          );
+        }
         await c.query(
           'UPDATE events SET version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
           [ctx.orgId, id],
