@@ -13,6 +13,7 @@ import { DirectorSessions, directorCommand } from '../apps/api/src/director-sess
 const qq = mkdtempSync(resolve(tmpdir(), 'scb-lan-')),
   root = resolve('apps/admin'),
   base = 'http://127.0.0.1:5196';
+const ceremony = process.argv.includes('--ceremony');
 const match = {
   id: 'match',
   eventId: crypto.randomUUID(),
@@ -24,6 +25,15 @@ const match = {
   startsAt: new Date().toISOString(),
 };
 
+const event = {
+  id: match.eventId,
+  name: match.eventName,
+  status: 'DRAFT',
+  version: 1,
+  venueName: match.courtName,
+  permissions: { canManageEvent: true },
+};
+let visible = false;
 const rooms = new DirectorSessions(),
   errors = [],
   total = (score) => ({ score, fouls: 0, timeouts: 0 });
@@ -74,6 +84,40 @@ function overlay(serverTime) {
 function api(path, method, bytes) {
   const now = new Date().toISOString();
   if (path === '/v1/director/camera' && method === 'POST') return rooms.camera(JSON.parse(bytes));
+  if (ceremony) {
+    const prefix = '/v1/orgs/id/events/' + event.id + '/';
+    if (path === prefix + 'ceremony-director' && method === 'POST')
+      return rooms.command(
+        'ceremony',
+        'owner',
+        { ...match, id: event.id, homeTeamName: '开幕式', awayTeamName: '现场' },
+        directorCommand(JSON.parse(bytes)),
+      );
+    if (path === prefix + 'channel-profile' && method === 'GET')
+      return {
+        eventId: event.id,
+        version: 1,
+        enabled: true,
+        name: '合成号',
+        finderUserName: 'sphTest0001',
+        matches: [],
+        templates: [],
+      };
+    if (path === prefix + 'ceremony' && (method === 'GET' || method === 'POST')) {
+      if (method === 'POST') {
+        const cmd = JSON.parse(bytes);
+        assert.equal(cmd.expectedVersion, 1);
+        if (cmd.enabled && !cmd.openingOnly) throw Error('CEREMONY_DRAFT_CONFIRM');
+        if (cmd.enabled) assert.equal(cmd.expectedEventVersion, event.version);
+        visible = cmd.enabled;
+      }
+      return {
+        enabled: visible,
+        expiresAt: visible ? new Date(Date.now() + 3600000).toISOString() : null,
+      };
+    }
+    throw Error('Unexpected ceremony API ' + method + ' ' + path);
+  }
   const prefix = '/v1/orgs/id/matches/match/';
   if (path === prefix + 'director' && method === 'POST')
     return rooms.command('room', 'owner', match, directorCommand(JSON.parse(bytes)));
@@ -124,9 +168,10 @@ import React from 'react'
 import {createRoot} from 'react-dom/client'
 import {MemoryRouter,Route,Routes} from 'react-router-dom'
 import DirectorPage from './src/director/DirectorPage'
+import CeremonyDirector from './src/director/CeremonyDirector'
 import CameraPhone from './src/director/camera-phone'
 import {createApiClient} from './src/api/client'
-createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={['/desk/match']}>{location.pathname==='/camera/join'?<CameraPhone/>:<Routes><Route path="/desk/:matchId" element={<DirectorPage client={createApiClient()} orgId="id"/>}/></Routes>}</MemoryRouter>)
+createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={[${JSON.stringify(ceremony ? '/ceremony/' + event.id : '/desk/match')}]}>{location.pathname==='/camera/join'?<CameraPhone/>:<Routes><Route path="/ceremony/:eventId" element={<CeremonyDirector client={createApiClient()} orgId="id" repository={{get:async()=> (${JSON.stringify(event)})}}/>}/><Route path="/desk/:matchId" element={<DirectorPage client={createApiClient()} orgId="id"/>}/></Routes>}</MemoryRouter>)
 `;
       },
       configureServer(server) {
@@ -165,6 +210,11 @@ createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ data, meta: { requestId: 'qa' } }));
           } catch (e) {
+            if (e.message === 'CEREMONY_DRAFT_CONFIRM') {
+              res.statusCode = 409;
+              res.end(JSON.stringify({ error: { code: e.message, message: '确认公开' } }));
+              return;
+            }
             errors.push(e.message);
             res.statusCode = 400;
             res.end('{}');
@@ -174,6 +224,7 @@ createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries
     },
   ],
   server: {
+    hmr: false,
     cors: false,
     host: '127.0.0.1',
     port: 5196,
@@ -330,27 +381,44 @@ try {
   await click(desk, '接入现场声');
   await expect(desk.getByRole('button', { name: '断开', exact: true })).toBeVisible();
   await click(desk, '关闭');
-  await click(desk, '开始直播');
-  await shot(desk, 'guide');
+  if (ceremony) {
+    desk.once('dialog', (d) => d.dismiss());
+    await click(desk, '开启小程序入口');
+    await expect(desk.getByRole('button', { name: '开启小程序入口' })).toBeEnabled();
+    assert(!visible);
+    desk.once('dialog', (d) => d.accept());
+    await click(desk, '开启小程序入口');
+    await expect(desk.getByRole('button', { name: '关闭小程序入口' })).toBeEnabled();
+    assert(visible);
+    await shot(desk, 'opening');
+  } else {
+    await click(desk, '开始直播');
+    await shot(desk, 'guide');
+  }
   const popupEvent = desk.context().waitForEvent('page');
-  await click(desk, '打开独立节目窗口');
+  await click(desk, ceremony ? '打开节目窗口' : '打开独立节目窗口');
   const popup = await popupEvent;
   await expect(popup).toHaveTitle('节目输出 PGM');
-  await expect(desk.getByRole('button', { name: '已核对微信画面与声音' })).toBeEnabled();
-  await click(desk, '查看共用窗口');
-  assert.equal(desk.context().pages().length, 2);
-  await click(desk, '开启窗口声音');
-  await click(desk, '已核对微信画面与声音');
-  await click(desk, '我已在视频号确认开播');
-  await expect(desk.getByText('已确认 1 / 2', { exact: true })).toBeVisible();
-  await click(desk, '已扫码并核对采集与声音');
-  await click(desk, '我已在抖音确认开播');
-  await expect(desk.getByText('已确认 2 / 2', { exact: true })).toBeVisible();
-  await expect(desk.getByRole('button', { name: '关闭窗口', exact: true })).toBeDisabled();
-  await shot(desk, 'capture');
-  await click(desk, '返回导播台');
-  await expect(phones[0].locator('.cam-stage')).toHaveAttribute('data-state', 'PROGRAM');
-  await expect(desk.locator('.bc-state')).toHaveText('已核对 2/2');
+  if (ceremony) {
+    await click(desk, '开启窗口声音');
+    await expect(phones[0].locator('.cam-stage')).toHaveAttribute('data-state', 'PROGRAM');
+  } else {
+    await expect(desk.getByRole('button', { name: '已核对微信画面与声音' })).toBeEnabled();
+    await click(desk, '查看共用窗口');
+    assert.equal(desk.context().pages().length, 2);
+    await click(desk, '开启窗口声音');
+    await click(desk, '已核对微信画面与声音');
+    await click(desk, '我已在视频号确认开播');
+    await expect(desk.getByText('已确认 1 / 2', { exact: true })).toBeVisible();
+    await click(desk, '已扫码并核对采集与声音');
+    await click(desk, '我已在抖音确认开播');
+    await expect(desk.getByText('已确认 2 / 2', { exact: true })).toBeVisible();
+    await expect(desk.getByRole('button', { name: '关闭窗口', exact: true })).toBeDisabled();
+    await shot(desk, 'capture');
+    await click(desk, '返回导播台');
+    await expect(phones[0].locator('.cam-stage')).toHaveAttribute('data-state', 'PROGRAM');
+    await expect(desk.locator('.bc-state')).toHaveText('已核对 2/2');
+  }
   const transports = await desk.evaluate(async () =>
     Promise.all(
       window.peers
@@ -431,16 +499,18 @@ try {
   await check(1);
   const first = await read();
   console.log('PGM samples', first);
-  assert(first.every((s) => s.score > 50));
+  assert(first.every((s) => (ceremony ? s.score === 0 : s.score > 50)));
   await expect
     .poll(async () => (await read()).every((s) => s.level > 0.001), { timeout: 8000 })
     .toBe(true);
-  home = 37;
-  await expect
-    .poll(async () => (await read()).every((s, i) => Math.abs(s.score - first[i].score) > 25), {
-      timeout: 7500,
-    })
-    .toBe(true);
+  if (!ceremony) {
+    home = 37;
+    await expect
+      .poll(async () => (await read()).every((s, i) => Math.abs(s.score - first[i].score) > 25), {
+        timeout: 7500,
+      })
+      .toBe(true);
+  }
   for (const slot of [2, 3, 4]) {
     await desk.locator('[data-source="' + slot + '"]').click();
     await desk
@@ -451,15 +521,19 @@ try {
     console.log('Cut to', slot);
   }
   await expect(phones[3].locator('.cam-stage')).toHaveAttribute('data-state', 'PROGRAM');
-  await click(desk, '素材库');
-  await click(desk, '立即上屏');
-  await expect
-    .poll(async () => (await read()).every((s) => s.ad[0] > 210 && s.ad[1] > 60))
-    .toBe(true);
+  if (!ceremony) {
+    await click(desk, '素材库');
+    await click(desk, '立即上屏');
+    await expect
+      .poll(async () => (await read()).every((s) => s.ad[0] > 210 && s.ad[1] > 60))
+      .toBe(true);
+  }
   await shot(desk, 'desk-live');
   await shot(popup, 'pgm');
-  await click(desk, '撤下');
-  await expect(desk.getByText('已上屏 1 次')).toBeVisible();
+  if (!ceremony) {
+    await click(desk, '撤下');
+    await expect(desk.getByText('已上屏 1 次')).toBeVisible();
+  }
   assert((await read()).every((s, i) => s.time > first[i].time));
   await click(phones[3], '申请退出');
   await click(phones[3], '确认退出');
@@ -468,16 +542,28 @@ try {
   await popup.evaluate(() => window.sinks[0].v.srcObject.getTracks().forEach((t) => t.stop()));
   const before = (await read())[1].time;
   await expect.poll(async () => (await read())[1].time).toBeGreaterThan(before + 0.25);
-  await click(desk, '结束直播');
-  await expect(desk.getByRole('button', { name: '确认结束直播' })).toBeDisabled();
-  await desk.getByLabel('Windows 微信直播已关闭或未开播').check();
-  await expect(desk.getByRole('button', { name: '确认结束直播' })).toBeDisabled();
-  await desk.getByLabel('抖音直播伴侣已关闭或未开播').check();
-  await click(desk, '确认结束直播');
-  await expect(desk.getByText('本场直播已结束')).toBeVisible();
+  if (ceremony) {
+    await click(desk, '关闭小程序入口');
+    await expect(desk.getByRole('button', { name: '开启小程序入口' })).toBeEnabled();
+    assert(!visible);
+    assert(!popup.isClosed());
+    await click(desk, '关闭节目窗口');
+  } else {
+    await click(desk, '结束直播');
+    await expect(desk.getByRole('button', { name: '确认结束直播' })).toBeDisabled();
+    await desk.getByLabel('Windows 微信直播已关闭或未开播').check();
+    await expect(desk.getByRole('button', { name: '确认结束直播' })).toBeDisabled();
+    await desk.getByLabel('抖音直播伴侣已关闭或未开播').check();
+    await click(desk, '确认结束直播');
+    await expect(desk.getByText('本场直播已结束')).toBeVisible();
+  }
   await expect.poll(() => popup.isClosed()).toBe(true);
   assert.deepEqual(errors, []);
-  console.log('PASS 4 QR / 4 direct peers / 2 PGM consumers / score / ad / fallback / manual stop');
+  console.log(
+    ceremony
+      ? 'PASS opening / consent / 4 QR / 4 direct peers / 2 PGM consumers / no score / cuts / fallback / withdraw'
+      : 'PASS 4 QR / 4 direct peers / 2 PGM consumers / score / ad / fallback / manual stop',
+  );
 } catch (e) {
   if (desk && !desk.isClosed()) await shot(desk, 'failure').catch(() => {});
   console.warn(errors.slice(0, 3));

@@ -7,6 +7,7 @@ const media = require('./live-media');
 const reservations = require('./reservations');
 const cities = require('../../utils/city-preference');
 const live = require('./live-board');
+const ceremonies = require('./ceremonies');
 
 async function readSchedule(eventId) {
   const matches = await api.allSchedule(api.getClient(), eventId, 'live');
@@ -40,6 +41,7 @@ const privateDefaults = {
 Page({
   ...media.methods,
   ...require('./host-profile').methods,
+  ...ceremonies.methods,
   ...reservations.methods,
   onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
@@ -64,6 +66,7 @@ Page({
     draftTeam: 0,
     mediaTab: 'replay',
     liveBoard: emptyLiveBoard,
+    ...ceremonies.initial,
     liveError: '',
     ...closedChannels,
     dirGroups: [
@@ -100,10 +103,12 @@ Page({
     });
     if (!this.data.liveOnly) this.load();
     else if (!this._liveTimer) {
+      this.refreshCeremonies();
       // Live scores update on the same cadence as match detail. Leave the
       // schedule-only view on its existing 20 s budget.
       let tick = 0;
       this._liveTimer = setInterval(() => {
+        ceremonies.tick(this);
         tick = (tick + 1) % 10;
         if (!this.data.liveBoard.current.length && tick) return;
         if (
@@ -374,6 +379,7 @@ Page({
   },
   resetLiveBoard() {
     clearInterval(this._liveTimer);
+    ceremonies.reset(this);
     this._liveTimer = null;
     this.clearSelection();
     if (this._alive && this.data.liveOnly)

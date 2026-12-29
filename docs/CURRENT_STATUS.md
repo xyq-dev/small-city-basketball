@@ -1,5 +1,9 @@
 # 当前状态
 
+## OPENLIVE01 · 开幕式导播与匿名观众入口
+
+2026-12-30 · 基于 main `5a2dda27` 的 [本次变更](tasks/OPENLIVE01.md)。允许赛事管理员在无对阵时彩排。对外展示单独确认，比赛数据保持原状。[开幕式操作与限制](handoffs/OPENLIVE01.md)内分别列明隔离检查和现场验收。
+
 ## ORGWX01 · 小程序主办方赛事管理
 
 2026-12-29 · [任务卡](tasks/ORGWX01.md) · [可编辑设计与八屏实装](design/ORGWX01/README.md) · [分支验证记录](handoffs/ORGWX01.md)。覆盖建赛、球队及赛程导入、发布检查、比赛日和记分、战报与海报审核。075 已编写并在隔离库验证。[主体功能 #136](https://github.com/xyq-dev/small-city-basketball/pull/136) 七项 CI 通过后合入 c8989211。模板和工作表专项跟进见任务卡。未部署、未执行生产迁移、未上传体验版。

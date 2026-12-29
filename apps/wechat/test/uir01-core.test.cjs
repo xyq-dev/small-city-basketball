@@ -302,7 +302,9 @@ test('team dashboard discards a late registration response after account scope c
 });
 
 test('Live is public, kept separate from Events and opens the selected schedule', async () => {
-  const h = directoryDevice(() => ok([row('l')]), { mode: 'live' });
+  const h = directoryDevice((_, { url }) => ok(url.endsWith('/ceremonies') ? [] : [row('l')]), {
+    mode: 'live',
+  });
   h.page.load = () => assert.fail('Live must not load the signed-in event list');
   h.page.onShow();
   await h.flush();
@@ -319,7 +321,11 @@ test('Live is public, kept separate from Events and opens the selected schedule'
   assert.equal(scheduleCalls[0].url.pathname, '/v1/public/events/' + 'l'.repeat(43) + '/schedule');
   assert.equal(scheduleCalls[0].url.searchParams.get('limit'), '50');
   assert.equal(scheduleCalls[0].options.method, 'GET');
-  assert.equal(h.calls.length, directoryCalls.length + scheduleCalls.length);
+  const ceremonies = h.calls.filter((call) => call.url.pathname === '/v1/public/ceremonies');
+  assert.equal(ceremonies.length, 1);
+  assert.equal(ceremonies[0].options.method, 'GET');
+  assert.equal(ceremonies[0].url.search, '');
+  assert.equal(h.calls.length, directoryCalls.length + scheduleCalls.length + ceremonies.length);
   for (const call of h.calls) {
     const header = call.options.header || {};
     assert.equal(

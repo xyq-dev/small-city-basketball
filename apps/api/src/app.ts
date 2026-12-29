@@ -82,6 +82,7 @@ import { NotificationController, SCB_NOTIFICATIONS } from './notification-contro
 import {
   StreamingController,
   PublicLiveMediaController,
+  PublicCeremonyController,
   SCB_STREAMING_SERVICE,
 } from './streaming-controller.js';
 import {
@@ -755,6 +756,7 @@ export async function createApi(
         NotificationController,
         StreamingController,
         PublicLiveMediaController,
+        PublicCeremonyController,
         TradeController,
         TradeNotificationController,
         InsuranceController,

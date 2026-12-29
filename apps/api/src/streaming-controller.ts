@@ -7,11 +7,13 @@ import {
   Inject,
   Param,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
+import { objectInput } from './validation.js';
 import type { ApiRequest } from './errors.js';
 import { mediaRange } from './media-domain.js';
 import { StreamingService } from './streaming-service.js';
@@ -60,6 +62,24 @@ async function content(
 @Controller('v1/orgs/:orgId')
 export class StreamingController {
   constructor(@Inject(SCB_STREAMING_SERVICE) private readonly streaming: StreamingService) {}
+  @Get('events/:eventId/ceremony')
+  async ceremony(
+    @Req() r: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('eventId') event: string,
+  ) {
+    return envelope(r, await this.streaming.ceremony(r.headers.cookie, org, event));
+  }
+  @Post('events/:eventId/ceremony')
+  @HttpCode(200)
+  async updateCeremony(
+    @Req() r: ApiRequest,
+    @Param('orgId') org: string,
+    @Param('eventId') event: string,
+    @Body() body: unknown,
+  ) {
+    return envelope(r, await this.streaming.ceremony(r.headers.cookie, org, event, { body }));
+  }
   @Get('events/:eventId/channel-profile')
   async channelProfile(
     @Req() r: ApiRequest,
@@ -146,5 +166,18 @@ export class PublicLiveMediaController {
     @Headers('range') range?: string,
   ) {
     await content(res, () => this.streaming.publicArtifact(key), range);
+  }
+}
+
+@Controller('v1/public/ceremonies')
+export class PublicCeremonyController {
+  constructor(@Inject(SCB_STREAMING_SERVICE) private readonly streaming: StreamingService) {}
+  @Get()
+  async list(@Req() r: ApiRequest, @Query() query: unknown) {
+    objectInput(query, []);
+    return envelope(
+      r,
+      await this.streaming.publicCeremonies(r.ip || r.socket.remoteAddress || 'unknown'),
+    );
   }
 }

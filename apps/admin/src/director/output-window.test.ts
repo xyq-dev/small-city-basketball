@@ -180,5 +180,11 @@ describe('独立节目窗口', () => {
     expect(controls.current.active).toBe(true);
     expect(controls.current.error).toContain('出声');
     expect(popup.closed).toBe(false);
+    await act(async () => popup.document.body.click());
+    expect(controls.current.muted).toBe(false);
+    expect(controls.current.error).toBe('');
+    await act(controls.current.toggleAudio);
+    await act(async () => popup.document.body.click());
+    expect(controls.current.muted).toBe(true);
   });
 });

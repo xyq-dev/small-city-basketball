@@ -9,6 +9,7 @@ type Output = {
 const idle = { active: false, muted: true, error: '' };
 const lost = '节目源中断，独立窗口已关闭。请恢复信号后重新采集。';
 const blocked = '请允许此站点打开弹窗，再试一次。';
+const blockedAudio = '浏览器未允许窗口出声，请在节目窗口内点击一次以开启声音。';
 
 export function useOutputWindow(studio: Studio) {
   const current = useRef<Output | null>(null);
@@ -133,13 +134,26 @@ export function useOutputWindow(studio: Studio) {
       void video.play().catch(() => {
         if (current.current !== output || video.muted) return;
         video.muted = true;
-        update({ active: true, muted: true, error: '浏览器未允许窗口出声，请检查自动播放权限。' });
+        update({ active: true, muted: true, error: blockedAudio });
         void video.play().catch(() => {
           if (current.current === output) finish(lost);
         });
       });
     }
   }, [finish, status.active]);
+
+  // Some browsers require activation in the playback window itself. Only
+  // accept a click there after an explicit unmute request was blocked.
+  useEffect(() => {
+    const output = current.current;
+    if (!output || status.error !== blockedAudio) return;
+    const doc = output.video.ownerDocument;
+    const retry = () => {
+      if (current.current === output && output.video.muted) toggleAudio();
+    };
+    doc.addEventListener('click', retry, { once: true });
+    return () => doc.removeEventListener('click', retry);
+  }, [status, toggleAudio]);
 
   return { open, close, toggleAudio, ...status };
 }

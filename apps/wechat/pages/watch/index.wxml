@@ -15,6 +15,29 @@
     <block wx:else>
     <view wx:if="{{!liveOnly}}" class="uir01-tabs" role="tablist"><button wx:for="{{dirGroups}}" wx:key="value" class="uir01-tab {{dir.group===item.value ? 'is-active' : ''}}" data-group="{{item.value}}" bindtap="pickDirGroup" disabled="{{dir.loading}}" role="tab" aria-selected="{{dir.group===item.value}}">{{item.label}}</button></view>
     <button wx:if="{{!liveOnly}}" class="uir01-search watch-search" bindtap="openSearch"><figma-icon mode="uir01" name="search" size="18"/><text>搜索赛事名称</text></button>
+    <view wx:if="{{liveOnly && ceremony}}" class="host-card ceremony" aria-hidden="{{!!channelMatch || filtersOpen}}">
+      <view class="host-cover">
+        <image class="host-cover__photo" src="/assets/livewx/cover.jpg" mode="aspectFill" aria-hidden="true"/>
+        <view class="host-cover__shade"/>
+        <view wx:if="{{ceremony.live}}" class="host-badge"><view class="host-pulse"/>直播中</view>
+        <picker wx:if="{{ceremonyNames.length > 1}}" class="ceremony-switch" mode="selector" range="{{ceremonyNames}}" value="{{ceremony.index}}" bindchange="switchCeremony" disabled="{{uiPreview || !!channelMatch || filtersOpen}}">
+          <view class="host-picker__label">切换开幕式<scb-icon name="chevron-down" tone="gray" size="14"/></view>
+        </picker>
+        <view class="host-heading"><text>{{ceremony.eventName}}</text><view>开幕式</view></view>
+      </view>
+      <view class="host-channel">
+        <view class="host-caption"><text user-select="{{true}}">{{ceremony.name}}</text>主办方视频号</view>
+        <button class="host-go" bindtap="ceremonyAction" data-key="{{ceremony.key}}" data-action="{{ceremony.live ? 'live' : 'profile'}}" disabled="{{uiPreview || !!channelMatch || filtersOpen}}">
+          <image src="/assets/livewx/camera.svg" aria-hidden="true"/>{{ceremony.live ? '进入直播间' : '去视频号主页'}}<view class="host-external" aria-hidden="true"/>
+        </button>
+      </view>
+      <view wx:if="{{ceremony.note}}" class="host-hint" role="status">{{ceremony.note}}</view>
+      <view class="ceremony-actions">
+        <button wx:if="{{ceremony.live}}" class="host-options" bindtap="ceremonyAction" data-key="{{ceremony.key}}" data-action="profile" disabled="{{uiPreview || !!channelMatch || filtersOpen}}">去视频号主页</button>
+        <button class="host-options" bindtap="ceremonyAction" data-key="{{ceremony.key}}" data-action="copy" disabled="{{uiPreview || !!channelMatch || filtersOpen}}">复制名称到微信搜索</button>
+      </view>
+    </view>
+    <button wx:elif="{{liveOnly && ceremonyError}}" class="host-options" disabled="{{uiPreview || !!channelMatch || filtersOpen}}" bindtap="refreshCeremonies">开幕式入口读取失败，点此重试</button>
     <figma-skeleton wx:if="{{liveOnly && !liveBoard.loaded && !dir.loading && !dir.error}}" mode="uir01" rows="2"/>
     <view wx:if="{{liveOnly && liveBoard.loaded && !dir.loading && !dir.error}}" class="watch-live-board {{liveBoard.hasHost ? 'watch-live-board--host' : ''}} {{mediaTab==='highlight' ? 'watch-live-board--clips' : ''}}" aria-hidden="{{!!channelMatch || filtersOpen}}">
       <view wx:if="{{liveBoard.eventId || dir.items.length > 1}}" class="watch-filters">
@@ -173,7 +196,7 @@
         <view wx:elif="{{!liveBoard.loadingReplays && !liveBoard.replays.length}}" class="watch-live-note">{{mediaTab==='highlight' ? '当前没有已发布的精彩集锦' : '当前没有已发布的比赛回放'}}</view>
       </view>
       <figma-skeleton wx:if="{{liveBoard.loadingReplays}}" mode="uir01" rows="2"/>
-      <view wx:elif="{{!liveError && !liveBoard.current.length && !liveBoard.preview.length && !liveBoard.replays.length && !liveBoard.hasMedia && !liveBoard.moreMedia && !liveBoard.mediaError}}" class="watch-live-empty">
+      <view wx:elif="{{!ceremony && !ceremonyLoading && !ceremonyError && !liveError && !liveBoard.current.length && !liveBoard.preview.length && !liveBoard.replays.length && !liveBoard.hasMedia && !liveBoard.moreMedia && !liveBoard.mediaError}}" class="watch-live-empty">
         <image mode="aspectFit" src="/assets/live/empty-court.svg" aria-hidden="true"/>
         <view class="watch-live-empty__title">{{liveBoard.activeGroup ? liveBoard.activeGroup + ' 组暂无直播' : '暂时没有直播'}}</view>
         <view>这里还没有直播预告或比赛回放</view>
