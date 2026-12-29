@@ -164,6 +164,9 @@ describe('LIVEWX01 organizer profile and spectator score', () => {
       await expect(save({ push, finderUserName: 'sphOther999' })).rejects.toMatchObject({
         code: 'STREAM_TARGET_UNVERIFIED',
       });
+      await expect(save({ push: { ...push, protocol: 'rtmp' } })).rejects.toMatchObject({
+        code: 'STREAM_TARGET_UNVERIFIED',
+      });
       const saved = await save({ push });
       expect(saved.matches.filter((m) => m.pushConfigured).map((m) => m.id)).toEqual([matchId]);
       expect(JSON.stringify(saved)).not.toContain(push.publishKey);

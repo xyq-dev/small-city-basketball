@@ -54,6 +54,15 @@ http {
         location = /v1 {
             proxy_pass http://scb_api;
         }
+        # Program chunks are authenticated and size-checked again by the API.
+        location ~ "^/v1/orgs/[0-9a-fA-F-]{36}/matches/[0-9a-fA-F-]{36}/program/chunk/[0-9]+$" {
+            if ($request_method != POST) { return 405; }
+            client_max_body_size 2m;
+            client_body_timeout 10s;
+            proxy_next_upstream off;
+            proxy_request_buffering off;
+            proxy_pass http://scb_api;
+        }
         location = /v1/platform/wechat-credentials/draft {
             if ($request_method != POST) { return 405; }
             client_max_body_size 512k;

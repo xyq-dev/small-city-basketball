@@ -248,6 +248,12 @@ import {
   EventPlayerStatisticsController,
   SCB_EVENT_PLAYER_STATISTICS_SERVICE,
 } from './event-player-statistics-controller.js';
+import { DirectorController } from './director-controller.js';
+import { CloudDirectorController } from './cloud-controller.js';
+import { CloudDirector } from './cloud-director.js';
+import { buildCloudDirector } from './cloud-runtime.js';
+import { ProgramController } from './program-controller.js';
+import { DirectorAdsController } from './director-ads.js';
 import { OverlayService } from './overlay-service.js';
 import { OverlayController, SCB_OVERLAY_SERVICE } from './overlay-controller.js';
 import { OverlaySourceController } from './overlay-bootstrap.js';
@@ -806,6 +812,10 @@ export async function createApi(
         RegionCatalogController,
         EventLifecycleController,
         EventPlayerStatisticsController,
+        DirectorController,
+        CloudDirectorController,
+        DirectorAdsController,
+        ProgramController,
         OverlayController,
         OverlaySourceController,
         MediaRequestController,
@@ -832,6 +842,13 @@ export async function createApi(
         { provide: SCB_TRAINING_SERVICE, useValue: training },
         { provide: SCB_NOTIFICATIONS, useValue: expansion.notifications },
         { provide: SCB_STREAMING_SERVICE, useValue: expansion.streaming },
+        {
+          provide: CloudDirector,
+          useValue: buildCloudDirector(
+            pool,
+            !restored && options.backgroundWorkersEnabled !== false,
+          ),
+        },
         { provide: SCB_TRADE_SERVICE, useValue: expansion.trade },
         { provide: SCB_INSURANCE_SERVICE, useValue: expansion.insurance },
         { provide: SCB_QUALIFICATION_PRECHECK_SERVICE, useValue: expansion.qualification },

@@ -1,5 +1,9 @@
 # 当前状态
 
+## MATCHDAYINT01 · 网页记分与四机位导播
+
+2026-12-29 整合 12 个 PR，覆盖场边记分、比赛日设计、双平台节目窗口、推流控制、限时云导播测试和局域网四手机接入。见[来源与测试](tasks/MATCHDAYINT01.md)和[合并记录](handoffs/MATCHDAYINT01.md)。下方为各阶段原始记录。未部署，未执行生产迁移。
+
 ## WATCHWX01 · 全国观赛与球队关注
 
 2026-12-29 已通过 [PR #133](https://github.com/xyq-dev/small-city-basketball/pull/133) 合并至 main，合并提交 [7f0ab025](https://github.com/xyq-dev/small-city-basketball/commit/7f0ab025c9108599dcd95bed1cc7cfd14612b5ed)。PR 与合并提交各 7 项 CI 通过。首页按行政地区和本地关键词发现多赛事，赛事与比赛详情共用公开赛程，新增整届总览、交叉筛选和本机球队关注。游客可看，无需入队。未改服务端和数据库，未部署、未上传体验版。验证与合并记录见下方交接。
@@ -19,6 +23,18 @@
 2026-12-27，基线 `14773e60`。在既有 Figma 主画布新增 03.03，含导播、广告排期、冲突处理、独立上屏统计、单家报告和断连恢复。12 屏、23 个本地组件，53 条点击连线已回读。仅设计和文档，未接入 OBS、平台或广告回执服务，未部署。
 
 [设计与截图](design/LIVEOPS01/README.md) · [任务卡](tasks/LIVEOPS01.md) · [验收记录](handoffs/LIVEOPS01.md)
+
+## LIVEOPS05 · 双平台扫码开播（独立分支）
+
+2026-12-28，`feat/liveops05-dual-platform` 在 main `6359f73a` 上重放 [#124](https://github.com/xyq-dev/small-city-basketball/pull/124) 的四机位实现，接入本场视频号配置和审批、独立 PGM、官方扫码指引与双路人工确认。未合并、未部署，真实平台与账号待现场核验。
+
+[现场流程](LIVEOPS05.md) · [任务卡](tasks/LIVEOPS05.md) · [交接与验证](handoffs/LIVEOPS05.md)
+
+## LIVEOPS03 · 四机位导播与手机扫码接入（独立分支）
+
+2026-12-27，基于 `5635fb74`。实现采集卡与三路手机、节目切换、记分台同步、广告播放和浏览器节目上传，沿用 E01 双渠道与审批。未修改生产环境，真机、云入口及实际观众端仍需现场核验。
+
+[任务卡](tasks/LIVEOPS03.md) · [操作说明](LIVEOPS03.md) · [验证边界](handoffs/LIVEOPS03.md)
 
 ## MINEUI04 · 「我的」菜单与底栏间距
 

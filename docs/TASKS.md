@@ -1,10 +1,42 @@
 # 任务看板
 
+## MATCHDAYINT01 · 网页记分与四机位导播
+
+2026-12-29 整合 12 个 PR，覆盖场边记分、比赛日设计、双平台节目窗口、推流控制、限时云导播测试和局域网四手机接入。见[来源与测试](tasks/MATCHDAYINT01.md)和[合并记录](handoffs/MATCHDAYINT01.md)。下方为各阶段原始记录。未部署，未执行生产迁移。
+
 ## WATCHWX01 · 全国观赛与球队关注
 
 2026-12-29 已通过 [PR #133](https://github.com/xyq-dev/small-city-basketball/pull/133) 合并至 main，合并提交 [7f0ab025](https://github.com/xyq-dev/small-city-basketball/commit/7f0ab025c9108599dcd95bed1cc7cfd14612b5ed)。PR 与合并提交各 7 项 CI 通过。首页按行政地区和本地关键词发现多赛事，赛事与比赛详情共用公开赛程，新增整届总览、交叉筛选和本机球队关注。游客可看，无需入队。未改服务端和数据库，未部署、未上传体验版。验证与合并记录见下方交接。
 
 [设计与截图](design/WATCHWX01/README.md) · [任务卡](tasks/WATCHWX01.md) · [交接与验证](handoffs/WATCHWX01.md)
+
+## LIVEOPS09 · 云端四机位导播台设计
+
+2026-12-28　[设计稿 #130](https://github.com/xyq-dev/small-city-basketball/pull/130) 完成原型核验。Figma 覆盖接入、监看、选切、合成、推流与停止。没有业务改动、真实开播或部署。
+
+[设计说明](design/LIVEOPS09/README.md) · [任务卡](tasks/LIVEOPS09.md) · [交接与验证](handoffs/LIVEOPS09.md)
+
+## LIVEOPS06 · 四机位导播台开播与结束设计
+
+2026-12-28，[设计稿 #127](https://github.com/xyq-dev/small-city-basketball/pull/127) 完成原型核验。只交付 Figma 和设计说明，不代表功能上线。
+
+[任务卡](tasks/LIVEOPS06.md) · [流程与可编辑设计](design/LIVEOPS06/README.md) · [验收与交接](handoffs/LIVEOPS06.md)
+
+## LIVEOPS04 · 抖音与微信视频号扫码开播设计
+
+2026-12-28 · [设计稿 #125](https://github.com/xyq-dev/small-city-basketball/pull/125)。[任务卡](tasks/LIVEOPS04.md) · [设计稿与现场步骤](design/LIVEOPS04/README.md) · [交接和验证](handoffs/LIVEOPS04.md)。仅设计原型，未接入真实账号或开播。
+
+## LIVEOPS02 · 四机位导播与手机配对
+
+2026-12-27，[设计稿 #123](https://github.com/xyq-dev/small-city-basketball/pull/123) 交付 Figma 与操作说明。覆盖四机位预选、接入核验、切换、解绑和断线恢复。
+
+[任务卡](tasks/LIVEOPS02.md) · [设计与操作说明](design/LIVEOPS02/README.md) · [验收](handoffs/LIVEOPS02.md)
+
+## MATCHDAY01 · 比赛日工作台功能设计
+
+2026-12-27，[设计稿 #121](https://github.com/xyq-dev/small-city-basketball/pull/121) 包含选场、岗位分工、记分交接和广告统计。下列任务卡与交接保留原设计阶段的授权和验证范围。
+
+[任务卡](tasks/MATCHDAY01.md) · [设计与配图](design/MATCHDAY01/README.md) · [交接与验证](handoffs/MATCHDAY01.md)
 
 ## LIVEWX01 · 主办方视频号与小程序比分
 
@@ -19,6 +51,18 @@
 2026-12-27，Codex。设计范围 DONE。已核对主画布和原型连线。真实排期执行、OBS 画面核验与报告导出另立开发任务。
 
 [任务卡](tasks/LIVEOPS01.md) · [设计交付](design/LIVEOPS01/README.md) · [验收](handoffs/LIVEOPS01.md)
+
+## LIVEOPS05 · 双平台扫码开播（独立分支）
+
+2026-12-28，`feat/liveops05-dual-platform` 在 main `6359f73a` 上重放 [#124](https://github.com/xyq-dev/small-city-basketball/pull/124) 的四机位实现，接入本场视频号配置和审批、独立 PGM、官方扫码指引与双路人工确认。未合并、未部署，真实平台与账号待现场核验。
+
+[现场流程](LIVEOPS05.md) · [任务卡](tasks/LIVEOPS05.md) · [交接与验证](handoffs/LIVEOPS05.md)
+
+## LIVEOPS03 · 四机位导播与手机扫码接入（独立分支）
+
+2026-12-27，基于 `5635fb74`。实现采集卡与三路手机、节目切换、记分台同步、广告播放和浏览器节目上传，沿用 E01 双渠道与审批。未修改生产环境，真机、云入口及实际观众端仍需现场核验。
+
+[任务卡](tasks/LIVEOPS03.md) · [操作说明](LIVEOPS03.md) · [验证边界](handoffs/LIVEOPS03.md)
 
 ## MINEUI04 · 「我的」菜单与底栏间距
 

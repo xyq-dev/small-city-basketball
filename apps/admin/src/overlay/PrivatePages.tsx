@@ -133,21 +133,24 @@ function BroadcastIndex({
             <section className="overlay-match-grid">
               {matches.length ? (
                 matches.map((match) => (
-                  <Link
-                    className="panel overlay-match-card"
-                    key={match.id}
-                    to={`/matches/${match.id}/overlay`}
-                  >
-                    <span className="status-badge neutral">{matchStatusLabels[match.status]}</span>
-                    <h2>
-                      {match.home.teamName} <span>vs</span> {match.away.teamName}
-                    </h2>
-                    <p>
-                      第{match.roundNo}轮 · {match.courtName}
-                    </p>
-                    <p>{localMoment(match.startsAt)}</p>
-                    <strong>管理比分包装 →</strong>
-                  </Link>
+                  <article className="panel overlay-match-card" key={match.id}>
+                    <Link to={`/matches/${match.id}/overlay`}>
+                      <span className="status-badge neutral">
+                        {matchStatusLabels[match.status]}
+                      </span>
+                      <h2>
+                        {match.home.teamName} <span>vs</span> {match.away.teamName}
+                      </h2>
+                      <p>
+                        第{match.roundNo}轮 · {match.courtName}
+                      </p>
+                      <p>{localMoment(match.startsAt)}</p>
+                      <strong>管理比分包装 →</strong>
+                    </Link>
+                    <Link className="button button-secondary" to={`/matches/${match.id}/director`}>
+                      打开四机位导播台
+                    </Link>
+                  </article>
                 ))
               ) : (
                 <div className="panel view-empty">
@@ -337,6 +340,11 @@ function MatchOverlay({
         <ChevronLeft size={16} />
         返回直播与 OBS
       </Link>
+      {data && (data.capabilities.canIssue || data.capabilities.canRotate) && (
+        <Link className="button button-secondary" to={`/matches/${matchId}/director`}>
+          打开四机位导播台
+        </Link>
+      )}
       <PageHeading
         eyebrow="READ ONLY, ON AIR"
         title={data?.event.name ?? '比分包装'}

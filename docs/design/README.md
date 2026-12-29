@@ -1,5 +1,11 @@
 # UI 设计入口
 
+## 比赛日工作台 · MATCHDAY01
+
+[功能设计、电脑与手机图](MATCHDAY01/README.md) · [任务卡](../tasks/MATCHDAY01.md) · [交接](../handoffs/MATCHDAY01.md)
+
+从机构工作台的「今日赛程」选场次，分开进入记分、导播、广告和赛果复核。首页只读。现有路由、[网页现场模式 PR #120](https://github.com/xyq-dev/small-city-basketball/pull/120) 和待实现功能已分别标注。
+
 ## 当前微信小程序视觉规范：WXICON04 V4
 
 [原创双色 SVG 图标与四项主页面设计](WECHAT_DUOTONE_V4.md) · [Figma 可编辑稿](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/?node-id=194-4259)。四栏首页/赛事/直播/我的；适用全小程序共享主题，既有业务和授权规则不变。
@@ -58,6 +64,30 @@ P04-A实际界面记录见[草稿与正式赛程视觉证据](../evidence/P04-A/
 实际布局见[P05-A截图及证据边界](../evidence/P05-A/README.md)：深蓝／橙色，1440／390的比赛中和待确认界面，均为本地Chromium153合成HTTP响应。截图只能说明布局；真实写分、丢响应原收据核对、断网停写、确认／重开／重确认另由[CI39743710053](https://github.com/xyq-dev/small-city-basketball/actions/runs/39743710053)验收，交付main为 `3c0bf8408b181d6e96c00b348d7cebb7bad54aef`。排名、公开观赛、可靠离线、专业球员统计及OBS仍未交付。
 
 ![现场记分工作台](04-scorekeeper.png)
+
+## 四机位直播导播工作台与手机扫码 · LIVEOPS02
+
+[操作流程与截图](LIVEOPS02/README.md) · [Figma 可编辑导播台](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=565-19625) · [切换演示](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/SCB?page-id=90%3A2&node-id=565-19625&starting-point-node-id=565%3A19625&scaling=scale-down) · [手机接入原型](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/SCB?page-id=90%3A2&node-id=565-19649&starting-point-node-id=565%3A19649&scaling=scale-down)
+
+四路视频源、预选与节目监看、手机接入和断线回退。比分只读，广告排期与曝光统计沿用 LIVEOPS01。演示二维码打开 Figma。
+
+## 双平台扫码开播 · LIVEOPS04
+
+[抖音直播伴侣与微信视频号操作流程](LIVEOPS04/README.md) · [可编辑扫码主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=621-26885) · [点击演示](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=621-26885&starting-point-node-id=621%3A26885&scaling=scale-down&content-scaling=fixed) · [画板与验收](../handoffs/LIVEOPS04.md)
+
+两路独立对接同一节目。涵盖扫码、采集或推流、单路确认、双路复核与故障恢复。官方窗口为设计示意。
+
+## 四机位导播台 · 开始与结束直播 · LIVEOPS06
+
+[操作流程与截图](LIVEOPS06/README.md) · [Figma 可编辑设计](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=640-39009) · [点击演练](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=641-39295&scaling=scale-down&content-scaling=fixed&starting-point-node-id=641%3A39295)
+
+2026-12-28 独立分支设计交付。包含右上角双按钮、开播前检查、双平台核对、直播状态、结束二次确认及停流回执。抖音与视频号仍分别在官方端开关播。
+
+## 云端四机位导播台 · LIVEOPS09
+
+[设计说明与 18 张预览](LIVEOPS09/README.md) · [Figma 主画板](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=691-50739) · [点击演练](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=696-70942&scaling=scale-down&content-scaling=fixed&starting-point-node-id=696%3A70942) · [54 张画板索引](LIVEOPS09/SCREENS.md)
+
+手机扫码接入、腾讯云中转、网页选切、云端比分与广告合成、双平台分发和关播核验。当前为设计演练，保留视频号未授权场景。
 
 ## 电脑端赛事直播控制台 · LIVEOPS01
 

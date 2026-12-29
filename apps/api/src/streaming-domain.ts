@@ -2,7 +2,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { isIP } from 'node:net';
 import { ApiError } from './errors.js';
 import { objectInput, resourceId } from './validation.js';
-import type { LiveDesired, RelayObserved } from '../../../packages/contracts/streaming.js';
+import type {
+  LiveDesired,
+  RelayObserved,
+  RelayProtocol,
+} from '../../../packages/contracts/streaming.js';
 export function liveFail(code: string, message = '直播操作无法完成', status = 409): never {
   throw new ApiError(status, code, message);
 }
@@ -63,7 +67,7 @@ export function publicAddress(address: string): boolean {
 }
 export function endpoint(
   value: string,
-  protocol: 'https:' | 'rtmps:',
+  protocol: 'https:' | 'rtmps:' | 'rtmp:',
   hosts: readonly string[],
 ): URL {
   let u: URL;
@@ -77,7 +81,7 @@ export function endpoint(
     u.username ||
     u.password ||
     u.hash ||
-    (u.port && u.port !== (protocol === 'https:' ? '443' : '443')) ||
+    (u.port && u.port !== (protocol === 'rtmp:' ? '1935' : '443')) ||
     !hosts.includes(u.hostname) ||
     isIP(u.hostname) ||
     /[\u0000-\u0020\\]/.test(value)
@@ -85,12 +89,65 @@ export function endpoint(
     liveFail('STREAM_ENDPOINT_INVALID', '仅可使用已核验媒体端点', 422);
   return u;
 }
-export function channelEndpoint(host: string, appPath: string, publishKey: string): URL {
-  const target = endpoint(`rtmps://${host}/${appPath}/${publishKey}`, 'rtmps:', [host]);
-  if (!target.pathname.startsWith('/' + appPath + '/'))
+export interface RelayDestination {
+  host: string;
+  appPath: string;
+  protocol?: RelayProtocol;
+}
+
+/** Only operator-owned configuration may select a scheme, domain and application. */
+export function relayBase({ host, appPath, protocol = 'rtmps' }: RelayDestination): string {
+  if (
+    (protocol !== 'rtmps' && protocol !== 'rtmp') ||
+    typeof host !== 'string' ||
+    host.length > 253 ||
+    !/^[a-z0-9.-]+$/.test(host) ||
+    !host.split('.').every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+    typeof appPath !== 'string' ||
+    appPath.length > 100 ||
+    !/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(appPath)
+  )
+    throw Error('Invalid relay destination');
+  const base = protocol + '://' + host + '/' + appPath + '/';
+  endpoint(base, protocol === 'rtmp' ? 'rtmp:' : 'rtmps:', [host]);
+  return base;
+}
+export function channelEndpoint(
+  host: string,
+  appPath: string,
+  publishKey: string,
+  protocol: RelayProtocol = 'rtmps',
+): URL {
+  const base = relayBase({ host, appPath, protocol });
+  const name = publishKey.split('?', 1)[0];
+  if (
+    !name ||
+    name.includes('/') ||
+    /%(?:2f|5c|2e|00|0a|0d)/i.test(name) ||
+    /[\u0000-\u0020\u007f#\\]/.test(publishKey) ||
+    publishKey.includes('://') ||
+    publishKey.length > 1024
+  )
+    liveFail('STREAM_ENDPOINT_INVALID', '请仅填写本场推流密钥', 422);
+  const target = endpoint(base + publishKey, protocol === 'rtmp' ? 'rtmp:' : 'rtmps:', [host]);
+  if (!target.href.startsWith(base) || target.pathname === '/' + appPath + '/')
     liveFail('STREAM_ENDPOINT_INVALID', '推流参数不得改变已核验的应用路径', 422);
   return target;
 }
+
+/** Compare the sealed URL with this exact template, never with a global pool of hosts. */
+export function verifiedRelay(value: string, destinations: readonly RelayDestination[]): URL {
+  for (const t of destinations) {
+    const base = relayBase(t);
+    if (!value.startsWith(base)) continue;
+    const key = value.slice(base.length);
+    if (key.split('?', 1)[0]!.includes('/')) continue;
+    const target = channelEndpoint(t.host, t.appPath, key, t.protocol);
+    if (target.href === value) return target;
+  }
+  return liveFail('STREAM_TARGET_UNVERIFIED', '请重新核验渠道和推流密钥');
+}
+
 export function validPublicAccountName(platform: unknown, name: unknown) {
   return (
     name === undefined ||
