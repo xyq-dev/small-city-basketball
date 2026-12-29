@@ -1,5 +1,5 @@
 // Fixed build-time origin. Shared links and QR payloads never select a server.
-const API_ORIGIN = 'https://basketball.playhubs.cn';
+const { API_ORIGIN, IS_STAGING, ENV_BADGE } = require('./api-origin');
 const { expansionPathAllowed } = require('./expansion-api');
 const { eventServicePathAllowed } = require('./event-service-paths');
 const { sessionStore } = require('./session-store');
@@ -1032,7 +1032,9 @@ function createClient(wxApi) {
             invalidate('INVALID_RESPONSE');
           reject({
             code: 'NETWORK_ERROR',
-            message: '网络连接中断，请恢复连接后刷新；原操作结果可能尚未核对。',
+            message: IS_STAGING
+              ? '测试环境服务暂时无法连接，请确认测试环境网络与服务状态（不会自动切换至正式环境）。'
+              : '网络连接中断，请恢复连接后刷新；原操作结果可能尚未核对。',
           });
         },
       }),
@@ -1383,6 +1385,8 @@ const matchStates = {
 };
 module.exports = {
   API_ORIGIN,
+  IS_STAGING,
+  ENV_BADGE,
   publicId,
   uuid,
   eventFromInput,
