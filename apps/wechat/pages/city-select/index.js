@@ -2,6 +2,7 @@ const cities = require('../../utils/city-preference');
 const regions = require('../../utils/regions');
 const api = require('../../utils/api');
 const ui = require('../../utils/ui');
+const { normalizeCity } = require('../../utils/directory');
 
 Page({
   data: {
@@ -15,6 +16,11 @@ Page({
     input: '',
     error: '',
     organizer: false,
+    spectator: false,
+    areaRows: [],
+    district: false,
+    town: '',
+    townError: '',
     catalogLoading: false,
     catalogError: '',
     catalogVersion: '',
@@ -34,7 +40,23 @@ Page({
     this._sessionRevision = api.getClient().sessionRevision();
     this._organizer = query.context === 'directory';
     const selection = cities.snapshot();
-    this.setData({ ...selection, input: selection.city, organizer: this._organizer });
+    const spectator = query.context === 'spectator';
+    this.setData({ ...selection, input: selection.city, organizer: this._organizer, spectator });
+    if (spectator && typeof this.getOpenerEventChannel === 'function') {
+      this._channel = this.getOpenerEventChannel();
+      this._channel?.on?.('currentArea', (value) => {
+        if (
+          this.active() &&
+          value &&
+          value.regionId === selection.regionId &&
+          value.catalogVersion === selection.catalogVersion &&
+          selection.level === 'COUNTY' &&
+          !this._areaChanged
+        ) {
+          this.setData({ town: normalizeCity(value.town) || '' });
+        }
+      });
+    }
     this.loadCatalog();
   },
   onShow() {
@@ -86,11 +108,111 @@ Page({
                 '。选择下面的标准地区后才会改为地区及下辖范围。'
               : '',
       });
-      this.showRows(true);
+      if (this.data.spectator) {
+        const previous =
+          selected.catalogVersion === catalog.version && catalog.index[selected.regionId];
+        // A page hidden during selection must never reuse a draft keyword in
+        // a different county or after a catalogue change.
+        if (!previous || (this._areaNode && this._areaNode.id !== previous.id))
+          this.setData({ town: '' });
+        this.setArea(previous || null);
+      } else this.showRows(true);
     } catch (error) {
       if (this.active() && gen === this._catalogGeneration)
         this.setData({ catalogLoading: false, catalogError: regions.failure(error) });
     }
+  },
+  // Resolve by the catalogue parent graph, including direct province → county paths.
+  // Keep option IDs in JS; only names and the selected indices go to the view.
+  setArea(node) {
+    const path = {};
+    for (let row = node; row; row = this._catalog.index[row.parentId]) path[row.level] = row;
+    const province = path.PROVINCE,
+      prefecture = path.PREFECTURE;
+    this._areaNode = node;
+    this._choices = {};
+    const rows = [];
+    const options = (level, label, parentId) => {
+      const nodes = this._catalog.nodes.filter((r) => r.level === level && r.parentId === parentId);
+      if (!nodes.length) return;
+      this._choices[level] = [this._catalog.index[parentId] || null, ...nodes];
+      const selected = Math.max(
+        0,
+        this._choices[level].findIndex((r) => r?.id === path[level]?.id),
+      );
+      rows.push({
+        level,
+        label,
+        names: [level === 'PROVINCE' ? '请选择' : '不限', ...nodes.map((r) => r.name)],
+        selected,
+      });
+    };
+    options('PROVINCE', '省份', null);
+    if (province) {
+      options('PREFECTURE', '地市', province.id);
+      options('COUNTY', '区县', (prefecture || province).id);
+    }
+    this.setData({
+      areaRows: rows,
+      district: !!path.COUNTY,
+      town: path.COUNTY ? this.data.town : '',
+      townError: '',
+      error: '',
+    });
+  },
+  changeArea(e) {
+    if (
+      !this.active() ||
+      !this.data.spectator ||
+      this.data.catalogLoading ||
+      this.data.catalogError
+    )
+      return;
+    const { level } = e.currentTarget.dataset;
+    if (!['PROVINCE', 'PREFECTURE', 'COUNTY'].includes(level)) return;
+    const choices = this._choices?.[level];
+    const raw = String(e.detail.value);
+    if (!choices || !/^(0|[1-9]\d*)$/.test(raw) || Number(raw) >= choices.length) return;
+    this._areaChanged = true;
+    const node = choices[Number(raw)];
+    if (node !== this._areaNode) this.setData({ town: '' });
+    this.setArea(node);
+  },
+  townInput(e) {
+    if (!this.active() || !this.data.spectator || !this.data.district) return;
+    this._areaChanged = true;
+    this.setData({ town: e.detail.value, townError: '' });
+  },
+  applyArea() {
+    if (
+      !this.active() ||
+      !this.data.spectator ||
+      this.data.catalogLoading ||
+      this.data.catalogError
+    )
+      return;
+    if (!this._areaNode) return this.setData({ error: '请先选择省份，或浏览全国赛事。' });
+    const town = this.data.district ? normalizeCity(this.data.town) : null;
+    if (town === undefined)
+      return this.setData({ townError: '请输入中文、字母、数字或中点，最多 20 字。' });
+    const { id } = this._areaNode;
+    this._channel?.emit?.('spectatorArea', {
+      regionId: id,
+      catalogVersion: this._catalog.version,
+      town: town || '',
+    });
+    this.selectRegion({ currentTarget: { dataset: { id } } });
+  },
+  searchArea() {
+    if (
+      !this.data.spectator ||
+      !this._catalog ||
+      this.data.catalogLoading ||
+      this.data.catalogError
+    )
+      return;
+    this.setData({ spectator: false, error: '' });
+    this.showRows(true);
   },
   showRows(reset) {
     if (!this._catalog) return;

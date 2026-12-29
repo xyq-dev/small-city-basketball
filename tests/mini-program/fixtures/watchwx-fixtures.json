@@ -1,0 +1,316 @@
+{
+  "name": "watchwx-fixtures",
+  "syntheticData": true,
+  "route": "pages/fixtures/index",
+  "state": "ready",
+  "figmaNode": "714:71528",
+  "data": {
+    "eventName": "第三届小城市·渔网杯（合成）",
+    "venue": "石鼓文化体育中心",
+    "teamCount": 32,
+    "groups": [
+      "A组",
+      "B组",
+      "C组",
+      "D组",
+      "E组",
+      "F组",
+      "G组",
+      "H组"
+    ],
+    "chips": [],
+    "followingCount": 0,
+    "sections": [
+      {
+        "key": "2027-01-02",
+        "label": "1月2日",
+        "short": "1/2",
+        "week": "周六",
+        "today": true,
+        "folded": false,
+        "items": [
+          {
+            "key": "0000000000000000000000000000000000000000000",
+            "home": {
+              "key": "AAAAAAAAAAAAAAAAAAAAA0",
+              "name": "黄坡队",
+              "group": "A组",
+              "badge": "/assets/spectator/badges/3.svg"
+            },
+            "away": {
+              "key": "BBBBBBBBBBBBBBBBBBBBB1",
+              "name": "西塘队",
+              "group": "A组",
+              "badge": "/assets/spectator/badges/5.svg"
+            },
+            "group": "A组",
+            "stage": "小组赛",
+            "elimination": false,
+            "time": "16:00",
+            "date": "2027-01-02",
+            "court": "石鼓文化体育中心 · 主场",
+            "starts": 1798876800000,
+            "live": false,
+            "future": false,
+            "done": true,
+            "score": {
+              "home": 76,
+              "away": 68
+            },
+            "scoreText": "76 : 68",
+            "status": "已结束",
+            "confirmed": true,
+            "shortDate": "1/2",
+            "reminder": ""
+          },
+          {
+            "key": "0000000000000000000000000000000000000000001",
+            "home": {
+              "key": "EEEEEEEEEEEEEEEEEEEEE4",
+              "name": "石鼓队",
+              "group": "B组",
+              "badge": "/assets/spectator/badges/1.svg"
+            },
+            "away": {
+              "key": "FFFFFFFFFFFFFFFFFFFFF5",
+              "name": "沙坡队",
+              "group": "B组",
+              "badge": "/assets/spectator/badges/3.svg"
+            },
+            "group": "B组",
+            "stage": "小组赛",
+            "elimination": false,
+            "time": "17:30",
+            "date": "2027-01-02",
+            "court": "石鼓文化体育中心 · 主场",
+            "starts": 1798882200000,
+            "live": false,
+            "future": false,
+            "done": true,
+            "score": {
+              "home": 65,
+              "away": 71
+            },
+            "scoreText": "65 : 71",
+            "status": "已结束",
+            "confirmed": true,
+            "shortDate": "1/2",
+            "reminder": ""
+          },
+          {
+            "key": "0000000000000000000000000000000000000000002",
+            "home": {
+              "key": "IIIIIIIIIIIIIIIIIIIII8",
+              "name": "祥山队",
+              "group": "C组",
+              "badge": "/assets/spectator/badges/3.svg"
+            },
+            "away": {
+              "key": "JJJJJJJJJJJJJJJJJJJJJ9",
+              "name": "良文队",
+              "group": "C组",
+              "badge": "/assets/spectator/badges/1.svg"
+            },
+            "group": "C组",
+            "stage": "小组赛",
+            "elimination": false,
+            "time": "19:00",
+            "date": "2027-01-02",
+            "court": "石鼓文化体育中心 · 主场",
+            "starts": 1798887600000,
+            "live": true,
+            "future": false,
+            "done": false,
+            "score": {
+              "home": 52,
+              "away": 48
+            },
+            "scoreText": "52 : 48",
+            "status": "比赛中",
+            "confirmed": false,
+            "shortDate": "1/2",
+            "reminder": ""
+          },
+          {
+            "key": "0000000000000000000000000000000000000000003",
+            "home": {
+              "key": "MMMMMMMMMMMMMMMMMMMMM2",
+              "name": "甘竹队",
+              "group": "D组",
+              "badge": "/assets/spectator/badges/3.svg"
+            },
+            "away": {
+              "key": "NNNNNNNNNNNNNNNNNNNNN3",
+              "name": "塘陂队",
+              "group": "D组",
+              "badge": "/assets/spectator/badges/5.svg"
+            },
+            "group": "D组",
+            "stage": "小组赛",
+            "elimination": false,
+            "time": "20:30",
+            "date": "2027-01-02",
+            "court": "石鼓文化体育中心 · 主场",
+            "starts": 1798893000000,
+            "live": false,
+            "future": true,
+            "done": false,
+            "score": null,
+            "scoreText": "VS",
+            "status": "待开始",
+            "confirmed": false,
+            "shortDate": "1/2",
+            "reminder": "提醒"
+          }
+        ],
+        "multiple": false,
+        "court": "石鼓文化体育中心 · 主场",
+        "stage": "小组赛",
+        "count": 4
+      }
+    ],
+    "filters": [
+      {
+        "key": "date",
+        "choices": [
+          {
+            "label": "全部日期",
+            "value": ""
+          },
+          {
+            "label": "2027-01-02 周六",
+            "value": "2027-01-02"
+          }
+        ],
+        "index": 0,
+        "active": false,
+        "label": "全部日期"
+      },
+      {
+        "key": "team",
+        "choices": [
+          {
+            "label": "全部球队",
+            "value": ""
+          },
+          {
+            "label": "黄坡队 · A组",
+            "value": "AAAAAAAAAAAAAAAAAAAAA0"
+          },
+          {
+            "label": "西塘队 · A组",
+            "value": "BBBBBBBBBBBBBBBBBBBBB1"
+          }
+        ],
+        "index": 0,
+        "active": false,
+        "label": "全部球队"
+      },
+      {
+        "key": "group",
+        "choices": [
+          {
+            "label": "全部小组",
+            "value": ""
+          },
+          {
+            "label": "A组",
+            "value": "A组"
+          },
+          {
+            "label": "B组",
+            "value": "B组"
+          },
+          {
+            "label": "C组",
+            "value": "C组"
+          },
+          {
+            "label": "D组",
+            "value": "D组"
+          },
+          {
+            "label": "E组",
+            "value": "E组"
+          },
+          {
+            "label": "F组",
+            "value": "F组"
+          },
+          {
+            "label": "G组",
+            "value": "G组"
+          },
+          {
+            "label": "H组",
+            "value": "H组"
+          }
+        ],
+        "index": 0,
+        "active": false,
+        "label": "全部小组"
+      },
+      {
+        "key": "stage",
+        "choices": [
+          {
+            "label": "比赛阶段",
+            "value": ""
+          },
+          {
+            "label": "小组赛",
+            "value": "小组赛"
+          }
+        ],
+        "index": 0,
+        "active": false,
+        "label": "比赛阶段"
+      }
+    ],
+    "dates": [
+      {
+        "key": "2027-01-02",
+        "label": "1月2日",
+        "short": "1/2",
+        "week": "周六",
+        "active": false,
+        "today": true
+      }
+    ],
+    "gamesCount": 4,
+    "table": null,
+    "next": null,
+    "choices": [],
+    "team": null,
+    "record": null,
+    "pending": [],
+    "notice": "",
+    "storageError": "",
+    "remindNote": "",
+    "busy": false,
+    "error": "",
+    "view": "day",
+    "title": "全部赛程",
+    "keyword": "",
+    "group": "",
+    "selected": "",
+    "tab": "赛程",
+    "modified": false,
+    "exporting": false,
+    "reserving": "",
+    "teamTabs": [
+      "赛程",
+      "战绩",
+      "球员"
+    ],
+    "eventId": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "dateAll": true
+  },
+  "expectText": [
+    "第三届小城市·渔网杯",
+    "黄坡队",
+    "76 : 68",
+    "比赛中",
+    "选择球队"
+  ]
+}

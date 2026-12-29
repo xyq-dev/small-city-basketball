@@ -1,0 +1,40 @@
+.spectator { color:#0b2039; background:linear-gradient(#e9f1fe,#f3f6fa 840px); }
+.spectator .figma-page__content { width:100%; gap:8px; padding:0 8px calc(24px + env(safe-area-inset-bottom)); }
+.spectator-card { width:100%; border:1px solid #dce7f6; border-radius:12px; background:#fff; overflow:hidden; box-shadow:0 1px 4px rgba(43,85,147,.04); }
+.spectator-cover { position:absolute; left:0; top:0; width:100%; height:100%; }
+.spectator-venue { display:flex; width:100%; font-weight:700; align-items:center; gap:5px; padding:5px 12px; min-height:44px; text-align:left; font-size:14px; line-height:20px; }
+.spectator-venue image { flex:none; width:17px; height:17px; }
+.spectator .scb-arrow { width:14px; height:14px; margin-left:2px; }
+.spectator-copy { display:flex; align-items:center; flex:none; margin-left:auto; color:#506078; font-size:13px; font-weight:500; }
+.spectator-tabs { display:flex; margin:-6px 0; }
+.spectator-tabs button { text-align:center; font-weight:600; background:transparent; color:#43516b; position:relative; min-width:0; flex:1; padding:0; border-radius:0; line-height:24px; white-space:nowrap; }
+.spectator-tabs .selected { font-size:17px; font-weight:700; color:#eb570c; }
+.spectator-tabs .selected::before { content:""; position:absolute; bottom:3px; left:50%; width:34px; height:3px; border-radius:3px; background:#ff6a10; transform:translateX(-50%); }
+.spectator-tabs button[disabled] { background:transparent; }
+.spectator-dates { display:flex; align-items:center; padding:4px 5px; }
+.day-window { width:0; flex:1; overflow:hidden; white-space:nowrap; }
+.day-line { display:flex; min-width:100%; }
+.day-button { display:flex; font-weight:600; flex:none; flex-direction:column; align-items:center; justify-content:center; min-width:44px; width:20%; padding:0; min-height:44px; color:#384960; background:transparent; font-size:13px; line-height:18px; border-radius:8px; }
+.day-button.selected { color:#fff; background:#fc630c; }
+.all-dates { width:auto; flex:none; display:flex; align-items:center; gap:4px; padding:0 5px; color:#354967; font-size:14px; min-height:44px; }
+.all-dates::before { content:""; width:1px; height:25px; margin-right:5px; background:#d6deeb; }
+.all-dates image { width:18px; height:18px; }
+.live-tag::before { content:""; width:6px; height:6px; margin-right:5px; border-radius:50%; background:#fff; }
+.live-tag { display:inline-flex; flex:none; align-items:center; justify-content:center; font-size:13px; line-height:22px; font-weight:700; color:white; background:#ed342a; border-radius:20px; padding:1px 9px; }
+.spectator-watch { display:flex; font-weight:700; justify-content:center; align-items:center; gap:8px; width:137px; min-height:44px; padding:0; font-size:17px; color:white; background:linear-gradient(100deg,#ff791d,#ff5300); border:1px solid white; border-radius:30px; }
+.spectator-play { width:0; height:0; border-left:11px solid white; border-top:7px solid transparent; border-bottom:7px solid transparent; }
+.game-row,.game-pair { display:flex; align-items:center; width:100%; }
+.game-pair { flex:1; min-width:0; padding:0; background:transparent; font-size:14px; line-height:19px; gap:4px; min-height:44px; font-weight:700; text-align:center; }
+.game-time { flex:none; padding-right:12px; border-right:1px solid #d2dbee; font-size:19px; line-height:21px; font-weight:700; font-variant-numeric:tabular-nums; color:#1261de; }
+.game-name { text-align:center; flex:1; min-width:0; overflow-wrap:anywhere; }
+.versus { font-size:14px; color:#8693aa; }
+.game-reminder { width:auto; background:transparent; flex:none; min-height:44px; padding:0 0 0 6px; }
+.game-reminder view { font-weight:500; min-height:26px; padding:0 8px; line-height:18px; font-size:12px; white-space:nowrap; color:#ed5804; border:1px solid #ff6b14; border-radius:24px; display:flex; gap:3px; align-items:center; justify-content:center; }
+.game-reminder image { width:14px; height:14px; }
+@media(max-width:360px) {
+  .spectator .figma-page__content { padding-left:5px; padding-right:5px; }
+  .spectator-tabs button { font-size:14px; }
+  .game-reminder view { padding:0 5px; }
+  .game-pair { font-size:13px; gap:3px; }
+  .game-time { font-size:16px; padding-right:5px; }
+}

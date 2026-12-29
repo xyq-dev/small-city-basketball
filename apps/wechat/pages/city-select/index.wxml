@@ -1,5 +1,36 @@
 <scb-header title="{{organizer ? '选择赛事地区' : '选择地区'}}" back="{{true}}" disabled="{{catalogLoading}}"/>
-<view class="scb-ui-page figma-page city-rebuild">
+<view wx:if="{{spectator}}" class="scb-ui-page figma-page city-rebuild">
+  <view class="area-content">
+    <view class="area-card">
+      <view class="area-heading">当前地区<text>手动选择</text></view>
+      <view class="area-place"><image src="/assets/simple/location.svg" mode="aspectFit"/>{{label}}</view>
+    </view>
+    <figma-feedback wx:if="{{warning}}" type="pending" title="本机选择未能保存" body="{{warning}}"/>
+    <figma-feedback wx:if="{{versionNote}}" type="pending" title="需要重新核对地区" body="{{versionNote}}"/>
+    <figma-skeleton wx:if="{{catalogLoading}}" rows="3"/>
+    <figma-feedback wx:elif="{{catalogError}}" type="error" title="地区目录暂不可用" body="{{catalogError}}" action-label="重新读取" bind:action="loadCatalog"/>
+    <block wx:else>
+      <view class="area-card">
+        <view class="area-heading area-heading--large">切换地区<button class="area-search" bindtap="searchArea">搜索与最近选择</button></view>
+        <picker wx:for="{{areaRows}}" wx:key="level" range="{{item.names}}" value="{{item.selected}}" data-level="{{item.level}}" bindchange="changeArea" mode="selector">
+          <view class="area-row"><text>{{item.label}}</text><text class="area-value">{{item.names[item.selected]}}</text><scb-icon name="chevron-right" tone="gray" size="14"/></view>
+        </picker>
+        <view wx:if="{{district}}" class="area-keyword">
+          <view class="area-heading">镇街或场地关键词（选填）</view>
+          <input class="area-field" bindinput="townInput" bindconfirm="applyArea" value="{{town}}" placeholder="例如 石鼓镇" maxlength="20" confirm-type="search"/>
+          <view class="area-hint">在所选区县内按公开赛事名称、展示地区或场地匹配。</view>
+          <view wx:if="{{townError}}" class="area-error">{{townError}}</view>
+        </view>
+        <view wx:else class="area-hint">选择区县后，还可按镇街或场地关键词筛选。</view>
+      </view>
+      <view wx:if="{{error}}" class="area-error">{{error}}</view>
+      <button class="area-button area-button--primary" bindtap="applyArea">查看本地赛事</button>
+    </block>
+    <button class="area-button" bindtap="nationwide">查看全国赛事</button>
+    <view class="area-hint area-hint--center">可直接手动选择，无需开启定位权限。</view>
+  </view>
+</view>
+<view wx:else class="scb-ui-page figma-page city-rebuild">
   <view class="figma-page__content figma-page__content--actions">
     <view class="figma-summary">
       <view class="figma-summary__icon"><figma-icon name="local" size="25"/></view>

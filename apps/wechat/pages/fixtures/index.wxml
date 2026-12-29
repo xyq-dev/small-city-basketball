@@ -1,0 +1,158 @@
+<template name="game">
+  <view class="fx-game {{m.live?'fx-hot':''}}">
+    <button class="fx-play" data-match="{{m.key}}" bindtap="openMatch">
+      <view class="fx-when"><text>{{past?m.shortDate:m.time}}</text><view>{{past?m.time:(m.group||m.stage)}}</view></view>
+      <view class="fx-side"><image src="{{m.home.badge}}" mode="aspectFit"/><view>{{m.home.name}}</view></view>
+      <view class="fx-vs {{m.score?'fx-num':''}}">{{m.scoreText}}</view>
+      <view class="fx-side"><image src="{{m.away.badge}}" mode="aspectFit"/><view>{{m.away.name}}</view></view>
+    </button>
+    <button wx:if="{{m.reminder}}" class="fx-hold" data-event="{{eventId}}" data-match="{{m.key}}" bindtap="reserve"><image wx:if="{{m.reminder==='提醒'}}" src="/assets/simple/bell-orange.svg"/>{{m.reminder}}</button>
+    <button wx:else class="fx-state" data-match="{{m.key}}" bindtap="openMatch"><text>{{m.status}}</text></button>
+  </view>
+  <view wx:if="{{multi||past}}" class="fx-sub">{{m.court}} · {{m.group||m.stage}}</view>
+</template>
+<template name="line">
+  <button class="fx-compact {{m.live?'fx-hot':''}}" bindtap="openMatch" data-match="{{m.key}}">
+    <view class="fx-line"><text>{{m.shortDate}} {{m.time}}</text><view>{{m.home.name}}　{{m.scoreText}}　{{m.away.name}}</view></view>
+    <view class="fx-sub">{{m.group||m.stage}} · {{m.court}} · {{m.status}}</view>
+  </button>
+</template>
+<view class="figma-page fx">
+  <scb-header mode="uir01" simple="{{true}}" local-back="{{true}}" bind:back="goBack" title="{{title}}" />
+  <view class="fx-in">
+    <view wx:if="{{error||busy}}" class="fx-blank">{{error||'正在读取公开赛程…'}}<button wx:if="{{error && eventId}}" class="fx-primary" bindtap="load">重新加载</button></view>
+    <block wx:else>
+      <view wx:if="{{view==='day'||view==='overview'}}" class="fx-banner">
+        <image class="fx-bg" mode="aspectFill" src="/assets/spectator/court.jpg"/>
+        <view class="fx-shade">
+          <view class="fx-name">{{eventName}}</view>
+          <view>{{teamCount}} 支球队　{{groups.length?groups.length+' 个小组':''}}</view>
+        </view>
+      </view>
+      <view wx:elif="{{view!=='profile'}}" class="fx-top"><scb-icon name="event" size="{{24}}"/><view>{{eventName}}</view><text wx:if="{{view==='teams'}}">{{teamCount}} 支球队</text></view>
+      <view wx:if="{{view==='day'||view==='overview'}}" class="fx-mode">
+        <view class="fx-seg">
+          <button data-view="day" class="{{view==='day'?'fx-picked':''}}" bindtap="changeView"><image src="/assets/simple/calendar.svg"/>按日查看</button>
+          <button data-view="overview" class="{{view==='overview'?'fx-picked':''}}" bindtap="changeView"><image src="/assets/simple/grid.svg"/>整届总览</button>
+        </view>
+        <button class="fx-save" disabled="{{!gamesCount||exporting}}" bindtap="save">{{exporting?'保存中':'保存长图'}}</button>
+      </view>
+      <view wx:if="{{view!=='profile'}}" class="fx-tabs">
+        <button class="{{view==='day'||view==='overview'?'fx-on':''}}" bindtap="changeView" data-view="day">全部球队</button>
+        <button class="{{view==='following'?'fx-on':''}}" bindtap="changeView" data-view="following">我关注的{{followingCount?' '+followingCount:''}}</button>
+        <button class="{{view==='teams'?'fx-on':''}}" bindtap="changeView" data-view="teams">选择球队<image class="fx-chevron" src="/assets/simple/chevron-right.svg"/></button>
+      </view>
+      <view wx:if="{{storageError}}" class="fx-note">{{storageError}}</view>
+      <view wx:if="{{view==='teams'}}">
+        <input class="fx-search" value="{{keyword}}" bindinput="search" maxlength="80" placeholder="搜索球队或村名"/>
+        <scroll-view wx:if="{{groups.length}}" scroll-x="{{true}}" class="fx-strip">
+          <button class="{{!group?'fx-pill':''}}" data-key="" bindtap="group">全部</button>
+          <button wx:for="{{groups}}" wx:key="*this" class="{{group===item?'fx-pill':''}}" data-key="{{item}}" bindtap="group">{{item}}</button>
+        </scroll-view>
+        <view class="fx-box" wx:for="{{choices}}" wx:key="key" wx:for-item="block">
+          <view class="fx-heading">{{block.key||'参赛球队'}}</view>
+          <view class="fx-grid">
+            <button class="fx-team {{item.followed?'fx-has':''}}" wx:for="{{block.items}}" wx:key="key" data-view="profile" data-key="{{item.key}}" bindtap="changeView"><image src="{{item.badge}}"/><view>{{item.name}}</view><text wx:if="{{item.followed}}">已关注</text></button>
+          </view>
+        </view>
+        <view class="fx-blank" wx:if="{{!choices.length}}">暂无匹配球队，请更换关键词或小组</view>
+      </view>
+      <block wx:elif="{{view==='profile'}}">
+        <block wx:if="{{team}}">
+          <view class="fx-banner fx-profile">
+            <image class="fx-bg" mode="aspectFill" src="/assets/spectator/court.jpg"/>
+            <view class="fx-shade"><image class="fx-crest" src="{{team.badge}}"/><view class="fx-name">{{team.name}}</view><view>{{eventName}}{{team.group?' · '+team.group:''}}</view>
+              <button class="{{team.followed?'fx-unfollow':'fx-primary'}}" bindtap="follow">{{team.followed?'已关注 · 取消关注':'关注'+team.name}}</button>
+              <view>仅本机保存，关注无需加入球队</view>
+            </view>
+          </view>
+          <view class="fx-tabs"><button wx:for="{{teamTabs}}" wx:key="*this" data-tab="{{item}}" bindtap="teamTab" class="{{tab===item?'fx-on':''}}">{{item}}</button></view>
+          <view class="fx-box" wx:if="{{tab==='战绩'}}">
+            <view class="fx-heading">本届已确认比分 · {{record.count}} 场</view>
+            <view class="fx-record">{{record.wins}} 胜　{{record.losses}} 负　{{record.draws}} 平</view><view class="fx-sub">不含弃权裁定、取消或尚未确认的比赛</view>
+          </view>
+          <view class="fx-blank" wx:elif="{{tab==='球员'}}">暂未公开球员资料</view>
+          <button wx:if="{{team.followed}}" class="fx-link" data-view="following" data-key="{{team.key}}" bindtap="changeView">查看关注球队赛程</button>
+        </block>
+        <view wx:else class="fx-blank">本届未公开这支球队<button class="fx-primary" data-view="teams" bindtap="changeView">重新选择球队</button></view>
+      </block>
+      <block wx:elif="{{view==='following'}}">
+        <scroll-view wx:if="{{chips.length}}" scroll-x="{{true}}" class="fx-strip">
+          <button class="{{!selected?'fx-pill':''}}" bindtap="pick">全部关注</button>
+          <button wx:for="{{chips}}" wx:key="key" bindtap="pick" data-key="{{item.key}}" class="{{selected===item.key?'fx-pill':''}}"><image src="{{item.badge}}"/>{{item.name}}</button>
+        </scroll-view>
+        <view class="fx-blank" wx:else>还没关注本届球队，无需入队即可关注<button class="fx-primary" data-view="teams" bindtap="changeView">选择球队</button></view>
+        <view wx:if="{{next}}" class="fx-box fx-feature">
+          <button class="fx-banner" bindtap="openMatch" data-match="{{next.key}}">
+            <image class="fx-bg" mode="aspectFill" src="/assets/spectator/court.jpg"/>
+            <view class="fx-shade">
+              <view><text class="fx-tag">{{next.live?'比赛中':'下一场'}}</text>　{{next.stage}} {{next.group}}</view>
+              <view class="fx-face"><view><image src="{{next.home.badge}}"/>{{next.home.name}}</view>
+                <view>{{next.when.label}} {{next.when.week}}<view class="fx-big">{{next.live?next.scoreText:next.time}}</view></view>
+                <view><image src="{{next.away.badge}}"/>{{next.away.name}}</view>
+              </view>
+            </view>
+          </button>
+          <view class="fx-bottom"><button class="fx-place" bindtap="copyVenue">{{next.court}}{{next.court==='场地待定'?'':' · 复制'}}</button>
+            <button wx:if="{{next.reminder}}" class="fx-save" bindtap="reserve" data-match="{{next.key}}" data-event="{{eventId}}">{{next.reminder==='提醒'?'加入日历':next.reminder}}</button>
+          </view>
+        </view>
+        <view wx:for="{{sections}}" wx:for-item="s" wx:key="key" class="fx-box">
+          <view class="fx-heading">{{s.label}}</view>
+          <block wx:for="{{s.items}}" wx:key="key"><template is="game" data="{{m:item,eventId:eventId,past:true,multi:false}}"/></block>
+        </view>
+        <view wx:if="{{chips.length}}" class="fx-bottom"><button bindtap="save" class="fx-primary" disabled="{{!gamesCount||exporting}}">保存赛程</button><button bindtap="changeView" data-view="teams">管理关注</button></view>
+      </block>
+      <block wx:else>
+        <view class="fx-box fx-controls">
+          <view class="fx-filters">
+            <picker wx:for="{{filters}}" wx:key="key" range="{{item.choices}}" range-key="label" value="{{item.index}}" data-key="{{item.key}}" bindchange="choose">
+              <view class="fx-selector {{item.active?'fx-orange':''}}"><text>{{item.label}}</text><image class="fx-chevron" src="/assets/simple/chevron-right.svg"/></view>
+            </picker>
+          </view>
+          <view wx:if="{{view==='day' && dates.length}}" class="fx-days">
+            <scroll-view scroll-x="{{true}}" class="fx-strip">
+              <button class="{{dateAll?'fx-pill':''}}" bindtap="selectDate">全部</button>
+              <button wx:for="{{dates}}" wx:key="key" class="{{item.active?'fx-pill':''}} {{item.today?'fx-today':''}}" bindtap="selectDate" data-key="{{item.key}}"><view>{{item.today?'今天':item.week}}</view>{{item.short}}</button>
+            </scroll-view>
+          </view>
+          <view wx:if="{{modified}}" class="fx-bottom"><text>筛选结果 · {{gamesCount}} 场</text><button class="fx-save" bindtap="reset">清空筛选</button></view>
+        </view>
+      </block>
+      <view class="fx-note" wx:if="{{remindNote}}">{{remindNote}}</view>
+      <block wx:if="{{view==='day'||(view==='profile' && tab==='赛程' && team)}}">
+        <view wx:for="{{sections}}" wx:key="key" wx:for-item="s" class="fx-box">
+          <button class="fx-line fx-label" data-key="{{s.key}}" bindtap="fold"><view class="fx-heading">{{s.label}}　{{s.week}}<text wx:if="{{s.today}}">今天</text></view><view>共 {{s.count}} 场 <image class="fx-chevron {{s.folded?'':'fx-up'}}" src="/assets/simple/chevron-right.svg"/></view></button>
+          <view class="fx-line fx-venue"><view><image src="/assets/simple/map-pin.svg"/>{{s.court}}</view><text wx:if="{{s.stage}}">{{s.stage}}</text></view>
+          <block wx:if="{{!s.folded}}"><block wx:for="{{s.items}}" wx:key="key"><template is="game" data="{{m:item,eventId:eventId,past:false,multi:s.multiple}}"/></block></block>
+        </view>
+      </block>
+      <block wx:if="{{view==='overview' && table}}">
+        <view class="fx-summary">已公开 {{gamesCount}} 场 · 北京时间</view>
+        <view wx:if="{{table.days.length}}" class="fx-box">
+          <view class="fx-heading">{{table.label}} · {{table.count}} 场</view>
+          <view wx:if="{{table.court}}" class="fx-sub">{{table.court}}</view>
+          <view class="fx-head" wx:if="{{table.times.length}}"><text class="fx-col">日期</text><text wx:for="{{table.times}}" wx:key="*this">{{item}}</text></view>
+          <view wx:for="{{table.days}}" wx:for-item="d" wx:key="key" class="fx-matrix {{!d.cells.length?'fx-loose':''}}">
+            <view class="fx-col">{{d.short}}<view>{{d.week}}</view></view>
+            <block wx:if="{{d.cells.length}}"><view class="fx-cell" wx:for="{{d.cells}}" wx:key="key" wx:for-item="c">
+              <button wx:if="{{c.game}}" class="{{c.game.live?'fx-hot':''}}" bindtap="openMatch" data-match="{{c.game.key}}">
+                <view>{{c.game.home.name}} {{c.game.score?c.game.score.home:''}}</view>
+                <view>{{c.game.away.name}} {{c.game.score?c.game.score.away:''}}</view>
+                <text>{{c.game.done||c.game.live?c.game.status:c.game.group}}</text>
+              </button><text wx:else>—</text>
+            </view></block>
+            <view wx:else class="fx-list"><block wx:for="{{d.items}}" wx:key="key"><template is="line" data="{{m:item}}"/></block></view>
+          </view>
+        </view>
+        <view wx:for="{{table.rounds}}" wx:key="label" wx:for-item="r" class="fx-box">
+          <view class="fx-heading">{{r.label}}</view><block wx:for="{{r.items}}" wx:key="key"><template is="line" data="{{m:item}}"/></block>
+        </view>
+        <view wx:if="{{pending.length}}" class="fx-box"><view class="fx-heading">待发布的淘汰赛</view><view wx:for="{{pending}}" wx:key="key" class="fx-sub">{{item.stage}}　{{item.home}} 对 {{item.away}}</view></view>
+      </block>
+      <view class="fx-blank" wx:if="{{!gamesCount && (view==='day'||view==='overview'||(view==='profile' && team && tab==='赛程')||(view==='following' && chips.length))}}">暂无符合条件的公开场次</view>
+      <view wx:elif="{{gamesCount && view!=='overview'}}" class="fx-foot">共 {{gamesCount}} 场 · 北京时间 · 下拉刷新</view>
+      <canvas wx:if="{{exporting}}" type="2d" id="fixturePoster" class="fx-canvas"/>
+    </block>
+  </view>
+</view>

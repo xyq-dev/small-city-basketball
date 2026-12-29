@@ -72,7 +72,7 @@ async function setup(query = {}) {
     assert.equal(isPublic, true, 'Event reads keep their public request mode');
     assert.equal(body, undefined);
     if (url === publicRoot) return { data: structuredClone(source.event) };
-    if (url === publicRoot + '/schedule?limit=50')
+    if (url === publicRoot + '/schedule?limit=50&view=live')
       return { data: structuredClone(source.matches), meta: { nextCursor: null } };
     if (url === publicRoot + '/groups') return { data: structuredClone(source.groups) };
     assert.fail('Unexpected request: ' + url);
@@ -99,7 +99,7 @@ async function setup(query = {}) {
   assert.equal(h.page.data.sponsorEventPublicId, publicId);
   assert.deepEqual(
     requests.map((request) => request.url),
-    [publicRoot, publicRoot + '/schedule?limit=50', publicRoot + '/groups'],
+    [publicRoot, publicRoot + '/schedule?limit=50&view=live', publicRoot + '/groups'],
   );
   return { ...h, requests };
 }

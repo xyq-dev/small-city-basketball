@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const day = require('../../utils/spectator-day');
 const recent = require('../../utils/recent');
 const ui = require('../../utils/ui');
 const follows = require('../../utils/follows');
@@ -32,6 +33,36 @@ function bracketView(bracket) {
     })),
   };
 }
+function forDay(matches, event, eventId, selectedDay) {
+  const rows = matches.filter((m) => !selectedDay || m.dayKey === selectedDay);
+  const reminders = day.calendarRows(eventId, event?.name, rows, event?.venueName);
+  const reservable = new Map(reminders.map((r) => [r.publicMatchId, r]));
+  const current = rows.find((m) => m.live);
+  const upcoming = rows.find((m) => reservable.has(m.publicMatchId));
+  return {
+    selectedDay,
+    reminders,
+    current: current ? { ...current, ...publicResults.marks(current) } : null,
+    nextId: upcoming?.publicMatchId || '',
+    dayRows: rows
+      .filter((m) => m !== current)
+      .map((m) => ({
+        publicMatchId: m.publicMatchId,
+        home: m.home,
+        away: m.away,
+        stage: m.stage,
+        courtName: m.courtName,
+        tipoff: m.tipoff,
+        startLabel: m.startLabel,
+        score: m.score,
+        statusLabel: m.statusLabel,
+        resultStatus: m.resultStatus,
+        resultLabel: m.resultLabel,
+        reminder: day.reminder(reservable.get(m.publicMatchId)),
+      })),
+  };
+}
+
 Page({
   data: {
     sponsorRegionId: '',
@@ -43,6 +74,14 @@ Page({
     publicTeams: [],
     matchDates: [],
     selectedDay: '',
+    reminders: [],
+    dayRows: [],
+    current: null,
+    nextId: '',
+    reportMatch: null,
+    videoMatch: null,
+    remindNote: '',
+    reserving: '',
     event: null,
     matches: [],
     overviewPoints: [],
@@ -64,7 +103,7 @@ Page({
   onLoad(query) {
     try {
       this.id = api.publicId(query.event);
-      this.fromLive = query.tab === 'schedule' && query.from === 'live';
+      this.legacySchedule = query.tab === 'schedule' && query.from !== 'live';
       this.setData({ sponsorEventPublicId: this.id });
       if (['schedule', 'ranking', 'media', 'stats'].includes(query.tab))
         this.setData({
@@ -82,23 +121,37 @@ Page({
     this.load();
   },
   onShow() {
+    this.hidden = false;
+    if (this.data.event) this.refreshDay();
     const selection = cities.snapshot();
     this.setData({
       sponsorRegionId: selection.mode === 'REGION' ? selection.regionId : '',
       sponsorCatalogVersion: selection.mode === 'REGION' ? selection.catalogVersion : '',
       sponsorVisible: true,
     });
-    if (this.id && !this.timer) this.timer = setInterval(() => this.load(), 10000);
+    if (this.id && !this.timer) {
+      this.timer = setInterval(() => this.load(), 10000);
+      this.tick = setInterval(() => {
+        const { current, stale } = this.data;
+        if (!stale && current?.clock?.running)
+          this.setData({
+            'current.clockLabel': publicResults.clock(current, this.receivedAt).padStart(5, '0'),
+          });
+      }, 1000);
+    }
   },
   onHide() {
+    this.hidden = true;
     this.setData({ sponsorVisible: false });
     clearInterval(this.timer);
+    clearInterval(this.tick);
     this.timer = null;
   },
   onUnload() {
     this.setData({ sponsorVisible: false });
     this.closed = true;
     clearInterval(this.timer);
+    clearInterval(this.tick);
     this._followGen = (this._followGen || 0) + 1;
     ui.close(this);
   },
@@ -109,6 +162,7 @@ Page({
     try {
       const client = api.getClient();
       const rawEvent = (await client.requestPublic('/v1/public/events/' + this.id)).data;
+      day.scoped(rawEvent, this.id);
       const event = {
         ...rawEvent,
         statusLabel: api.eventStatus(rawEvent.status),
@@ -116,13 +170,19 @@ Page({
         progressLabel: publicResults.progress(rawEvent),
         dateLabel: shortDate(rawEvent.startDate) + '–' + shortDate(rawEvent.endDate),
       };
-      const matches = (await api.allSchedule(client, this.id)).map((m) => ({
-        ...publicResults.match(m),
-        startLabel: api.publicTime(m.startsAt),
-        dayKey: Number.isFinite(Date.parse(m.startsAt))
-          ? new Date(Date.parse(m.startsAt) + 8 * 3600000).toISOString().slice(0, 10)
-          : '',
-      }));
+      const schedule = await api.allSchedule(client, this.id, 'live');
+      const receivedAt = Date.now();
+      const matches = schedule.map((m) => {
+        const item = day.row(m, this.id);
+        if (item.live && item.clock)
+          item.clockLabel = publicResults.clock(item, receivedAt).padStart(5, '0');
+        // The dedicated watch page revalidates channel and scoring details before opening.
+        delete item.periodScores;
+        delete item.channelProfile;
+        delete item.liveChannels;
+        delete item.resultNote;
+        return item;
+      });
       let standings = null,
         groups = null,
         bracket = null;
@@ -142,21 +202,24 @@ Page({
         standings = (await client.requestPublic('/v1/public/events/' + this.id + '/standings'))
           .data;
       }
+      for (const source of [groups, bracket, standings]) if (source) day.scoped(source, this.id);
       if (!this.closed) recent.remember({ ...event, publicEventId: this.id });
       const firstView = !this.data.event;
-      const days = [...new Set(matches.map((match) => match.dayKey).filter(Boolean))].sort();
-      const liveDay =
-        this.fromLive && firstView
-          ? matches.find((match) => match.status === 'LIVE' && !match.adjudication && match.dayKey)
-              ?.dayKey
-          : '';
-      const matchDates = days.map((key) => ({
-        key,
-        label:
-          key.slice(5).replace('-', '/') +
-          ' 周' +
-          '日一二三四五六'[new Date(key + 'T00:00:00Z').getUTCDay()],
-      }));
+      const matchDates = day.dates(matches);
+      const keys = matchDates.map((d) => d.key);
+      const today = day.dayKey(Date.now());
+      const initial = this.legacySchedule
+        ? keys[0]
+        : matches.find((m) => m.live && m.dayKey)?.dayKey ||
+          keys.find((key) => key >= today) ||
+          keys[keys.length - 1];
+      const selectedDay = keys.includes(this.data.selectedDay)
+        ? this.data.selectedDay
+        : initial || '';
+      const finished = matches
+        .filter((m) => !m.adjudication && m.resultStatus === 'CONFIRMED')
+        .reverse();
+      this.receivedAt = receivedAt;
       const teamMap = new Map();
       for (const match of matches)
         for (const team of [match.home, match.away])
@@ -186,9 +249,9 @@ Page({
           event,
           matches,
           matchDates,
-          selectedDay: days.includes(this.data.selectedDay)
-            ? this.data.selectedDay
-            : liveDay || days[0] || '',
+          ...forDay(matches, event, this.id, selectedDay),
+          reportMatch: finished.find((m) => m.score) || null,
+          videoMatch: finished.find((m) => m.hasPublicVideo === true) || null,
           publicTeams: [...teamMap.values()],
           overviewPoints,
           standings,
@@ -218,6 +281,13 @@ Page({
             matchDates: [],
             publicTeams: [],
             selectedDay: '',
+            dayRows: [],
+            reminders: [],
+            current: null,
+            nextId: '',
+            reportMatch: null,
+            videoMatch: null,
+            remindNote: '',
             overviewPoints: [],
             standings: null,
             groups: null,
@@ -244,7 +314,56 @@ Page({
   },
   selectDay(e) {
     const key = e.currentTarget.dataset.day;
-    if (this.data.matchDates.some((day) => day.key === key)) this.setData({ selectedDay: key });
+    if (this.data.matchDates.some((d) => d.key === key)) {
+      this.setData({ remindNote: '' });
+      this.refreshDay(key);
+    }
+  },
+  refreshDay(key = this.data.selectedDay) {
+    if (this.closed || !this.data.event) return;
+    this.setData(forDay(this.data.matches, this.data.event, this.id, key));
+  },
+  async reserve(e) {
+    await day.reserve(this, e, () => this.data.reminders);
+    this.refreshDay();
+  },
+  goBack() {
+    wx.navigateBack({ delta: 1, fail: () => ui.open('home') });
+  },
+  copyVenue() {
+    if (this.data.event?.venueName) wx.setClipboardData({ data: this.data.event.venueName });
+  },
+  fixtures() {
+    if (this.data.event) day.fixtures(this.id);
+  },
+  teams() {
+    if (this.data.event) day.fixtures(this.id, 'teams');
+  },
+  following() {
+    if (this.data.event) day.fixtures(this.id, 'following');
+  },
+  openLive() {
+    if (this.data.current && !this.data.stale) day.live(this.id, this.data.current.publicMatchId);
+  },
+  bracketView() {
+    if (!this.data.event || this.data.loading) return;
+    this.setData({ overview: false, tab: 'ranking', standingsView: 'groups' }, () =>
+      this.rankingRules(),
+    );
+  },
+  openVideo(e) {
+    if (
+      this.data.event &&
+      this.data.matches.some((m) => m.publicMatchId === e.currentTarget.dataset.id)
+    )
+      wx.navigateTo({
+        url:
+          '/pages/match/index?event=' +
+          this.id +
+          '&match=' +
+          api.publicId(e.currentTarget.dataset.id) +
+          '&tab=media',
+      });
   },
   tab(e) {
     if (this.data.loading) return;
@@ -313,6 +432,12 @@ Page({
     wx.navigateTo({ url: '/pages/watch/index' });
   },
   match(e) {
+    if (
+      !this.data.event ||
+      !this.data.matches.some((m) => m.publicMatchId === e.currentTarget.dataset.id)
+    )
+      return;
+    if (this.data.tab === 'media') return this.openVideo(e);
     wx.navigateTo({
       url:
         '/pages/match/index?event=' +

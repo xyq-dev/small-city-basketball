@@ -52,13 +52,12 @@ function project(id, event, matches, extra) {
       check(prev.name === t.teamName && (!group || prev.group === group));
       return prev;
     }
-    const badge =
-      Array.from(t.teamKey).reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 0) % 6;
+
     const team = {
       key: t.teamKey,
       name: t.teamName,
       group,
-      badge: '/pages/fixtures/badges/' + badge + '.svg',
+      badge: results.mark(t),
     };
     teams.set(t.teamKey, team);
     return team;
@@ -110,7 +109,8 @@ function project(id, event, matches, extra) {
       const live = !m.adjudication && m.status === 'LIVE';
       const future = !m.adjudication && ['READY', 'SCHEDULED'].includes(m.status);
       const done =
-        !!m.adjudication || ['FINAL', 'CANCELLED', 'PENDING_CONFIRMATION'].includes(m.status);
+        !!m.adjudication ||
+        ['FINAL', 'FINISHED', 'CANCELLED', 'PENDING_CONFIRMATION'].includes(m.status);
       const hasPoints =
         m.score && [m.score.home, m.score.away].every((v) => Number.isInteger(v) && v >= 0);
       return {
@@ -129,7 +129,14 @@ function project(id, event, matches, extra) {
         done,
         score: hasPoints ? m.score : null,
         scoreText: hasPoints ? m.score.home + ' : ' + m.score.away : 'VS',
-        status: m.status === 'PENDING_CONFIRMATION' ? '待确认' : live ? '比赛中' : m.statusLabel,
+        status:
+          m.status === 'PENDING_CONFIRMATION'
+            ? '待确认'
+            : live
+              ? '比赛中'
+              : !m.adjudication && ['FINAL', 'FINISHED'].includes(m.status)
+                ? '已结束'
+                : m.statusLabel,
         confirmed: m.resultStatus === 'CONFIRMED' && !m.adjudication,
       };
     })

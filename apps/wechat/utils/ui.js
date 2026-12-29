@@ -40,6 +40,7 @@ for (const key of [
   'watch',
   'media',
   'event',
+  'fixtures',
   'my-events',
   'org-event',
   'org-match',
