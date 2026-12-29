@@ -9,3 +9,5 @@
 集成检查点 · [#136](https://github.com/xyq-dev/small-city-basketball/pull/136) 运行隔离 CI，已扩充招募与备份恢复测试的合成样本，保留非空断言和最小权限。全量测试、32 队导入回放及运行角色验证见交接。
 
 审查收尾 · 主体功能 [#136](https://github.com/xyq-dev/small-city-basketball/pull/136) 七项通过后合入 c8989211，原分支已删除。本次修复分支 fix/organizer-workbook-and-template 基于干净的该提交，仍由 Codex 在原授权范围内处理建赛模板、首张工作表选择与大赛程预览和确认的边界。无部署或生产操作。
+
+全流程验收修复 · 2026-12-29。在独立 worktree（`fix/orgwx01-full-acceptance`，基线 `a17b8aa2d95c5d9ca58641d793eef4f67ce4368e`）完成 ORGWX01 八屏全流程验收并修复 6 项缺陷：Windows/Linux 海报中文字体兼容探测、1080px 赛果海报长队名/中英混排/长赛事名字号自适应、原生微信 `style: "v2"` 按钮与开关行布局重置、小程序主包图片压缩及 30 项运行期不可达资源打包排除（主包降至 1,756.8 KiB）、以及静态预览 HTML 断言分离内联 Base64 图片字节与可见文本/比分字段（附正反向回归测试）。验收证据与 CI 状态见交接记录。
