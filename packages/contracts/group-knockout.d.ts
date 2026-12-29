@@ -15,6 +15,7 @@ import type {
 
 export interface GroupKnockoutConfig {
   groupCount: 2 | 4 | 8;
+  importedOrder?: string[];
   /** At most one per group. Frozen entry IDs; the fixed draw separates these seeds. */
   seededEntryIds: string[];
 }

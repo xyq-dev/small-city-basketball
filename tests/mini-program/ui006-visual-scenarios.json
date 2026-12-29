@@ -1694,36 +1694,10 @@
     }
   },
   {
-    "name": "org-event",
+    "name": "organizer-desk",
     "route": "pages/org-event/index",
-    "figmaNode": "36:92",
-    "fixture": "platform-org-event-groups.json",
-    "expectText": ["办赛进度", "城市篮球邀请赛", "本届报名审核", "办赛工具"],
-    "data": {
-      "tab": "manage",
-      "notice": "",
-      "error": "",
-      "matches": [],
-      "event": {
-        "id": "figma-event",
-        "name": "城市篮球邀请赛",
-        "format": "GROUP_KNOCKOUT",
-        "status": "REGISTRATION_OPEN",
-        "statusLabel": "报名进行中",
-        "formatLabel": "分组接淘汰",
-        "dateLabel": "11月14日—11月29日",
-        "venueName": "城北体育馆"
-      },
-      "manage": {
-        "review": true,
-        "reviewLabel": "城北篮球队已提交名单",
-        "seasonGrants": true,
-        "progress": "",
-        "ready": false,
-        "blockers": [],
-        "actions": []
-      }
-    }
+    "figmaNode": "726:72384",
+    "fixture": "organizer-desk.json"
   },
   {
     "name": "event-setup",
@@ -2318,66 +2292,10 @@
     }
   },
   {
-    "name": "scorer",
+    "name": "organizer-scorer",
     "route": "pages/scorer/index",
-    "figmaNode": "36:102",
-    "fixture": "ui002-registration-scorer-console.json",
-    "expectText": ["第三节", "2:18", "城北", "68", "江南", "64", "暂停时钟"],
-    "data": {
-      "notice": "",
-      "hideScoreStatus": true,
-      "hideBoardHint": true,
-      "match": {
-        "eventName": "",
-        "home": "城北",
-        "away": "江南",
-        "status": "LIVE",
-        "statusLabel": ""
-      },
-      "board": {
-        "home": {
-          "name": "城北",
-          "score": 68,
-          "periodScore": 17,
-          "fouls": 3,
-          "timeouts": 1
-        },
-        "away": {
-          "name": "江南",
-          "score": 64,
-          "periodScore": 18,
-          "fouls": 4,
-          "timeouts": 1
-        },
-        "periodLabel": "第三节",
-        "clockLabel": "2:18",
-        "running": true
-      },
-      "history": [
-        {
-          "key": "figma-score-1",
-          "id": "figma-score-1",
-          "seq": 2,
-          "text": "12号 · 两分命中",
-          "reason": "",
-          "periodLabel": "已记录",
-          "time": "",
-          "voided": false,
-          "canVoid": false
-        },
-        {
-          "key": "figma-score-2",
-          "id": "figma-score-2",
-          "seq": 1,
-          "text": "8号 · 罚球命中",
-          "reason": "",
-          "periodLabel": "本节第一次",
-          "time": "",
-          "voided": false,
-          "canVoid": false
-        }
-      ]
-    }
+    "figmaNode": "726:72389",
+    "fixture": "organizer-scorer.json"
   },
   {
     "name": "match-exceptions",
@@ -3330,14 +3248,44 @@
   },
   {
     "route": "pages/my-events/create",
-    "figmaNode": "528:11363",
-    "name": "multievent-create",
-    "fixture": "multievent-create.json"
+    "figmaNode": "726:72383",
+    "name": "organizer-create",
+    "fixture": "organizer-create.json"
   },
   {
     "route": "pages/fixtures/index",
     "figmaNode": "714:71528",
     "name": "watchwx-fixtures",
     "fixture": "watchwx-fixtures.json"
+  },
+  {
+    "route": "pages/organizer/teams",
+    "figmaNode": "726:72385",
+    "name": "organizer-teams",
+    "fixture": "organizer-teams.json"
+  },
+  {
+    "route": "pages/organizer/import",
+    "figmaNode": "726:72386",
+    "name": "organizer-import",
+    "fixture": "organizer-import.json"
+  },
+  {
+    "route": "pages/organizer/check",
+    "figmaNode": "726:72387",
+    "name": "organizer-check",
+    "fixture": "organizer-check.json"
+  },
+  {
+    "route": "pages/organizer/day",
+    "figmaNode": "726:72388",
+    "name": "organizer-day",
+    "fixture": "organizer-day.json"
+  },
+  {
+    "route": "pages/organizer/report",
+    "figmaNode": "726:72390",
+    "name": "organizer-report",
+    "fixture": "organizer-report.json"
   }
 ]

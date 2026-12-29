@@ -46,6 +46,14 @@
           </scroll-view>
           <view class="match-note" wx:else>{{snapshot.adjudication ? snapshot.resultLabel : '暂无分节比分'}}</view>
         </view>
+        <view wx:if="{{!stale && snapshot.status==='FINAL' && !snapshot.adjudication && snapshot.report}}" class="spectator-card game-section">
+          <view class="game-section-heading">赛后战报<text class="game-sync">主办方已审核</text></view>
+          <view class="published-title">{{snapshot.report.title}}</view>
+          <view class="published-copy">{{snapshot.report.body}}</view>
+          <button class="published-toggle" bindtap="togglePoster">{{poster?'收起海报':'查看比分海报'}}</button>
+          <view wx:if="{{posterNotice}}" class="match-note">{{posterNotice}}</view>
+          <image wx:if="{{poster}}" class="published-poster" mode="widthFix" show-menu-by-longpress="{{true}}" src="{{poster}}"/>
+        </view>
         <view class="spectator-card game-section">
           <view class="game-section-heading">赛事日程<button class="all-fixtures" bindtap="fixtures">全部赛程<image class="scb-arrow" src="/assets/simple/chevron-right.svg" aria-hidden="true"/></button></view>
           <view class="spectator-dates" wx:if="{{matchDates.length}}">

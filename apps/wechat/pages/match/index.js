@@ -22,6 +22,8 @@ function periods(snapshot) {
 Page({
   data: {
     snapshot: null,
+    poster: '',
+    posterNotice: '',
     columns: [],
     gameRows: [],
     matchDates: [],
@@ -59,19 +61,35 @@ Page({
     this.load();
   },
   onShow() {
+    const returning = this.hidden;
     this.hidden = false;
     if (!this.event || this.poll) return;
-    if (this.data.snapshot && this.schedule) this.applyDay();
-    this.poll = setInterval(() => this.load(), 5000);
+    if (returning) this.load();
+    else if (this.data.snapshot && this.schedule) this.applyDay();
+    let tick = 0;
+    this.poll = setInterval(() => {
+      tick = (tick + 1) % 3;
+      if (this.data.snapshot?.live || !tick) this.load(true);
+    }, 2000);
     this.tick = setInterval(() => {
-      if (this.data.snapshot)
-        this.setData({ clock: publicResults.clock(this.data.snapshot, this.receivedAt) });
+      if (this.data.snapshot && !this.data.stale) {
+        const clock = publicResults.clock(this.data.snapshot, this.receivedAt);
+        if (clock !== this.data.clock) this.setData({ clock });
+      }
     }, 250);
   },
   onHide() {
     this.hidden = true;
+    this.posterRead = null;
+    if (this.data.snapshot?.report)
+      this.setData({
+        poster: '',
+        posterNotice: '',
+        snapshot: { ...this.data.snapshot, report: null },
+      });
     this.startPending = false;
     this.clipEnd = null;
+    this.busy = this.mediaRead = this.scheduleRead = null;
     clearInterval(this.poll);
     clearInterval(this.tick);
     this.poll = null;
@@ -79,75 +97,135 @@ Page({
   },
   onUnload() {
     this.closed = true;
-    clearInterval(this.poll);
-    clearInterval(this.tick);
+    this.onHide();
   },
-  async load() {
-    if (this.busy || !this.event) return;
-    this.busy = true;
-    this.setData({ loading: true });
+  async togglePoster() {
+    const { snapshot, stale, poster } = this.data;
+    if (!snapshot?.report || stale || this.posterRead) return;
+    if (poster) return this.setData({ poster: '', posterNotice: '' });
+    const op = (this.posterRead = {});
+    const same = () =>
+      this.posterRead === op &&
+      !this.hidden &&
+      !this.closed &&
+      !this.data.stale &&
+      snapshot.version === this.data.snapshot?.version &&
+      snapshot.report.version === this.data.snapshot?.report?.version;
+    this.setData({ posterNotice: '正在读取海报…' });
     try {
-      const client = api.getClient();
-      const base = '/v1/public/events/' + this.event + '/matches/' + this.matchId;
-      const raw = day.scoped((await client.requestPublic(base)).data, this.event, this.matchId);
-      const snapshot = { ...day.row(raw, this.event), ...publicResults.marks(raw) };
-      // Capture the scoring receipt immediately; a slow media request must not move the clock anchor.
-      this.receivedAt = Date.now();
-      if (!this.closed)
-        this.setData({
-          snapshot,
-          columns: periods(snapshot),
-          clock: publicResults.clock(snapshot, this.receivedAt),
-          error: '',
-          stale: false,
-          unavailable: false,
-        });
-      if (!this.closed && snapshot.startsAt && this.data.tab === 'info') this.loadSchedule(client);
-      try {
-        const result = (await client.requestPublic(base + '/media')).data;
-        if (!this.closed) this.showMedia(result, base + '/media');
-      } catch (error) {
-        if (error.status === 404) throw error;
-        if (!this.closed)
-          this.setData({ media: [], error: '比赛数据已更新，媒体暂时无法读取，请稍后刷新。' });
-      }
-    } catch (error) {
-      if (!this.closed) {
-        if (error.status === 404) {
-          this.schedule = null;
-          this.scheduleRead = null;
-          this.lastSchedule = null;
-          this.setData({
-            snapshot: null,
-            columns: [],
-            gameRows: [],
-            matchDates: [],
-            reminders: [],
-            selectedDay: '',
-            gameStage: '',
-            scheduleError: '',
-            remindNote: '',
-            media: [],
-            mediaNotice: '',
-            clock: '未准备',
-            error: '观赛授权已撤销或比赛不可用',
-            stale: false,
-            unavailable: true,
-          });
-        } else
-          this.setData({
-            media: [],
-            error: error.message || '无法读取比赛',
-            stale: !!this.data.snapshot,
-          });
-      }
+      const { data } = await api
+        .getClient()
+        .requestPublic(
+          '/v1/public/events/' + this.event + '/matches/' + this.matchId + '/report-poster',
+        );
+      if (!same()) return;
+      if (
+        data.publicEventId !== this.event ||
+        data.publicMatchId !== this.matchId ||
+        data.matchVersion !== snapshot.version ||
+        data.reportVersion !== snapshot.report.version ||
+        !data.posterBase64
+      )
+        throw new Error();
+      this.setData({ poster: 'data:image/png;base64,' + data.posterBase64, posterNotice: '' });
+    } catch {
+      if (same()) this.setData({ posterNotice: '海报已更新或暂时不可用，请刷新。' });
     } finally {
-      this.busy = false;
-      if (!this.closed) this.setData({ loading: false });
+      if (this.posterRead === op) this.posterRead = null;
+    }
+  },
+  revoke() {
+    this.busy = this.mediaRead = this.scheduleRead = null;
+    this.schedule = null;
+    this.lastSchedule = null;
+    this.startPending = false;
+    this.clipEnd = null;
+    this.setData({
+      loading: false,
+      snapshot: null,
+      poster: '',
+      posterNotice: '',
+      columns: [],
+      gameRows: [],
+      matchDates: [],
+      reminders: [],
+      selectedDay: '',
+      gameStage: '',
+      scheduleError: '',
+      remindNote: '',
+      media: [],
+      mediaNotice: '',
+      clock: '未准备',
+      error: '观赛授权已撤销或比赛不可用',
+      stale: false,
+      unavailable: true,
+    });
+  },
+  async load(background) {
+    if (this.busy || !this.event || this.hidden || this.closed) return;
+    const request = (this.busy = {});
+    if (!this.data.snapshot) this.setData({ loading: true });
+    const client = api.getClient();
+    const base = '/v1/public/events/' + this.event + '/matches/' + this.matchId;
+    try {
+      const raw = day.scoped((await client.requestPublic(base)).data, this.event, this.matchId);
+      if (this.busy !== request) return;
+      const snapshot = { ...day.row(raw, this.event), ...publicResults.marks(raw) };
+      if (
+        !snapshot.report ||
+        snapshot.version !== this.data.snapshot?.version ||
+        snapshot.report.version !== this.data.snapshot?.report?.version
+      ) {
+        this.posterRead = null;
+        if (this.data.poster || this.data.posterNotice)
+          this.setData({ poster: '', posterNotice: '' });
+      }
+      this.receivedAt = Date.now();
+      this.setData({
+        snapshot,
+        columns: periods(snapshot),
+        clock: publicResults.clock(snapshot, this.receivedAt),
+        error: '',
+        stale: false,
+        unavailable: false,
+      });
+      if (snapshot.startsAt && this.data.tab === 'info') this.loadSchedule(client);
+    } catch (error) {
+      if (this.busy !== request) return;
+      if ([401, 403, 404].includes(error.status)) this.revoke();
+      else {
+        this.mediaRead = null;
+        this.setData({
+          media: [],
+          error: error.message || '无法读取比赛',
+          stale: !!this.data.snapshot,
+        });
+      }
+      return;
+    } finally {
+      if (this.busy === request) {
+        this.busy = null;
+        if (this.data.loading) this.setData({ loading: false });
+      }
+    }
+    // Media may be slow. Free the scoreboard for another poll without
+    // starting multiple background media reads or losing a manual refresh.
+    if (background === true && (this.mediaRead || Date.now() - this.mediaStarted < 5000)) return;
+    this.mediaStarted = Date.now();
+    const media = (this.mediaRead = {});
+    try {
+      const result = (await client.requestPublic(base + '/media')).data;
+      if (this.mediaRead === media) this.showMedia(result, base + '/media');
+    } catch (error) {
+      if (this.mediaRead !== media) return;
+      if ([401, 403, 404].includes(error.status)) this.revoke();
+      else this.setData({ media: [], error: '比赛数据已更新，媒体暂时无法读取，请稍后刷新。' });
+    } finally {
+      if (this.mediaRead === media) this.mediaRead = null;
     }
   },
   async loadSchedule(client = api.getClient()) {
-    if (this.closed || !this.data.snapshot) return;
+    if (this.closed || this.hidden || !this.data.snapshot) return;
     if (this.schedule) this.applyDay();
     if (this.scheduleRead || (this.lastSchedule && Date.now() - this.lastSchedule < 30000)) return;
     const token = (this.scheduleRead = {});

@@ -6,6 +6,25 @@ const prefill = require('../../utils/event-prefill');
 const drafts = require('./drafts');
 const { privatePage, organizing } = require('./private-page');
 
+const formats = ['单循环', '单淘汰', '小组循环 + 淘汰赛', '双循环'];
+const regulation = { rulesOpen: false, rulesText: '', method: '' };
+function settings(source = {}) {
+  const day = ui.today();
+  return {
+    region: typeof source.region === 'string' ? source.region.slice(0, 20) : '',
+    cover: source.cover === 'live' ? 'live' : 'court',
+    playersPerSide: source.playersPerSide === 3 ? 3 : 5,
+    teamCount:
+      Number.isInteger(source.teamCount) && source.teamCount >= 2 && source.teamCount <= 32
+        ? source.teamCount
+        : 32,
+    formatIndex:
+      Number.isInteger(source.formatIndex) && formats[source.formatIndex] ? source.formatIndex : 2,
+    startDate: /^\d{4}-\d{2}-\d{2}$/.test(source.startDate) ? source.startDate : day,
+    endDate: /^\d{4}-\d{2}-\d{2}$/.test(source.endDate) ? source.endDate : day,
+  };
+}
+
 const personal = { id: '', name: '个人办赛' };
 const noTemplate = {
   templateChoices: [],
@@ -19,6 +38,9 @@ Page(
     returnTo: 'my-events',
     data: {
       ...noTemplate,
+      ...regulation,
+      ...settings(),
+      formats,
       actorOptions: [personal],
       actorIndex: 0,
       mode: 'manual',
@@ -50,6 +72,7 @@ Page(
         venueName,
         version,
         mode,
+        settings: settings(this.data),
         orgId: actorOptions[actorIndex].id,
         template: templateChoices[templateIndex],
       };
@@ -75,6 +98,7 @@ Page(
         mode,
         editing: !!draft,
         version,
+        ...settings(source?.settings || {}),
         name: source?.name || '',
         venueName: source?.venueName || '',
         message:
@@ -102,7 +126,7 @@ Page(
       )
         return;
       const mode = actorIndex ? this.data.mode : 'manual';
-      this.setData({ actorIndex, mode, ...noTemplate, message: '' });
+      this.setData({ actorIndex, mode, ...noTemplate, ...regulation, message: '' });
       if (mode === 'template') return this.loadTemplates();
     },
     async loadTemplates(preferred) {
@@ -173,28 +197,107 @@ Page(
       if (
         this.canAct() &&
         !this.data.busy &&
-        ['name', 'venueName'].includes(field) &&
+        ['name', 'venueName', 'region', 'rulesText'].includes(field) &&
         typeof e.detail.value === 'string'
       )
-        this.setData({ [field]: e.detail.value, message: '' });
+        this.setData({
+          [field]: e.detail.value,
+          message: '',
+          ...(field === 'rulesText' ? { method: '' } : {}),
+        });
     },
-    submit() {
+    choice(e) {
+      if (!this.canAct() || this.data.busy) return;
+      const { field, step } = e.currentTarget.dataset;
+      if (field === 'cover')
+        this.setData({ cover: this.data.cover === 'court' ? 'live' : 'court' });
+      if (field === 'playersPerSide') this.setData({ playersPerSide: Number(step) === 3 ? 3 : 5 });
+      if (field === 'teamCount')
+        this.setData({ teamCount: Math.min(32, Math.max(2, this.data.teamCount + Number(step))) });
+      if (field === 'formatIndex' && formats[Number(e.detail.value)])
+        this.setData({ formatIndex: Number(e.detail.value) });
+      if (field === 'startDate' || field === 'endDate') {
+        const date = e.detail.value;
+        this.setData({
+          [field]: date,
+          ...(field === 'startDate' && date > this.data.endDate ? { endDate: date } : {}),
+          message: '',
+        });
+      }
+    },
+    toggleRules() {
+      if (this.canAct() && !this.data.busy && this.data.actorIndex)
+        this.setData({ rulesOpen: !this.data.rulesOpen });
+    },
+    async recognize() {
+      if (!this.canAct() || this.data.busy || !this.data.actorIndex) return;
+      const text = this.data.rulesText.trim();
+      if (!text || text.length > 5000)
+        return this.setData({ message: '请粘贴不超过5000字的赛事规程' });
+      const orgId = this.data.actorOptions[this.data.actorIndex].id;
+      const token = this._token;
+      this.setData({ busy: true, message: '' });
+      try {
+        const { data: fields } = await api
+          .getClient()
+          .request(
+            '/v1/orgs/' + api.uuid(orgId) + '/organizer/regulations',
+            'POST',
+            { text },
+            false,
+            45000,
+          );
+        if (!this.canAct() || this._token !== token) return;
+        const values = {};
+        for (const field of [
+          'name',
+          'region',
+          'venueName',
+          'startDate',
+          'endDate',
+          'teamCount',
+          'playersPerSide',
+        ]) {
+          if (fields[field] != null && fields[field] !== '') values[field] = fields[field];
+        }
+        if (!Object.keys(values).length)
+          throw new Error('没有识别出赛事资料，请检查原文或手动填写');
+        const next = settings({ ...this.data, ...values });
+        if (next.endDate < next.startDate && !values.endDate) next.endDate = next.startDate;
+        this.setData({
+          ...values,
+          ...next,
+          method: fields.method === 'AI' ? 'AI' : '规则',
+          rulesOpen: false,
+          busy: false,
+        });
+      } catch (error) {
+        if (this.canAct() && this._token === token)
+          this.setData({ busy: false, message: ui.message(error) });
+      }
+    },
+    submit(e) {
       if (!this.canAct() || this.data.busy) return;
       const { actorOptions, actorIndex, mode, templateChoices, templateIndex, editing, version } =
         this.data;
       const org = actorOptions[actorIndex];
+      const saveOnly = e?.currentTarget?.dataset?.action === 'save';
+      const options = settings(this.data);
+      if (options.endDate < options.startDate)
+        return this.setData({ message: '结束日期不能早于开赛日期' });
       const name = this.data.name.trim();
       const venueName = this.data.venueName.trim();
       if (!name || name.length > 80 || venueName.length > 100)
         return this.setData({ message: '请填写 1–80 个字的赛事名称，场地不超过 100 个字。' });
       this.setData({ busy: true, message: '' });
       try {
-        if (org.id && organizing(org)) {
+        if (!saveOnly && org.id && organizing(org)) {
           const selected = mode === 'template' ? templateChoices[templateIndex] : null;
           if (mode === 'template' && !selected?.versionId)
             throw new Error('请选择有效的机构规则模板');
           prefill.open({
             orgId: org.id,
+            settings: options,
             name,
             venueName,
             ...(selected
@@ -202,8 +305,9 @@ Page(
               : {}),
           });
           this.setData({ busy: false });
-        } else if (!org.id && mode === 'manual') {
+        } else if (saveOnly || (!org.id && mode === 'manual')) {
           drafts.save(this._viewer, {
+            settings: options,
             name,
             venueName,
             ...(editing ? { id: this._draftId, version } : {}),

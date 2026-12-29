@@ -97,6 +97,8 @@ for (const key of [
   'roster-review',
 ])
   routes[key] = '/pages/' + key + '/index';
+for (const key of ['teams', 'import', 'check', 'day', 'report'])
+  routes['organizer-' + key] = '/pages/organizer/' + key;
 routes['my-events-create'] = '/pages/my-events/create';
 for (const key of ['list', 'form', 'detail', 'invite', 'join', 'review', 'members', 'events'])
   routes['club-' + key] = '/pages/club/' + key;

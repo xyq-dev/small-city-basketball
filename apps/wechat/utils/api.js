@@ -59,6 +59,21 @@ function pathAllowed(path, method = 'GET') {
   if (expansionPathAllowed(base, method, query, uuidPattern)) return true;
   if (eventServicePathAllowed(base, method, query, uuidPattern)) return true;
   const matches = (value) => new RegExp('^' + value + '$', 'i').test(base);
+  if (
+    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}\/matches\/[A-Za-z0-9_-]{43}\/report-poster$/.test(
+      path,
+    )
+  )
+    return method === 'GET';
+  const organizerRoot = '/v1/orgs/' + uuidPattern + '/events/' + uuidPattern + '/organizer';
+  if (matches(organizerRoot)) return noQuery && method === 'GET';
+  if (
+    matches(organizerRoot + '/(parse|preview|confirm)') ||
+    matches('/v1/orgs/' + uuidPattern + '/organizer/regulations')
+  )
+    return noQuery && method === 'POST';
+  if (matches(organizerRoot + '/reports/' + uuidPattern))
+    return noQuery && (method === 'GET' || method === 'POST');
   if (base === '/v1/me/display-profile') return noQuery && (method === 'GET' || method === 'POST');
   if (
     base === '/v1/me/clubs' ||

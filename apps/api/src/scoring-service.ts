@@ -1,3 +1,4 @@
+import { afterConfirmation } from './match-report-service.js';
 import {
   administrativeResult,
   exceptionResultSelect,
@@ -858,7 +859,24 @@ export class ScoringService extends ApplicationService {
     raw: unknown,
   ): Promise<ScoringCommandResponse> {
     const command = parseScoringCommand(raw);
-    return this.transaction((c) => this.executeCommandInTransaction(c, cookie, org, id, command));
+    const result = await this.transaction((c) =>
+      this.executeCommandInTransaction(c, cookie, org, id, command),
+    );
+    const snap = result.snapshot;
+    if (
+      command.type === 'CONFIRM_RESULT' &&
+      snap.status === 'FINAL' &&
+      snap.latestConfirmation &&
+      !snap.requiresReconfirmation
+    ) {
+      await afterConfirmation(this.pool, [
+        org,
+        snap.eventId,
+        snap.matchId,
+        snap.latestConfirmation.id,
+      ]).catch(() => console.warn('MATCH_REPORT_PENDING'));
+    }
+    return result;
   }
   private async executeCommandInTransaction(
     c: PoolClient,

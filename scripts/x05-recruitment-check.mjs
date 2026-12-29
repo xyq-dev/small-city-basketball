@@ -81,6 +81,7 @@ export async function captureX05Recruitment({
         endDate: '2028-06-03',
         timezone: 'Asia/Shanghai',
         format: 'ROUND_ROBIN',
+        organizer: { region: '合成赛区', playersPerSide: 5, teamCount: 2, cover: 'court' },
       },
     })
   ).data;
@@ -147,6 +148,8 @@ export async function captureX05Recruitment({
         {
           teamName: '合成导入本届队-' + randomUUID().slice(0, 8),
           teamId: null,
+          group: 'A',
+          playerCount: 12,
           leaderUserId: leaderId,
         },
       ],
@@ -233,7 +236,27 @@ export async function captureX05Recruitment({
   await verifyX05Recruitment({ call, state, readPool, fetchFile, assertPublicMissing, saved });
   return saved;
 }
+async function verifyOrganizerImport(readPool, saved) {
+  const { rows } = await readPool.query(
+    `SELECT s.region, s.players_per_side, s.team_count, s.cover, e.group_key, e.declared_count
+     FROM organizer_entries e JOIN organizer_settings s USING(org_id,event_id)
+     WHERE e.event_id=$1 AND e.entry_id=$2`,
+    [saved.eventId, saved.importEntryId],
+  );
+  assert.deepEqual(rows, [
+    {
+      region: '合成赛区',
+      players_per_side: 5,
+      team_count: 2,
+      cover: 'court',
+      group_key: 'A',
+      declared_count: 12,
+    },
+  ]);
+}
+
 export async function verifyX05Recruitment({ call, state, readPool, fetchFile, saved }) {
+  await verifyOrganizerImport(readPool, saved);
   const root = `/v1/orgs/${state.orgId}`;
   const publication = (
     await readPool.query(
@@ -292,6 +315,7 @@ export async function verifyX05Recruitment({ call, state, readPool, fetchFile, s
   assert.equal(poster.revoked_at, null);
 }
 export async function verifyX05RecruitmentQuarantine({ readPool, saved, assertPublicMissing }) {
+  await verifyOrganizerImport(readPool, saved);
   const publication = (
     await readPool.query(
       'SELECT public_id,status,version FROM recruitment_publications WHERE id=$1',

@@ -11,10 +11,10 @@ const repository = path.resolve(root, '../..');
 const fixtures = path.join(repository, 'tests/mini-program/fixtures');
 const read = (filename) => JSON.parse(fs.readFileSync(filename, 'utf8'));
 
-test('UI005 final matrix keeps all 101 registered routes backed by an isolated fixture', () => {
+test('UI005 final matrix keeps all 106 registered routes backed by an isolated fixture', () => {
   const routes = registeredRoutes(read(path.join(root, 'app.json')));
-  assert.equal(routes.length, 101);
-  assert.equal(new Set(routes).size, 101);
+  assert.equal(routes.length, 106);
+  assert.equal(new Set(routes).size, 106);
   const covered = new Set(
     fs
       .readdirSync(fixtures)
@@ -61,7 +61,7 @@ test('UI005 final matrix maps all 17 supplemental states to their real route tem
   for (const state of states) {
     assert.match(
       state.route,
-      /^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/,
+      /^pages\/(?:[a-z0-9-]+\/index|my-events\/create|organizer\/(?:teams|import|check|day|report)|club\/(?:list|form|detail|invite|join|review|members|events))$/,
     );
     assert.equal(fs.existsSync(path.join(root, state.route + '.wxml')), true, state.name);
     if (state.sourceFixture) {

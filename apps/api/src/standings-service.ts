@@ -29,6 +29,7 @@ import { ApiError, forbidden, notFound, unauthenticated } from './errors.js';
 import { calendarDate, invalid, objectInput, resourceId } from './validation.js';
 import { expectedVersion, pageInput } from './registration-validation.js';
 import {
+  confirmedResult,
   calculateStandings,
   parseStandingsRules,
   resultSourceInvalid,
@@ -1147,7 +1148,11 @@ export class StandingsService extends ApplicationService {
       timeouts: s[`${side}_timeouts`],
     };
   }
-  async getPublicMatch(id: string, match: string): Promise<PublicMatchSnapshotData> {
+  async getPublicMatch(
+    id: string,
+    match: string,
+    withPoster = false,
+  ): Promise<PublicMatchSnapshotData> {
     publicId(match);
     return this.transaction(async (c) => {
       const b = await this.publicBundle(c, id, match);
@@ -1157,7 +1162,26 @@ export class StandingsService extends ApplicationService {
       const s = admin ? null : m.state,
         r = m.scoring_rules;
       const base = this.publicMatch(m, b.pub);
+      const verified = admin ? null : confirmedResult(m);
+      const report = verified
+        ? (
+            await c.query(
+              'SELECT title,body,version,CASE WHEN $5 THEN poster_png END AS poster_png FROM match_reports WHERE org_id=$1 AND event_id=$2 AND match_id=$3 AND confirmation_id=$4 AND published_at IS NOT NULL',
+              [m.org_id, m.event_id, m.id, verified.confirmationId, withPoster],
+            )
+          ).rows[0]
+        : null;
       return {
+        ...(report
+          ? {
+              report: {
+                title: report.title,
+                body: report.body,
+                version: report.version,
+                ...(withPoster ? { posterBase64: report.poster_png.toString('base64') } : {}),
+              },
+            }
+          : {}),
         ...(base.adjudication ? { adjudication: base.adjudication } : {}),
         publicMatchId: base.publicMatchId,
         roundNo: base.roundNo,

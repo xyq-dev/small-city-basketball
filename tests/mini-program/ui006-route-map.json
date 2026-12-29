@@ -153,7 +153,7 @@
   },
   {
     "route": "pages/org-event/index",
-    "figmaNode": "36:92"
+    "figmaNode": "726:72384"
   },
   {
     "route": "pages/event-setup/index",
@@ -193,7 +193,7 @@
   },
   {
     "route": "pages/scorer/index",
-    "figmaNode": "36:102"
+    "figmaNode": "726:72389"
   },
   {
     "route": "pages/match-exceptions/index",
@@ -397,10 +397,30 @@
   },
   {
     "route": "pages/my-events/create",
-    "figmaNode": "528:11363"
+    "figmaNode": "726:72383"
   },
   {
     "route": "pages/fixtures/index",
     "figmaNode": "714:71528"
+  },
+  {
+    "route": "pages/organizer/teams",
+    "figmaNode": "726:72385"
+  },
+  {
+    "route": "pages/organizer/import",
+    "figmaNode": "726:72386"
+  },
+  {
+    "route": "pages/organizer/check",
+    "figmaNode": "726:72387"
+  },
+  {
+    "route": "pages/organizer/day",
+    "figmaNode": "726:72388"
+  },
+  {
+    "route": "pages/organizer/report",
+    "figmaNode": "726:72390"
   }
 ]

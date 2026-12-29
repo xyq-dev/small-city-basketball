@@ -74,7 +74,7 @@ export function parseGroupConfig(
   freeze: RegistrationFreezeData,
   raw: unknown,
 ): GroupKnockoutConfig {
-  const input = objectInput(raw, ['groupCount', 'seededEntryIds']);
+  const input = objectInput(raw, ['groupCount', 'seededEntryIds', 'importedOrder']);
   if (![2, 4, 8].includes(Number(input.groupCount)) || !Number.isInteger(input.groupCount))
     invalid('分组数须为2、4或8');
   const groupCount = input.groupCount as 2 | 4 | 8;
@@ -94,6 +94,18 @@ export function parseGroupConfig(
     seededEntryIds.some((id) => !entries.has(id))
   )
     invalid('每组至少2队，种子队须为不重复冻结球队');
+  if (input.importedOrder !== undefined) {
+    const ids = input.importedOrder;
+    if (
+      !Array.isArray(ids) ||
+      seeded.length ||
+      ids.length !== entries.size ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !entries.has(id))
+    )
+      invalid('导入分组必须完整覆盖本届冻结球队');
+    return { groupCount, seededEntryIds: [], importedOrder: [...ids] };
+  }
   return { groupCount, seededEntryIds: [...seededEntryIds].sort(ascii) };
 }
 export function groupTieOrder(seed: string, tiedEntryIds: string[]): string[] {
@@ -118,7 +130,7 @@ export function generateGroupPairings(
   const seeded = new Set(config.seededEntryIds);
   const ranked = (ids: string[]) =>
     ids.sort((a, b) => ascii(hash([seed, a]), hash([seed, b])) || ascii(a, b));
-  const orderedEntryIds = [
+  const orderedEntryIds = config.importedOrder ?? [
     ...ranked([...seeded]),
     ...ranked(source.entries.map((e) => e.entryId).filter((id) => !seeded.has(id))),
   ];

@@ -9,7 +9,7 @@ function clear() {
     pending = null;
   }
 }
-function open({ orgId, name, venueName, templateId, templateVersionId }) {
+function open({ orgId, name, venueName, templateId, templateVersionId, settings }) {
   const client = api.getClient(),
     actor = api.uuid(client.viewerId());
   api.uuid(orgId);
@@ -25,7 +25,7 @@ function open({ orgId, name, venueName, templateId, templateVersionId }) {
     token,
     revision: client.sessionRevision(),
     expires: Date.now() + 60000,
-    fields: { name, venueName, templateId, templateVersionId },
+    fields: { name, venueName, templateId, templateVersionId, settings },
     unsubscribe: client.onSessionChange(clear),
     timer: setTimeout(clear, 60000),
   };

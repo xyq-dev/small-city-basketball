@@ -108,7 +108,7 @@ export function eventInput(
     'timezone',
     'venueName',
     'format',
-    ...(patch ? ['expectedVersion'] : []),
+    ...(patch ? ['expectedVersion'] : ['organizer']),
   ]);
   const name = text(object.name, 'name', 1, 80);
   const startDate = calendarDate(object.startDate, 'startDate');

@@ -60,3 +60,8 @@
   .match-page .game-pair { font-size:12px; }
 }
 @media(min-width:600px) { .game-hero { min-height:320px; } }
+
+.published-title {font-size:18px;font-weight:800;line-height:1.45;overflow-wrap:anywhere;}
+.published-copy {white-space:pre-wrap;font-size:15px;line-height:1.7;margin:8px 0;overflow-wrap:anywhere;}
+.published-toggle {font-size:15px;font-weight:700;color:#14355b;background:#edf4ff;min-height:44px;line-height:44px;border-radius:10px;width:100%;}
+.published-poster {width:100%;border-radius:10px;margin-top:8px;}
