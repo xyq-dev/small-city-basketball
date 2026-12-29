@@ -14,6 +14,12 @@
 
 [设计与对照](design/LIVEWX01/README.md) · [任务卡](tasks/LIVEWX01.md) · [交接与验证](handoffs/LIVEWX01.md)
 
+## LIVEOPS02 · 四机位导播与手机配对
+
+2026-12-27，Codex。Figma 设计与文档交付，未开发真实推流。覆盖四机位预选、接入核验、切换、解绑和断线恢复。
+
+[任务卡](tasks/LIVEOPS02.md) · [设计与操作说明](design/LIVEOPS02/README.md) · [验收](handoffs/LIVEOPS02.md)
+
 ## LIVEOPS01 · 电脑导播与广告统计设计
 
 2026-12-27，Codex。设计范围 DONE。已核对主画布和原型连线。真实排期执行、OBS 画面核验与报告导出另立开发任务。

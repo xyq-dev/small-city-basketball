@@ -65,6 +65,12 @@ P04-A实际界面记录见[草稿与正式赛程视觉证据](../evidence/P04-A/
 
 ![现场记分工作台](04-scorekeeper.png)
 
+## 四机位直播导播工作台与手机扫码 · LIVEOPS02
+
+[操作流程与截图](LIVEOPS02/README.md) · [Figma 可编辑导播台](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=565-19625) · [切换演示](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/SCB?page-id=90%3A2&node-id=565-19625&starting-point-node-id=565%3A19625&scaling=scale-down) · [手机接入原型](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/SCB?page-id=90%3A2&node-id=565-19649&starting-point-node-id=565%3A19649&scaling=scale-down)
+
+四路视频源、预选与节目监看、手机接入和断线回退。比分只读，广告排期与曝光统计沿用 LIVEOPS01。演示二维码打开 Figma。
+
 ## 电脑端赛事直播控制台 · LIVEOPS01
 
 [设计说明与预览图](LIVEOPS01/README.md) · [Figma 主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=551-18705) · [点击原型](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=551-18705&viewport=0%2C0%2C0.5&scaling=scale-down&content-scaling=fixed&starting-point-node-id=551%3A18705)
