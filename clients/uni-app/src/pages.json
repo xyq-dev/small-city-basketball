@@ -1,0 +1,14 @@
+{
+  "pages": [
+    { "path": "pages/home/index", "style": { "navigationBarTitleText": "小城市篮球" } },
+    { "path": "pages/event/index", "style": { "navigationBarTitleText": "赛事主页" } },
+    { "path": "pages/match/index", "style": { "navigationBarTitleText": "比赛详情" } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationStyle": "custom",
+    "backgroundColor": "#f2f6fa",
+    "navigationBarBackgroundColor": "#f2f6fa",
+    "enablePullDownRefresh": true
+  }
+}

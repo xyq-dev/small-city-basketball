@@ -1,0 +1,20 @@
+{
+  "name": "小城市篮球观赛",
+  "appid": "",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "transformPx": false,
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true,
+    "compilerVersion": 3,
+    "distribute": { "android": {}, "ios": {} }
+  },
+  "mp-weixin": {
+    "appid": "touristappid",
+    "setting": { "urlCheck": true, "es6": true, "minified": true },
+    "usingComponents": true
+  },
+  "h5": { "router": { "mode": "hash" } },
+  "uniStatistics": { "enable": false }
+}
