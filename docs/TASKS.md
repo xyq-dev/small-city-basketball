@@ -2,7 +2,7 @@
 
 ## WATCHWX01 · 全国观赛与球队关注
 
-2026-12-29 观众端整合于 `feat/watch-local-schedule`。首页按行政地区和本地关键词发现多赛事，赛事与比赛详情共用公开赛程，新增整届总览、交叉筛选和本机球队关注。游客可看，无需入队。未改服务端和数据库，未部署、未上传体验版。验证与合并记录见下方交接。
+2026-12-29 已通过 [PR #133](https://github.com/xyq-dev/small-city-basketball/pull/133) 合并至 main，合并提交 [7f0ab025](https://github.com/xyq-dev/small-city-basketball/commit/7f0ab025c9108599dcd95bed1cc7cfd14612b5ed)。PR 与合并提交各 7 项 CI 通过。首页按行政地区和本地关键词发现多赛事，赛事与比赛详情共用公开赛程，新增整届总览、交叉筛选和本机球队关注。游客可看，无需入队。未改服务端和数据库，未部署、未上传体验版。验证与合并记录见下方交接。
 
 [设计与截图](design/WATCHWX01/README.md) · [任务卡](tasks/WATCHWX01.md) · [交接与验证](handoffs/WATCHWX01.md)
 
