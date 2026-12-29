@@ -6,6 +6,10 @@
 
 [在 Figma 编辑主屏](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=551-18705) · [从导播台演示](https://www.figma.com/proto/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?page-id=90%3A2&node-id=551-18705&viewport=0%2C0%2C0.5&scaling=scale-down&content-scaling=fixed&starting-point-node-id=551%3A18705) · [全部画板](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=550-18885) · [组件与素材](https://www.figma.com/design/IrrwDct53ICnRQ3YOYwQAE/Small-City-Basketball?node-id=550-18886) · [检查记录](../../handoffs/LIVEOPS01.md)
 
+> **从哪里进入**　[比赛日工作台](../MATCHDAY01/README.md) 说明选场、记分、导播与广告的岗位分工。导播只读比分，修改分数须回到本场记分台。工作台联动属于设计范围。
+
+四机位预选、手机扫码与换机请从 [LIVEOPS02](../LIVEOPS02/README.md) 进入。该版复用本页的广告、曝光和平台核验规则。
+
 适用场景为手机提供球场画面，电脑通过 OBS 完成合成，抖音和微信视频号分别核验。导播可以在比赛中随时切回主机位。记分员继续在原记分台操作。沿用项目主画布「03 赛事管理 → 03.03 赛事直播控制台」，不新增文件或页面。
 
 > 本次只交付设计和操作约定。示例场次、画面、品牌、上屏数据、OBS 和平台状态均为演示。现有 [P06-A 网页比分层](../../OBS_INTEGRATION.md)、[手机采集与云端分发](../MINI_PROGRAM_MULTIPLATFORM_LIVE.md)、[手机监播与观众看台](../LIVEUI01.md) 各自保留。电脑导播是一条可选路径，不改变小程序开播条件。外部平台同播授权、OBS 远控和输出回执、广告素材审核、报告导出均须独立实现及验证。
