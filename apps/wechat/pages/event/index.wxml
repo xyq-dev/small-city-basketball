@@ -1,5 +1,5 @@
-<scb-header mode="uir01" title="{{figmaState==='event-access' ? '访问受限' : figmaState==='event-standings' || (!overview && tab==='ranking') ? '赛程与积分' : '赛事详情'}}" disabled="{{loading || follow.busy}}"/>
-<view class="figma-page event-page uir01-page">
+<scb-header mode="uir01" local-back="{{true}}" bind:back="goBack" title="{{figmaState==='event-access' ? '访问受限' : figmaState==='event-standings' || (!overview && tab==='ranking') ? '赛程与积分' : event ? '赛事主页' : '赛事详情'}}" disabled="{{loading || follow.busy}}"/>
+<view class="figma-page event-page uir01-page spectator">
   <view class="figma-page__content uir01-content {{event || figmaState ? 'figma-page__content--actions' : ''}}">
     <block wx:if="{{figmaState==='event-standings'}}">
       <view class="figma-summary standings-summary"><view class="figma-summary__icon"><figma-icon mode="uir01" name="standings" size="25"/></view><view class="figma-summary__copy"><view class="figma-eyebrow">城市篮球邀请赛</view><view class="figma-title">赛程与积分</view><view class="figma-subtitle">按已发布赛程观赛，积分仅汇总已确认赛果。</view></view></view>
@@ -26,32 +26,88 @@
 
     <block wx:if="{{event}}">
       <figma-feedback mode="uir01" wx:if="{{error}}" type="error" title="赛事资料更新失败" body="{{stale ? '当前画面为上次读取结果：' : ''}}{{error}}" action-label="刷新" bind:action="load"/>
-      <view class="uir01-hero event-hero"><view class="event-hero__eyebrow">{{event.statusLabel}}</view><view class="uir01-hero__title">{{event.name}}</view><view class="uir01-hero__meta">{{event.venueName || '场地待公布'}}<text wx:if="{{publicTeams.length}}"> · {{publicTeams.length}} 支已公开球队</text></view></view>
-      <view class="event-info-links"><button bindtap="eventInfo" data-panel="intro">赛事介绍</button><button bindtap="eventInfo" data-panel="teams">参赛球队</button><button bindtap="eventInfo" data-panel="announcements">公告</button></view>
-      <view wx:if="{{infoPanel}}" class="uir01-card event-info-panel">
-        <block wx:if="{{infoPanel==='intro'}}"><view class="uir01-card__title">赛事介绍</view><view class="uir01-card__meta">{{event.dateLabel}} · {{event.formatLabel}}</view><view class="uir01-card__meta">{{event.venueName || '场地待公布'}}</view><view class="uir01-caption">{{event.progressLabel}}</view></block>
-        <block wx:elif="{{infoPanel==='teams'}}"><view class="uir01-card__title">已公开球队</view><view wx:for="{{publicTeams}}" wx:key="key" class="uir01-card__action">{{item.name}}</view><view wx:if="{{!publicTeams.length}}" class="uir01-caption">球队信息尚未随公开赛程或积分提供。</view></block>
-        <block wx:else><view class="uir01-card__title">赛事公告</view><view class="uir01-caption">公告暂未提供，请以主办方公开通知为准。</view></block>
-        <button class="uir01-text-action" bindtap="eventInfo" data-panel="">收起</button>
+      <view class="spectator-card">
+        <view class="uir01-hero event-hero">
+          <image class="spectator-cover" src="/assets/spectator/court.jpg" mode="aspectFill" aria-hidden="true"/>
+          <view class="event-shade"/>
+          <view class="event-kicker"><text class="event-state">{{event.statusLabel}}</text><text wx:if="{{event.dateLabel}}" class="event-date">{{event.dateLabel}}</text></view>
+          <view class="event-heading">{{event.name}}</view>
+          <view class="event-count">
+            <text wx:if="{{publicTeams.length}}">{{publicTeams.length}} 支球队</text>
+            <text wx:if="{{groups && groups.groups.length}}"> · {{groups.groups.length}} 个小组</text>
+            <text wx:if="{{!publicTeams.length}}">{{event.formatLabel}}</text>
+            <button class="event-follow" bindtap="followPrimary" disabled="{{follow.busy || follow.state==='checking'}}"><view>{{follow.busy ? '正在处理…' : follow.state==='active' || follow.state==='invalid' ? '我的关注' : follow.state==='signedOut' ? '登录后关注赛事' : follow.state==='unknown' ? '重新核对' : '关注赛事'}}</view></button>
+          </view>
+        </view>
+        <button class="spectator-venue" bindtap="copyVenue" disabled="{{!event.venueName}}">
+          <image src="/assets/simple/map-pin.svg" aria-hidden="true"/><text>{{event.venueName || '场地待公布'}}</text><view wx:if="{{event.venueName}}" class="spectator-copy">复制场馆<image class="scb-arrow" src="/assets/simple/chevron-right.svg" aria-hidden="true"/></view>
+        </button>
       </view>
-      <view class="uir01-tabs" role="tablist">
-        <button class="uir01-tab {{overview || tab==='schedule' ? 'is-active' : ''}}" data-tab="schedule" bindtap="tab" disabled="{{loading}}">赛程</button>
-        <button class="uir01-tab {{!overview && tab==='ranking' ? 'is-active' : ''}}" data-tab="ranking" bindtap="tab" disabled="{{loading}}">积分</button>
-        <button class="uir01-tab {{!overview && tab==='stats' ? 'is-active' : ''}}" data-tab="stats" bindtap="tab" disabled="{{loading}}">数据</button>
-        <button class="uir01-tab {{!overview && tab==='media' ? 'is-active' : ''}}" data-tab="media" bindtap="tab" disabled="{{loading}}">视频</button>
+      <view class="spectator-tabs" role="tablist">
+        <button class="{{overview || tab==='schedule' ? 'selected' : ''}}" data-tab="schedule" bindtap="tab" disabled="{{loading}}">赛程</button>
+        <button class="{{!overview && tab==='ranking' && standingsView!=='groups' ? 'selected' : ''}}" data-tab="ranking" bindtap="tab" disabled="{{loading}}">积分榜</button>
+        <button wx:if="{{groups || bracket}}" class="{{tab==='ranking' && standingsView==='groups' ? 'selected' : ''}}" bindtap="bracketView" disabled="{{loading}}">晋级图</button>
+        <button bindtap="teams">球队</button>
+        <button class="{{!overview && tab==='media' ? 'selected' : ''}}" data-tab="media" bindtap="tab" disabled="{{loading}}">视频</button>
       </view>
       <figma-feedback mode="uir01" wx:if="{{follow.error}}" type="error" title="关注状态读取失败" body="{{follow.error}}"/>
       <figma-feedback mode="uir01" wx:if="{{follow.notice}}" type="success" title="关注状态已更新" body="{{follow.notice}}"/>
 
       <block wx:if="{{overview || tab==='schedule' || tab==='media' || tab==='stats'}}">
-        <scroll-view wx:if="{{matchDates.length && (overview || tab==='schedule')}}" class="event-date-scroll" scroll-x><view class="event-dates"><button wx:for="{{matchDates}}" wx:key="key" class="uir01-tab {{selectedDay===item.key ? 'is-active' : ''}}" data-day="{{item.key}}" bindtap="selectDay">{{item.label}}</button></view></scroll-view>
+        <view wx:if="{{overview || tab==='schedule'}}" class="spectator-card spectator-dates">
+          <scroll-view wx:if="{{matchDates.length}}" class="day-window" scroll-x scroll-into-view="day-{{selectedDay}}" show-scrollbar="{{false}}">
+            <view class="day-line"><button wx:for="{{matchDates}}" wx:key="key" id="day-{{item.key}}" class="day-button {{selectedDay===item.key ? 'selected' : ''}}" data-day="{{item.key}}" bindtap="selectDay" aria-label="{{item.key}} {{item.weekday}}"><text>{{item.weekday}}</text><text>{{item.label}}</text></button></view>
+          </scroll-view>
+          <button class="all-dates" bindtap="fixtures"><image src="/assets/simple/calendar.svg" aria-hidden="true"/>{{matchDates.length ? '全部' : '全部赛程'}}</button>
+        </view>
+        <block wx:if="{{tab==='schedule'}}">
+          <view class="spectator-card event-current" wx:if="{{current}}">
+            <button class="event-score-link" data-id="{{current.publicMatchId}}" bindtap="match">
+              <view class="event-game-top"><text class="live-tag">比赛中</text><text wx:if="{{current.clock && !stale}}">第{{current.clock.period}}节　{{current.clockLabel}}</text><text class="event-court">{{current.stage}} {{current.courtName}}</text></view>
+              <view class="event-scoreboard">
+                <view class="event-side"><image src="{{current.homeMark || '/assets/livewx/home.svg'}}" mode="aspectFit" aria-hidden="true"/><text>{{current.home.teamName}}</text></view>
+                <view class="event-score">{{current.score ? current.score.home + ' : ' + current.score.away : 'VS'}}</view>
+                <view class="event-side"><image src="{{current.awayMark || '/assets/livewx/away.svg'}}" mode="aspectFit" aria-hidden="true"/><text>{{current.away.teamName}}</text></view>
+              </view>
+            </button>
+            <button class="spectator-watch" disabled="{{stale}}" bindtap="openLive"><view class="spectator-play"/>去看台</button>
+          </view>
+          <view wx:for="{{dayRows}}" wx:key="publicMatchId" wx:if="{{item.publicMatchId===nextId}}" class="spectator-card event-next">
+            <view class="event-game-top">下一场<text class="event-court">{{item.stage}} {{item.courtName}}</text></view>
+            <view class="game-row">
+              <button class="game-pair" bindtap="match" data-id="{{item.publicMatchId}}"><text class="game-time">{{item.tipoff}}</text><text class="game-name">{{item.home.teamName}}</text><text class="versus">VS</text><text class="game-name">{{item.away.teamName}}</text></button>
+              <button class="game-reminder" bindtap="reserve" data-event="{{sponsorEventPublicId}}" data-match="{{item.publicMatchId}}" disabled="{{stale || !!reserving}}"><view><image src="/assets/simple/bell-orange.svg" aria-hidden="true"/>{{item.reminder}}</view></button>
+            </view>
+          </view>
+          <view wx:if="{{remindNote}}" class="uir01-caption">{{remindNote}}</view>
+          <block wx:if="{{reportMatch || videoMatch}}">
+            <view class="event-feed-heading">赛事动态<button bindtap="openMedia">更多<image class="scb-arrow" src="/assets/simple/chevron-right.svg" aria-hidden="true"/></button></view>
+            <view class="event-feed">
+              <button wx:if="{{reportMatch}}" bindtap="match" data-id="{{reportMatch.publicMatchId}}"><image class="spectator-cover" src="/assets/live03/drive.jpg" mode="aspectFill" aria-hidden="true"/><view class="feed-text">最新赛果<view>{{reportMatch.home.teamName}} {{reportMatch.score.home}} : {{reportMatch.score.away}} {{reportMatch.away.teamName}}</view></view></button>
+              <button wx:if="{{videoMatch}}" bindtap="openVideo" data-id="{{videoMatch.publicMatchId}}"><image class="spectator-cover" src="/assets/live03/layup.jpg" mode="aspectFill" aria-hidden="true"/><view class="feed-play"><view class="spectator-play"/></view><view class="feed-text">比赛视频<view>{{videoMatch.home.teamName}} VS {{videoMatch.away.teamName}}</view></view></button>
+            </view>
+          </block>
+        </block>
         <view wx:if="{{tab==='media' && !overview}}" class="uir01-caption">选择比赛查看已公开影像。</view>
         <button wx:if="{{tab==='media' && !overview}}" class="figma-action figma-action--orange" bindtap="uploadFan">上传素材</button>
         <view wx:if="{{tab==='stats' && !overview}}" class="uir01-caption">选择比赛查看主办方已公开的比赛数据。</view>
         <figma-feedback mode="uir01" wx:if="{{!matches.length}}" type="empty" title="暂无已发布赛程" body="主办方正式发布后显示时间、场地与对阵。"/>
-        <button wx:for="{{matches}}" wx:key="publicMatchId" wx:if="{{tab==='media' || tab==='stats' || !selectedDay || item.dayKey===selectedDay}}" class="uir01-card event-match-card" data-id="{{item.publicMatchId}}" bindtap="match"><view class="uir01-card__meta">{{item.startLabel}} · {{item.statusLabel}}</view><view class="event-match-card__teams">{{item.home.teamName}} {{item.score ? item.score.home + ' : ' + item.score.away : 'VS'}} {{item.away.teamName}}</view><view class="uir01-card__meta">{{item.score ? '查看比赛数据' : item.courtName || '场地待公布'}}</view><view wx:if="{{item.resultLabel && item.resultStatus!=='CONFIRMED'}}" class="uir01-caption">{{item.resultLabel}}</view></button>
+        <view wx:for="{{tab==='schedule' && (selectedDay || current) ? dayRows : matches}}" wx:key="publicMatchId" wx:if="{{tab!=='schedule' || !nextId || nextId!==item.publicMatchId}}" class="spectator-card event-other">
+          <button class="event-other-link" data-id="{{item.publicMatchId}}" bindtap="match">
+            <view class="event-game-top">{{item.startLabel}} · {{item.statusLabel}}<text class="event-court">{{item.stage}} {{item.courtName}}</text></view>
+            <view class="event-match-card__teams">{{item.home.teamName}} {{item.score ? item.score.home + ' : ' + item.score.away : 'VS'}} {{item.away.teamName}}</view>
+            <view wx:if="{{item.resultLabel && item.resultStatus!=='CONFIRMED'}}" class="uir01-caption">{{item.resultLabel}}</view>
+          </button>
+          <button wx:if="{{item.reminder && tab==='schedule'}}" class="game-reminder" bindtap="reserve" data-event="{{sponsorEventPublicId}}" data-match="{{item.publicMatchId}}" disabled="{{stale || !!reserving}}"><view><image src="/assets/simple/bell-orange.svg" aria-hidden="true"/>{{item.reminder}}</view></button>
+        </view>
         <view class="uir01-caption">赛果确认后进入正式积分榜</view>
       </block>
+      <view class="event-tools">
+        <button class="{{tab==='stats' ? 'selected' : ''}}" data-tab="stats" bindtap="tab" disabled="{{loading}}">数据</button>
+        <button bindtap="fixtures">全部赛程</button>
+        <button bindtap="following">关注球队</button>
+        <button open-type="share">分享赛事</button>
+      </view>
       <block wx:if="{{!overview && tab==='ranking'}}">
         <view class="uir01-tabs uir01-tabs--three"><button class="uir01-tab {{standingsView==='schedule' ? 'is-active' : ''}}" data-view="schedule" bindtap="standingsTab" disabled="{{loading}}">赛程</button><button class="uir01-tab {{standingsView==='points' ? 'is-active' : ''}}" data-view="points" bindtap="standingsTab" disabled="{{loading}}">积分</button><button class="uir01-tab {{standingsView==='groups' ? 'is-active' : ''}}" data-view="groups" bindtap="standingsTab" disabled="{{loading}}">分组与晋级</button></view>
         <view id="standings-schedule" class="figma-section"><view class="figma-section__title">周末赛程</view><figma-feedback mode="uir01" wx:if="{{matches.length === 0}}" type="empty" title="暂无已发布赛程" body="主办方发布后显示比赛时间与对阵。"/><button wx:for="{{matches}}" wx:key="publicMatchId" wx:if="{{index < 2}}" class="figma-row standings-schedule-row" data-id="{{item.publicMatchId}}" bindtap="match"><figma-icon mode="uir01" name="schedule" size="{{20}}"/><view class="figma-row__copy"><view class="figma-row__title">{{item.startLabel}}</view><view class="figma-row__subtitle">{{item.home.teamName}} vs {{item.away.teamName}} · {{item.locationLabel || item.courtName || '主场'}}</view></view><view class="figma-status {{item.status==='FINISHED' || item.resultStatus==='CONFIRMED' ? 'figma-status--green' : 'figma-status--orange'}}">{{item.standingsStatusLabel || item.statusLabel}}</view></button></view>
@@ -60,6 +116,13 @@
       </block>
 
       <button wx:if="{{!overview && tab==='ranking'}}" class="uir01-text-action" bindtap="rankingRules">查看完整排名、晋级与排名规则</button>
+      <view class="event-info-links"><button bindtap="eventInfo" data-panel="intro">赛事介绍</button><button bindtap="eventInfo" data-panel="teams">参赛球队</button><button bindtap="eventInfo" data-panel="announcements">公告</button></view>
+      <view wx:if="{{infoPanel}}" class="uir01-card event-info-panel">
+        <block wx:if="{{infoPanel==='intro'}}"><view class="uir01-card__title">赛事介绍</view><view class="uir01-card__meta">{{event.dateLabel}} · {{event.formatLabel}}</view><view class="uir01-card__meta">{{event.venueName || '场地待公布'}}</view><view class="uir01-caption">{{event.progressLabel}}</view></block>
+        <block wx:elif="{{infoPanel==='teams'}}"><view class="uir01-card__title">已公开球队</view><view wx:for="{{publicTeams}}" wx:key="key" class="uir01-card__action">{{item.name}}</view><view wx:if="{{!publicTeams.length}}" class="uir01-caption">球队信息尚未随公开赛程或积分提供。</view></block>
+        <block wx:else><view class="uir01-card__title">赛事公告</view><view class="uir01-caption">公告暂未提供，请以主办方公开通知为准。</view></block>
+        <button class="uir01-text-action" bindtap="eventInfo" data-panel="">收起</button>
+      </view>
       <button class="uir01-text-action" bindtap="toggleMore">{{moreOpen ? '收起更多赛事操作' : '更多赛事操作'}}</button>
       <block wx:if="{{moreOpen}}">
       <sponsorship-slot region-id="{{sponsorRegionId}}" catalog-version="{{sponsorCatalogVersion}}" event-public-id="{{sponsorEventPublicId}}" visible="{{sponsorVisible && !!event}}"/>
@@ -78,5 +141,4 @@
 
   <view wx:if="{{figmaState==='event-standings'}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost">查看排名规则</button><button class="figma-action figma-action--orange">查看比赛</button></view>
   <view wx:elif="{{figmaState==='event-access'}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost">返回我的任务</button><button class="figma-action figma-action--orange" bindtap="watch">返回公开赛事</button></view>
-  <view wx:elif="{{event}}" class="figma-fixed-actions"><button class="figma-action figma-action--ghost" bindtap="followPrimary" disabled="{{follow.busy || follow.state==='checking'}}">{{follow.busy ? '正在处理…' : follow.state==='active' || follow.state==='invalid' ? '我的关注' : follow.state==='signedOut' ? '登录后关注' : follow.state==='unknown' ? '重新核对' : '关注赛事'}}</button><button class="figma-action figma-action--orange" open-type="share" disabled="{{loading}}">分享赛事</button></view>
 </view>

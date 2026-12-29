@@ -250,6 +250,20 @@ test('follow from a shared public event, list it, survive revocation as invalid,
   await spectator.settle(anon);
   assert.equal(anon.page.data.event?.name, '合成关注杯', anon.page.data.error);
   assert.equal(anon.page.data.follow.state, 'signedOut');
+  // WATCHWX01. A guest opens the event's real public calendar. Team interest
+  // belongs to this device and publication, without an account or a roster write.
+  anon.page.teams();
+  const teams = spectator.openNavigated();
+  await spectator.settle(teams);
+  assert.equal(teams.page.data.teamCount, 2, teams.page.data.error);
+  const key = teams.page.data.choices[0].items[0].key;
+  teams.page.changeView({ currentTarget: { dataset: { view: 'profile', key } } });
+  const beforeInterest = requestsOf(spectator).length;
+  teams.page.follow();
+  teams.page.changeView({ currentTarget: { dataset: { view: 'following' } } });
+  assert.equal(teams.page.data.followingCount, 1);
+  assert.ok(teams.page.data.gamesCount > 0);
+  assert.equal(requestsOf(spectator).length, beforeInterest);
   for (const c of requestsOf(spectator)) {
     assert.ok(!c.url.includes('/v1/me/'), 'no private request when signed out: ' + c.url);
     assert.equal(c.header.Cookie, undefined);
@@ -288,6 +302,10 @@ test('follow from a shared public event, list it, survive revocation as invalid,
 
   // The organizer revokes public viewing (Web step).
   assert.equal(await viewing(ev, 'DISABLE'), null);
+  await teams.page.load();
+  assert.equal(teams.page.data.gamesCount, 0);
+  assert.equal(teams.page.data.eventName, '');
+  assert.equal(teams.page.data.chips.length, 0);
   await list.page.load();
   await fan.settle(list);
   assert.deepEqual(
@@ -317,6 +335,11 @@ test('follow from a shared public event, list it, survive revocation as invalid,
   // Re-enabling makes a new key; it inherits nothing, the page shows "not followed".
   const newKey = await viewing(ev, 'ENABLE');
   assert.notEqual(newKey, ev.publicEventId);
+  const newBoard = spectator.open('pages/fixtures/index', { event: newKey, view: 'following' });
+  await spectator.settle(newBoard);
+  assert.equal(newBoard.page.data.teamCount, 2, newBoard.page.data.error);
+  assert.equal(newBoard.page.data.followingCount, 0);
+  assert.equal(newBoard.page.data.gamesCount, 0);
   const renewed = fan.open('pages/event/index', { event: newKey });
   await fan.settle(renewed);
   assert.equal(renewed.page.data.follow.state, 'none');

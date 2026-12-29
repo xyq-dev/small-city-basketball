@@ -357,6 +357,10 @@
       "pages": ["index"]
     },
     {
+      "root": "pages/fixtures",
+      "pages": ["index"]
+    },
+    {
       "root": "pages/fan-submissions",
       "pages": ["index"]
     }

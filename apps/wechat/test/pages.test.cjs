@@ -14,6 +14,8 @@ function page(name, request, clock = Date) {
     require(specifier) {
       if (specifier.endsWith('/city-preference'))
         return { snapshot: () => ({ mode: 'NATIONWIDE' }) };
+      if (specifier.endsWith('/host-profile')) return require('../pages/watch/host-profile');
+      if (specifier.endsWith('/spectator-day')) return require('../utils/spectator-day');
       if (specifier.endsWith('/public-results')) return require('../utils/public-results');
       if (specifier.endsWith('/recent')) return { remember() {}, forget() {}, list: () => [] };
       return {

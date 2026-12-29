@@ -15,3 +15,21 @@
 .city-readonly-field--action { justify-content:flex-start; margin:0; background:#ffffff; text-align:left; }
 .city-readonly-field--action::after { border:0; }
 @media (max-width:360px) { .city-rebuild .figma-fixed-actions { grid-template-columns:minmax(104px,2fr) minmax(0,3fr); } .city-rebuild .figma-action { padding-right:10px; padding-left:10px; font-size:14px; } }
+
+.area-content { display:flex; flex-direction:column; gap:12px; padding:10px 12px calc(24px + env(safe-area-inset-bottom)); }
+.area-card { display:flex; flex-direction:column; padding:15px 16px 18px; background:#fff; border:1px solid #dce6f3; border-radius:15px; color:#102b49; }
+.area-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:14px; font-weight:700; line-height:22px; }
+.area-heading text { font-size:13px; color:#536881; font-weight:500; }
+.area-heading--large { font-size:17px; }
+.area-heading .area-search { display:flex; width:auto; align-items:center; min-height:44px; padding:0; margin:0; font-size:13px; font-weight:500; color:#265eae; background:transparent; }
+.area-place { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:17px; font-weight:700; line-height:25px; overflow-wrap:anywhere; }
+.area-place image { flex:none; width:18px; height:18px; }
+.area-row { display:flex; align-items:center; min-height:58px; border-bottom:1px solid #dbe4ef; gap:6px; font-size:15px; color:#536881; }
+.area-value { margin-left:auto; flex:1; text-align:right; font-size:15px; font-weight:700; color:#102b49; overflow-wrap:anywhere; }
+.area-keyword { padding-top:18px; }
+.area-keyword .area-field { display:block; width:100%; margin-top:6px; padding:0 12px; border:1px solid #dbe4ef; height:46px; box-sizing:border-box; border-radius:10px; background:#f3f6fb; font-size:16px; }
+.area-hint,.area-error { font-size:13px; line-height:20px; color:#536881; margin-top:7px; }
+.area-error { color:#b53333; }
+.area-hint--center { margin-top:2px; text-align:center; }
+.city-rebuild .area-button { display:flex; align-items:center; justify-content:center; padding:8px 12px; border-radius:10px; min-height:48px; color:#1051a4; font-size:15px; font-weight:700; background:#fff; }
+.city-rebuild .area-button--primary { color:#fff; background:#ed590f; }

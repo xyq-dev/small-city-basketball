@@ -1,9 +1,36 @@
 const api = require('../../utils/api');
+const day = require('../../utils/spectator-day');
 const publicResults = require('../../utils/public-results');
+const { hostScore } = require('../watch/host-profile');
 const { playableVideo, publicMarkers } = require('../../utils/public-highlights');
+// Render only the same verified scoring revision as the total, including overtime.
+function periods(snapshot) {
+  if (!snapshot.periods?.length) return [];
+  return hostScore(
+    {
+      score: snapshot.score,
+      regulationPeriods: snapshot.rules?.regulationPeriods,
+      periodScores: snapshot.periods.map((p) => ({
+        period: p.period,
+        home: p.home?.score,
+        away: p.away?.score,
+      })),
+    },
+    { clock: { period: snapshot.clock?.period || snapshot.periods.length } },
+  ).columns;
+}
 Page({
   data: {
     snapshot: null,
+    columns: [],
+    gameRows: [],
+    matchDates: [],
+    reminders: [],
+    selectedDay: '',
+    gameStage: '',
+    scheduleError: '',
+    remindNote: '',
+    reserving: '',
     clock: '未准备',
     media: [],
     mediaNotice: '',
@@ -17,6 +44,7 @@ Page({
     try {
       this.event = api.publicId(query.event);
       this.matchId = api.publicId(query.match);
+      if (query.tab === 'media') this.setData({ tab: 'media' });
       if (query.media !== undefined || query.marker !== undefined) {
         this.targetMedia = api.publicId(query.media);
         this.targetMarker = query.marker !== undefined ? api.publicId(query.marker) : '';
@@ -33,6 +61,7 @@ Page({
   onShow() {
     this.hidden = false;
     if (!this.event || this.poll) return;
+    if (this.data.snapshot && this.schedule) this.applyDay();
     this.poll = setInterval(() => this.load(), 5000);
     this.tick = setInterval(() => {
       if (this.data.snapshot)
@@ -60,21 +89,20 @@ Page({
     try {
       const client = api.getClient();
       const base = '/v1/public/events/' + this.event + '/matches/' + this.matchId;
-      const raw = (await client.requestPublic(base)).data;
-      const snapshot = {
-        ...publicResults.match(raw),
-        startLabel: api.publicTime(raw.startsAt),
-      };
+      const raw = day.scoped((await client.requestPublic(base)).data, this.event, this.matchId);
+      const snapshot = { ...day.row(raw, this.event), ...publicResults.marks(raw) };
       // Capture the scoring receipt immediately; a slow media request must not move the clock anchor.
       this.receivedAt = Date.now();
       if (!this.closed)
         this.setData({
           snapshot,
+          columns: periods(snapshot),
           clock: publicResults.clock(snapshot, this.receivedAt),
           error: '',
           stale: false,
           unavailable: false,
         });
+      if (!this.closed && snapshot.startsAt && this.data.tab === 'info') this.loadSchedule(client);
       try {
         const result = (await client.requestPublic(base + '/media')).data;
         if (!this.closed) this.showMedia(result, base + '/media');
@@ -85,16 +113,28 @@ Page({
       }
     } catch (error) {
       if (!this.closed) {
-        if (error.status === 404)
+        if (error.status === 404) {
+          this.schedule = null;
+          this.scheduleRead = null;
+          this.lastSchedule = null;
           this.setData({
             snapshot: null,
+            columns: [],
+            gameRows: [],
+            matchDates: [],
+            reminders: [],
+            selectedDay: '',
+            gameStage: '',
+            scheduleError: '',
+            remindNote: '',
             media: [],
+            mediaNotice: '',
             clock: '未准备',
             error: '观赛授权已撤销或比赛不可用',
             stale: false,
             unavailable: true,
           });
-        else
+        } else
           this.setData({
             media: [],
             error: error.message || '无法读取比赛',
@@ -105,6 +145,108 @@ Page({
       this.busy = false;
       if (!this.closed) this.setData({ loading: false });
     }
+  },
+  async loadSchedule(client = api.getClient()) {
+    if (this.closed || !this.data.snapshot) return;
+    if (this.schedule) this.applyDay();
+    if (this.scheduleRead || (this.lastSchedule && Date.now() - this.lastSchedule < 30000)) return;
+    const token = (this.scheduleRead = {});
+    try {
+      const rows = await api.allSchedule(client, this.event, 'live');
+      if (this.closed || this.scheduleRead !== token || !this.data.snapshot) return;
+      const projected = rows.map((m) => day.row(m, this.event));
+      if (!projected.some((m) => m.publicMatchId === this.matchId))
+        throw new Error('当前场次不在已公开赛程里');
+      this.schedule = projected;
+      this.lastSchedule = Date.now();
+      this.applyDay();
+    } catch {
+      if (!this.closed && this.scheduleRead === token) {
+        this.schedule = null;
+        this.setData({
+          matchDates: [],
+          gameRows: [],
+          reminders: [],
+          gameStage: '',
+          scheduleError: '赛程暂时无法读取，请稍后重试。',
+        });
+      }
+    } finally {
+      if (this.scheduleRead === token) this.scheduleRead = null;
+    }
+  },
+  applyDay(key = this.data.selectedDay) {
+    const main = this.data.snapshot;
+    if (!this.schedule || !main || this.closed) return;
+    // The individual snapshot is refreshed more frequently than the full tournament.
+    const rows = this.schedule.map((row) =>
+      row.publicMatchId === this.matchId
+        ? { ...main, stage: row.groupKey ? row.groupKey + '组' : main.stage }
+        : row,
+    );
+    const matchDates = day.dates(rows);
+    const selectedDay = matchDates.some((d) => d.key === key) ? key : main.dayKey;
+    const visible = rows.filter((row) => row.dayKey === selectedDay);
+    const reminders = day.calendarRows(this.event, main.eventName, visible);
+    const slots = new Map(reminders.map((row) => [row.publicMatchId, row]));
+    const gameRows = visible.map((row) => ({
+      publicMatchId: row.publicMatchId,
+      current: row.publicMatchId === this.matchId,
+      stage: row.stage,
+      tipoff: row.tipoff,
+      score: row.score,
+      live: row.live,
+      statusLabel: row.shortStatus,
+      home: row.home?.teamName || '待定',
+      away: row.away?.teamName || '待定',
+      reminder: day.reminder(slots.get(row.publicMatchId)),
+    }));
+    const group = rows.find((m) => m.publicMatchId === this.matchId)?.stage || '';
+    this.setData({
+      matchDates,
+      selectedDay,
+      gameRows,
+      reminders,
+      scheduleError: '',
+      gameStage: group.endsWith('组') ? group + '小组赛' : group,
+    });
+  },
+  selectDay(e) {
+    const key = e.currentTarget.dataset.day;
+    if (this.data.matchDates.some((d) => d.key === key)) {
+      this.setData({ remindNote: '' });
+      this.applyDay(key);
+    }
+  },
+  async reserve(e) {
+    await day.reserve(this, e, () => this.data.reminders);
+    this.applyDay();
+  },
+  teams() {
+    if (this.data.snapshot) day.fixtures(this.event, 'teams');
+  },
+  fixtures() {
+    if (this.data.snapshot) day.fixtures(this.event);
+  },
+  another(e) {
+    const id = e.currentTarget.dataset.id;
+    if (this.matchId === id || !this.data.gameRows.some((r) => r.publicMatchId === id)) return;
+    wx.redirectTo({ url: '/pages/match/index?event=' + this.event + '&match=' + api.publicId(id) });
+  },
+  goBack() {
+    wx.navigateBack({
+      delta: 1,
+      fail: () =>
+        this.event && this.data.snapshot
+          ? wx.redirectTo({ url: '/pages/event/index?event=' + this.event })
+          : this.watch(),
+    });
+  },
+  copyVenue() {
+    if (this.data.snapshot?.courtName) wx.setClipboardData({ data: this.data.snapshot.courtName });
+  },
+  openLive() {
+    if (this.data.snapshot?.live && !this.data.stale) day.live(this.event, this.matchId);
   },
   showMedia(result, base) {
     if (
@@ -169,8 +311,9 @@ Page({
   tab(e) {
     if (this.data.loading) return;
     const tab = e.currentTarget.dataset.tab;
-    if (tab === 'info') this.clipEnd = null;
-    if (['info', 'media'].includes(tab)) this.setData({ tab });
+    if (tab !== 'media') this.clipEnd = null;
+    if (['info', 'stats', 'media', 'teams'].includes(tab)) this.setData({ tab });
+    if (tab === 'info' && this.data.snapshot?.startsAt) this.loadSchedule();
   },
   watch() {
     wx.navigateTo({ url: '/pages/watch/index' });

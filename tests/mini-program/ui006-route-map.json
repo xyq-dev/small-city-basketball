@@ -398,5 +398,9 @@
   {
     "route": "pages/my-events/create",
     "figmaNode": "528:11363"
+  },
+  {
+    "route": "pages/fixtures/index",
+    "figmaNode": "714:71528"
   }
 ]

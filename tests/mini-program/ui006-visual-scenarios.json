@@ -3333,5 +3333,11 @@
     "figmaNode": "528:11363",
     "name": "multievent-create",
     "fixture": "multievent-create.json"
+  },
+  {
+    "route": "pages/fixtures/index",
+    "figmaNode": "714:71528",
+    "name": "watchwx-fixtures",
+    "fixture": "watchwx-fixtures.json"
   }
 ]

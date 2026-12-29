@@ -1,4 +1,14 @@
 const api = require('./api');
+// Stable decorative mark for the same public team in every spectator view.
+function mark(team, side) {
+  const key = team?.teamKey;
+  if (!key) return '/assets/livewx/' + side + '.svg';
+  const n = Array.from(key).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 6;
+  return '/assets/spectator/badges/' + n + '.svg';
+}
+function marks(game) {
+  return { homeMark: mark(game.home, 'home'), awayMark: mark(game.away, 'away') };
+}
 function kind(value) {
   if (!value || value.adjudication === undefined || value.adjudication === null) return null;
   if (!['FORFEIT', 'CANCELLED'].includes(value.adjudication.kind))
@@ -72,4 +82,4 @@ function progress(value) {
 function clock(value, receivedAt) {
   return kind(value) ? '无实际计时记录' : api.clockText(value, receivedAt);
 }
-module.exports = { kind, status, match, slot, progress, clock };
+module.exports = { mark, marks, kind, status, match, slot, progress, clock };
