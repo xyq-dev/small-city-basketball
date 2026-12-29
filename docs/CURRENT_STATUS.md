@@ -1,5 +1,9 @@
 # 当前状态
 
+## MATCHDAYINT01 · 网页记分与四机位导播
+
+2026-12-29 整合 12 个 PR，覆盖场边记分、比赛日设计、双平台节目窗口、推流控制、限时云导播测试和局域网四手机接入。见[来源与测试](tasks/MATCHDAYINT01.md)和[合并记录](handoffs/MATCHDAYINT01.md)。下方为各阶段原始记录。未部署，未执行生产迁移。
+
 ## WATCHWX01 · 全国观赛与球队关注
 
 2026-12-29 已通过 [PR #133](https://github.com/xyq-dev/small-city-basketball/pull/133) 合并至 main，合并提交 [7f0ab025](https://github.com/xyq-dev/small-city-basketball/commit/7f0ab025c9108599dcd95bed1cc7cfd14612b5ed)。PR 与合并提交各 7 项 CI 通过。首页按行政地区和本地关键词发现多赛事，赛事与比赛详情共用公开赛程，新增整届总览、交叉筛选和本机球队关注。游客可看，无需入队。未改服务端和数据库，未部署、未上传体验版。验证与合并记录见下方交接。
