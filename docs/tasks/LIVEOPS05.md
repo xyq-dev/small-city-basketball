@@ -1,5 +1,7 @@
 # LIVEOPS05 · 导播台双平台开播
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-28（北京时间），负责人及集成人 Codex，本地开发及定向验证完成，独立分支待评审。
 
 - 仓库 xyq-dev/small-city-basketball，工作目录 /workspace/scratch/e3bee71452ba/scb。核验 origin/main 6359f73a、四机位分支 f91aeb4c（#124）及设计分支 94754fcc（#125）。独立分支 feat/liveops05-dual-platform 在 main 上重放四机位提交得到 468a0e93，开工干净。保留两个原分支。

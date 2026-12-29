@@ -7,4 +7,6 @@
 - 验收检查点　已完成 40 个并行操作状态，回读 261 条交互，核对两种开播顺序及恢复路径。交付 10 张 WebP 预览。验证范围限设计与文档，不涉及业务测试、真实登录、推流和生产变更。Migration 未编写、未执行。
 - 待评审　与其他导播 PR 分开审查。当前分支不代表 main 已收录，未合并、未部署。
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 [设计入口](../design/LIVEOPS04/README.md) · [检查记录](../handoffs/LIVEOPS04.md)

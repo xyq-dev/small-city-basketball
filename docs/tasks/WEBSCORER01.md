@@ -1,5 +1,7 @@
 # WEBSCORER01 · 网页现场记分台
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-27（Asia/Shanghai） · 负责人及集成人 Codex · REVIEW · 目标分支 feat/webscorer01-courtside
 
 基线为 xyq-dev/small-city-basketball 的 main 5635fb74e86997087069fb02b2e90d6b8acc530c。工作目录 /workspace/scratch/e3bee71452ba/web，GitHub 按 SHA 读取的独立源码副本，无本地 Git checkout。仅允许开发测试、推送本任务分支和开 PR。未获合并、打包发布、部署或迁移授权。

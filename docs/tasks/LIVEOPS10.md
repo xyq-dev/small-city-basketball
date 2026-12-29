@@ -1,5 +1,7 @@
 # LIVEOPS10 · 云端导播核心
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-28 北京时间 · Codex 唯一集成人 · REVIEW · BRANCH_ONLY
 
 已核对 xyq-dev/small-city-basketball，main 6359f73a，基于 #129 433d9baae27d2ecddeaf4f0de12cc5b610e02e5b 创建独立工作树 /workspace/scratch/e3bee71452ba/scb-live10 的 feat/liveops10-cloud-director，初始干净。设计来源 #130。

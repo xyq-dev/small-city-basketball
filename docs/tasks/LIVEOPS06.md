@@ -1,5 +1,7 @@
 # LIVEOPS06 · 直播总控设计
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-28（北京时间） · Codex 负责并集成 · 设计范围 DONE · 独立文档分支，未合并
 
 - 仓库 xyq-dev/small-city-basketball。基线 main `6359f73a35d9bdd544f3e4ac524c1b9280ce85ed`，独立工作树 `/workspace/scratch/e3bee71452ba/scb-live06`，分支 `docs/liveops06-broadcast-controls`。开工时工作树干净。

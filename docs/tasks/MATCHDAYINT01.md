@@ -1,6 +1,6 @@
 # MATCHDAYINT01 · 记分台、比赛日设计和四机位导播整合
 
-2026-12-29 · REVIEW · BRANCH_ONLY
+2026-12-29 · DONE · MAIN。经 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合并至 [dc9a5b7d](https://github.com/xyq-dev/small-city-basketball/commit/dc9a5b7d63332352262c0a1d53bb4bafe2a98f0f)。[PR](https://github.com/xyq-dev/small-city-basketball/actions/runs/52453935493) 和 [main](https://github.com/xyq-dev/small-city-basketball/actions/runs/52458373515) 各 4 项检查通过。未部署、未执行生产迁移、未上传体验版。
 
 基线为 main `f311827760f519f84f01e1e9419e50eeef9d4502`，工作目录 `/workspace/scratch/518bcd0e9e83/scb`，整合分支 `integration/matchday-liveops`。本轮按用户要求测试并合并分支。保留 WATCHWX01 的公开观赛及此前视频号功能。禁止生产迁移、开通付费资源、部署、实际推流及上传体验版。原任务卡中的分支状态是各阶段交付记录。
 

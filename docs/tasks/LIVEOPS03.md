@@ -1,5 +1,7 @@
 # LIVEOPS03 · 四机位直播导播开发
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-27　负责人及集成人 Codex　REVIEW
 
 - 仓库 `xyq-dev/small-city-basketball`，独立 checkout `/workspace/scratch/e3bee71452ba/scb`，基于 main `5635fb74e86997087069fb02b2e90d6b8acc530c`，开工干净，分支 `feat/liveops02-four-camera`。设计来源 [LIVEOPS02](https://github.com/xyq-dev/small-city-basketball/pull/123)，不依赖未合并 PR 的业务代码。

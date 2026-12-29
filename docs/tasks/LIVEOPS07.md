@@ -1,5 +1,7 @@
 # LIVEOPS07 · 导播台开播与结束总控
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-28（北京时间） · Codex 独立负责和集成 · IN_PROGRESS · LOCAL_ONLY
 
 - 核验 xyq-dev/small-city-basketball，main 6359f73a，四机位和双平台 #126 仍独立，基于其 94f26f17 新建 feat/liveops07-broadcast-controls，初始工作树 /workspace/scratch/e3bee71452ba/scb-live07 干净。设计按 #127 的 1e84f2f。

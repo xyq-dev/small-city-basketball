@@ -1,5 +1,7 @@
 # LIVEOPS08 · 导播台分发协议兼容
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-28 北京时间 · Codex 独立负责和集成 · REVIEW · BRANCH_ONLY
 
 - 核对 xyq-dev/small-city-basketball，main 6359f73a。基于未合并的 #128 525f31e6 新建 feat/liveops08-rtmp-rtmps，独立工作树 /workspace/scratch/e3bee71452ba/scb-live08 初始干净。

@@ -1,5 +1,7 @@
 # LIVEOPS11 · 局域网四手机导播
 
+2026-12-29 · DONE · MAIN。已通过 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合入主线，见[整合与验收](../handoffs/MATCHDAYINT01.md)。下文保留原阶段记录。
+
 2026-12-28 Asia/Shanghai · REVIEW · BRANCH_ONLY · Codex 负责开发与集成
 
 已核验 xyq-dev/small-city-basketball，独立工作树 `/workspace/scratch/e3bee71452ba/scb11`，初始干净。main 为 6359f73a。基于未合并 #131 的 76b95629acb09c62f9d252f924aee5c4feef78f6 创建 `feat/liveops11-lan-director`，保留云端测试模式的隔离边界。允许修改导播前端、信令服务、共享导播契约、关联测试/测试脚本、局部设计与交接文档。授权隔离开发测试、提交推送、本分支 PR 和 CI。禁止合并、部署、生产迁移、付费云资源及正式开播。
