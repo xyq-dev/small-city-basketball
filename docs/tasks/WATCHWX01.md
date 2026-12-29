@@ -1,6 +1,6 @@
 # WATCHWX01 · 全国观赛与球队关注
 
-2026-12-29 Asia/Shanghai · IN_PROGRESS · LOCAL_ONLY
+2026-12-29 Asia/Shanghai · IN_PROGRESS · feat/watch-local-schedule
 
 - 集成与任务记录由 Codex 负责。开工目录 /workspace/scratch/518bcd0e9e83/scb，origin https://github.com/xyq-dev/small-city-basketball.git，main 6359f73a35d9bdd544f3e4ac524c1b9280ce85ed，初始工作树干净，分支 feat/watch-local-schedule。
 - 用户已确认观众端效果图，授权提交、推送、PR、CI 通过后合并 main 并删除本次分支。禁止部署、上传体验版及操作生产数据。
