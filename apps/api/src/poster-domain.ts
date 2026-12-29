@@ -1,5 +1,7 @@
 import { ApiError } from './errors.js';
 import { execFile } from 'node:child_process';
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { invalid, objectInput, resourceId } from './validation.js';
 import { requestId, versionInput } from './recruitment-domain.js';
@@ -105,6 +107,25 @@ function label(value: string, limit: number) {
   return escapePosterText(chars.length > limit ? chars.slice(0, limit - 1).join('') + '…' : value);
 }
 /** Pure recipe-to-SVG: only our shapes/text and re-encoded JPEG thumbnails, never user HTML/URLs. */
+function posterTextUnits(value: string): number {
+  let units = 0;
+  for (const ch of Array.from(value)) {
+    units += ch.codePointAt(0)! <= 0x7f ? 0.55 : 1;
+  }
+  return units;
+}
+function eventTitleFontSize(name: string): number {
+  const units = posterTextUnits(name);
+  if (units > 24) return 31;
+  if (units > 18) return 36;
+  return 46;
+}
+function teamNameFontSize(name: string): number {
+  const units = posterTextUnits(name);
+  if (units > 18) return 34;
+  if (units > 12) return 40;
+  return 50;
+}
 export function posterSvg(
   recipe: PosterRecipe,
   thumbnails: ReadonlyMap<string, string> = new Map(),
@@ -119,10 +140,11 @@ export function posterSvg(
     anchor = 'start',
   ) =>
     `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" text-anchor="${anchor}" font-family="sans-serif">${value}</text>`;
+  const eventFontSize = eventTitleFontSize(recipe.eventName);
   const chunks = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#123c73"/><rect x="0" y="0" width="${width}" height="18" fill="#f28c28"/>`,
     text(64, 92, '小城市篮球', 38, '#f7b266'),
-    text(64, 170, label(recipe.eventName, 28), 46),
+    text(64, 170, label(recipe.eventName, 28), eventFontSize),
     text(64, 262, label(recipe.headline, 25), 64),
     text(64, 318, label(recipe.subtitle, 42), 28, '#cedcec'),
   ];
@@ -152,8 +174,10 @@ export function posterSvg(
         ),
       );
   } else {
+    const homeTeam = recipe.teams[0] || '';
+    const awayTeam = recipe.teams[1] || '';
     chunks.push(
-      text(540, 490, label(recipe.teams[0] || '', 22), 50, '#ffffff', 'middle'),
+      text(540, 490, label(homeTeam, 22), teamNameFontSize(homeTeam), '#ffffff', 'middle'),
       text(
         540,
         640,
@@ -162,7 +186,7 @@ export function posterSvg(
         '#f7b266',
         'middle',
       ),
-      text(540, 790, label(recipe.teams[1] || '', 22), 50, '#ffffff', 'middle'),
+      text(540, 790, label(awayTeam, 22), teamNameFontSize(awayTeam), '#ffffff', 'middle'),
     );
     recipe.lines
       .slice(0, 4)
@@ -206,19 +230,34 @@ export async function requirePosterChineseFonts(check = posterChineseFontsAvaila
   if (!(await check()))
     throw new ApiError(503, 'POSTER_FONT_UNAVAILABLE', '中文字体暂不可用，请联系运营后重试');
 }
-/** Compare real raster glyphs; two different Han strings must never be identical tofu. */
-export async function posterChineseFontsAvailable(): Promise<boolean> {
-  // Missing-glyph boxes can contain distinct hexadecimal code points; raster inequality alone
-  // is insufficient. Require fontconfig to report a font covering Chinese before the probe.
+async function hasSystemChineseFont(): Promise<boolean> {
+  if (process.platform === 'win32') {
+    const fontsDir = join(process.env.SystemRoot || 'C:\\Windows', 'Fonts');
+    for (const file of ['msyh.ttc', 'msyhbd.ttc', 'simhei.ttf', 'simsun.ttc', 'deng.ttf']) {
+      try {
+        await access(join(fontsDir, file));
+        return true;
+      } catch {
+        /* Try next installed Windows CJK font. */
+      }
+    }
+    return false;
+  }
   try {
     const { stdout } = await promisify(execFile)('fc-list', [':lang=zh', 'family'], {
       timeout: 2000,
       maxBuffer: 16384,
     });
-    if (!stdout.trim()) return false;
+    return Boolean(stdout.trim());
   } catch {
     return false;
   }
+}
+/** Compare real raster glyphs; two different Han strings must never be identical tofu. */
+export async function posterChineseFontsAvailable(): Promise<boolean> {
+  // Missing-glyph boxes can contain distinct hexadecimal code points; raster inequality alone
+  // is insufficient. Require the OS font catalog to report a CJK font before the raster probe.
+  if (!(await hasSystemChineseFont())) return false;
   const sharp = (await import('sharp')).default;
   const draw = (value: string) =>
     sharp(

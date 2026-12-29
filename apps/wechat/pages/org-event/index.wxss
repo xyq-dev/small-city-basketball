@@ -21,7 +21,7 @@
 .org-match-card__vs { color:#b94a16; font-size:12px; }
 .org-match-card__footer { display:flex; align-items:center; justify-content:space-between; color:#142b44; font-size:12px; line-height:18px; }
 .org-data-switch { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border-radius:12px; background:#e6ebf2; }
-.org-data-switch button { min-height:44px; margin:0; padding:0 8px; border-radius:9px; background:transparent; color:#51657d; font-size:13px; }
+.org-data-switch button { width:100%; min-height:44px; margin:0; padding:0 8px; border-radius:9px; background:transparent; color:#51657d; font-size:13px; }
 .org-data-switch button::after { border:0; }
 .org-data-switch button.is-active { background:#fff; color:#142b44; font-weight:700; }
 .org-section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
@@ -34,7 +34,7 @@
 .org-round-label { padding-top:8px; border-top:1px solid #e6ebf2; color:#51657d; font-size:12px; font-weight:700; line-height:18px; }
 .org-bracket-slot { padding:8px 0; }
 .org-lifecycle__choices { display:flex; flex-wrap:wrap; gap:8px; }
-.org-lifecycle__choices button { min-height:44px; margin:0; padding:8px 12px; border:1px solid #7c8ea5; border-radius:22px; background:#fff; color:#142b44; font-size:13px; line-height:20px; }
+.org-lifecycle__choices button { width:auto; min-height:44px; margin:0; padding:8px 12px; border:1px solid #7c8ea5; border-radius:22px; background:#fff; color:#142b44; font-size:13px; line-height:20px; }
 .org-lifecycle__choices button.is-active { border-color:#142b44; background:#142b44; color:#fff; }
 
 @media (max-width:360px) {
