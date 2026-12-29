@@ -718,6 +718,11 @@ export class SchedulingService extends ApplicationService {
     )
       business('UNSUPPORTED_SCHEDULE_ALGORITHM', '不支持的排赛算法');
     const policy = parseSchedulePolicy(input.policy);
+    if (
+      policy.importedHomePairs ||
+      (input.groupConfig as GroupKnockoutConfig | undefined)?.importedOrder
+    )
+      invalid('指定分组与主客顺序请使用赛程导入确认流程');
     const reason =
       input.redrawReason === undefined ? null : text(input.redrawReason, 'redrawReason', 1, 500);
     return this.transaction(async (client) => {
@@ -790,70 +795,97 @@ export class SchedulingService extends ApplicationService {
             : event.row.format === 'DOUBLE_ROUND_ROBIN'
               ? generateDoubleRoundRobinPairings(freeze, policy, seed)
               : generatePairings(freeze, policy, seed);
-      await this.ensureFreshSession(client, ctx);
-      if (previous)
-        await client.query(
-          "UPDATE schedule_revisions SET status='SUPERSEDED',version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2",
-          [ctx.orgId, previous],
-        );
-      const id = randomUUID();
-      const r = await client.query<RevisionRow>(
-        `INSERT INTO schedule_revisions(id,org_id,event_id,freeze_id,algorithm_version,seed,input_hash,pairing_hash,policy,source,rounds,ordered_entry_ids,redraw_reason,previous_revision_id,created_by,group_config) VALUES($1,$2,$3,$4,$15,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12,$13,$14,$16::jsonb) RETURNING *`,
+      const revision = await this.storeSchedule(
+        client,
+        ctx,
+        event,
+        freeze,
+        policy,
+        seed,
+        input.algorithmVersion as RevisionRow['algorithm_version'],
+        groupConfig,
+        generated,
+        reason,
+      );
+      return this.revisionDto(client, await this.event(client, ctx, event.row.id, false), revision);
+    });
+  }
+
+  protected async storeSchedule(
+    client: PoolClient,
+    ctx: OrgActor,
+    event: EventAccess,
+    freeze: RegistrationFreezeData,
+    policy: RevisionRow['policy'],
+    seed: string,
+    algorithmVersion: RevisionRow['algorithm_version'],
+    groupConfig: GroupKnockoutConfig | null,
+    generated: ReturnType<typeof generatePairings>,
+    reason: string | null,
+  ) {
+    const previous = event.row.current_schedule_revision_id;
+    await this.ensureFreshSession(client, ctx);
+    if (previous)
+      await client.query(
+        "UPDATE schedule_revisions SET status='SUPERSEDED',version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2",
+        [ctx.orgId, previous],
+      );
+    const id = randomUUID();
+    const r = await client.query<RevisionRow>(
+      `INSERT INTO schedule_revisions(id,org_id,event_id,freeze_id,algorithm_version,seed,input_hash,pairing_hash,policy,source,rounds,ordered_entry_ids,redraw_reason,previous_revision_id,created_by,group_config) VALUES($1,$2,$3,$4,$15,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12,$13,$14,$16::jsonb) RETURNING *`,
+      [
+        id,
+        ctx.orgId,
+        event.row.id,
+        freeze.id,
+        seed,
+        generated.inputHash,
+        generated.pairingHash,
+        JSON.stringify(policy),
+        JSON.stringify(freeze),
+        JSON.stringify(generated.rounds),
+        JSON.stringify(generated.orderedEntryIds),
+        reason,
+        previous,
+        ctx.user.id,
+        algorithmVersion,
+        groupConfig ? JSON.stringify(groupConfig) : null,
+      ],
+    );
+    const entries = new Map(freeze.entries.map((e) => [e.entryId, e]));
+    for (const f of generated.fixtures)
+      await client.query(
+        'INSERT INTO schedule_fixtures(org_id,event_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,court_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
         [
-          id,
           ctx.orgId,
           event.row.id,
-          freeze.id,
-          seed,
-          generated.inputHash,
-          generated.pairingHash,
-          JSON.stringify(policy),
-          JSON.stringify(freeze),
-          JSON.stringify(generated.rounds),
-          JSON.stringify(generated.orderedEntryIds),
-          reason,
-          previous,
-          ctx.user.id,
-          input.algorithmVersion,
-          groupConfig ? JSON.stringify(groupConfig) : null,
+          id,
+          f.fixtureKey,
+          f.roundNo,
+          f.positionNo,
+          f.homeEntryId,
+          f.awayEntryId,
+          entries.get(f.homeEntryId)!.teamId,
+          entries.get(f.awayEntryId)!.teamId,
+          f.courtId,
+          f.startsAt,
+          f.endsAt,
         ],
       );
-      const entries = new Map(freeze.entries.map((e) => [e.entryId, e]));
-      for (const f of generated.fixtures)
-        await client.query(
-          'INSERT INTO schedule_fixtures(org_id,event_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-          [
-            ctx.orgId,
-            event.row.id,
-            id,
-            f.fixtureKey,
-            f.roundNo,
-            f.positionNo,
-            f.homeEntryId,
-            f.awayEntryId,
-            entries.get(f.homeEntryId)!.teamId,
-            entries.get(f.awayEntryId)!.teamId,
-          ],
-        );
-      await client.query(
-        'UPDATE events SET current_schedule_revision_id=$3,version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
-        [ctx.orgId, event.row.id, id],
-      );
-      await this.audit(
-        client,
-        ctx.user.id,
-        ctx.orgId,
-        previous ? 'SCHEDULE_REDRAWN' : 'SCHEDULE_CREATED',
-        'event',
-        event.row.id,
-        { revisionId: id, previousRevisionId: previous, reason },
-      );
-      return this.revisionDto(
-        client,
-        await this.event(client, ctx, event.row.id, false),
-        r.rows[0]!,
-      );
-    });
+    await client.query(
+      'UPDATE events SET current_schedule_revision_id=$3,version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
+      [ctx.orgId, event.row.id, id],
+    );
+    await this.audit(
+      client,
+      ctx.user.id,
+      ctx.orgId,
+      previous ? 'SCHEDULE_REDRAWN' : 'SCHEDULE_CREATED',
+      'event',
+      event.row.id,
+      { revisionId: id, previousRevisionId: previous, reason },
+    );
+    return r.rows[0]!;
   }
   private async writable(
     client: PoolClient,

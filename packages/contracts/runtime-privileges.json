@@ -1114,6 +1114,12 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["key_id", "payload_ciphertext", "consent_at", "updated_at"]
     },
+    "organizer_settings": { "privileges": ["SELECT", "INSERT"], "updateColumns": [] },
+    "organizer_entries": { "privileges": ["SELECT", "INSERT"], "updateColumns": [] },
+    "match_reports": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["title", "body", "method", "version", "reviewed_by", "published_at"]
+    },
     "cloud_director_tests": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["document", "updated_at"]

@@ -1,0 +1,80 @@
+{
+  "name": "organizer-scorer",
+  "route": "pages/scorer/index",
+  "state": "synthetic-populated",
+  "designSource": "Figma 726:72389",
+  "static": true,
+  "expectText": ["现场记分台", "72", "68", "02:18", "节次设置", "球员统计", "结束比赛"],
+  "data": {
+    "held": true,
+    "canControl": true,
+    "match": {
+      "eventName": "渔网杯 · A组小组赛",
+      "home": "黄坡队",
+      "away": "祥山队",
+      "status": "LIVE"
+    },
+    "board": {
+      "home": {
+        "name": "黄坡队",
+        "score": 72,
+        "fouls": 3,
+        "timeouts": 1
+      },
+      "away": {
+        "name": "祥山队",
+        "score": 68,
+        "fouls": 2,
+        "timeouts": 1
+      },
+      "periodLabel": "第4节",
+      "clockLabel": "2:18",
+      "gameClock": "02:18",
+      "running": false,
+      "teams": [
+        {
+          "name": "黄坡队",
+          "score": 72,
+          "fouls": 3,
+          "timeouts": 1,
+          "side": "HOME"
+        },
+        {
+          "name": "祥山队",
+          "score": 68,
+          "fouls": 2,
+          "timeouts": 1,
+          "side": "AWAY"
+        }
+      ],
+      "mainPoints": 2,
+      "otherPoints": [1, 3],
+      "allowedScores": [1, 2, 3],
+      "playerMode": true
+    },
+    "latest": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "key": "00000000-0000-4000-8000-000000000003",
+      "seq": 71,
+      "text": "黄坡队 30号 · 三分命中",
+      "time": "12-31 20:42",
+      "periodLabel": "第4节",
+      "canVoid": true,
+      "side": "HOME",
+      "stamp": "20:42",
+      "change": "69 : 68  →  72 : 68"
+    },
+    "history": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "key": "00000000-0000-4000-8000-000000000003",
+        "seq": 71,
+        "text": "黄坡队 30号 · 三分命中",
+        "time": "12-31 20:42",
+        "periodLabel": "第4节",
+        "canVoid": true,
+        "side": "HOME"
+      }
+    ]
+  }
+}

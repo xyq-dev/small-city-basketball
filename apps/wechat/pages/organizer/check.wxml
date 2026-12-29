@@ -1,0 +1,58 @@
+<scb-header mode="uir01" title="{{preview ? '观众预览' : '赛事发布前检查'}}" local-back="{{true}}" bind:back="back" disabled="{{busy}}"/>
+<view class="scb-ui-page work">
+  <figma-skeleton wx:if="{{loading}}" rows="4"/>
+  <figma-feedback wx:elif="{{!plan}}" type="error" title="无法读取赛事" body="{{error}}" action-label="返回工作台" bind:action="back"/>
+  <block wx:else>
+    <view class="hero">
+      <image src="{{plan.organizer.cover === 'live' ? '/assets/account/home-court.jpg' : '/assets/spectator/court.jpg'}}" mode="aspectFill"/>
+      <view class="shade"/>
+      <view class="hero-name">{{plan.event.name}}</view>
+      <view class="place">{{plan.organizer.region || plan.event.venueName || '场馆待定'}}</view>
+    </view>
+    <view wx:if="{{notice}}" class="success">{{notice}}</view>
+    <view wx:if="{{error}}" class="warning" role="alert">{{error}}</view>
+    <block wx:if="{{preview}}">
+      <view class="paper">
+        <view class="heading">全部赛程<text class="count">共 {{fixtures.length}} 场</text></view>
+        <view class="sub">仅预览，未改变赛事公开范围。</view>
+        <view class="fixture" wx:for="{{fixtures}}" wx:key="key">
+          <view>{{item.home}}　VS　{{item.away}}</view>
+          <view class="muted">{{item.time}} · {{item.court}}</view>
+        </view>
+        <view wx:if="{{!fixtures.length}}" class="sub">赛程尚未编排</view>
+      </view>
+      <view class="dock"><button class="primary" bindtap="audience">返回发布检查</button></view>
+    </block>
+    <block wx:else>
+      <view class="summary {{passed === 4 ? '' : 'incomplete'}}">
+        <view class="shield"><scb-icon wx:if="{{passed === 4}}" name="check" size="29" tone="white"/><text wx:else>!</text></view>
+        <view class="flex">
+          <view class="bold">{{plan.published ? '赛程已发布' : passed === 4 ? '全部检查通过' : '发布前还需完善'}}</view>
+          <view>{{plan.teams.length}} 支球队 · {{plan.groupCount ? plan.groupCount + ' 个小组 · ' : ''}}{{plan.matchCount}} 场{{plan.groupCount ? '小组赛' : '比赛'}}</view>
+        </view>
+      </view>
+      <view class="paper">
+        <view class="row"><view class="heading">发布检查</view><text class="{{passed === 4 ? 'green' : 'orange'}}">{{passed}}/4 已通过</text></view>
+        <button class="check" wx:for="{{checks}}" wx:key="key" bindtap="go" data-page="{{item.page}}" disabled="{{busy}}">
+          <view class="tick {{item.passed ? '' : 'incomplete'}}"><scb-icon wx:if="{{item.passed}}" name="check" size="13" tone="white"/><text wx:else>!</text></view>
+          <view>{{item.label}}</view><view class="detail flex">{{item.detail}}</view><scb-icon name="chevron-right" size="15"/>
+        </button>
+      </view>
+      <view class="paper" wx:if="{{!plan.published && !locked && !done}}">
+        <view class="heading">发布设置</view>
+        <button class="row line public-setting" role="switch" aria-checked="{{allowView}}" data-key="view" disabled="{{busy}}" bindtap="toggle">允许游客查看赛程<view class="slider {{allowView ? 'on' : ''}}"/></button>
+        <button class="row line public-setting" role="switch" aria-checked="{{list}}" data-key="list" disabled="{{!allowView || busy}}" bindtap="toggle"><text class="flex">展示在{{region || '公开'}}赛事列表</text><view class="slider {{list ? 'on' : ''}}"/></button>
+        <view class="sub">手机号、证件号等个人信息不公开。</view>
+      </view>
+      <button wx:else class="light" data-page="event-setup" bindtap="go">查看公开观赛与目录设置</button>
+      <view class="dock">
+        <button wx:if="{{locked}}" class="primary" bindtap="load">刷新发布状态</button>
+        <block wx:else>
+          <button wx:if="{{!done}}" class="light" bindtap="audience" disabled="{{busy}}">观众预览</button>
+          <button wx:if="{{plan.published || done}}" data-page="organizer-day" class="primary" bindtap="go">比赛日工作台<scb-icon name="arrow-right" tone="white" size="17"/></button>
+          <button wx:else class="primary" bindtap="publish" disabled="{{busy || !readyToPublish}}">确认发布赛事<scb-icon name="arrow-right" tone="white" size="17"/></button>
+        </block>
+      </view>
+    </block>
+  </block>
+</view>

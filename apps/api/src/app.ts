@@ -1,3 +1,6 @@
+import { OrganizerController } from './organizer-controller.js';
+import { OrganizerService } from './organizer-service.js';
+import { MatchReportService } from './match-report-service.js';
 import 'reflect-metadata';
 import {
   Controller,
@@ -803,6 +806,7 @@ export async function createApi(
         ParticipantEntriesController,
         InvitationAcceptanceController,
         SchedulingController,
+        OrganizerController,
         KnockoutController,
         ScoringController,
         StandingsController,
@@ -889,6 +893,8 @@ export async function createApi(
         { provide: SCB_MEDIA_SERVICE, useValue: media },
         { provide: 'SCB_MEDIA_OBJECT_STORAGE', useValue: mediaStorage },
         { provide: SCB_COMMERCE_SERVICE, useValue: commerce },
+        { provide: 'SCB_ORGANIZER', useValue: new OrganizerService(pool, options) },
+        { provide: 'SCB_REPORTS', useValue: new MatchReportService(pool, options) },
         { provide: SCHEDULING_SERVICE, useValue: scheduling },
         { provide: SCB_KNOCKOUT_SERVICE, useValue: knockout },
         { provide: SCB_SCORING_SERVICE, useValue: scoring },

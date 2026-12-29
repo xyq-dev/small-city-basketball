@@ -1,0 +1,49 @@
+{
+  "name": "organizer-day",
+  "route": "pages/organizer/day",
+  "state": "synthetic-populated",
+  "designSource": "Figma 726:72388",
+  "static": true,
+  "expectText": ["比赛日管理工作台", "赛前检查", "进入记分台", "直播管理", "石鼓队"],
+  "data": {
+    "tournament": {
+      "name": "第三届小城市·渔网杯篮球赛",
+      "venue": "高州市 · 石鼓镇",
+      "manager": true,
+      "stream": true,
+      "staff": true
+    },
+    "dates": [
+      {
+        "key": "2026-12-31",
+        "label": "12月31日  周四",
+        "today": true
+      }
+    ],
+    "count": 2,
+    "game": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "home": "黄坡队",
+      "away": "祥山队",
+      "stage": "A组 · 小组赛",
+      "heading": "即将开赛",
+      "label": "距开赛 20 分钟",
+      "court": "石鼓文化体育中心",
+      "time": "19:30",
+      "center": "19:30",
+      "canScore": true,
+      "pregame": true,
+      "canMove": true,
+      "canStaff": true
+    },
+    "others": [
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "home": "石鼓队",
+        "away": "沙田队",
+        "time": "21:00",
+        "score": null
+      }
+    ]
+  }
+}

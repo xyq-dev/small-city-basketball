@@ -81,6 +81,10 @@
       "pages": ["index"]
     },
     {
+      "root": "pages/organizer",
+      "pages": ["teams", "import", "check", "day", "report"]
+    },
+    {
       "root": "pages/my-events",
       "pages": ["index", "create"]
     },

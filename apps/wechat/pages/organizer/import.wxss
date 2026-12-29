@@ -1,0 +1,7 @@
+@import "./flow.wxss";
+.work .tabs picker { margin-left:auto; }
+.work .minutes { display:flex; align-items:center; font-size:14px; min-height:44px; color:#45627a; }
+@media(max-width:350px) {
+  .work .tabs button { min-width:73px; }
+  .work .tabs { gap:6px; }
+}

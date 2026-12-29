@@ -1,0 +1,55 @@
+{
+  "name": "organizer-desk",
+  "figmaNode": "726:72384",
+  "route": "pages/org-event/index",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "event": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "第三届小城市 · 渔网杯篮球赛",
+      "version": 3,
+      "venueName": "石鼓文化体育中心",
+      "format": "GROUP_KNOCKOUT",
+      "status": "REGISTRATION_CLOSED",
+      "startDate": "2026-12-31",
+      "endDate": "2027-01-12"
+    },
+    "tab": "manage",
+    "desk": {
+      "manager": true,
+      "staff": true,
+      "reviewer": true
+    },
+    "plan": {
+      "region": "高州市 · 石鼓镇（合成）",
+      "count": 32,
+      "task": "import",
+      "label": "导入赛程表",
+      "description": "上传 Excel 赛程表，智能识别并检查冲突",
+      "steps": [
+        {
+          "label": "赛事资料",
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "录入球队",
+          "done": true,
+          "current": false
+        },
+        {
+          "label": "编排赛程",
+          "done": false,
+          "current": true
+        },
+        {
+          "label": "发布赛事",
+          "done": false,
+          "current": false
+        }
+      ]
+    }
+  },
+  "expectText": ["筹备进度", "导入赛程表", "智能排赛", "赛事管理", "发布前检查"]
+}

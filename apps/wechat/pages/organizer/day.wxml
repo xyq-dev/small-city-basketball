@@ -1,0 +1,73 @@
+<scb-header mode="uir01" plain="{{true}}" local-back="{{true}}" bind:back="goBack" title="比赛日管理工作台"/>
+<view class="figma-page day-page">
+  <view class="figma-page__content">
+    <view wx:if="{{loading}}" class="figma-section"><figma-skeleton rows="5"/>正在核对本届赛程和场次权限…</view>
+    <figma-feedback wx:elif="{{error}}" type="error" title="暂时无法打开比赛日" body="{{error}}" action-label="重新读取" bind:action="load"/>
+    <block wx:elif="{{tournament}}">
+      <view class="day-cover">
+        <image class="day-photo" src="/assets/spectator/court.jpg" mode="aspectFill" aria-hidden="true"/>
+        <view class="day-mask">
+          <view class="day-name">{{tournament.name}}</view>
+          <view class="day-meta">{{tournament.venue || '比赛日管理'}}</view>
+        </view>
+      </view>
+      <figma-feedback wx:if="{{!dates.length}}" type="empty" title="暂无可管理的比赛" body="已发布且有权限的场次将在这里显示。"/>
+      <block wx:else>
+        <view class="day-row day-calendar">
+          <picker mode="selector" range="{{dates}}" range-key="label" value="{{dayIndex}}" bindchange="chooseDate">
+            <view class="day-pick"><image src="/assets/uir01/icons/calendar-change.svg"/>{{dates[dayIndex].label}}<view class="day-chevron"/></view>
+          </picker>
+          <text>{{dates[dayIndex].today ? '今日' : '当日'}} {{count}} 场</text>
+        </view>
+        <view wx:if="{{incomplete}}" class="figma-caption">场次较多，仅展示前 1000 场。</view>
+        <view wx:if="{{focusing}}" class="figma-section"><figma-skeleton rows="3"/></view>
+        <figma-feedback wx:elif="{{focusError}}" type="error" title="场次读取失败" body="{{focusError}}" action-label="刷新赛程" bind:action="load"/>
+        <view wx:elif="{{game}}" class="day-card day-game">
+          <view class="day-row"><view class="day-heading">{{game.heading}}</view><text class="day-status">{{game.label}}</text></view>
+          <view class="day-row day-score">
+            <view class="day-team"><image src="/assets/livewx/home-ball.svg" mode="aspectFit" aria-hidden="true"/><view>{{game.home}}</view></view>
+            <view class="day-center"><view class="day-time {{game.center.length > 6 ? 'day-long' : ''}}">{{game.center}}</view><view>{{game.stage}}</view></view>
+            <view class="day-team"><image src="/assets/livewx/away-ball.svg" mode="aspectFit" aria-hidden="true"/><view>{{game.away}}</view></view>
+          </view>
+          <view class="day-location"><image src="/assets/simple/location.svg" aria-hidden="true"/>{{game.court}}</view>
+          <view class="day-row day-actions">
+            <button class="day-check" data-key="check" bindtap="open"><image src="/assets/uir01/icons/registration.svg" aria-hidden="true"/>{{game.pregame ? '赛前检查' : '比赛详情'}}</button>
+            <button class="day-primary" data-key="primary" bindtap="open">{{game.report ? '审核战报' : game.canConfirm ? '确认赛果' : game.canScore ? '进入记分台' : game.canPrepare ? '准备记分' : game.canStaff && game.pregame ? '分配记分员' : '查看赛况'}}</button>
+          </view>
+        </view>
+        <view class="day-card day-more">
+          <view class="day-row"><view class="day-heading">{{others.length===1 && game && others[0].time>game.time ? '下一场' : '当日赛程'}}</view><button data-key="all" bindtap="open">全部赛程<scb-icon name="chevron-right" size="14"/></button></view>
+          <button wx:for="{{others}}" wx:key="id" class="day-other" data-id="{{item.id}}" bindtap="chooseMatch">
+            <text class="day-time-small">{{item.time}}</text>
+            <view class="day-opponent"><image src="/assets/spectator/badges/1.svg" mode="aspectFit"/><text>{{item.home}}</text></view>
+            <text class="day-vs">{{item.score && item.status!=='READY' ? item.score.home+':'+item.score.away : 'VS'}}</text>
+            <view class="day-opponent"><image src="/assets/spectator/badges/3.svg" mode="aspectFit"/><text>{{item.away}}</text></view>
+            <scb-icon name="chevron-right" size="14"/>
+          </button>
+          <view wx:if="{{!others.length}}" class="day-empty">当日无其他比赛</view>
+        </view>
+        <view wx:if="{{game && (tournament.stream || game.canMove || tournament.manager || game.canStaff)}}" class="day-card">
+          <view class="day-heading">场边工具</view>
+          <view class="day-row day-tools">
+            <button wx:if="{{tournament.stream}}" data-key="live" bindtap="open"><image src="/assets/uir01/icons/live.svg"/>直播管理</button>
+            <button wx:if="{{game.canMove}}" class="day-edit" data-key="move" bindtap="open"><image src="/assets/uir01/icons/calendar-change.svg"/>调整赛程</button>
+            <button wx:if="{{tournament.staff || game.canStaff}}" class="day-crew" data-key="staff" bindtap="open"><image src="/assets/uir01/icons/registration.svg"/>工作人员</button>
+            <button wx:if="{{tournament.manager}}" bindtap="announcement"><image src="/assets/uir01/icons/bell.svg"/>分享公告</button>
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+  <view wx:if="{{writing}}" class="day-sheet">
+    <view class="day-card">
+      <view class="day-heading">公告 · 微信群分享</view>
+      <view class="day-help">编辑后选择微信会话，随文分享赛事公开页。</view>
+      <view wx:if="{{shareError}}">{{shareError}}</view>
+      <textarea wx:elif="{{publicEvent}}" maxlength="90" value="{{announcement}}" bindinput="editAnnouncement"/>
+      <view wx:else>正在核对公开状态…</view>
+      <view class="day-row day-actions"><button class="day-check" bindtap="cancelAnnouncement">取消</button>
+        <button class="day-primary" open-type="share" disabled="{{!publicEvent || !announcement}}">分享到微信群</button>
+      </view>
+    </view>
+  </view>
+</view>

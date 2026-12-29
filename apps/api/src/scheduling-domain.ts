@@ -74,6 +74,7 @@ export function parseSchedulePolicy(value: unknown): SchedulePolicy {
     'minLocalDayGap',
     'courtWindows',
     'thirdPlaceMatch',
+    'importedHomePairs',
   ]);
   const slotDurationMinutes = integer(input.slotDurationMinutes, 'slotDurationMinutes', 1, 1440);
   const minRestMinutes = integer(input.minRestMinutes, 'minRestMinutes', 0, 43200);
@@ -104,12 +105,28 @@ export function parseSchedulePolicy(value: unknown): SchedulePolicy {
   }
   if (input.thirdPlaceMatch !== undefined && typeof input.thirdPlaceMatch !== 'boolean')
     invalid('请明确选择是否安排季军赛');
+  let importedHomePairs: SchedulePolicy['importedHomePairs'];
+  if (input.importedHomePairs !== undefined) {
+    if (!Array.isArray(input.importedHomePairs) || input.importedHomePairs.length > 496)
+      invalid('导入对阵过多');
+    const seen = new Set<string>();
+    importedHomePairs = input.importedHomePairs.map((pair) => {
+      if (!Array.isArray(pair) || pair.length !== 2) invalid('请检查导入对阵');
+      const a = courtId(pair[0]),
+        b = courtId(pair[1]),
+        key = [a, b].sort().join('/');
+      if (a === b || seen.has(key)) invalid('导入对阵重复');
+      seen.add(key);
+      return [a, b];
+    });
+  }
   // Preserve the exact legacy policy/hash shape for omitted or false values.
   return {
     slotDurationMinutes,
     minRestMinutes,
     minLocalDayGap,
     courtWindows,
+    ...(importedHomePairs ? { importedHomePairs } : {}),
     ...(input.thirdPlaceMatch === true ? { thirdPlaceMatch: true } : {}),
   };
 }
@@ -216,6 +233,16 @@ export function generatePairings(
     .sort((a, b) => ascii(a.rank, b.rank) || ascii(a.id, b.id))
     .map((item) => item.id);
   const { rounds, fixtures } = circlePairings(orderedEntryIds);
+  if (normalizedPolicy.importedHomePairs) {
+    const home = new Map(
+      normalizedPolicy.importedHomePairs.map(([a, b]) => [[a, b].sort().join('/'), a]),
+    );
+    for (const f of fixtures) {
+      const id = home.get([f.homeEntryId, f.awayEntryId].sort().join('/'));
+      if (!id) invalid('导入赛程缺少对阵');
+      if (id !== f.homeEntryId) [f.homeEntryId, f.awayEntryId] = [f.awayEntryId, f.homeEntryId];
+    }
+  }
   const inputHash = hash({ freeze: source, policy: normalizedPolicy });
   const pairingHash = hash({
     algorithmVersion: ALGORITHM,

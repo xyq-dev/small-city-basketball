@@ -315,6 +315,8 @@ export interface UpdateCourtInput {
   status: 'ACTIVE' | 'DISABLED';
 }
 export interface SchedulePolicy {
+  /** Imported orientation, indexed by the unordered frozen entry pair. */
+  importedHomePairs?: [string, string][];
   /** Explicit opt-in; omitted/false keeps legacy scheduling hashes unchanged. */
   thirdPlaceMatch?: boolean;
   slotDurationMinutes: number;
@@ -920,6 +922,7 @@ export interface PublicScheduleMatchData {
   resultStatus: PublicResultStatus;
 }
 export interface PublicMatchSnapshotData extends PublicScheduleMatchData {
+  report?: { title: string; body: string; version: number; posterBase64?: string };
   publicEventId: string;
   eventName: string;
   totals: { home: ScoringTotals; away: ScoringTotals } | null;

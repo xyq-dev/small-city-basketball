@@ -1,5 +1,5 @@
-<scb-header mode="uir01" title="赛事工作台" local-back="{{true}}" bind:back="back" disabled="{{loading}}"/>
-<view class="figma-page org-event-page {{desk && desk.running ? 'desk-live' : ''}}">
+<scb-header mode="uir01" title="{{plan ? '赛事管理工作台' : '赛事工作台'}}" local-back="{{true}}" bind:back="back" disabled="{{loading}}"/>
+<view class="scb-ui-page figma-page org-event-page {{desk && desk.running ? 'desk-live' : ''}}">
   <view class="figma-page__content figma-page__content--actions {{desk ? 'desk-body' : ''}}">
     <figma-skeleton wx:if="{{loading && !event}}" rows="4"/>
     <block wx:if="{{!loading && !event}}">
@@ -12,7 +12,53 @@
       <figma-feedback wx:if="{{error}}" type="error" title="部分资料未刷新" body="{{error}}" action-label="重新读取" bind:action="load" disabled="{{loading}}"/>
       <figma-feedback wx:if="{{notice}}" type="success" title="操作已确认" body="{{notice}}"/>
 
-      <block wx:if="{{desk && tab === 'manage' && !managementToolsOpen}}">
+      <block wx:if="{{plan && desk.manager && tab === 'manage' && !managementToolsOpen}}">
+        <view class="desk-card desk-cover org-hero">
+          <image class="desk-cover__image" src="{{plan.liveCover ? '/assets/account/home-court.jpg' : '/assets/spectator/court.jpg'}}" mode="aspectFill"/>
+          <view class="desk-cover__shade"/>
+          <view class="desk-meta">{{plan.region}}</view>
+          <view class="desk-name">{{event.name}}</view>
+          <button class="desk-switch" bindtap="switchEvents"><view><view class="desk-swap"/>切换赛事</view></button>
+        </view>
+        <view class="desk-card org-plan">
+          <view class="desk-row"><view class="desk-heading">筹备进度</view><view class="desk-flag">{{plan.published ? '已发布' : '未发布'}}</view></view>
+          <view class="org-progress">
+            <view wx:for="{{plan.steps}}" wx:key="label" class="org-part {{item.done ? 'is-done' : item.current ? 'is-next' : ''}}">
+              <view class="org-num"><scb-icon wx:if="{{item.done}}" name="check" tone="white" size="16"/><text wx:else>{{index + 1}}</text></view>{{item.label}}
+            </view>
+          </view>
+          <view class="org-tip">
+            <view class="org-sheet"><figma-icon name="registration" size="44"/></view>
+            <view><view class="org-title">{{plan.task === 'import' ? plan.count + ' 支球队已就绪' : plan.count + ' 支球队 · ' + plan.matchCount + ' 场比赛'}}</view>
+              <view class="org-help">{{plan.description}}</view>
+            </view>
+          </view>
+          <view class="org-pair">
+            <button bindtap="organizer">{{plan.label}}</button>
+            <button wx:if="{{plan.task === 'import'}}" bindtap="openSchedule">✦ 智能排赛</button>
+            <button wx:elif="{{plan.task === 'teams'}}" bindtap="openReview" disabled="{{!desk.reviewer}}">报名审核</button>
+            <button wx:else bindtap="openSchedule">赛程管理</button>
+          </view>
+        </view>
+        <view class="desk-card desk-tools org-plan">
+          <view class="desk-row"><view class="desk-heading">赛事管理</view>
+            <button class="desk-link" bindtap="openSetup">赛事设置<scb-icon name="chevron-right" size="15"/></button>
+          </view>
+          <view class="desk-tools__grid">
+            <button class="desk-tool" bindtap="organizer" data-page="teams"><figma-icon name="teams" size="39"/>球队管理</button>
+            <button class="desk-tool" bindtap="organizer" data-page="import"><figma-icon name="calendar" size="39"/>赛程管理</button>
+            <button wx:if="{{desk.staff}}" class="desk-tool" data-page="staff-configuration" bindtap="openFeature"><figma-icon name="registration" size="39"/>工作人员</button>
+            <button wx:else class="desk-tool" data-tab="ranking" bindtap="tab"><figma-icon name="ranking" size="39"/>积分排名</button>
+            <button class="desk-tool" data-page="recruitment" bindtap="openFeature"><figma-icon name="recruitment" size="39"/>招募公告</button>
+            <button class="desk-tool" data-page="day" bindtap="organizer"><figma-icon name="scoreboard" size="39"/>现场记分</button>
+            <button class="desk-tool" data-tab="schedule" data-guide="live" bindtap="tab"><figma-icon name="live" size="39"/>直播管理</button>
+            <button class="desk-tool" data-tab="schedule" data-guide="media" bindtap="tab"><figma-icon name="camera" size="39"/>素材管理</button>
+            <button class="desk-tool" data-page="poster" bindtap="openFeature"><figma-icon name="poster" size="39"/>宣传海报</button>
+          </view>
+          <view class="desk-row org-more"><button class="desk-link" data-tab="ranking" bindtap="tab">积分与数据<scb-icon name="chevron-right" size="15"/></button><button class="desk-link" bindtap="toggleManagementTools">更多工具<scb-icon name="chevron-right" size="15"/></button></view>
+        </view>
+      </block>
+      <block wx:elif="{{desk && tab === 'manage' && !managementToolsOpen}}">
         <view class="desk-card">
           <view class="desk-cover">
             <image class="desk-cover__image" src="{{desk && desk.running ? '/assets/home/event-court.jpg' : '/assets/account/home-court.jpg'}}" mode="aspectFill" aria-hidden="true"/>
@@ -206,7 +252,11 @@
     </block>
   </view>
 
-  <view wx:if="{{desk && tab === 'manage' && !managementToolsOpen}}" class="figma-fixed-actions desk-footer">
+  <view wx:if="{{plan && desk.manager && tab === 'manage' && !managementToolsOpen}}" class="figma-fixed-actions org-actions">
+    <button class="desk-action desk-secondary" data-page="audience" bindtap="organizer"><view class="desk-eye"/>观众视角</button>
+    <button class="desk-action" data-page="{{plan.published ? 'day' : 'check'}}" bindtap="organizer">{{plan.published ? '比赛日工作台' : '发布前检查'}}<scb-icon name="arrow-right" tone="white" size="17"/></button>
+  </view>
+  <view wx:elif="{{desk && tab === 'manage' && !managementToolsOpen}}" class="figma-fixed-actions desk-footer">
     <button wx:if="{{publicEventId}}" class="desk-action desk-secondary" bindtap="openPublic" disabled="{{loading}}"><view class="desk-eye"/>公开观赛</button>
     <button wx:else class="desk-action desk-secondary" data-tab="schedule" bindtap="tab" disabled="{{loading}}"><image class="desk-glyph" src="/assets/approved-ui/icon-calendar-navy.png" mode="aspectFit"/>本届赛程</button>
     <button wx:if="{{desk.staff}}" class="desk-action" data-page="staff-configuration" bindtap="openFeature" disabled="{{loading}}"><image class="desk-glyph" src="/assets/approved-ui/icon-users-white.png" mode="aspectFit"/>配置成员</button>

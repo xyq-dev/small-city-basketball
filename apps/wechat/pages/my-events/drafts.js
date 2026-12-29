@@ -64,6 +64,7 @@ function save(actor, input) {
   const row = {
     id,
     name: input.name.trim(),
+    ...(input.settings ? { settings: input.settings } : {}),
     venueName: (input.venueName || '').trim(),
     updatedAt: new Date().toISOString(),
     version: input.id ? input.version + 1 : 1,

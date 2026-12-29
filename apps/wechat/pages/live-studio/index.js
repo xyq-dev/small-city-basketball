@@ -80,6 +80,7 @@ Page({
     this._visible = true;
     this.clearRecordConsent();
     try {
+      this.eventId = q.eventId === undefined ? null : api.uuid(q.eventId);
       this.org = api.uuid(q.orgId);
       this.match = api.uuid(q.matchId);
       this.load();
@@ -323,7 +324,7 @@ Page({
     if (!this._visible || !this.data.session || this.data.session.desired !== 'RUNNING') return;
     this._scoreTimer = setInterval(() => {
       if (this._visible && !this._scoreRequest) void this.loadScore();
-    }, 5000);
+    }, 2000);
     this._scoreTick = setInterval(() => {
       const snapshot = this._scoreWorkbench?.snapshot;
       if (
@@ -352,6 +353,20 @@ Page({
       ).data;
       if (!current()) return;
       const receivedAt = Date.now();
+      const { match, snapshot, event } = workbench;
+      if (
+        (match?.id && match.id !== this.match) ||
+        (snapshot?.matchId && snapshot.matchId !== this.match) ||
+        (this.eventId &&
+          (event?.id !== this.eventId ||
+            match?.eventId !== this.eventId ||
+            match?.id !== this.match)) ||
+        (snapshot?.eventId && event?.id && snapshot.eventId !== event.id) ||
+        (match?.eventId && event?.id && match.eventId !== event.id) ||
+        match?.adjudication ||
+        snapshot?.adjudication
+      )
+        throw new Error('本场无可同步比分');
       this._scoreWorkbench = workbench;
       this._scoreReceivedAt = receivedAt;
       this.setData({ score: studio.scoreView(workbench, receivedAt) });
@@ -457,6 +472,14 @@ Page({
       if (!ui.live(this, token)) return;
       if (!v || !Array.isArray(v.sessions) || !Array.isArray(v.channels) || !v.capabilities)
         throw Error('直播资料无效');
+      if (
+        (this.eventId && (v.match?.eventId !== this.eventId || v.match?.id !== this.match)) ||
+        (v.match?.id && v.match.id !== this.match)
+      ) {
+        this.stopScorePoll();
+        this.setData({ ...blank });
+        throw new Error('本场直播与所选赛事不匹配，请重新进入。');
+      }
       this.apply(v);
       await this.loadScore();
       if (!ui.live(this, token) || !this._visible) return;

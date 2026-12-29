@@ -425,7 +425,7 @@ test('a changed version requires explicit reselection; a denied catalog or an un
   assert.equal(foreign.page.data.ready, false);
   assert.equal(foreign.calls.length, 1);
 });
-test('native ready views render at 320, 390 and 430; AI import is disabled and has no handler', async () => {
+test('native ready views render at 320, 390 and 430; imports stay hidden in personal mode', async () => {
   for (const type of ['index', 'create']) {
     const h = fixture(type, { get: () => rows([event(11)]) });
     await h.page.onShow();
@@ -439,9 +439,8 @@ test('native ready views render at 320, 390 and 430; AI import is disabled and h
       });
       if (type === 'index') assert.match(rendered.phone, /进入管理/);
       else {
-        const button = rendered.phone.match(/<button[^>]*aria-label="从微信赛程表创建[^>]*>/)?.[0];
-        assert.ok(button && button.includes('disabled'));
-        assert.doesNotMatch(button, /bindtap/);
+        assert.match(rendered.phone, /请选择办赛机构/);
+        assert.doesNotMatch(rendered.phone, /粘贴赛事规程/);
         assert.match(rendered.phone, /保存个人草稿/);
       }
     }

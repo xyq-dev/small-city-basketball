@@ -1,0 +1,32 @@
+{
+  "name": "organizer-create",
+  "figmaNode": "726:72383",
+  "route": "pages/my-events/create",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "name": "第三届小城市 · 渔网杯篮球赛",
+    "venueName": "石鼓文化体育中心",
+    "region": "高州市 · 石鼓镇（合成）",
+    "playersPerSide": 5,
+    "cover": "court",
+    "teamCount": 32,
+    "startDate": "2026-12-31",
+    "endDate": "2027-01-12",
+    "ready": true,
+    "actorOptions": [
+      {
+        "id": "",
+        "name": "个人办赛"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "石鼓篮球协会",
+        "role": "ORG_OWNER"
+      }
+    ],
+    "actorIndex": 1,
+    "method": "AI"
+  },
+  "expectText": ["创建赛事", "基本信息", "竞赛设置", "存草稿"]
+}

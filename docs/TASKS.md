@@ -1,5 +1,9 @@
 # 任务看板
 
+## ORGWX01 · 小程序主办方赛事管理
+
+2026-12-29 · [任务卡](tasks/ORGWX01.md) · [可编辑设计与八屏实装](design/ORGWX01/README.md) · [分支验证记录](handoffs/ORGWX01.md)。覆盖建赛、球队及赛程导入、发布检查、比赛日和记分、战报与海报审核。075 已编写并在隔离库验证。合并与 CI 以关联 PR 为准。未部署、未执行生产迁移、未上传体验版。
+
 ## MATCHDAYINT01 · 网页记分与四机位导播
 
 2026-12-29 · DONE · MAIN。经 [#134](https://github.com/xyq-dev/small-city-basketball/pull/134) 合并至 [dc9a5b7d](https://github.com/xyq-dev/small-city-basketball/commit/dc9a5b7d63332352262c0a1d53bb4bafe2a98f0f)。[PR](https://github.com/xyq-dev/small-city-basketball/actions/runs/52453935493) 和 [main](https://github.com/xyq-dev/small-city-basketball/actions/runs/52458373515) 各 4 项检查通过。未部署、未执行生产迁移、未上传体验版。

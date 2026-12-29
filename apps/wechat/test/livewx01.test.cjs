@@ -265,7 +265,7 @@ test('LIVEWX01 delayed schedule and native callback cannot cross events or retur
   assert.equal(page.data.liveBoard.current.length, 0);
 });
 
-test('LIVEWX01 five-second public poll reflects corrections and undo, clears on final, and stops offscreen', async () => {
+test('LIVEWX01 two-second public poll reflects corrections and undo, clears on final, and stops offscreen', async () => {
   let timer,
     reads = 0;
   let rows = [game];
@@ -288,7 +288,7 @@ test('LIVEWX01 five-second public poll reflects corrections and undo, clears on 
   page.loadDirectory = () => page.loadLiveBoard([cup]);
   page.onShow();
   await flush();
-  assert.equal(timer.ms, 5000);
+  assert.equal(timer.ms, 2000);
   const corrected = {
     ...game,
     score: { home: 47, away: 42 },
@@ -307,6 +307,12 @@ test('LIVEWX01 five-second public poll reflects corrections and undo, clears on 
   await flush();
   assert.equal(page.data.liveBoard.hasHost, false);
   assert.equal(reads, 4);
+  for (let i = 0; i < 6; i++) timer.fn();
+  await flush();
+  assert.equal(reads, 4, 'finished matches use the slower schedule cadence');
+  timer.fn();
+  await flush();
+  assert.equal(reads, 5);
   page.onHide();
   assert.equal(timer, null);
 });

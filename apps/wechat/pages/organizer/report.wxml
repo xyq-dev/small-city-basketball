@@ -1,0 +1,51 @@
+<scb-header mode="uir01" plain="{{true}}" local-back="{{true}}" bind:back="goBack" title="{{preview ? '战报与海报预览' : 'AI 赛后战报'}}"/>
+<view class="figma-page recap">
+ <view class="figma-page__content">
+  <figma-feedback wx:if="{{error}}" type="error" title="请核对战报" body="{{error}}" action-label="重新读取" bind:action="load"/>
+  <view wx:if="{{loading}}" class="rec-paper"><figma-skeleton rows="5"/>核对赛果与比分海报…</view>
+  <block wx:if="{{game}}">
+   <view class="rec-hero" wx:if="{{!preview}}">
+    <image src="/assets/spectator/court.jpg" mode="aspectFill" aria-hidden="true"/>
+    <view class="rec-mask">
+     <view class="cup">{{game.eventName}}</view>
+     <view>第 {{game.roundNo}} 轮 · 全场结束</view>
+     <view class="duel">
+      <view><image src="/assets/livewx/home-ball.svg"/><view>{{game.home}}</view></view>
+      <view class="rec-score {{game.homeScore > 99 || game.awayScore > 99 ? 'rec-small' : ''}}">{{game.homeScore}}<text>:</text>{{game.awayScore}}</view>
+      <view><image src="/assets/livewx/away-ball.svg"/><view>{{game.away}}</view></view>
+     </view>
+     <view class="rec-meta">{{game.time}} · {{game.courtName}}</view>
+    </view>
+   </view>
+   <view class="rec-paper" wx:if="{{!preview}}">
+    <view class="rec-line"><text class="rec-label">各节比分</text><button bindtap="records">记分记录</button></view>
+    <scroll-view scroll-x="{{true}}">
+     <view class="rec-table" style="min-width:{{156 + game.periods.length * 39}}px">
+      <view class="rec-row rec-top"><text>球队</text><text wx:for="{{game.periods}}" wx:key="period">{{item.label}}</text><text>总分</text></view>
+      <view class="rec-row"><text>{{game.home}}</text><text wx:for="{{game.periods}}" wx:key="period">{{item.home}}</text><text>{{game.homeScore}}</text></view>
+      <view class="rec-row"><text>{{game.away}}</text><text wx:for="{{game.periods}}" wx:key="period">{{item.away}}</text><text>{{game.awayScore}}</text></view>
+     </view>
+    </scroll-view>
+   </view>
+   <view class="rec-paper">
+    <view class="rec-line"><text class="rec-heading"><text class="rec-spark">✦</text> {{game.published?'赛后战报':game.method==='AI'?'AI 战报草稿':'战报草稿'}}</text><text class="rec-tag">{{game.published?'已发布':'待审核'}}</text><button wx:if="{{!game.published && !editing && !preview}}" data-key="REGENERATE" bindtap="write">重新生成</button></view>
+    <block wx:if="{{editing}}">
+     <input data-key="headline" value="{{headline}}" maxlength="200" bindinput="input" placeholder="战报标题"/>
+     <textarea data-key="copy" value="{{copy}}" maxlength="1200" auto-height="{{true}}" bindinput="input" placeholder="战报正文"/>
+    </block>
+    <block wx:else><view class="rec-headline">{{game.title}}</view><view class="rec-copy">{{game.body}}</view></block>
+    <view class="rec-source">{{game.method==='AI'?'AI 辅助 · ':game.method==='EDITOR'?'主办方编辑 · ':'规则生成 · '}}根据本场记分记录生成</view>
+   </view>
+   <view class="rec-paper" wx:if="{{preview}}">
+    <view class="rec-line"><text class="rec-label">比分海报</text></view>
+    <image src="{{game.poster}}" mode="widthFix" class="rec-poster" show-menu-by-longpress="{{true}}"/>
+   </view>
+  </block>
+ </view>
+ <view class="rec-actions" wx:if="{{game}}">
+  <button wx:if="{{blocked}}" class="rec-primary" bindtap="load">重新读取最新战报</button>
+  <block wx:elif="{{editing}}"><button bindtap="goBack">取消</button><button class="rec-primary" data-key="SAVE" bindtap="write" loading="{{saving}}">保存草稿</button></block>
+  <block wx:elif="{{game.published}}"><button data-key="UNPUBLISH" bindtap="write" loading="{{saving}}">撤回发布</button><button class="rec-primary" bindtap="togglePreview">{{preview?'返回战报':'查看比分海报'}}</button></block>
+  <block wx:else><button bindtap="edit">编辑战报</button><button wx:if="{{preview}}" class="rec-primary" data-key="PUBLISH" bindtap="write" loading="{{saving}}">审核通过并发布</button><button wx:else class="rec-primary" bindtap="preview" loading="{{saving}}">预览并发布</button></block>
+ </view>
+</view>

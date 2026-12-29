@@ -1,3 +1,4 @@
+import { notFound } from './errors.js';
 import { Controller, Get, Inject, Param, Query, Req } from '@nestjs/common';
 import type { ApiRequest } from './errors.js';
 import { StandingsService } from './standings-service.js';
@@ -28,6 +29,22 @@ export class PublicViewingController {
   }
   @Get('knockout') async knockout(@Req() r: ApiRequest, @Param('publicEventId') id: string) {
     return envelope(r, await this.service.getPublicKnockout(id));
+  }
+  @Get('matches/:publicMatchId/report-poster')
+  async poster(
+    @Req() r: ApiRequest,
+    @Param('publicEventId') id: string,
+    @Param('publicMatchId') match: string,
+  ) {
+    const game = await this.service.getPublicMatch(id, match, true);
+    if (!game.report?.posterBase64) throw notFound();
+    return envelope(r, {
+      publicEventId: id,
+      publicMatchId: match,
+      matchVersion: game.version,
+      reportVersion: game.report.version,
+      posterBase64: game.report.posterBase64,
+    });
   }
   @Get('matches/:publicMatchId') async match(
     @Req() r: ApiRequest,

@@ -1,0 +1,615 @@
+{
+  "name": "organizer-import",
+  "figmaNode": "726:72386",
+  "route": "pages/organizer/import",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "plan": {
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "第三届小城市 · 渔网杯篮球赛",
+        "version": 3,
+        "venueName": "石鼓文化体育中心",
+        "format": "GROUP_KNOCKOUT",
+        "status": "REGISTRATION_CLOSED",
+        "startDate": "2026-12-31",
+        "endDate": "2027-01-12"
+      },
+      "organizer": {
+        "region": "高州市 · 石鼓镇（合成）",
+        "playersPerSide": 5,
+        "cover": "court",
+        "teamCount": 32
+      },
+      "groupCount": 8,
+      "matchCount": 48,
+      "published": false,
+      "canPublish": true
+    },
+    "filename": "渔网杯小组赛程.xlsx",
+    "method": "AI 识别完成",
+    "hash": "synthetic",
+    "rows": [
+      {
+        "home": "黄坡队",
+        "away": "祥山队",
+        "homeBadge": 0,
+        "awayBadge": 1,
+        "group": "A",
+        "index": 0,
+        "date": "2026-12-31",
+        "time": "19:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "石鼓队",
+        "away": "沙田队",
+        "homeBadge": 2,
+        "awayBadge": 3,
+        "group": "A",
+        "index": 1,
+        "date": "2026-12-31",
+        "time": "19:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "黄坡队",
+        "away": "石鼓队",
+        "homeBadge": 0,
+        "awayBadge": 2,
+        "group": "A",
+        "index": 2,
+        "date": "2026-12-31",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "祥山队",
+        "away": "沙田队",
+        "homeBadge": 1,
+        "awayBadge": 3,
+        "group": "A",
+        "index": 3,
+        "date": "2026-12-31",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "黄坡队",
+        "away": "沙田队",
+        "homeBadge": 0,
+        "awayBadge": 3,
+        "group": "A",
+        "index": 4,
+        "date": "2027-01-01",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "祥山队",
+        "away": "石鼓队",
+        "homeBadge": 1,
+        "awayBadge": 2,
+        "group": "A",
+        "index": 5,
+        "date": "2027-01-01",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "南华队",
+        "away": "示例队6",
+        "homeBadge": 4,
+        "awayBadge": 5,
+        "group": "B",
+        "index": 6,
+        "date": "2027-01-01",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队7",
+        "away": "示例队8",
+        "homeBadge": 0,
+        "awayBadge": 1,
+        "group": "B",
+        "index": 7,
+        "date": "2027-01-01",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "南华队",
+        "away": "示例队7",
+        "homeBadge": 4,
+        "awayBadge": 0,
+        "group": "B",
+        "index": 8,
+        "date": "2027-01-02",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队6",
+        "away": "示例队8",
+        "homeBadge": 5,
+        "awayBadge": 1,
+        "group": "B",
+        "index": 9,
+        "date": "2027-01-02",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "南华队",
+        "away": "示例队8",
+        "homeBadge": 4,
+        "awayBadge": 1,
+        "group": "B",
+        "index": 10,
+        "date": "2027-01-02",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队6",
+        "away": "示例队7",
+        "homeBadge": 5,
+        "awayBadge": 0,
+        "group": "B",
+        "index": 11,
+        "date": "2027-01-02",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队9",
+        "away": "示例队10",
+        "homeBadge": 2,
+        "awayBadge": 3,
+        "group": "C",
+        "index": 12,
+        "date": "2027-01-03",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队11",
+        "away": "示例队12",
+        "homeBadge": 4,
+        "awayBadge": 5,
+        "group": "C",
+        "index": 13,
+        "date": "2027-01-03",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队9",
+        "away": "示例队11",
+        "homeBadge": 2,
+        "awayBadge": 4,
+        "group": "C",
+        "index": 14,
+        "date": "2027-01-03",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队10",
+        "away": "示例队12",
+        "homeBadge": 3,
+        "awayBadge": 5,
+        "group": "C",
+        "index": 15,
+        "date": "2027-01-03",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队9",
+        "away": "示例队12",
+        "homeBadge": 2,
+        "awayBadge": 5,
+        "group": "C",
+        "index": 16,
+        "date": "2027-01-04",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队10",
+        "away": "示例队11",
+        "homeBadge": 3,
+        "awayBadge": 4,
+        "group": "C",
+        "index": 17,
+        "date": "2027-01-04",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队13",
+        "away": "示例队14",
+        "homeBadge": 0,
+        "awayBadge": 1,
+        "group": "D",
+        "index": 18,
+        "date": "2027-01-04",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队15",
+        "away": "示例队16",
+        "homeBadge": 2,
+        "awayBadge": 3,
+        "group": "D",
+        "index": 19,
+        "date": "2027-01-04",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队13",
+        "away": "示例队15",
+        "homeBadge": 0,
+        "awayBadge": 2,
+        "group": "D",
+        "index": 20,
+        "date": "2027-01-05",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队14",
+        "away": "示例队16",
+        "homeBadge": 1,
+        "awayBadge": 3,
+        "group": "D",
+        "index": 21,
+        "date": "2027-01-05",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队13",
+        "away": "示例队16",
+        "homeBadge": 0,
+        "awayBadge": 3,
+        "group": "D",
+        "index": 22,
+        "date": "2027-01-05",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队14",
+        "away": "示例队15",
+        "homeBadge": 1,
+        "awayBadge": 2,
+        "group": "D",
+        "index": 23,
+        "date": "2027-01-05",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队17",
+        "away": "示例队18",
+        "homeBadge": 4,
+        "awayBadge": 5,
+        "group": "E",
+        "index": 24,
+        "date": "2027-01-06",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队19",
+        "away": "示例队20",
+        "homeBadge": 0,
+        "awayBadge": 1,
+        "group": "E",
+        "index": 25,
+        "date": "2027-01-06",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队17",
+        "away": "示例队19",
+        "homeBadge": 4,
+        "awayBadge": 0,
+        "group": "E",
+        "index": 26,
+        "date": "2027-01-06",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队18",
+        "away": "示例队20",
+        "homeBadge": 5,
+        "awayBadge": 1,
+        "group": "E",
+        "index": 27,
+        "date": "2027-01-06",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队17",
+        "away": "示例队20",
+        "homeBadge": 4,
+        "awayBadge": 1,
+        "group": "E",
+        "index": 28,
+        "date": "2027-01-07",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队18",
+        "away": "示例队19",
+        "homeBadge": 5,
+        "awayBadge": 0,
+        "group": "E",
+        "index": 29,
+        "date": "2027-01-07",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队21",
+        "away": "示例队22",
+        "homeBadge": 2,
+        "awayBadge": 3,
+        "group": "F",
+        "index": 30,
+        "date": "2027-01-07",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队23",
+        "away": "示例队24",
+        "homeBadge": 4,
+        "awayBadge": 5,
+        "group": "F",
+        "index": 31,
+        "date": "2027-01-07",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队21",
+        "away": "示例队23",
+        "homeBadge": 2,
+        "awayBadge": 4,
+        "group": "F",
+        "index": 32,
+        "date": "2027-01-08",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队22",
+        "away": "示例队24",
+        "homeBadge": 3,
+        "awayBadge": 5,
+        "group": "F",
+        "index": 33,
+        "date": "2027-01-08",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队21",
+        "away": "示例队24",
+        "homeBadge": 2,
+        "awayBadge": 5,
+        "group": "F",
+        "index": 34,
+        "date": "2027-01-08",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队22",
+        "away": "示例队23",
+        "homeBadge": 3,
+        "awayBadge": 4,
+        "group": "F",
+        "index": 35,
+        "date": "2027-01-08",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队25",
+        "away": "示例队26",
+        "homeBadge": 0,
+        "awayBadge": 1,
+        "group": "G",
+        "index": 36,
+        "date": "2027-01-09",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队27",
+        "away": "示例队28",
+        "homeBadge": 2,
+        "awayBadge": 3,
+        "group": "G",
+        "index": 37,
+        "date": "2027-01-09",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队25",
+        "away": "示例队27",
+        "homeBadge": 0,
+        "awayBadge": 2,
+        "group": "G",
+        "index": 38,
+        "date": "2027-01-09",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队26",
+        "away": "示例队28",
+        "homeBadge": 1,
+        "awayBadge": 3,
+        "group": "G",
+        "index": 39,
+        "date": "2027-01-09",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队25",
+        "away": "示例队28",
+        "homeBadge": 0,
+        "awayBadge": 3,
+        "group": "G",
+        "index": 40,
+        "date": "2027-01-10",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队26",
+        "away": "示例队27",
+        "homeBadge": 1,
+        "awayBadge": 2,
+        "group": "G",
+        "index": 41,
+        "date": "2027-01-10",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队29",
+        "away": "示例队30",
+        "homeBadge": 4,
+        "awayBadge": 5,
+        "group": "H",
+        "index": 42,
+        "date": "2027-01-10",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队31",
+        "away": "示例队32",
+        "homeBadge": 0,
+        "awayBadge": 1,
+        "group": "H",
+        "index": 43,
+        "date": "2027-01-10",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队29",
+        "away": "示例队31",
+        "homeBadge": 4,
+        "awayBadge": 0,
+        "group": "H",
+        "index": 44,
+        "date": "2027-01-11",
+        "time": "09:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队30",
+        "away": "示例队32",
+        "homeBadge": 5,
+        "awayBadge": 1,
+        "group": "H",
+        "index": 45,
+        "date": "2027-01-11",
+        "time": "10:30",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队29",
+        "away": "示例队32",
+        "homeBadge": 4,
+        "awayBadge": 1,
+        "group": "H",
+        "index": 46,
+        "date": "2027-01-11",
+        "time": "17:00",
+        "court": "石鼓文化体育中心"
+      },
+      {
+        "home": "示例队30",
+        "away": "示例队31",
+        "homeBadge": 5,
+        "awayBadge": 0,
+        "group": "H",
+        "index": 47,
+        "date": "2027-01-11",
+        "time": "21:00",
+        "court": "石鼓文化体育中心"
+      }
+    ],
+    "teamCount": 32,
+    "pendingOnly": true,
+    "canImport": true,
+    "conflicts": [
+      {
+        "index": 1,
+        "target": {
+          "home": "石鼓队",
+          "away": "沙田队",
+          "homeBadge": 2,
+          "awayBadge": 3,
+          "group": "A",
+          "index": 1,
+          "date": "2026-12-31",
+          "time": "19:30",
+          "court": "石鼓文化体育中心"
+        },
+        "message": "场地时间冲突",
+        "clashes": [
+          {
+            "home": "黄坡队",
+            "away": "祥山队",
+            "homeBadge": 0,
+            "awayBadge": 1,
+            "group": "A",
+            "index": 0,
+            "date": "2026-12-31",
+            "time": "19:30",
+            "court": "石鼓文化体育中心"
+          },
+          {
+            "home": "石鼓队",
+            "away": "沙田队",
+            "homeBadge": 2,
+            "awayBadge": 3,
+            "group": "A",
+            "index": 1,
+            "date": "2026-12-31",
+            "time": "19:30",
+            "court": "石鼓文化体育中心"
+          }
+        ],
+        "suggestion": {
+          "date": "2026-12-31",
+          "time": "21:00",
+          "court": "石鼓文化体育中心"
+        }
+      }
+    ],
+    "courtNames": ["石鼓文化体育中心"]
+  },
+  "expectText": ["赛程预览", "场地时间冲突", "黄坡队", "采用建议", "21:00"]
+}
