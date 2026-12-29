@@ -6,6 +6,10 @@
 
 [设计与截图](design/WATCHWX01/README.md) · [任务卡](tasks/WATCHWX01.md) · [交接与验证](handoffs/WATCHWX01.md)
 
+## LIVEOPS04 · 抖音与微信视频号扫码开播设计
+
+2026-12-28 · REVIEW · 独立文档分支 `docs/liveops04-dual-platform`。[任务卡](tasks/LIVEOPS04.md) · [设计稿与现场步骤](design/LIVEOPS04/README.md) · [交接和验证](handoffs/LIVEOPS04.md)。仅设计原型，未接入真实账号或开播。
+
 ## LIVEWX01 · 主办方视频号与小程序比分
 
 2026-12-27 已合并 [#122](https://github.com/xyq-dev/small-city-basketball/pull/122) 至 main，合并提交 [e33f4f21](https://github.com/xyq-dev/small-city-basketball/commit/e33f4f211e98b294934849ee8efa854b2ef1be03)。[PR 检查](https://github.com/xyq-dev/small-city-basketball/actions/runs/52127610103) 4/4 通过。
