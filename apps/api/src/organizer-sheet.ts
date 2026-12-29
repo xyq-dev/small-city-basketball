@@ -29,18 +29,73 @@ function csv(source: string) {
   if (quote) invalid('CSV 引号不完整');
   return rows;
 }
+// Resolve the first visible tab, independent of the ZIP entry order and sheet number.
+function firstWorksheet(meta: Record<string, Uint8Array>) {
+  const book = meta['xl/workbook.xml'];
+  const links = meta['xl/_rels/workbook.xml.rels'];
+  function visit(
+    bytes: Uint8Array,
+    onTag: (tag: string, attrs: Record<string, string>, parent?: string) => void,
+  ) {
+    const parser = new SaxesParser();
+    const stack: string[] = [];
+    parser.on('doctype', () => invalid('不支持文档类型声明'));
+    parser.on('opentag', (node) => {
+      if (stack.length >= 48) invalid('表格结构过深');
+      const tag = node.name.split(':').pop()!;
+      onTag(tag, node.attributes, stack.at(-1));
+      stack.push(tag);
+    });
+    parser.on('closetag', () => {
+      stack.pop();
+    });
+    parser.write(decoder.decode(bytes)).close();
+  }
+  if (!book || !links) invalid('Excel 缺少工作表目录或对应关系');
+  let id: string | undefined;
+  visit(book, (tag, attrs, parent) => {
+    if (tag === 'workbookPr' && ['1', 'true'].includes(attrs.date1904 ?? ''))
+      invalid('请先转换为 1900 日期格式');
+    if (
+      tag !== 'sheet' ||
+      parent !== 'sheets' ||
+      id ||
+      ['hidden', 'veryHidden'].includes(attrs.state ?? '')
+    )
+      return;
+    const ids = Object.keys(attrs).filter((key) => key.endsWith(':id'));
+    if (ids.length !== 1 || !attrs[ids[0]!]) invalid('第一张工作表缺少编号');
+    id = attrs[ids[0]!];
+  });
+  if (!id) invalid('没有可见的工作表');
+  const targets: string[] = [];
+  visit(links, (tag, attrs, parent) => {
+    if (tag !== 'Relationship' || parent !== 'Relationships' || attrs.Id !== id) return;
+    if ((attrs.TargetMode ?? 'Internal') !== 'Internal' || !attrs.Type?.endsWith('/worksheet'))
+      invalid('第一张表必须是本文件中的工作表');
+    const target = (attrs.Target ?? '').replace(/^(?:\/xl\/|\.\/)/, '');
+    if (!/^worksheets\/[A-Za-z0-9_-]+\.xml$/.test(target)) invalid('工作表路径无效');
+    targets.push('xl/' + target);
+  });
+  if (targets.length !== 1) invalid('工作表对应关系缺失或重复');
+  return targets[0]!;
+}
 function workbook(bytes: Buffer) {
   let expanded = 0;
   const seen = new Set<string>();
-  const files = unzipSync(bytes, {
-    filter(file) {
-      if (!/^xl\/(sharedStrings|worksheets\/sheet1|workbook)\.xml$/.test(file.name)) return false;
-      expanded += file.originalSize;
-      if (expanded > 4 * 1024 * 1024 || seen.has(file.name)) invalid('Excel 内容过大或重复');
-      seen.add(file.name);
-      return true;
-    },
-  });
+  function parts(keys: string[]) {
+    return unzipSync(bytes, {
+      filter(file) {
+        if (!keys.includes(file.name)) return false;
+        expanded += file.originalSize;
+        if (expanded > 4 * 1024 * 1024 || seen.has(file.name)) invalid('Excel 内容过大或重复');
+        seen.add(file.name);
+        return true;
+      },
+    });
+  }
+  const sheet = firstWorksheet(parts(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels']));
+  const files = parts(['xl/sharedStrings.xml', sheet]);
   const rows: string[][] = [],
     strings: string[] = [];
   function read(key: string, shared = false) {
@@ -55,8 +110,6 @@ function workbook(bytes: Buffer) {
     parser.on('opentag', (node) => {
       if (++depth > 48) invalid('表格结构过深');
       tag = node.name.split(':').pop()!;
-      if (tag === 'workbookPr' && ['1', 'true'].includes(node.attributes.date1904 ?? ''))
-        invalid('请先转换为 1900 日期格式');
       if (tag === 'row') {
         row = [];
         column = 0;
@@ -96,10 +149,9 @@ function workbook(bytes: Buffer) {
     });
     parser.write(decoder.decode(files[key])).close();
   }
-  if (files['xl/workbook.xml']) read('xl/workbook.xml');
   if (files['xl/sharedStrings.xml']) read('xl/sharedStrings.xml', true);
-  if (!files['xl/worksheets/sheet1.xml']) invalid('请将资料放在第一张工作表');
-  read('xl/worksheets/sheet1.xml');
+  if (!files[sheet]) invalid('请将资料放在第一张工作表');
+  read(sheet);
   return rows;
 }
 function day(s: string) {

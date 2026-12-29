@@ -682,6 +682,7 @@ Page({
         startDate: input.startDate,
         endDate: input.endDate,
         ...(input.venueName ? { venueName: input.venueName } : {}),
+        ...(this._organizer ? { organizer: this._organizer } : {}),
       },
     };
     const op = await ui.confirmOp(

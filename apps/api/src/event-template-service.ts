@@ -291,6 +291,7 @@ export class EventTemplateService extends SchedulingService {
           `INSERT INTO events(id,org_id,name,start_date,end_date,timezone,venue_name,format,created_by) VALUES($1,$2,$3,$4::date,$5::date,'Asia/Shanghai',$6,$7,$8)`,
           [id, ctx.orgId, e.name, e.startDate, e.endDate, e.venueName, cfg.format, ctx.user.id],
         );
+        await this.saveOrganizerSettings(c, ctx.orgId, id, e.organizer);
         const rId = randomUUID(),
           sId = randomUUID(),
           tId = cfg.standings ? randomUUID() : null,

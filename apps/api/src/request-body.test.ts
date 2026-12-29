@@ -24,6 +24,51 @@ function fixture() {
 }
 
 describe('bounded request ingestion', () => {
+  it('allows a complete 496-match payload only on the three bounded organizer import POST routes', async () => {
+    const app = fixture();
+    const root = upload.replace('/matches/', '/events/').replace('media-files', 'organizer/');
+    const rows = Array.from({ length: 496 }, (_, i) => ({
+      home: '主队'.repeat(10) + i,
+      away: '客队'.repeat(10) + i,
+      court: '石鼓文化体育中心篮球场地',
+      date: '2027-01-01',
+      time: '19:30',
+      group: '',
+    }));
+    const payload = { rows, durationMinutes: 60 };
+    expect(Buffer.byteLength(JSON.stringify(payload))).toBeGreaterThan(100 * 1024);
+    for (const name of ['parse', 'preview', 'confirm']) {
+      expect(
+        (
+          await request(app)
+            .post(root + name)
+            .send(payload)
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await request(app)
+            .post(root + name)
+            .send({ padding: 'x'.repeat(1048576) })
+        ).status,
+      ).toBe(413);
+      expect(
+        (
+          await request(app)
+            .put(root + name)
+            .send(payload)
+        ).status,
+      ).toBe(413);
+    }
+    for (const name of ['confirm/extra', 'preview-suffix', 'report'])
+      expect(
+        (
+          await request(app)
+            .post(root + name)
+            .send(payload)
+        ).status,
+      ).toBe(413);
+  });
   it('accepts an encoded roster portrait on the application and profile POST and keeps nearby paths small', async () => {
     const path = '/v1/me/roster-applications/00000000-0000-4000-8000-000000000001/personal';
     const app = fixture();

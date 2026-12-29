@@ -144,6 +144,18 @@ test('catalog and guide DTOs reject stale or forged data', () => {
   assert.throws(() => d.model.guide(guide, 8));
   assert.throws(() => d.model.guide({ ...guide, steps: guide.steps.slice(1) }, 7));
 });
+test('using last season rules sends the new event profile with its saved command', async () => {
+  const d = device();
+  const organizer = { region: '石鼓镇', teamCount: 8, playersPerSide: 5, cover: 'live' };
+  d.h.page._organizer = organizer;
+  d.state.fail = true;
+  const pending = d.h.page.create();
+  await ticks();
+  d.answer();
+  await pending;
+  assert.deepEqual(d.requests.find((r) => r.method === 'POST').body.event.organizer, organizer);
+  assert.deepEqual({ ...d.model.read(actor, org).event.organizer }, organizer);
+});
 test('creating from a saved template pins its version and stores before sending', async () => {
   const d = device();
   const pending = d.h.page.create();

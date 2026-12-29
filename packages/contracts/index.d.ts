@@ -28,7 +28,14 @@ export const ORG_ROLES: readonly [
 export type OrgRole = (typeof ORG_ROLES)[number];
 export const STAFF_ROLES: readonly ['EVENT_MANAGER', 'REVIEWER', 'SCORER', 'STREAMER'];
 export type StaffRole = (typeof STAFF_ROLES)[number];
+export interface OrganizerSettings {
+  region: string;
+  playersPerSide: 3 | 5;
+  teamCount: number;
+  cover: 'court' | 'live';
+}
 export interface CreateEventInput {
+  organizer?: OrganizerSettings;
   name: string;
   startDate: string;
   endDate: string;

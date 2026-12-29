@@ -171,6 +171,39 @@ describe('X03 versioned templates and setup guide with real PostgreSQL', () => {
     error(reused, 409);
     expect(reused.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
+  test('new organizer metadata belongs to the new event, and retries bind to that metadata', async () => {
+    const original = await create();
+    const cmd = instantiate(original.template);
+    const organizer = { region: '石鼓镇', teamCount: 3, playersPerSide: 3, cover: 'live' };
+    const req = { ...cmd, event: { ...cmd.event, organizer } };
+    const receipt = data<EventTemplateCommandReceipt>(await execute(req));
+    expect(data(await execute(req))).toEqual(receipt);
+    const read = async (id: string) =>
+      (
+        await h.api.pool.query(
+          'SELECT region,players_per_side AS "playersPerSide",team_count AS "teamCount",cover FROM organizer_settings WHERE org_id=$1 AND event_id=$2',
+          [h.owner.orgId, id],
+        )
+      ).rows;
+    expect(await read(receipt.event!.id)).toEqual([organizer]);
+    error(
+      await execute({
+        ...cmd,
+        event: { ...cmd.event, organizer: { ...organizer, cover: 'court' } },
+      }),
+      409,
+    );
+    error(
+      await execute({
+        ...cmd,
+        clientRequestId: randomUUID(),
+        event: { ...cmd.event, organizer: { ...organizer, orgId: h.otherOwner.orgId } },
+      }),
+      422,
+    );
+    const second = data<EventTemplateCommandReceipt>(await execute(instantiate(original.template)));
+    expect(await read(second.event!.id)).toEqual([]);
+  });
   test('current role and organization scope apply before receipt replay', async () => {
     const original = await create();
     error(

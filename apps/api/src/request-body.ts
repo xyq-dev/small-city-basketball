@@ -136,7 +136,9 @@ export function requestBodyMiddleware(): RequestHandler {
     if (isPaymentNotificationRequest(request)) return notification(request, response, next);
     const lane =
       request.method === 'POST' &&
-      /^\/v1\/orgs\/[0-9a-f-]{36}\/events\/[0-9a-f-]{36}\/organizer\/parse$/i.test(request.path)
+      /^\/v1\/orgs\/[0-9a-f-]{36}\/events\/[0-9a-f-]{36}\/organizer\/(?:parse|preview|confirm)$/i.test(
+        request.path,
+      )
         ? chunk
         : request.method === 'POST' && request.path === '/v1/me/display-profile'
           ? displayProfile

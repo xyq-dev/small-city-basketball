@@ -4,8 +4,8 @@
 
 [页面和操作](design/ORGWX01/README.md) · [控制器](../apps/api/src/organizer-controller.ts) · [工作台](../apps/api/src/organizer-service.ts) · [战报](../apps/api/src/match-report-service.ts)
 
-- 创建赛事可附 organizer 元数据。机构管理员可 POST /v1/orgs/:orgId/organizer/regulations，传 text，最多 5000 字，仅取预填建议。客户端核对后才调用原有创建命令。
-- 以下以 /v1/orgs/:orgId/events/:eventId/organizer 为根。所有请求校验当前机构、赛事和可管理权限。GET 根返回当前配置、报名、能力和检查项。POST /parse 传 kind（teams 或 schedule）、filename、base64。球队沿用赛事下 team-import/previews 和 team-import/commit，仍须机构管理权限并在报名开放阶段提交。
+- 直接创建赛事或模板实例化时，分别在请求体或 INSTANTIATE 的 event 内传可选 organizer（region、playersPerSide、teamCount、cover）。只在新赛事下保存，模板命令重放须携带一致的设置。机构管理员可 POST /v1/orgs/:orgId/organizer/regulations，传 text，最多 5000 字，仅取预填建议。客户端核对后才调用原有创建命令。
+- 以下以 /v1/orgs/:orgId/events/:eventId/organizer 为根。所有请求校验当前机构、赛事和可管理权限。GET 根返回当前配置、报名、能力和检查项。POST /parse、/preview、/confirm 共用 1 MiB 的 JSON 请求限制。XLSX 读取第一张可见工作表，按工作簿关系匹配文件，缺失或含外部目标时拒绝对应表。POST /parse 传 kind（teams 或 schedule）、filename、base64。球队沿用赛事下 team-import/previews 和 team-import/commit，仍须机构管理权限并在报名开放阶段提交。
 - POST /preview 接收 rows、durationMinutes，响应包含核对行、冲突和 hash。POST /confirm 重传相同数据、hash 与 expectedEventVersion。服务端按当前报名冻结版本、场地和外部占用重新求解，冲突或数据过期必须重审。成功仅新建排赛草稿，公开仍走已有发布和目录命令。
 - GET /reports/:matchId 按当前已确认赛果返回私有草稿，缺失时补建。POST 同路径传 confirmationId、expectedVersion 及 action。SAVE 提交 title 和 body，REGENERATE 重新选取叙事，PUBLISH 须 reviewed=true，UNPUBLISH 撤回。已发布稿不能覆盖编辑。版本冲突返回 409。记分权不授予审稿权。
 - GET /v1/public/events/:publicEventId/matches/:publicMatchId 仅在赛果有效、赛事公开且已发布时附 report（title、body、version）。同路径追加 /report-poster 按需返回 posterBase64、matchVersion、reportVersion 和两个公开 ID。未发布、失效或不可见时不提供海报。不向观众返回私有审核标识或模型信息。

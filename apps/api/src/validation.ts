@@ -96,6 +96,25 @@ export function calendarDate(value: unknown, field: string): string {
   return value;
 }
 
+function organizerSettings(value: unknown): NonNullable<CreateEventInput['organizer']> {
+  const { region, playersPerSide, teamCount, cover } = objectInput(value, [
+    'region',
+    'playersPerSide',
+    'teamCount',
+    'cover',
+  ]);
+  if (
+    (playersPerSide !== 3 && playersPerSide !== 5) ||
+    typeof teamCount !== 'number' ||
+    !Number.isInteger(teamCount) ||
+    teamCount < 2 ||
+    teamCount > 32 ||
+    (cover !== 'court' && cover !== 'live')
+  )
+    invalid('请核对赛事人数、参赛队数与封面');
+  return { region: text(region, 'region', 0, 20), playersPerSide, teamCount, cover };
+}
+
 export type NormalizedEvent = Omit<CreateEventInput, 'venueName'> & { venueName: string | null };
 export function eventInput(
   value: unknown,
@@ -141,6 +160,7 @@ export function eventInput(
       timezone: 'Asia/Shanghai',
       venueName,
       format: object.format as EventFormat,
+      ...(object.organizer !== undefined ? { organizer: organizerSettings(object.organizer) } : {}),
     },
     ...(patch ? { expectedVersion: expectedVersion as number } : {}),
   };
