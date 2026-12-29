@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
 import { connect as tlsConnect } from 'node:tls';
-import { createServer } from 'node:net';
+import { createServer, connect as tcpConnect } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import type { IncomingMessage } from 'node:http';
 import { publicAddress, endpoint } from './streaming-domain.js';
@@ -16,17 +16,28 @@ export async function resolvePublic(host: string, resolver = lookup): Promise<Pu
     throw Error('STREAM_ENDPOINT_UNSAFE');
   return { address: found[0]!.address, family: found[0]!.family as 4 | 6 };
 }
+// Do not use a single-address lookup callback: modern Node may request all
+// addresses for dual-stack connections. Use only the already validated IP,
+// with the original TLS identity and Host header, on a fresh socket.
+function pinnedHttps(host: string, pin: PublicPin) {
+  return {
+    hostname: pin.address,
+    port: 443,
+    servername: host,
+    agent: false as const,
+    rejectUnauthorized: true,
+  };
+}
 /** TLS always authenticates the configured hostname while TCP uses the checked fixed address. No redirects. */
 export async function secureInput(url: URL): Promise<IncomingMessage> {
   const pin = await resolvePublic(url.hostname);
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
-      url,
       {
+        ...pinnedHttps(url.hostname, pin),
+        path: url.pathname + url.search,
+        headers: { Host: url.host },
         method: 'GET',
-        servername: url.hostname,
-        lookup: (_h, _o, cb) => cb(null, pin.address, pin.family),
-        rejectUnauthorized: true,
         timeout: 10000,
       },
       (r) => {
@@ -48,8 +59,11 @@ export interface RtmpTransport {
   tcUrl: string;
   close(): Promise<void>;
 }
-/** FFmpeg only connects to this owned loopback socket. This proxy owns DNS and TLS. */
+/** One pinned public IP, no redirects or retry in a different protocol. TLS verifies the original name. */
 export async function pinnedRtmp(url: URL): Promise<RtmpTransport> {
+  if (url.protocol !== 'rtmp:' && url.protocol !== 'rtmps:') throw Error('STREAM_ENDPOINT_UNSAFE');
+  endpoint(url.href, url.protocol, [url.hostname]);
+  const tls = url.protocol === 'rtmps:';
   const pin = await resolvePublic(url.hostname),
     peers = new Set<Socket>();
   let used = false;
@@ -61,13 +75,15 @@ export async function pinnedRtmp(url: URL): Promise<RtmpTransport> {
     used = true;
     peers.add(local);
     server.close();
-    const remote = tlsConnect({
-      host: pin.address,
-      port: 443,
-      servername: url.hostname,
-      rejectUnauthorized: true,
-      timeout: 10000,
-    });
+    const remote = tls
+      ? tlsConnect({
+          host: pin.address,
+          port: 443,
+          servername: url.hostname,
+          rejectUnauthorized: true,
+          timeout: 10000,
+        })
+      : tcpConnect({ host: pin.address, port: 1935, timeout: 10000 });
     peers.add(remote);
     const close = () => {
       local.destroy();
@@ -78,7 +94,7 @@ export async function pinnedRtmp(url: URL): Promise<RtmpTransport> {
     local.on('error', close);
     remote.on('error', close);
     remote.on('timeout', close);
-    remote.on('secureConnect', () => {
+    remote.once(tls ? 'secureConnect' : 'connect', () => {
       local.pipe(remote);
       remote.pipe(local);
     });
@@ -94,7 +110,7 @@ export async function pinnedRtmp(url: URL): Promise<RtmpTransport> {
   const slash = url.pathname.lastIndexOf('/');
   return {
     localUrl: `rtmp://127.0.0.1:${address.port}${url.pathname}${url.search}`,
-    tcUrl: `rtmps://${url.host}${url.pathname.slice(0, slash)}`,
+    tcUrl: `${url.protocol}//${url.host}${url.pathname.slice(0, slash)}`,
     close: async () => {
       for (const p of peers) p.destroy();
       if (server.listening) await new Promise<void>((r) => server.close(() => r()));
@@ -158,14 +174,10 @@ async function cssHttp(r: Parameters<CssTransport>[0]): Promise<Record<string, a
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       {
-        hostname: host,
-        port: 443,
+        ...pinnedHttps(host, pin),
         path: '/',
         method: 'POST',
         headers: r.headers,
-        servername: host,
-        lookup: (_h, _o, cb) => cb(null, pin.address, pin.family),
-        rejectUnauthorized: true,
         timeout: 7000,
       },
       (response) => {

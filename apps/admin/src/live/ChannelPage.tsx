@@ -14,6 +14,8 @@ import {
 import { ApiError, type ApiClient } from '../api/client';
 import {
   channelProfile,
+  relayLabel,
+  relayWarning,
   validChannelName,
   validChannelId,
   type ChannelChange,
@@ -233,6 +235,7 @@ function Editor({
   );
   const [push, setPush] = useState<'update' | 'clear'>();
   const [template, setTemplate] = useState('');
+  const protocol = profile.templates.find((t) => t.key === template)?.protocol;
   const keyField = useRef<HTMLInputElement>(null);
   const matches = profile.matches;
   const match =
@@ -286,7 +289,7 @@ function Editor({
         publishKey.length > 1024
       )
         return setError('请输入本场推流密钥，请勿填写完整链接、空格或换行。');
-      change.push = { matchId: match.id, templateKey: template, publishKey };
+      change.push = { matchId: match.id, templateKey: template, publishKey, protocol };
     } else if (push === 'clear') {
       if (!match?.pushConfigured) return setError('请重新核对本场配置。');
       change.push = { matchId: match.id, clear: true };
@@ -462,11 +465,16 @@ function Editor({
                             <option value="">选择已核验地址</option>
                             {profile.templates.map((t) => (
                               <option value={t.key} key={t.key}>
-                                {t.label}
+                                {relayLabel(t.protocol)} · {t.label}
                               </option>
                             ))}
                           </select>
                         </label>
+                        {protocol === 'rtmp' && (
+                          <p className="channel-tip" role="alert">
+                            {relayWarning}
+                          </p>
+                        )}
                         <label className="channel-field">
                           推流密钥
                           <input

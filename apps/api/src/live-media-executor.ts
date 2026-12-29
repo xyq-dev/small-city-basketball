@@ -5,7 +5,8 @@ import { access, lstat, mkdir, realpath, rename, stat, unlink, writeFile } from 
 import { resolve, join, basename } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { endpoint } from './streaming-domain.js';
+import { endpoint, verifiedRelay, type RelayDestination } from './streaming-domain.js';
+import { spawnPublisher } from './streaming-publisher.js';
 import { secureInput, pinnedRtmp } from './streaming-provider.js';
 import type { RelayObserved } from '../../../packages/contracts/streaming.js';
 /** This failure proves no publishing subprocess was ever spawned for this operation. */
@@ -21,7 +22,7 @@ export interface MediaExecutorOptions {
   ffprobe: string;
   fontFile: string;
   inputHosts: readonly string[];
-  targetHosts: readonly string[];
+  targets: readonly RelayDestination[];
 }
 export interface ArtifactResult {
   fileName: string;
@@ -38,6 +39,7 @@ export interface RelayRun {
   inputUrl: string;
   targetUrl: string;
   maximumSeconds: number;
+  composed?: boolean;
   readScore: () => Promise<string>;
 }
 export interface LiveExecutor {
@@ -306,7 +308,7 @@ export class FfmpegMediaExecutor implements LiveExecutor, MediaExecutor {
       )
         throw Error();
       const source = endpoint(run.inputUrl, 'https:', this.options.inputHosts),
-        target = endpoint(run.targetUrl, 'rtmps:', this.options.targetHosts);
+        target = verifiedRelay(run.targetUrl, this.options.targets);
       await access(this.options.fontFile);
       transport = await pinnedRtmp(target);
       input = await secureInput(source);
@@ -329,45 +331,53 @@ export class FfmpegMediaExecutor implements LiveExecutor, MediaExecutor {
       lastFrame = Date.now(),
       frame = -1,
       ticking = false;
-    const child = spawn(
-      this.options.ffmpeg,
-      [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-nostdin',
-        '-protocol_whitelist',
-        'file,pipe',
-        '-i',
-        'pipe:0',
-        '-t',
-        String(run.maximumSeconds),
-        '-vf',
-        `drawtext=fontfile='${escaped(this.options.fontFile)}':textfile='${escaped(scoreFile)}':reload=1:expansion=none:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:x=20:y=20`,
-        '-map',
-        '0:v:0',
-        '-map',
-        '0:a?',
-        '-c:v',
-        'libx264',
-        '-threads',
-        '1',
-        '-preset',
-        'veryfast',
-        '-tune',
-        'zerolatency',
-        '-c:a',
-        'aac',
-        '-progress',
-        'pipe:3',
-        '-rtmp_tcurl',
-        transport.tcUrl,
-        '-f',
-        'flv',
-        transport.localUrl,
-      ],
-      { shell: false, stdio: ['pipe', 'ignore', 'ignore', 'pipe'] },
-    );
+    let child: ReturnType<typeof spawnPublisher>;
+    try {
+      child = spawnPublisher(
+        this.options.ffmpeg,
+        [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-nostdin',
+          '-protocol_whitelist',
+          'file,pipe',
+          '-i',
+          'pipe:0',
+          '-t',
+          String(run.maximumSeconds),
+          // Read/validate scores as usual; the director already rendered its scoreboard.
+          ...(run.composed
+            ? []
+            : [
+                '-vf',
+                `drawtext=fontfile='${escaped(this.options.fontFile)}':textfile='${escaped(scoreFile)}':reload=1:expansion=none:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:x=20:y=20`,
+              ]),
+          '-map',
+          '0:v:0',
+          '-map',
+          '0:a?',
+          '-c:v',
+          'libx264',
+          '-threads',
+          '1',
+          '-preset',
+          'veryfast',
+          '-tune',
+          'zerolatency',
+          '-c:a',
+          'aac',
+          '-progress',
+          'pipe:3',
+        ],
+        transport,
+      );
+    } catch {
+      sourceInput.destroy();
+      await transport.close();
+      await unlink(scoreFile).catch(() => {});
+      throw new LivePreflightError();
+    }
     let closeResolve: () => void;
     const closed = new Promise<void>((r) => {
       closeResolve = r;

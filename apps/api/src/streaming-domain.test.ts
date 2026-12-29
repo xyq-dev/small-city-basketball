@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import {
   allowedObservation,
   channelEndpoint,
+  relayBase,
+  verifiedRelay,
   endpoint,
   highlightIntervals,
   openStreamSecret,
@@ -22,6 +24,50 @@ describe('E01/E02 authorization, transport and event-time boundaries', () => {
     ).toBe('/live/synthetic-key');
     for (const key of ['../foreign', '%2e%2e/foreign', '../../other'])
       expect(() => channelEndpoint('relay.example.com', 'live', key)).toThrow();
+  });
+  it('defaults to TLS and binds the protocol and path to each allowlisted host', () => {
+    const tls = { host: 'relay.example.com', appPath: 'cup/live' };
+    const plain = { ...tls, protocol: 'rtmp' as const };
+    const key = 'stream-01?txSecret=synthetic&txTime=abcdef';
+    const previous = channelEndpoint(tls.host, tls.appPath, key).href;
+    expect(previous).toBe('rtmps://relay.example.com/cup/live/' + key);
+    expect(verifiedRelay(previous, [tls]).href).toBe(previous);
+    const url = channelEndpoint(plain.host, plain.appPath, key, plain.protocol).href;
+    expect(verifiedRelay(url, [plain]).protocol).toBe('rtmp:');
+    for (const invalid of [
+      previous,
+      url.replace('/cup/', '/another/'),
+      url.replace('relay.', 'other.'),
+      url.replace('.com/', '.com:443/'),
+      url.replace('stream-01', '../stream-01'),
+    ]) {
+      expect(() => verifiedRelay(invalid, [plain])).toThrow();
+    }
+    expect(() => verifiedRelay(url, [tls, { ...plain, host: 'other.example.com' }])).toThrow();
+    for (const invalid of [
+      'rtmp://other.example/live/secret',
+      'key\\nrtmp_app=other',
+      '/extra',
+      '%2e%2e%2Fextra',
+      '?missing',
+      'key#fragment',
+    ]) {
+      expect(() => channelEndpoint(tls.host, tls.appPath, invalid, 'rtmp')).toThrow();
+    }
+    for (const host of [
+      '127.0.0.1',
+      '*.example.com',
+      'example.com:1935',
+      'example.com?a',
+      'evil@relay.example.com',
+      'relay.example.com.',
+    ]) {
+      expect(() => relayBase({ ...plain, host })).toThrow();
+    }
+    expect(() => endpoint('rtmp://relay.example.com:443/app/key', 'rtmp:', [tls.host])).toThrow();
+    expect(() =>
+      endpoint('rtmps://relay.example.com:1935/app/key', 'rtmps:', [tls.host]),
+    ).toThrow();
   });
   it('AEAD binds the ciphertext to the exact channel identity and key', () => {
     const cipher = sealStreamSecret(key, 'one', 'private-publish-key');

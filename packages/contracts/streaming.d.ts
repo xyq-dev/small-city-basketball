@@ -4,8 +4,13 @@ export type LiveObserved =
 export type RelayObserved =
   'IDLE' | 'STARTING' | 'CONNECTED' | 'FAILED' | 'STOPPING' | 'STOPPED' | 'UNKNOWN';
 export type MediaJobKind = 'RECORDING' | 'TRANSCODE' | 'HIGHLIGHTS';
+export type RelayProtocol = 'rtmp' | 'rtmps';
 export interface LiveChannelData {
+  /** Missing on older servers (TLS). Null when the sealed destination no longer matches. */
+  protocol?: RelayProtocol | null;
   id: string;
+  /** Missing or null for organization-wide targets. Do not infer scope from the label. */
+  matchId?: string | null;
   platform: string;
   label: string;
   version: number;
@@ -13,6 +18,7 @@ export interface LiveChannelData {
   revoked: boolean;
 }
 export interface LiveTargetData {
+  protocol?: RelayProtocol | null;
   channelId: string;
   platform: string;
   label: string;
@@ -33,6 +39,8 @@ export interface LiveSessionData {
   observed: LiveObserved;
   sourceExpiresAt: string | null;
   leaseOwned: boolean;
+  /** Actor-relative hint for independent approval. Never expose other actors' account IDs. */
+  createdByMe?: boolean;
   approved: boolean;
   approvedByMe: boolean;
   recordEnabled: boolean;
@@ -135,7 +143,7 @@ export interface EventChannelProfileData {
     score: { home: number; away: number } | null;
     pushConfigured: boolean;
   }[];
-  templates: { key: string; label: string }[];
+  templates: { key: string; label: string; protocol?: RelayProtocol }[];
 }
 export interface UpdateEventChannelProfile {
   expectedVersion: number;
@@ -143,5 +151,6 @@ export interface UpdateEventChannelProfile {
   finderUserName: string;
   enabled: boolean;
   push?:
-    { matchId: string; templateKey: string; publishKey: string } | { matchId: string; clear: true };
+    | { matchId: string; templateKey: string; publishKey: string; protocol?: RelayProtocol }
+    | { matchId: string; clear: true };
 }

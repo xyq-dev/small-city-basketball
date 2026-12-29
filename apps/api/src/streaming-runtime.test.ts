@@ -21,12 +21,22 @@ describe('E01 real provider runtime is an explicit closed configuration boundary
       fenPerMinute: 1,
     };
     for (const bad of [
+      { protocol: 'https' },
+      { protocol: null },
+      { protocol: 'rtmp:' },
+      { port: 1935 },
+      { host: '127.0.0.1' },
+      { appPath: '../foreign' },
       { publicAccountName: 'https://private.test' },
       { publicAccountName: ' 草场' },
       { publicUrl: 'https://private.test' },
     ]) {
       vi.stubEnv('SCB_STREAMING_TARGETS_JSON', JSON.stringify([{ ...base, ...bad }]));
       expect(() => readStreamingOptions()).toThrow('Invalid organization-bound streaming targets');
+    }
+    for (const protocol of ['rtmp', 'rtmps']) {
+      vi.stubEnv('SCB_STREAMING_TARGETS_JSON', JSON.stringify([{ ...base, protocol }]));
+      expect(() => readStreamingOptions()).toThrow('Incomplete streaming configuration');
     }
     vi.stubEnv(
       'SCB_STREAMING_TARGETS_JSON',

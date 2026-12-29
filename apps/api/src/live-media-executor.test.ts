@@ -67,7 +67,7 @@ describe('E02 actual bounded FFmpeg artifact pipeline', () => {
           ffprobe: '/usr/bin/ffprobe',
           fontFile: '/unused/font',
           inputHosts: [],
-          targetHosts: [],
+          targets: [],
         });
         const transcode = await e.transform(file, []);
         expect(transcode.durationMs).toBeGreaterThanOrEqual(1900);
@@ -130,7 +130,7 @@ describe('E02 actual bounded FFmpeg artifact pipeline', () => {
             ffprobe: '/usr/bin/ffprobe',
             fontFile: '/unused/font',
             inputHosts: [],
-            targetHosts: [],
+            targets: [],
           }),
           controller = new AbortController();
         let child: import('node:child_process').ChildProcess | undefined,
@@ -169,7 +169,7 @@ describe('E02 actual bounded FFmpeg artifact pipeline', () => {
         ffprobe: '/usr/bin/ffprobe',
         fontFile: join(root, 'missing-font'),
         inputHosts: ['source.example.com'],
-        targetHosts: ['relay.example.com'],
+        targets: [{ host: 'relay.example.com', appPath: 'live' }],
       });
       await expect(
         e.start({
@@ -196,7 +196,7 @@ describe('E02 actual bounded FFmpeg artifact pipeline', () => {
         ffprobe: '/usr/bin/ffprobe',
         fontFile: '/unused/font',
         inputHosts: [],
-        targetHosts: [],
+        targets: [],
       });
       const name = randomUUID() + '.mp4';
       await writeFile(join(root, 'outside'), 'secret');

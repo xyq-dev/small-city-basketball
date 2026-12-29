@@ -1,4 +1,8 @@
-import { MATCH_STATUSES, type MatchStatus } from '@small-city-basketball/contracts';
+import {
+  MATCH_STATUSES,
+  type MatchStatus,
+  type RelayProtocol,
+} from '@small-city-basketball/contracts';
 import { ApiError, type ApiClient } from './client';
 
 export interface ChannelMatch {
@@ -20,14 +24,29 @@ export interface ChannelProfile extends ChannelSettings {
   eventId: string;
   version: number;
   matches: ChannelMatch[];
-  templates: { key: string; label: string }[];
+  templates: { key: string; label: string; protocol?: RelayProtocol }[];
 }
 export type ChannelChange = ChannelSettings & {
   expectedVersion: number;
   push?:
-    { matchId: string; templateKey: string; publishKey: string } | { matchId: string; clear: true };
+    | { matchId: string; templateKey: string; publishKey: string; protocol?: RelayProtocol }
+    | { matchId: string; clear: true };
 };
 
+// Servers predating explicit protocol selection only support RTMPS.
+export function sameRelayProtocol(
+  a: RelayProtocol | null = 'rtmps',
+  b: RelayProtocol | null = 'rtmps',
+) {
+  return (a === 'rtmp' || a === 'rtmps') && a === b;
+}
+export const relayLabel = (protocol?: RelayProtocol | null) =>
+  protocol === undefined || protocol === 'rtmps'
+    ? 'RTMPS'
+    : protocol === 'rtmp'
+      ? 'RTMP 明文'
+      : '协议待核验';
+export const relayWarning = 'RTMP 明文传输，网络链路可见画面、声音和密钥。请核对官方地址。';
 export const validChannelId = (value: string) => /^sph[A-Za-z0-9]{5,64}$/.test(value);
 export const validChannelName = (value: string) =>
   /^[\p{Script=Han}A-Za-z0-9 _·-]{1,40}$/u.test(value) && /[\p{Script=Han}A-Za-z0-9]/u.test(value);
@@ -58,7 +77,9 @@ function validProfile(v: unknown, eventId: string): v is ChannelProfile {
     Array.isArray(v.templates) &&
     v.templates.every(
       (t) =>
-        exact(t, ['key', 'label']) &&
+        (exact(t, ['key', 'label']) ||
+          (exact(t, ['key', 'label', 'protocol']) &&
+            (t.protocol === 'rtmp' || t.protocol === 'rtmps'))) &&
         typeof t.key === 'string' &&
         !!t.key &&
         typeof t.label === 'string' &&

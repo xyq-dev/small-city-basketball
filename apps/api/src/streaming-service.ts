@@ -14,7 +14,9 @@ import {
   sealStreamSecret,
   streamHash,
   streamKey,
-  endpoint,
+  type RelayDestination,
+  relayBase,
+  verifiedRelay,
   channelEndpoint,
   highlightIntervals,
 } from './streaming-domain.js';
@@ -38,12 +40,10 @@ import type {
   StreamingWorkspace,
 } from '../../../packages/contracts/streaming.js';
 type Row = Record<string, any>;
-export interface StreamingTargetTemplate {
+export interface StreamingTargetTemplate extends RelayDestination {
   key: string;
   orgId: string;
   platform: 'DOUYIN' | 'WECHAT_CHANNELS' | 'KUAISHOU' | 'BILIBILI';
-  host: string;
-  appPath: string;
   accountSlot: string;
   publicAccountName?: string;
   /** Scoped address templates can only be used for this verified event/account pair. */
@@ -67,6 +67,10 @@ export interface StreamingOptions {
 }
 type Access = { ctx: OrgActor; event: Row; match: Row; manager: boolean; execute: boolean };
 const iso = (v: Date | string | null) => (v ? new Date(v).toISOString() : null);
+// Legacy organization-wide channels keep their existing approval policy. A
+// previously saved match-scoped self-approval must not authorize a new start.
+const selfApprovedMatch = (s: Row, targets: Row[]) =>
+  s.created_by === s.approved_by && targets.some((target) => target.channel_match != null);
 export class StreamingService extends ApplicationService {
   private readonly key: Buffer | null;
   private readonly config: StreamingOptions;
@@ -100,12 +104,11 @@ export class StreamingService extends ApplicationService {
         )
           throw Error('Invalid event channel configuration');
       }
-      endpoint('rtmps://' + t.host + '/' + t.appPath, 'rtmps:', [t.host]);
+      relayBase(t);
       if (
         !/^[A-Za-z0-9_-]{1,60}$/.test(t.key) ||
         !validPublicAccountName(t.platform, t.publicAccountName) ||
         templateKeys.has(t.orgId + ':' + t.key) ||
-        !/^\/[A-Za-z0-9/_-]{1,100}$/.test('/' + t.appPath) ||
         !t.accountSlot ||
         t.accountSlot.length > 100 ||
         !Number.isInteger(t.fenPerMinute) ||
@@ -215,10 +218,31 @@ export class StreamingService extends ApplicationService {
     }
     return channels;
   }
+  // A saved credential is immutable. Changing a template never retargets or downgrades it.
+  private destination(org: string, row: Row, session?: Row) {
+    const template = session
+      ? boundTemplate(this.config.templates, session, row)
+      : this.config.templates?.find(
+          (t) => t.orgId === org && t.key === row.template_key && t.platform === row.platform,
+        );
+    if (!template || !this.key) return null;
+    try {
+      const sealed = openStreamSecret(
+        this.key,
+        row.channel_id ?? row.id,
+        row.credential_ciphertext,
+      );
+      const url = verifiedRelay(sealed, [template]);
+      return { template, url, protocol: template.protocol ?? ('rtmps' as const) };
+    } catch {
+      // Reads and STOP must remain available even if the key has been rotated.
+      return null;
+    }
+  }
   private async sessionDto(c: PoolClient, s: Row, actor?: OrgActor): Promise<LiveSessionData> {
     const targets = (
       await c.query<Row>(
-        `SELECT r.*,${accountFields},a.label,a.verified_until,a.revoked_at FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id`,
+        `SELECT r.*,${accountFields},a.label,a.verified_until,a.revoked_at,a.credential_ciphertext FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.org_id=$1 AND r.session_id=$2 ORDER BY r.id`,
         [s.org_id, s.id],
       )
     ).rows;
@@ -240,9 +264,11 @@ export class StreamingService extends ApplicationService {
       sourceExpiresAt: iso(s.source_expires_at),
       leaseOwned:
         !!actor && s.source_owner_id === actor.user.id && s.source_session_id === actor.sessionId,
+      createdByMe: !!actor && s.created_by === actor.user.id,
       approved:
         !!s.approved_at &&
         !s.rights_revoked_at &&
+        !selfApprovedMatch(s, targets) &&
         new Date(s.approval_expires_at).getTime() > Date.now(),
       approvedByMe: !!actor && s.approved_by === actor.user.id,
       recordEnabled: s.record_enabled,
@@ -252,6 +278,7 @@ export class StreamingService extends ApplicationService {
       startedAt: iso(s.started_at),
       targets: targets.map((r) => ({
         channelId: r.channel_id,
+        protocol: this.destination(s.org_id, r, s)?.protocol ?? null,
         platform: r.platform,
         label: r.label,
         epoch: r.epoch,
@@ -267,9 +294,12 @@ export class StreamingService extends ApplicationService {
     cookie: string | undefined,
     org: string,
     match: string,
+    requireOpenEvent = false,
   ): Promise<StreamingWorkspace> {
     return this.transaction(async (c) => {
       const a = await this.access(c, cookie, org, match);
+      if (requireOpenEvent && !['SCHEDULED', 'RUNNING'].includes(a.event.status))
+        liveFail('STREAM_EVENT_CLOSED');
       const sessions = (
         await c.query<Row>(
           'SELECT * FROM broadcast_sessions WHERE org_id=$1 AND match_id=$2 ORDER BY created_at DESC LIMIT 30',
@@ -278,7 +308,7 @@ export class StreamingService extends ApplicationService {
       ).rows;
       const channels = (
         await c.query<Row>(
-          'SELECT id,platform,label,version,verified_until,revoked_at FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
+          'SELECT id,match_id,platform,label,version,verified_until,revoked_at,template_key,credential_ciphertext FROM live_channel_accounts WHERE org_id=$1 AND (event_id IS NULL OR (event_id=$2 AND match_id=$3 AND revoked_at IS NULL)) ORDER BY event_id NULLS LAST,created_at DESC LIMIT 100',
           [org, a.event.id, match],
         )
       ).rows;
@@ -295,6 +325,8 @@ export class StreamingService extends ApplicationService {
         },
         channels: channels.map((x) => ({
           id: x.id,
+          matchId: x.match_id,
+          protocol: x.revoked_at ? null : (this.destination(org, x)?.protocol ?? null),
           platform: x.platform,
           label: x.label,
           version: x.version,
@@ -365,7 +397,12 @@ export class StreamingService extends ApplicationService {
       if (!isAdministrator(ctx.role)) throw forbidden();
       const options = (this.config.templates ?? [])
         .filter((x) => x.orgId === org && !x.eventId)
-        .map((x) => ({ key: x.key, platform: x.platform, verifiedUntil: x.verifiedUntil }));
+        .map((x) => ({
+          key: x.key,
+          platform: x.platform,
+          protocol: x.protocol ?? 'rtmps',
+          verifiedUntil: x.verifiedUntil,
+        }));
       await this.ensureFreshSession(c, ctx);
       return { templates: options };
     });
@@ -379,6 +416,7 @@ export class StreamingService extends ApplicationService {
       'templateKey',
       'label',
       'publishKey',
+      'protocol',
     ]);
     resourceId(String(b.clientRequestId));
     return this.transaction(async (c) => {
@@ -389,14 +427,18 @@ export class StreamingService extends ApplicationService {
         const t = (this.config.templates ?? []).find(
           (x) => x.key === b.templateKey && x.orgId === org && !x.eventId,
         );
-        if (!t || Date.parse(t.verifiedUntil) <= Date.now())
+        if (
+          !t ||
+          (b.protocol === undefined ? 'rtmps' : b.protocol) !== (t.protocol ?? 'rtmps') ||
+          Date.parse(t.verifiedUntil) <= Date.now()
+        )
           liveFail('STREAM_TARGET_UNVERIFIED', '外站账号/渠道尚未核验', 422);
         const label = text(b.label, 'label', 1, 80),
           publish = text(b.publishKey, 'publishKey', 1, 1024);
         if (/[\u0000-\u0020\\#]/.test(publish))
           liveFail('STREAM_ENDPOINT_INVALID', '推流参数不合法', 422);
         const id = resourceId(String(b.clientRequestId)),
-          target = channelEndpoint(t!.host, t!.appPath, publish);
+          target = channelEndpoint(t!.host, t!.appPath, publish, t!.protocol);
         const old = (await c.query<Row>('SELECT * FROM live_channel_accounts WHERE id=$1', [id]))
           .rows[0];
         const cipher = sealStreamSecret(this.key!, id, target.toString());
@@ -539,9 +581,10 @@ export class StreamingService extends ApplicationService {
     org: string,
     match: string,
     raw: unknown,
+    program = false,
   ): Promise<StreamingCommandResult> {
     const b = parseStreamingCommand(raw),
-      fingerprint = streamHash(JSON.stringify(b));
+      fingerprint = streamHash(JSON.stringify(program ? { program, b } : b));
     return this.transaction(async (c) => {
       const a = await this.access(c, cookie, org, match, true);
       const receipt = (
@@ -555,7 +598,14 @@ export class StreamingService extends ApplicationService {
         )
           liveFail('STREAM_REQUEST_CONFLICT');
         const current = await this.liveSession(c, a, receipt.session_id);
-        return this.response(c, a, current, b.type === 'START' || b.type === 'HEARTBEAT');
+        // A browser program grant is single-use. An older device receipt may
+        // report the current session but never reveal a later source's keys.
+        const sameSource =
+          !program &&
+          (b.type === 'START' || b.type === 'HEARTBEAT') &&
+          current.source_epoch === receipt.result.sourceEpoch &&
+          current.source_device_id === b.deviceId;
+        return this.response(c, a, current, sameSource);
       }
       let decision: Record<string, unknown> | undefined;
       let s: Row;
@@ -570,7 +620,12 @@ export class StreamingService extends ApplicationService {
           ).rows;
         if (
           channels.length !== channelIds.length ||
-          channels.some((x) => x.revoked_at || new Date(x.verified_until).getTime() <= Date.now())
+          channels.some(
+            (x) =>
+              x.revoked_at ||
+              new Date(x.verified_until).getTime() <= Date.now() ||
+              !this.destination(org, x),
+          )
         )
           liveFail('STREAM_TARGET_UNVERIFIED');
         if (
@@ -606,6 +661,18 @@ export class StreamingService extends ApplicationService {
           liveFail('VERSION_CONFLICT', '直播资料已更新，请重新读取');
         if (b.type === 'APPROVE') {
           if (!a.manager) throw forbidden();
+          const requested = (
+            await c.query<Row>(
+              `SELECT r.channel_id,${accountFields},a.credential_ciphertext FROM live_relays r
+             JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id
+             WHERE r.org_id=$1 AND r.session_id=$2`,
+              [org, s.id],
+            )
+          ).rows;
+          if (!requested.length || requested.some((r) => !this.destination(org, r, s)))
+            liveFail('STREAM_TARGET_UNVERIFIED');
+          if (s.created_by === a.ctx.user.id && requested.some((r) => r.channel_match))
+            liveFail('STREAM_APPROVAL_REQUIRED', '本场视频号推流申请须由另一名管理员审批');
           if (
             !['DRAFT', 'PAUSED'].includes(s.desired) ||
             s.rights_revoked_at ||
@@ -638,11 +705,13 @@ export class StreamingService extends ApplicationService {
             liveFail('STREAM_STOP_UNCONFIRMED', '原源或外站停流尚未确认');
           const relays = (
             await c.query<Row>(
-              `SELECT r.*,${accountFields},a.revoked_at,a.verified_until FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.session_id=$1 ORDER BY r.id FOR UPDATE OF r`,
+              `SELECT r.*,${accountFields},a.credential_ciphertext,a.revoked_at,a.verified_until FROM live_relays r JOIN live_channel_accounts a ON a.org_id=r.org_id AND a.id=r.channel_id WHERE r.session_id=$1 ORDER BY r.id FOR UPDATE OF r`,
               [s.id],
             )
           ).rows;
-          const templates = relays.map((r) => boundTemplate(this.config.templates, s, r));
+          if (selfApprovedMatch(s, relays))
+            liveFail('STREAM_APPROVAL_REQUIRED', '请由另一名管理员重新审批本场视频号推流申请');
+          const templates = relays.map((r) => this.destination(org, r, s)?.template);
           if (
             relays.some(
               (r, i) =>
@@ -691,6 +760,14 @@ export class StreamingService extends ApplicationService {
             "INSERT INTO stream_usage_ledger(id,org_id,session_id,source_key,unit,quantity) VALUES($1,$2,$3,$4,'RESERVED_FEN',$5)",
             [randomUUID(), org, s.id, s.id + ':' + s.epoch + ':reserve', reserve],
           );
+          // Do not pull a CSS URL before browser footage has reached the encoder.
+          // STOP still fences these pending jobs, including a browser that never connects.
+          if (program)
+            await c.query(
+              `UPDATE stream_jobs SET next_attempt_at='infinity'::timestamptz
+               WHERE session_id=$1 AND epoch=$2 AND kind='START' AND state='PENDING'`,
+              [s.id, s.epoch],
+            );
           if (s.record_enabled) {
             await this.mediaCapacity(c, org);
             if (!s.recording_approved_at) liveFail('STREAM_RECORDING_APPROVAL_REQUIRED');
@@ -779,11 +856,11 @@ export class StreamingService extends ApplicationService {
               liveFail('STREAM_SOURCE_EXPIRED');
             const channel = (
               await c.query<Row>(
-                `SELECT ${accountFields},a.revoked_at,a.verified_until FROM live_channel_accounts a WHERE id=$1 FOR SHARE OF a`,
+                `SELECT a.id,${accountFields},a.credential_ciphertext,a.revoked_at,a.verified_until FROM live_channel_accounts a WHERE id=$1 FOR SHARE OF a`,
                 [relay.channel_id],
               )
             ).rows[0]!;
-            const template = boundTemplate(this.config.templates, s, channel);
+            const template = this.destination(org, channel, s)?.template;
             if (
               channel.revoked_at ||
               new Date(channel.verified_until).getTime() <= Date.now() ||
@@ -839,10 +916,67 @@ export class StreamingService extends ApplicationService {
           a.ctx.user.id,
           fingerprint,
           s.id,
-          { sessionId: s.id, ...decision },
+          {
+            sessionId: s.id,
+            ...decision,
+            ...(program
+              ? { programEpoch: s.source_epoch }
+              : b.type === 'START' || b.type === 'HEARTBEAT'
+                ? { sourceEpoch: s.source_epoch }
+                : {}),
+          },
         ],
       );
       return this.response(c, a, s, b.type === 'START' || b.type === 'HEARTBEAT');
+    });
+  }
+  /** The browser receives no CSS credentials. Each chunk belongs to one approved
+   * source generation and the same signed-in staff session that started it. */
+  async authorizeProgram(
+    cookie: string | undefined,
+    org: string,
+    match: string,
+    grant: { sessionId: string; sourceEpoch: number; leaseToken: string },
+    firstFrame: boolean,
+  ) {
+    return this.transaction(async (c) => {
+      const a = await this.access(c, cookie, org, match);
+      const s = await this.liveSession(c, a, grant.sessionId, true);
+      if (
+        this.closing ||
+        !this.ready() ||
+        s.source_epoch !== grant.sourceEpoch ||
+        s.source_owner_id !== a.ctx.user.id ||
+        s.source_session_id !== a.ctx.sessionId ||
+        s.source_token_hash !== streamHash(grant.leaseToken)
+      )
+        liveFail('STREAM_SOURCE_FENCED', '当前节目源已失效');
+      const source = await this.workerSource(c, s.id);
+      if (!source?.authorized || !source.composed) liveFail('STREAM_SOURCE_FENCED');
+      await this.ensureFreshSession(c, a.ctx);
+      // Keep renewals dependent on incoming media. No heartbeat-only process
+      // may extend this source while the director is disconnected.
+      const lease = (
+        await c.query<Row>(
+          `UPDATE broadcast_sessions SET source_expires_at=clock_timestamp()+interval '30 seconds',
+          source_heartbeat_at=clock_timestamp()
+         WHERE id=$1 AND desired='RUNNING' AND source_expires_at>clock_timestamp()
+          AND approval_expires_at>clock_timestamp()
+          AND started_at+maximum_seconds*interval '1 second'>clock_timestamp()
+         RETURNING LEAST(source_expires_at,approval_expires_at,
+          started_at+maximum_seconds*interval '1 second') AS deadline`,
+          [s.id],
+        )
+      ).rows[0];
+      if (!lease) liveFail('STREAM_SOURCE_EXPIRED');
+      if (firstFrame)
+        await c.query(
+          `UPDATE stream_jobs SET next_attempt_at=clock_timestamp()+interval '1 second'
+         WHERE session_id=$1 AND epoch=$2 AND kind='START' AND state='PENDING'
+          AND next_attempt_at='infinity'::timestamptz`,
+          [s.id, s.epoch],
+        );
+      return new Date(lease.deadline).getTime();
     });
   }
   async receipt(cookie: string | undefined, org: string, match: string, id: string) {
@@ -870,6 +1004,7 @@ export class StreamingService extends ApplicationService {
     const value = (
       await c.query<Row>(
         `SELECT s.*,m.home_team_name,m.away_team_name,m.version AS match_version,clock_timestamp() AS sampled_at,to_jsonb(st) AS scoring,
+  EXISTS(SELECT 1 FROM stream_command_receipts p WHERE p.id=s.source_device_id AND p.session_id=s.id AND p.result->>'programEpoch'=s.source_epoch::text) AS composed,
   (s.desired='RUNNING' AND s.rights_revoked_at IS NULL AND s.approval_expires_at>clock_timestamp() AND s.source_expires_at>clock_timestamp() AND s.started_at+s.maximum_seconds*interval '1 second'>clock_timestamp()
   AND o.status='ACTIVE' AND ev.status IN('SCHEDULED','RUNNING') AND u.status='ACTIVE' AND se.user_id=u.id AND se.revoked_at IS NULL AND se.expires_at>clock_timestamp() AND se.created_at>COALESCE(u.credential_reset_at,'-infinity'::timestamptz)
   AND om.status='ACTIVE' AND (om.role IN('ORG_OWNER','ORG_ADMIN') OR EXISTS(SELECT 1 FROM event_staff f WHERE f.org_id=s.org_id AND f.event_id=s.event_id AND f.user_id=u.id AND f.status='ACTIVE' AND f.role IN('EVENT_MANAGER','STREAMER')))
@@ -888,7 +1023,7 @@ export class StreamingService extends ApplicationService {
     }
     return value;
   }
-  private async workerScore(job: Row, token: string) {
+  private async workerScore(job: Row, token: string, destinationBase: string) {
     if (this.shutdownFenced) liveFail('STREAM_WORKER_FENCED');
     return this.transaction(async (c) => {
       const s = await this.workerSource(c, job.session_id);
@@ -900,8 +1035,8 @@ export class StreamingService extends ApplicationService {
           [job.relay_id, job.target_epoch, token],
         )
       ).rows[0];
-      if (!relay || !boundTemplate(this.config.templates, s, relay))
-        liveFail('STREAM_WORKER_FENCED');
+      const template = relay && boundTemplate(this.config.templates, s, relay);
+      if (!template || relayBase(template) !== destinationBase) liveFail('STREAM_WORKER_FENCED');
       if (s.scoring && s.scoring.source_version !== s.match_version)
         liveFail('STREAM_SCORE_INVALID');
       return scoreText(
@@ -1024,7 +1159,10 @@ export class StreamingService extends ApplicationService {
                 [job.relay_id, job.target_epoch, token, job.operation_key],
               )
             ).rows[0];
-            return r && boundTemplate(this.config.templates, s, r) ? { s, r } : null;
+            const destination = r && this.destination(s.org_id, r, s);
+            return destination
+              ? { s, targetUrl: destination.url.href, base: relayBase(destination.template) }
+              : null;
           });
           if (!start || this.closing) {
             await this.pool.query(
@@ -1042,11 +1180,7 @@ export class StreamingService extends ApplicationService {
           await this.config.executor!.start({
             operationKey: job.operation_key,
             inputUrl: lease.pullUrl,
-            targetUrl: openStreamSecret(
-              this.key!,
-              start.r.channel_id,
-              start.r.credential_ciphertext,
-            ),
+            targetUrl: start.targetUrl,
             maximumSeconds: Math.max(
               1,
               Math.floor(
@@ -1054,10 +1188,11 @@ export class StreamingService extends ApplicationService {
                   (Date.now() - new Date(start.s.started_at).getTime()) / 1000,
               ),
             ),
-            readScore: () => this.workerScore(job, token),
+            composed: start.s.composed === true,
+            readScore: () => this.workerScore(job, token, start.base),
           });
           try {
-            await this.workerScore(job, token);
+            await this.workerScore(job, token, start.base);
             ok = true;
           } catch {
             ok = await this.config.executor!.stop(job.operation_key);

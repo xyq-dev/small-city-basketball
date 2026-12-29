@@ -1114,6 +1114,10 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["key_id", "payload_ciphertext", "consent_at", "updated_at"]
     },
+    "cloud_director_tests": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": ["document", "updated_at"]
+    },
     "clubs": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": [

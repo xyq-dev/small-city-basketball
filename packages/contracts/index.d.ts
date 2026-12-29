@@ -1268,3 +1268,6 @@ export type {
 } from './location-settings.js';
 
 export type * from './membership.js';
+export type * from './director.js';
+export type * from './director-ads.js';
+export type * from './cloud-director.js';
