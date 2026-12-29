@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { beforeAll, afterAll, describe, expect, test } from 'vitest';
+import { beforeAll, afterAll, describe, expect, test, vi } from 'vitest';
 import { StreamingService } from '../src/streaming-service.js';
 import type { StreamingTargetTemplate } from '../src/streaming-service.js';
-import type { LiveExecutor, MediaExecutor, RelayRun } from '../src/live-media-executor.js';
+import type {
+  ArtifactResult,
+  LiveExecutor,
+  MediaExecutor,
+  RelayRun,
+} from '../src/live-media-executor.js';
 import type { RelayObserved } from '../../../packages/contracts/streaming.js';
 import { closeHarness, createScoringHarness, liveMatch, published } from './p05-support.js';
 import type { Harness } from './p05-support.js';
@@ -33,7 +38,7 @@ class ControlledExecutor implements LiveExecutor, MediaExecutor {
   async observe(key: string) {
     return this.states.get(key) ?? 'UNKNOWN';
   }
-  async record(): Promise<never> {
+  async record(): Promise<ArtifactResult> {
     throw Error('No synthetic recording result');
   }
   async transform(): Promise<never> {
@@ -384,6 +389,60 @@ describe(
       await expect(renew(false)).rejects.toMatchObject({ code: 'STREAM_SOURCE_FENCED' });
       await service.drain();
       expect(executor.starts).toBe(1);
+    }, 15000);
+    test('browser recording stays queued through heartbeats and records once after encoded frames arrive', async () => {
+      const { service, executor, start, match, session } = await setup(true);
+      const { orgId } = h.owner;
+      const operator = h.otherOwner.cookie;
+      const record = vi.spyOn(executor, 'record').mockResolvedValue({
+        fileName: randomUUID() + '.mp4',
+        sha256: '1'.repeat(64),
+        byteLength: 1024,
+        durationMs: 1200,
+      });
+      const live = await service.command(
+        operator,
+        orgId,
+        match,
+        { ...start, deviceId: start.clientRequestId },
+        true,
+      );
+      const grant = {
+        sessionId: session,
+        sourceEpoch: live.source!.sourceEpoch,
+        leaseToken: live.source!.leaseToken,
+      };
+      const status = async () =>
+        (
+          await h.api.pool.query(
+            "SELECT status FROM live_media_jobs WHERE session_id=$1 AND kind='RECORDING' AND source_epoch=$2",
+            [session, grant.sourceEpoch],
+          )
+        ).rows[0]?.status;
+      await service.authorizeProgram(operator, orgId, match, grant, false);
+      await service.drain();
+      expect(await status()).toBe('QUEUED');
+      expect(record).not.toHaveBeenCalled();
+      await service.authorizeProgram(operator, orgId, match, grant, true);
+      await eventually(
+        async () => {
+          await service.drain();
+          return status();
+        },
+        (v) => v === 'READY',
+        'The first encoded frame did not release the recording',
+      );
+      await service.authorizeProgram(operator, orgId, match, grant, true);
+      await service.drain();
+      expect(record).toHaveBeenCalledTimes(1);
+      await service.command(operator, orgId, match, {
+        type: 'STOP',
+        clientRequestId: randomUUID(),
+        sessionId: session,
+        expectedVersion: live.session.version,
+        reason: '合成导播录像验收结束',
+      });
+      await service.drain();
     }, 15000);
     test('same START receipt returns the same source generation, never duplicates a job or stores raw push credentials', async () => {
       const f = await setup(),

@@ -1676,9 +1676,20 @@ export class StreamingService extends ApplicationService {
           ) >= 2
         )
           return null;
+        // A browser's initial START jobs share the first-frame gate, including
+        // the short ingest delay. Skip only its current recording, leaving
+        // other jobs claimable and stopped or superseded generations fenced.
         const j = (
           await c.query<Row>(
-            "SELECT * FROM live_media_jobs WHERE status='QUEUED' ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",
+            `SELECT j.* FROM live_media_jobs j
+             WHERE j.status='QUEUED' AND (j.kind<>'RECORDING' OR NOT EXISTS (
+               SELECT 1 FROM broadcast_sessions s
+               JOIN stream_jobs g ON g.session_id=s.id AND g.epoch=s.epoch
+               WHERE s.id=j.session_id AND s.org_id=j.org_id AND s.source_epoch=j.source_epoch
+                 AND s.desired='RUNNING' AND g.kind='START' AND g.state='PENDING'
+                 AND g.attempt=0 AND g.next_attempt_at>clock_timestamp()
+             ))
+             ORDER BY j.created_at,j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED`,
           )
         ).rows[0];
         if (!j) return null;
