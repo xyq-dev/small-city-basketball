@@ -13,7 +13,7 @@
 .day-card {background:white; padding:12px 10px;}
 .day-row, .day-pick, .day-heading, .day-location, .day-opponent, .day-page button {display:flex; align-items:center; gap:6px;}
 .day-row {justify-content:space-between;}
-.day-page button {padding:0; width:auto; min-height:44px; min-width:0; background:transparent; justify-content:center; color:inherit; font-size:14px; line-height:20px; font-weight:700; border-radius:10px;}
+.day-page button {margin:0; padding:0; width:auto; min-height:44px; min-width:0; background:transparent; justify-content:center; color:inherit; font-size:14px; line-height:20px; font-weight:700; border-radius:10px;}
 .day-calendar {height:55px; margin:0 5px; color:#51657d; font-weight:700; font-size:14px;}
 .day-pick {min-height:44px; color:#102a45; font-weight:700; font-size:18px;}
 .day-pick image, .day-check image {width:22px; height:22px;}

@@ -11,19 +11,178 @@
   },
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": "test" },
-      { "type": "suffix", "value": ".md" },
-      { "type": "file", "value": "assets/home/service-court.png" },
-      { "type": "file", "value": "assets/home/service-referee.png" },
-      { "type": "file", "value": "assets/home/icon-player.png" },
-      { "type": "file", "value": "assets/home/icon-team.png" },
-      { "type": "file", "value": "assets/home/icon-trophy.png" },
-      { "type": "file", "value": "assets/home/icon-video.png" },
-      { "type": "file", "value": "assets/approved-ui/court-night.jpg" },
-      { "type": "file", "value": "assets/approved-ui/player-sample-a.jpg" },
-      { "type": "file", "value": "assets/approved-ui/player-sample-b.jpg" },
-      { "type": "file", "value": "assets/approved-ui/player-sample-a-hero.jpg" },
-      { "type": "file", "value": "assets/approved-ui/player-sample-b-hero.jpg" }
+      {
+        "type": "folder",
+        "value": "test"
+      },
+      {
+        "type": "suffix",
+        "value": ".md"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/service-court.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/service-referee.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/icon-player.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/icon-team.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/icon-trophy.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/icon-video.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/court-night.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/player-sample-a.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/player-sample-b.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/player-sample-a-hero.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/player-sample-b-hero.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/account.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/booking.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/event.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/follow.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/order.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/player.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/ranking.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/reminder.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/icon-v4/replay.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-home-navy.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-home-orange.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-home-gray.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-home-white.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-home-green.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-calendar-gray.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-calendar-white.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-calendar-green.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-trophy-gray.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-trophy-white.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-trophy-green.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-user-orange.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-user-gray.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-user-white.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-user-green.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-users-navy.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-users-orange.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/icon-users-gray.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/player-placeholder.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/player-placeholder.svg"
+      },
+      {
+        "type": "file",
+        "value": "assets/approved-ui/home-slogan.png"
+      }
     ]
   },
   "condition": {

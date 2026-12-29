@@ -99,6 +99,12 @@ export async function createHarness(
     fanStore: options.fanStore,
   });
   try {
+    // Direct synthetic fixture inserts bypass bootstrapOwner; mark first_run_setup
+    // initialized so isolated-DB suites that later call register-participant do not
+    // depend on another test file having initialized the database first.
+    await api.pool.query(
+      'UPDATE first_run_setup SET initialized_at = COALESCE(initialized_at, clock_timestamp()) WHERE singleton = true',
+    );
     // Dedicated synthetic identities avoid spending the registration limiter's
     // shared IP budget. Production scrypt and real HTTP login remain unchanged.
     const actors: User[] = [];

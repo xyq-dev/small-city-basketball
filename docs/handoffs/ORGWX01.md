@@ -22,3 +22,15 @@
 - 直接建赛和沿用模板共用元数据校验及同事务写入。按新赛事归属保存，模板重放校验字段，禁止将本届信息带入下一届。
 - 解析、预览和确认共用受限请求通道。测试 496 行中文长队名请求，错误路径和超限请求仍被拒绝。按工作簿关系选第一张可见表，未选工作表不解压。
 - 本地 6 个文件 75 项服务端检查和 26 项微信原生检查通过，typecheck、build、format:check 通过。另用隔离运行角色回放合成 32 队 8 组 48 场 Excel，在工作簿中把新表调到旧表前，旧表主客互换。导入、预览、确认、发布后，逐场核对公开主客队、场地及时间一致。未改数据库结构、未部署。
+
+## 2026-12-29 · 全流程验收与 6 项缺陷修复（`fix/orgwx01-full-acceptance`）
+
+- 基线：`origin/main` `a17b8aa2d95c5d9ca58641d793eef4f67ce4368e`（含 PR #136、#137）。隔离 PostgreSQL 19.0 + 最小权限角色 `scb_runtime` 完成 `001..075` 迁移验证（T01–T07 全过）、32 队/48 场/496 场压测（1,174 ms）、4 端比分实时同步（黄坡队 78:64 祥山队）、隔离 Mock AI 5 模式与 12 项权限审核矩阵验证。
+- 6 项代码修复：
+  1. `apps/api/src/poster-domain.ts`：保留非 Windows `fc-list` 探测，增加 Windows CJK 系统字体核验并继续执行 Sharp 栅格差异探针。
+  2. `apps/api/src/poster-domain.ts`：按视觉宽度单元动态缩放 1080px 海报常规、超长中文及中英混排队名字号，避免遮挡比分或越界。
+  3. `apps/api/src/poster-domain.ts`：按视觉宽度单元动态缩放 1080px 海报赛事标题字号，实测渲染“高州市石鼓镇第三届“小城市·渔网杯”篮球赛”完整无裁切。
+  4. `apps/wechat/pages/organizer/{flow,report,day}.wxss`、`apps/wechat/pages/org-event/index.wxss`：补全微信 `style: "v2"` 按钮 `width: auto` / `margin: 0` 与开关行 `width: 100%` 重置。
+  5. `apps/wechat/assets/*` 与 `apps/wechat/project.config.json`：无损/视觉无损压缩 12 张本地图片并在 `packOptions.ignore` 排除 30 个零运行期引用的设计源文件/旧图（仓库保留以兼容测试），微信开发者工具实测主包由 `1,996.4 KiB` 降至 `1,756.8 KiB`（剩余 `291.2 KiB`）。
+  6. `apps/wechat/test/helpers/native-preview.cjs` 与 `apps/wechat/test/watchwx01-event-match.test.cjs`：新增 `stripEmbeddedImagePayloads` 将 `data:image/...;base64,...` 二进制负载与可见页面文字/属性/比分分开检查，补充正向与反向回归测试，避免随机 Base64 字节含 `NaN` 导致误报。
+- 未改生产环境、未执行生产迁移、未上传体验版。全量 Linux CI 与 PostgreSQL 集成结果以本分支 PR 的 GitHub Actions 记录为准。
