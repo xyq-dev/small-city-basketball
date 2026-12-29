@@ -1,5 +1,14 @@
 # API 契约
 
+## OPENLIVE01 · 赛事级开幕式
+
+继承 LIVEWX01 赛事隔离和 LIVEOPS11 单实例机位会话。沿用同源、会话、请求标识和禁止缓存的接口约束，无新增迁移或付费推流命令。
+
+- `POST /v1/orgs/:orgId/events/:eventId/ceremony-director` 接受 DirectorCommand，返回 DirectorSnapshot。与比赛使用独立的临时房间，仍用 `POST /v1/director/camera` 扫码。导播限机构负责人、管理员和本届有效赛事管理员，逐次重新核验。终止、归档或完赛后拒绝。没有比赛写入，不能用此接口启动第三方直播。
+- 同作用域 `GET /ceremony` 读入口，`POST /ceremony` 请求含 enabled 布尔值和已保存的视频号配置 expectedVersion 正整数。两者的 data 均为 enabled、expiresAt（UTC ISO 时间或 null）。仅显式开启后可见，最长 8 小时，主动撤回、配置变更、资格失效、进程重启均会下架。结束节目输出和关闭公示分别操作。
+- 常规模式仅适用于已排程或进行中、有有效 LIVE 公开观赛并在公开目录的本届。未曾公开的 DRAFT 仅机构负责人或管理员可独立公开。第一次开启返回 409 CEREMONY_DRAFT_CONFIRM。看到具体名称和账号并再次同意后另传 openingOnly=true 和 expectedEventVersion。改名或版本过期必须重新核验。匿名标识为独立随机值，不开放草稿详情或赛程。退出公示只传 enabled=false、expectedVersion。
+- `GET /v1/public/ceremonies` 匿名、无参数。data 按到期时间倒序，至多 20 条，仅含 publicEventId、eventName、name、finderUserName、expiresAt。标识仅用于入口选择。每个出口 IP 本端点每分钟 1800 次，超限 429。小程序仅在直播页可见时查询。微信端核实 status=2、feedId 和 nonceId 后才提供直达。用户主动点击后打开，其他情况可查看视频号主页或复制名称。
+
 ## ORGWX01 · 赛事管理、赛程表与战报
 
 [页面和操作](design/ORGWX01/README.md) · [控制器](../apps/api/src/organizer-controller.ts) · [工作台](../apps/api/src/organizer-service.ts) · [战报](../apps/api/src/match-report-service.ts)

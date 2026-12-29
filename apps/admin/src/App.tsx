@@ -151,6 +151,7 @@ const BroadcastIndexPage = lazy(() =>
   import('./overlay/PrivatePages').then((m) => ({ default: m.BroadcastIndexPage })),
 );
 const DirectorPage = lazy(() => import('./director/DirectorPage'));
+const CeremonyDirector = lazy(() => import('./director/CeremonyDirector'));
 const MatchOverlayPage = lazy(() =>
   import('./overlay/PrivatePages').then((m) => ({ default: m.MatchOverlayPage })),
 );
@@ -2220,14 +2221,28 @@ function WorkspaceLayout() {
 
 function RoutedWorkspace() {
   const workspace = useWorkspace();
+  const repository = useRepository();
   const location = useLocation();
-  if (/^\/matches\/[^/]+\/director\/?$/.test(location.pathname)) {
+  if (
+    /^\/(matches\/[^/]+\/director|events\/[^/]+\/ceremony-director)\/?$/.test(location.pathname)
+  ) {
     const registration = workspace.registration;
     if (!registration?.organizationId || registration.teamContext)
       return <Navigate to="/" replace />;
     return (
       <Suspense fallback={overlayFallback}>
         <Routes>
+          <Route
+            path="/events/:eventId/ceremony-director"
+            element={
+              <CeremonyDirector
+                key={registration.userId + ':' + registration.organizationId}
+                client={registration.client}
+                orgId={registration.organizationId}
+                repository={repository}
+              />
+            }
+          />
           <Route
             path="/matches/:matchId/director"
             element={

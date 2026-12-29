@@ -123,6 +123,10 @@ describe('赛事视频号', () => {
     expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
     await act(async () => resolve(ok(profile)));
     expect(screen.getByLabelText('视频号名称')).toHaveValue('');
+    expect(screen.getByRole('link', { name: '开幕式导播' })).toHaveAttribute(
+      'href',
+      '/events/town/ceremony-director',
+    );
     expect(screen.queryByText('石鼓渔网杯')).toBeNull();
     expect(fetcher.mock.calls[1][0]).toBe('/v1/orgs/org/events/town/channel-profile');
   });

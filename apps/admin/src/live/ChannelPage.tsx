@@ -315,6 +315,9 @@ function Editor({
         >
           直播场次
         </button>
+        <Link to={'/events/' + encodeURIComponent(profile.eventId) + '/ceremony-director'}>
+          开幕式导播
+        </Link>
         <Link to={match ? '/matches/' + encodeURIComponent(match.id) + '/overlay' : '/broadcast'}>
           画面包装
         </Link>
@@ -576,7 +579,11 @@ function Preview({ form, match }: { form: ChannelSettings; match?: ChannelMatch 
           </p>
         )}
       </div>
-      {match?.status !== 'LIVE' && <p className="channel-tip">入口仅在比赛进行中向观众显示。</p>}
+      {match?.status !== 'LIVE' && (
+        <p className="channel-tip">
+          比赛入口仅在比赛进行中向观众显示，开幕式入口可在「开幕式导播」中单独开启。
+        </p>
+      )}
     </aside>
   );
 }

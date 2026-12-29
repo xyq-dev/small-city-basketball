@@ -142,7 +142,8 @@ function pathAllowed(path, method = 'GET') {
       'regionId' in query === 'catalogVersion' in query &&
       !(query.city && query.regionId)
     );
-  if (base === '/v1/public/regions') return method === 'GET' && parts.length === 1;
+  if (base === '/v1/public/regions' || base === '/v1/public/ceremonies')
+    return method === 'GET' && parts.length === 1;
   // Public directory: exact parameters only; sent without any session cookie.
   if (base === '/v1/public/directory')
     return (
@@ -858,6 +859,7 @@ function createClient(wxApi) {
             (/^\/v1\/player-bookings\/players\//.test(path) ||
               /^\/v1\/public\/directory(?:\?|$)/.test(path) ||
               /^\/v1\/public\/search\?/.test(path) ||
+              path === '/v1/public/ceremonies' ||
               path === '/v1/public/regions'))
         ))
     )

@@ -35,6 +35,9 @@ export function CameraFeed({
   );
 }
 
+const isCeremony = (match: CameraSnapshot['match']) =>
+  match.homeTeamName === '开幕式' && match.awayTeamName === '现场';
+
 const states = {
   INVITED: ['本机试拍', '未发送画面'],
   PENDING: ['等待导播确认', '仅导播可见'],
@@ -61,6 +64,7 @@ function RecordView({
   const { state, slot, match, code } = snapshot;
   const [confirm, setConfirm] = useState(false);
   const local = state === 'INVITED';
+  const ceremony = isCeremony(match);
   const pending = state === 'PENDING';
   const settings = source.getVideoTracks()[0].getSettings();
   const lens =
@@ -76,9 +80,7 @@ function RecordView({
       <header>
         <b>0{slot}</b>
         <strong>{cameraNames[slot]}</strong>
-        <span>
-          {match.homeTeamName} vs {match.awayTeamName}
-        </span>
+        <span>{ceremony ? '开幕式现场' : match.homeTeamName + ' vs ' + match.awayTeamName}</span>
         <small>
           {resolution(source)} <MicOff size={17} />
           {!local && !status && <Radio size={18} />}
@@ -91,7 +93,9 @@ function RecordView({
       )}
       <footer>
         <div role="status">
-          <strong className="cam-led">{status || states[state][0]}</strong>
+          <strong className="cam-led">
+            {status || (ceremony && state === 'PROGRAM' ? '节目输出中' : states[state][0])}
+          </strong>
           {local && !status ? (
             <p>
               {states[state][1]} · {lens} · 麦克风已关
@@ -120,7 +124,13 @@ function RecordView({
       {confirm && (
         <div role="alertdialog" aria-label="确认退出机位" className="cam-confirm">
           <div>
-            <h2>{state === 'PROGRAM' ? '本机正在直播，请先联系导播切换机位' : '确定退出机位？'}</h2>
+            <h2>
+              {state === 'PROGRAM'
+                ? ceremony
+                  ? '本机正在输出，请先联系导播切换机位'
+                  : '本机正在直播，请先联系导播切换机位'
+                : '确定退出机位？'}
+            </h2>
             <p>确认后将立即停止发送画面。如需再次接入，请重新扫码。</p>
             <button onClick={() => setConfirm(false)}>继续拍摄</button>
             <button className="cam-danger" onClick={exit}>
@@ -256,6 +266,7 @@ export default function CameraJoinPage() {
     void call.current.run(invite);
   }
 
+  const ceremony = snapshot && isCeremony(snapshot.match);
   if (source && snapshot)
     return (
       <RecordView
@@ -297,12 +308,14 @@ export default function CameraJoinPage() {
         ) : (
           <>
             <h1>确认接入机位</h1>
-            <p>请核对赛事、对阵和机位编号。</p>
+            <p>{ceremony ? '请核对开幕式所属赛事和机位编号。' : '请核对赛事、对阵和机位编号。'}</p>
             <section className="cam-event">
               <span>{snapshot.match.eventName}</span>
               <div>
                 <strong>
-                  {snapshot.match.homeTeamName}　VS　{snapshot.match.awayTeamName}
+                  {ceremony
+                    ? '开幕式现场'
+                    : snapshot.match.homeTeamName + '　VS　' + snapshot.match.awayTeamName}
                 </strong>
                 <small>{snapshot.match.courtName}</small>
               </div>
