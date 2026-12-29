@@ -1,5 +1,14 @@
 // Fixed build-time origin. Shared links and QR payloads never select a server.
-const { API_ORIGIN, IS_STAGING, ENV_BADGE } = require('./api-origin');
+const API_ORIGIN = 'https://basketball.playhubs.cn';
+const originConfig = require('./api-origin');
+const ACTIVE_ORIGIN =
+  API_ORIGIN === 'https://basketball.playhubs.cn' && originConfig && originConfig.IS_STAGING
+    ? originConfig.API_ORIGIN
+    : API_ORIGIN;
+const IS_STAGING =
+  API_ORIGIN === 'https://basketball.playhubs.cn' &&
+  Boolean(originConfig && originConfig.IS_STAGING);
+const ENV_BADGE = IS_STAGING ? String(originConfig.ENV_BADGE || '测试环境') : '';
 const { expansionPathAllowed } = require('./expansion-api');
 const { eventServicePathAllowed } = require('./event-service-paths');
 const { sessionStore } = require('./session-store');
@@ -726,7 +735,7 @@ function uploadTransportFailure(error) {
 }
 
 function createClient(wxApi) {
-  const store = sessionStore(wxApi, API_ORIGIN);
+  const store = sessionStore(wxApi, ACTIVE_ORIGIN);
   let pending = !!store?.pending;
   let restoring = null;
   let cookie = '',
@@ -874,14 +883,14 @@ function createClient(wxApi) {
     const startedRequest = requestEpoch;
     return new Promise((resolve, reject) =>
       wxApi.request({
-        url: API_ORIGIN + path,
+        url: ACTIVE_ORIGIN + path,
         method,
         timeout: Math.min(Math.max(Number(timeout) || 8000, 8000), 120000),
         data: body,
         header: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          Origin: API_ORIGIN,
+          Origin: ACTIVE_ORIGIN,
           ...(!anonymous && credential ? { Cookie: credential } : {}),
         },
         success(response) {
@@ -1068,10 +1077,10 @@ function createClient(wxApi) {
       };
       return new Promise((resolve, reject) => {
         task = wxApi.downloadFile({
-          url: API_ORIGIN + path,
+          url: ACTIVE_ORIGIN + path,
           timeout: 120000,
           header: {
-            Origin: API_ORIGIN,
+            Origin: ACTIVE_ORIGIN,
             Accept: 'video/mp4',
             ...(cookie ? { Cookie: cookie } : {}),
           },
@@ -1178,11 +1187,11 @@ function createClient(wxApi) {
       const started = revision;
       return new Promise((resolve, reject) =>
         wxApi.request({
-          url: API_ORIGIN + path,
+          url: ACTIVE_ORIGIN + path,
           method: 'GET',
           timeout: scope.toLowerCase() === 'matches' ? 60000 : 15000,
           responseType: 'arraybuffer',
-          header: { Origin: API_ORIGIN, ...(cookie ? { Cookie: cookie } : {}) },
+          header: { Origin: ACTIVE_ORIGIN, ...(cookie ? { Cookie: cookie } : {}) },
           success(response) {
             if (started !== revision) {
               reject({ code: 'SESSION_CHANGED', message: '登录身份已变化，已停止查看文件。' });
@@ -1232,14 +1241,14 @@ function createClient(wxApi) {
       const started = revision;
       return new Promise((resolve, reject) =>
         wxApi.request({
-          url: API_ORIGIN + path,
+          url: ACTIVE_ORIGIN + path,
           method: 'PUT',
           data: body,
           timeout: 120000,
           header: {
             Accept: 'application/json',
             'Content-Type': 'application/octet-stream',
-            Origin: API_ORIGIN,
+            Origin: ACTIVE_ORIGIN,
             Cookie: cookie,
             'X-Part-Sha256': sha,
           },
@@ -1345,7 +1354,7 @@ function mediaUrl(path) {
     )
   )
     throw new Error('媒体地址无效');
-  return API_ORIGIN + path;
+  return ACTIVE_ORIGIN + path;
 }
 function publicTime(value) {
   const time = Date.parse(value);
@@ -1384,7 +1393,7 @@ const matchStates = {
   POSTPONED: '已延期',
 };
 module.exports = {
-  API_ORIGIN,
+  API_ORIGIN: ACTIVE_ORIGIN,
   IS_STAGING,
   ENV_BADGE,
   publicId,
