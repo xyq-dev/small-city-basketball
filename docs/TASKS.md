@@ -6,21 +6,33 @@
 
 [设计与截图](design/WATCHWX01/README.md) · [任务卡](tasks/WATCHWX01.md) · [交接与验证](handoffs/WATCHWX01.md)
 
-## LIVEOPS04 · 抖音与微信视频号扫码开播设计
+## LIVEOPS09 · 云端四机位导播台设计
 
-2026-12-28 · REVIEW · 独立文档分支 `docs/liveops04-dual-platform`。[任务卡](tasks/LIVEOPS04.md) · [设计稿与现场步骤](design/LIVEOPS04/README.md) · [交接和验证](handoffs/LIVEOPS04.md)。仅设计原型，未接入真实账号或开播。
+2026-12-28　[设计稿 #130](https://github.com/xyq-dev/small-city-basketball/pull/130) 完成原型核验。Figma 覆盖接入、监看、选切、合成、推流与停止。没有业务改动、真实开播或部署。
+
+[设计说明](design/LIVEOPS09/README.md) · [任务卡](tasks/LIVEOPS09.md) · [交接与验证](handoffs/LIVEOPS09.md)
 
 ## LIVEOPS06 · 四机位导播台开播与结束设计
 
-2026-12-28，Codex。独立文档分支，设计与原型核验完成，未合并。只交付 Figma 和设计说明，不代表功能上线。
+2026-12-28，[设计稿 #127](https://github.com/xyq-dev/small-city-basketball/pull/127) 完成原型核验。只交付 Figma 和设计说明，不代表功能上线。
 
 [任务卡](tasks/LIVEOPS06.md) · [流程与可编辑设计](design/LIVEOPS06/README.md) · [验收与交接](handoffs/LIVEOPS06.md)
 
-## LIVEOPS09 · 云端四机位导播台设计
+## LIVEOPS04 · 抖音与微信视频号扫码开播设计
 
-2026-12-28　独立分支 `docs/liveops09-cloud-director` 完成设计验收，未合并。Figma 覆盖接入、监看、选切、合成、推流与停止。没有业务改动、真实开播或部署。
+2026-12-28 · [设计稿 #125](https://github.com/xyq-dev/small-city-basketball/pull/125)。[任务卡](tasks/LIVEOPS04.md) · [设计稿与现场步骤](design/LIVEOPS04/README.md) · [交接和验证](handoffs/LIVEOPS04.md)。仅设计原型，未接入真实账号或开播。
 
-[设计说明](design/LIVEOPS09/README.md) · [任务卡](tasks/LIVEOPS09.md) · [交接与验证](handoffs/LIVEOPS09.md)
+## LIVEOPS02 · 四机位导播与手机配对
+
+2026-12-27，[设计稿 #123](https://github.com/xyq-dev/small-city-basketball/pull/123) 交付 Figma 与操作说明。覆盖四机位预选、接入核验、切换、解绑和断线恢复。
+
+[任务卡](tasks/LIVEOPS02.md) · [设计与操作说明](design/LIVEOPS02/README.md) · [验收](handoffs/LIVEOPS02.md)
+
+## MATCHDAY01 · 比赛日工作台功能设计
+
+2026-12-27，[设计稿 #121](https://github.com/xyq-dev/small-city-basketball/pull/121) 包含选场、岗位分工、记分交接和广告统计。下列任务卡与交接保留原设计阶段的授权和验证范围。
+
+[任务卡](tasks/MATCHDAY01.md) · [设计与配图](design/MATCHDAY01/README.md) · [交接与验证](handoffs/MATCHDAY01.md)
 
 ## LIVEWX01 · 主办方视频号与小程序比分
 
@@ -29,12 +41,6 @@
 赛事主页按届授权，推流配置按场保存。公开看台从记分台读取总分、分节和时钟，观众点击打开主办方视频号主页。迁移 073 仅在隔离库验证。未部署、未上传体验版，跨主体真机跳转待核验，AI 导播留到下一阶段。
 
 [设计与对照](design/LIVEWX01/README.md) · [任务卡](tasks/LIVEWX01.md) · [交接与验证](handoffs/LIVEWX01.md)
-
-## LIVEOPS02 · 四机位导播与手机配对
-
-2026-12-27，Codex。Figma 设计与文档交付，未开发真实推流。覆盖四机位预选、接入核验、切换、解绑和断线恢复。
-
-[任务卡](tasks/LIVEOPS02.md) · [设计与操作说明](design/LIVEOPS02/README.md) · [验收](handoffs/LIVEOPS02.md)
 
 ## LIVEOPS01 · 电脑导播与广告统计设计
 
