@@ -223,13 +223,20 @@ export function parseTemplateCommand(raw: unknown) {
       expectedTeams:
         outer.expectedTeams === null ? null : integer(outer.expectedTeams, 'expectedTeams', 2, 32),
     };
-  const event = objectInput(outer.event, ['name', 'startDate', 'endDate', 'venueName']);
+  const event = objectInput(outer.event, [
+    'name',
+    'startDate',
+    'endDate',
+    'venueName',
+    'organizer',
+  ]);
   const { input } = eventInput({ ...event, format: 'ROUND_ROBIN', timezone: 'Asia/Shanghai' });
   const normalizedEvent = {
     name: input.name,
     startDate: input.startDate,
     endDate: input.endDate,
     venueName: input.venueName,
+    ...(input.organizer ? { organizer: input.organizer } : {}),
   };
   if (outer.presetKey !== undefined) {
     if (outer.presetKey !== 'EIGHT_TEAM_GROUP_BRONZE_V1') invalid('无效模板预设');

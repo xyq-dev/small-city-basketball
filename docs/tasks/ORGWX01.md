@@ -7,3 +7,5 @@
 分支检查点 · 2026-12-29。八个主页面和相关权限、导入、比分投影、赛后草稿已接通。[Figma 和设计说明](../design/ORGWX01/README.md) 已同步。新增 075 和对已有 SAX 解析库的直接依赖。分支验证与环境边界见交接，PR 合并及 CI 以 GitHub 记录为准。
 
 集成检查点 · [#136](https://github.com/xyq-dev/small-city-basketball/pull/136) 运行隔离 CI，已扩充招募与备份恢复测试的合成样本，保留非空断言和最小权限。全量测试、32 队导入回放及运行角色验证见交接。
+
+审查收尾 · 主体功能 [#136](https://github.com/xyq-dev/small-city-basketball/pull/136) 七项通过后合入 c8989211，原分支已删除。本次修复分支 fix/organizer-workbook-and-template 基于干净的该提交，仍由 Codex 在原授权范围内处理建赛模板、首张工作表选择与大赛程预览和确认的边界。无部署或生产操作。

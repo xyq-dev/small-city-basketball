@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type {
   AuthCapabilitiesData,
+  OrganizerSettings,
   CommerceMode,
   EventData,
   OrgRole,
@@ -557,13 +558,32 @@ export class ApplicationService {
     });
   }
 
+  protected async saveOrganizerSettings(
+    client: PoolClient,
+    orgId: string,
+    eventId: string,
+    settings?: OrganizerSettings,
+  ) {
+    if (!settings) return;
+    await client.query(
+      'INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover) VALUES($1,$2,$3,$4,$5,$6)',
+      [
+        orgId,
+        eventId,
+        settings.region,
+        settings.playersPerSide,
+        settings.teamCount,
+        settings.cover,
+      ],
+    );
+  }
+
   async createEvent(
     cookie: string | undefined,
     organizationId: string,
     body: unknown,
   ): Promise<EventData> {
     const { input } = eventInput(body);
-    const setup = (body as { organizer?: unknown }).organizer;
     return this.transaction(async (client) => {
       const actor = await this.lockOrganization(
         client,
@@ -588,28 +608,7 @@ export class ApplicationService {
           actor.user.id,
         ],
       );
-      if (setup !== undefined) {
-        const meta = objectInput(setup, ['region', 'playersPerSide', 'teamCount', 'cover']);
-        if (
-          ![3, 5].includes(meta.playersPerSide as number) ||
-          !Number.isInteger(meta.teamCount) ||
-          Number(meta.teamCount) < 2 ||
-          Number(meta.teamCount) > 32 ||
-          !['court', 'live'].includes(meta.cover as string)
-        )
-          invalid('请核对赛事人数、参赛队数与封面');
-        await client.query(
-          'INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover) VALUES($1,$2,$3,$4,$5,$6)',
-          [
-            actor.orgId,
-            id,
-            text(meta.region, 'region', 0, 20),
-            meta.playersPerSide,
-            meta.teamCount,
-            meta.cover,
-          ],
-        );
-      }
+      await this.saveOrganizerSettings(client, actor.orgId, id, input.organizer);
       await this.audit(client, actor.user.id, actor.orgId, 'EVENT_CREATED', 'event', id, {
         version: 1,
         format: input.format,

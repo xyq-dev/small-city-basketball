@@ -76,7 +76,7 @@ it('32 frozen teams and 8 groups produce a replayable 48-game schedule retaining
   }
   expect(() => plan([...games, games[0]!])).toThrow();
 });
-function excel(formula = false) {
+function excel(formula = false, target = 'worksheets/sheet1.xml', mode = 'Internal') {
   const row = (cells: string[]) =>
     '<row>' +
     cells
@@ -91,6 +91,22 @@ function excel(formula = false) {
     filename: '赛程.xlsx',
     base64: Buffer.from(
       zipSync({
+        'xl/workbook.xml': strToU8(
+          '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="本届" sheetId="9" r:id="r9"/><sheet name="旧表" sheetId="1" r:id="r1"/></sheets></workbook>',
+        ),
+        'xl/_rels/workbook.xml.rels': strToU8(
+          '<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" TargetMode="' +
+            mode +
+            '" Target="' +
+            target +
+            '"/></Relationships>',
+        ),
+        'xl/worksheets/sheet2.xml': strToU8(
+          '<worksheet><sheetData>' +
+            row(['比赛日期', '时间', '场地', '主队', '客队', '小组']) +
+            row(['46387', '0.75', '石鼓', '祥山', '黄坡', 'B组']) +
+            '</sheetData></worksheet>',
+        ),
         'xl/worksheets/sheet1.xml': strToU8(
           '<worksheet><sheetData>' +
             row(['比赛日期', '时间', '场地', '主队', '客队', '小组']) +
@@ -102,6 +118,19 @@ function excel(formula = false) {
     ).toString('base64'),
   };
 }
+it('reads the first tab by relationship, including absolute parts, and never guesses a missing or external sheet', async () => {
+  for (const name of ['worksheets/sheet2.xml', '/xl/worksheets/sheet2.xml']) {
+    const result = await parseSheet(excel(true, name));
+    expect(result.rows[0]).toMatchObject({ home: '祥山', away: '黄坡', group: 'B' });
+  }
+  for (const name of [
+    'worksheets/sheet999.xml',
+    '../worksheets/sheet1.xml',
+    'https://example.invalid/sheet.xml',
+  ])
+    await expect(parseSheet(excel(false, name))).rejects.toThrow();
+  await expect(parseSheet(excel(false, 'worksheets/sheet1.xml', 'External'))).rejects.toThrow();
+});
 it('parses Excel serial dates and time, GB headers, quoted CSV and rejects formula cells and oversized files', async () => {
   const x = await parseSheet(excel());
   expect(x.rows).toEqual([
