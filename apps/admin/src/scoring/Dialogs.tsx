@@ -69,6 +69,7 @@ const statName = (kind: unknown) => (kind === 'SCORE' ? '得分' : kind === 'FOU
 export function CorrectionDialog({
   snapshot,
   playerRoster,
+  initialEdit,
   events,
   busy,
   disabled = busy,
@@ -79,19 +80,23 @@ export function CorrectionDialog({
   snapshot: ScoreSnapshot;
   playerRoster?: MatchPlayerRoster;
   events: ScoringEventData[];
+  initialEdit?: { mode: 'VOID_STAT' | 'REPLACE_STAT'; event: ScoringEventData };
   busy: boolean;
   disabled?: boolean;
   error?: string;
   onSubmit: (command: ScoringCommandPayload) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [mode, setMode] = useState('ADD_CORRECTION'),
+  const original = initialEdit?.event.payload;
+  const [mode, setMode] = useState<string>(initialEdit?.mode ?? 'ADD_CORRECTION'),
     [kind, setKind] = useState<ScoringStatKind>('SCORE'),
-    [side, setSide] = useState<ScoringSide>('HOME'),
-    [value, setValue] = useState(''),
+    [side, setSide] = useState<ScoringSide>(original?.side === 'AWAY' ? 'AWAY' : 'HOME'),
+    [value, setValue] = useState(String(original?.value ?? '')),
     [period, setPeriod] = useState(String(snapshot.clock.period)),
-    [target, setTarget] = useState(''),
-    [memberId, setMemberId] = useState(''),
+    [target, setTarget] = useState(initialEdit?.event.id ?? ''),
+    [memberId, setMemberId] = useState(
+      typeof original?.memberId === 'string' ? original.memberId : '',
+    ),
     [reason, setReason] = useState(''),
     [error, setError] = useState('');
   const active = activeStats(events),
@@ -355,6 +360,7 @@ export function CorrectionDialog({
 }
 export function ClockDialog({
   snapshot,
+  useMinutes = false,
   busy,
   disabled = busy,
   error: serverError,
@@ -362,6 +368,7 @@ export function ClockDialog({
   onClose,
 }: {
   snapshot: ScoreSnapshot;
+  useMinutes?: boolean;
   busy: boolean;
   disabled?: boolean;
   error?: string;
@@ -373,13 +380,22 @@ export function ClockDialog({
     [error, setError] = useState('');
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const amount = Number(value),
+    const parts = /^(\d{1,3})[:：]([0-5]\d)$/.exec(value.trim());
+    const amount = useMinutes
+        ? parts
+          ? (Number(parts[1]) * 60 + Number(parts[2])) * 1000
+          : NaN
+        : Number(value),
       max =
         (snapshot.clock.period > snapshot.rules.regulationPeriods
           ? (snapshot.rules.overtimeDurationSeconds ?? 0)
           : snapshot.rules.periodDurationSeconds) * 1000;
     if (!value.trim() || !Number.isInteger(amount) || amount < 0 || amount > max) {
-      setError(`剩余毫秒需为0–${max}整数`);
+      setError(
+        useMinutes
+          ? '请按分:秒填写剩余时间，秒数须小于 60，时间不得超过本节时长'
+          : `剩余毫秒需为0–${max}整数`,
+      );
       return;
     }
     if (!reason.trim()) {
@@ -396,8 +412,14 @@ export function ClockDialog({
       <p>校时保留当前运行／暂停状态，服务端保存理由和新的权威锚点。</p>
       <form onSubmit={submit} className="score-form" noValidate>
         <label className="score-field">
-          剩余毫秒
-          <input type="number" min="0" value={value} onChange={(e) => setValue(e.target.value)} />
+          {useMinutes ? '本节剩余时间（分:秒）' : '剩余毫秒'}
+          <input
+            type={useMinutes ? 'text' : 'number'}
+            min={useMinutes ? undefined : '0'}
+            placeholder={useMinutes ? '例如 06:28' : undefined}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
         </label>
         <label className="score-field">
           校时理由

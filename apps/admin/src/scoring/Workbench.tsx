@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronLeft,
+  Maximize2,
   CircleHelp,
   LockKeyhole,
   RefreshCw,
@@ -20,6 +21,7 @@ import type { RegistrationWorkspace } from '../registration/shared';
 import { PageHeading, ResourceState } from '../registration/shared';
 import { createScoringApi } from '../api/scoring';
 import { useWorkbench } from './useWorkbench';
+import { CourtMode } from './CourtMode';
 import { Scoreboard } from './Scoreboard';
 import { RulesSummary, StaffPanel } from './Management';
 import { ClockDialog, CorrectionDialog, Modal } from './Dialogs';
@@ -38,6 +40,7 @@ export function MatchWorkbench({
     [context.client, context.organizationId],
   );
   const model = useWorkbench(api, matchId);
+  const [courtOpen, setCourtOpen] = useState(false);
   const [dialog, setDialog] = useState<
       'clock' | 'correction' | 'confirm' | 'reopen' | 'resolve' | null
     >(null),
@@ -56,6 +59,19 @@ export function MatchWorkbench({
   const wb = model.data?.workbench,
     snapshot = wb?.snapshot,
     adjudication = wb?.match.adjudication ?? snapshot?.adjudication;
+  const courtAvailable = Boolean(
+    snapshot &&
+    !adjudication &&
+    !snapshot.professionalStatistics &&
+    snapshot.matchId === matchId &&
+    wb?.match.id === matchId &&
+    snapshot.status === wb.match.status &&
+    (wb.match.status === 'LIVE' || wb.match.status === 'READY') &&
+    !model.pending,
+  );
+  useEffect(() => {
+    if (!courtAvailable) setCourtOpen(false);
+  }, [courtAvailable]);
   const confirmationExpired = Boolean(
     reviewedSnapshot && snapshot && reviewedSnapshot.version !== snapshot.version,
   );
@@ -113,14 +129,21 @@ export function MatchWorkbench({
             : '正在读取本场授权及资料'
         }
       >
-        <button
-          className="button button-secondary"
-          disabled={model.busy}
-          onClick={() => void model.refresh()}
-        >
-          <RefreshCw size={16} />
-          重新读取比赛
-        </button>
+        <div className="score-actions">
+          {courtAvailable && (
+            <button className="button button-primary" onClick={() => setCourtOpen(true)}>
+              <Maximize2 size={16} /> 现场模式
+            </button>
+          )}
+          <button
+            className="button button-secondary"
+            disabled={model.busy}
+            onClick={() => void model.refresh()}
+          >
+            <RefreshCw size={16} />
+            重新读取比赛
+          </button>
+        </div>
       </PageHeading>
       {!model.online && (
         <div className="score-note score-error" role="alert">
@@ -196,7 +219,30 @@ export function MatchWorkbench({
               <p>本场已有独立复核的行政裁定，不生成比赛比分、计时或个人技术数据。</p>
             </section>
           ) : snapshot ? (
-            <Scoreboard snapshot={snapshot} />
+            <Scoreboard
+              snapshot={snapshot}
+              renderCourt={
+                courtOpen && courtAvailable
+                  ? (remaining) => (
+                      <CourtMode
+                        model={model}
+                        snapshot={snapshot}
+                        remaining={remaining}
+                        hasControl={hasControl}
+                        blocked={blocked}
+                        record={record}
+                        correct={correct}
+                        selectedPlayers={selectedPlayers}
+                        onSelect={(side, memberId) =>
+                          setSelectedPlayers((old) => ({ ...old, [side]: memberId }))
+                        }
+                        onStat={stat}
+                        onExit={() => setCourtOpen(false)}
+                      />
+                    )
+                  : undefined
+              }
+            />
           ) : (
             <section className="panel score-empty">
               <TrophyMark />
