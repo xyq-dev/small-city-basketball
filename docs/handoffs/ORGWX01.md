@@ -34,3 +34,14 @@
   5. `apps/wechat/assets/*` 与 `apps/wechat/project.config.json`：无损/视觉无损压缩 12 张本地图片并在 `packOptions.ignore` 排除 30 个零运行期引用的设计源文件/旧图（仓库保留以兼容测试），微信开发者工具实测主包由 `1,996.4 KiB` 降至 `1,756.8 KiB`（剩余 `291.2 KiB`）。
   6. `apps/wechat/test/helpers/native-preview.cjs` 与 `apps/wechat/test/watchwx01-event-match.test.cjs`：新增 `stripEmbeddedImagePayloads` 将 `data:image/...;base64,...` 二进制负载与可见页面文字/属性/比分分开检查，补充正向与反向回归测试，避免随机 Base64 字节含 `NaN` 导致误报。
 - 未改生产环境、未执行生产迁移、未上传体验版。全量 Linux CI 与 PostgreSQL 集成结果以本分支 PR 的 GitHub Actions 记录为准。
+
+## 2026-12-29 · 微信小程序编译期测试环境切换配置（`feat/wechat-staging-build-config`）
+
+- 构建与还原流程：
+  - 仓库默认提交状态固定为生产：`apps/wechat/utils/api-origin.js` 冻结导出 `{ API_ORIGIN: 'https://basketball.playhubs.cn', IS_STAGING: false, ENV_BADGE: '' }`。
+  - 生成独立 HTTPS 测试构建：`node scripts/configure-wechat-origin.mjs --target staging --origin https://test-basketball.playhubs.cn`（仅允许非生产、非回环的规范 HTTPS origin，无路径/查询/凭据）。
+  - 生成局域网同 Wi-Fi 测试预览构建：`node scripts/configure-wechat-origin.mjs --target lan-dev --origin http://192.168.x.x:PORT`（仅允许 RFC1918 私网 IPv4，拒绝 `127.0.0.1`、`localhost` 及公网 IP）。
+  - 还原正式配置：`node scripts/configure-wechat-origin.mjs --target prod`。切勿将测试态 `apps/wechat/utils/api-origin.js` 提交至 Git。
+- 安全边界：`apps/wechat/utils/api.js` 保留原始 `const API_ORIGIN = 'https://basketball.playhubs.cn';` 声明，使 `scripts/wechat-devtools-ui.mjs` 的 UI006 隔离替换与审计守卫原样生效；测试态下网络异常直接提示独立测试环境不可达，绝不自动回退正式域名；`eventFromInput` 仅接受当前编译期固定 `ACTIVE_ORIGIN` 的观赛链接，分享/二维码参数无法改变后端地址；正式构建不渲染 `.env-badge`。
+- 已执行检查：`apps/wechat/test/staging-origin-config.test.cjs`、`tests/wechat-tools/devtools-ui.test.mjs`、Prettier 格式校验及 GitHub Actions Linux CI（以 PR 对应提交记录为准）。
+- 待真机验证：使用独立测试服务生成微信官方真机预览二维码后，由手机微信扫码验证真机登录、导入、记分与战报审核全流程；未上传体验版或正式版。

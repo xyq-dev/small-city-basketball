@@ -11,3 +11,5 @@
 审查收尾 · 主体功能 [#136](https://github.com/xyq-dev/small-city-basketball/pull/136) 七项通过后合入 c8989211，原分支已删除。本次修复分支 fix/organizer-workbook-and-template 基于干净的该提交，仍由 Codex 在原授权范围内处理建赛模板、首张工作表选择与大赛程预览和确认的边界。无部署或生产操作。
 
 全流程验收修复 · 2026-12-29。在独立 worktree（`fix/orgwx01-full-acceptance`，基线 `a17b8aa2d95c5d9ca58641d793eef4f67ce4368e`）完成 ORGWX01 八屏全流程验收并修复 6 项缺陷：Windows/Linux 海报中文字体兼容探测、1080px 赛果海报长队名/中英混排/长赛事名字号自适应、原生微信 `style: "v2"` 按钮与开关行布局重置、小程序主包图片压缩及 30 项运行期不可达资源打包排除（主包降至 1,756.8 KiB）、以及静态预览 HTML 断言分离内联 Base64 图片字节与可见文本/比分字段（附正反向回归测试）。验收证据与 CI 状态见交接记录。
+
+小程序测试环境构建配置 · 2026-12-29。在独立分支 `feat/wechat-staging-build-config` 新增编译期环境配置工具 `scripts/configure-wechat-origin.mjs`、`apps/wechat/utils/api-origin.js` 与顶部非侵入式“测试环境”角标。仓库提交默认值锁定正式域名 `https://basketball.playhubs.cn`，保留 `API_ORIGIN` 声明以满足 UI006 隔离校验；测试构建仅允许在编译期显式切换为独立 HTTPS 测试域名（`--target staging`）或局域网 RFC1918 地址（`--target lan-dev`），拒绝回环地址、覆盖正式域名及运行期二维码/分享参数改址；测试环境不可达时明确报错且永不回退正式域名，观赛链接解析同步校验当前编译期固定域名。操作流程与检查状态见交接记录。

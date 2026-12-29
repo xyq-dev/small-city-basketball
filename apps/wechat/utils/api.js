@@ -1308,9 +1308,12 @@ function getClient() {
   if (!instance) instance = createClient(wx);
   return instance;
 }
+const originWatchRegex = new RegExp(
+  '^' + ACTIVE_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/watch/([A-Za-z0-9_-]{43})/?$',
+);
 function eventFromInput(value) {
   const input = String(value || '').trim();
-  const match = /^https:\/\/basketball\.playhubs\.cn\/watch\/([A-Za-z0-9_-]{43})\/?$/.exec(input);
+  const match = originWatchRegex.exec(input);
   return publicId(match ? match[1] : input);
 }
 async function allSchedule(client, event, view) {

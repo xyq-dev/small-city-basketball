@@ -93,7 +93,9 @@ test('staging build uses only staging origin, never falls back to production on 
     const id = 'e'.repeat(43);
     const mediaPath = `/v1/public/events/${id}/matches/${id}/media/${id}/content`;
     assert.equal(stagingApi.mediaUrl(mediaPath), `https://test-basketball.playhubs.cn${mediaPath}`);
-    // Arbitrary QR/share URLs never change the client API_ORIGIN
+    // Watch URLs matching the fixed build-time staging origin are accepted; foreign/prod URLs are rejected
+    assert.equal(stagingApi.eventFromInput('https://test-basketball.playhubs.cn/watch/' + id), id);
+    assert.throws(() => stagingApi.eventFromInput('https://basketball.playhubs.cn/watch/' + id));
     assert.throws(() => stagingApi.eventFromInput('https://evil.example.invalid/watch/' + id));
     assert.equal(stagingApi.API_ORIGIN, 'https://test-basketball.playhubs.cn');
 
