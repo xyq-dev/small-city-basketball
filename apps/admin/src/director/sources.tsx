@@ -25,9 +25,10 @@ export function useData(studio: Studio, client: ApiClient, orgId: string, matchI
       return () => clearTimeout(handle);
     }
     const score = poll(1000, async () => {
-      const at = performance.now();
       try {
         const data = await api.workbench(matchId);
+        // The server snapshot already accounts for time before sampling.
+        const at = performance.now();
         if (!done) studio.ads.score = data.preview ? { value: data.preview, at } : null;
       } catch {
         if (!done) studio.ads.score = null;
