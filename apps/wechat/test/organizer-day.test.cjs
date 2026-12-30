@@ -168,6 +168,11 @@ test('比赛日 · 范围内分页、北京时间跨日、场次切换与按权�
   );
   await page.chooseMatch(tap({ id: id(4) }));
   assert.equal(page.data.game.center, '21:00');
+  page.open(tap({ key: 'solo' }));
+  assert.equal(
+    wx.calls.at(-1).url,
+    '/pages/organizer/solo?orgId=' + orgId + '&eventId=' + eventId + '&matchId=' + id(4),
+  );
   for (const [key, route] of [
     ['live', 'live-studio'],
     ['staff', 'staff-configuration'],
@@ -213,6 +218,7 @@ test('比赛日 · 赛事身份和场次必须同时匹配，篡改组织、赛�
     await h.page.onShow();
     assert.equal(h.page.data.game, null);
     h.page.open(tap({ key: 'primary' }));
+    h.page.open(tap({ key: 'solo' }));
     assert.ok(!h.wx.calls.some((r) => r.type === 'navigateTo'));
     assert.equal(h.intervals.size, 0);
     h.unload();

@@ -23,6 +23,8 @@ export const EARLY_PUBLIC_SQL = `
                   WHERE h.org_id=e.org_id AND h.event_id=e.id)`;
 
 type Source = {
+  org_id: string;
+  event_id: string;
   notice: ScheduleNotice;
   name: string;
   start_date: string;
@@ -34,6 +36,8 @@ type Source = {
 };
 
 type Early = {
+  orgId: string;
+  eventId: string;
   notice: ScheduleNotice;
   event: PublicEventData;
   rules: PublicStandingsRules;
@@ -45,7 +49,7 @@ type Early = {
 export async function readEarlyPublic(c: PoolClient, id: string): Promise<Early | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
   const { rows } = await c.query<Source>(
-    `SELECT os.schedule_notice AS notice, e.name, e.start_date::text, e.end_date::text,
+    `SELECT os.org_id,os.event_id,os.schedule_notice AS notice, e.name, e.start_date::text, e.end_date::text,
             e.timezone, e.venue_name, statement_timestamp() AS now,
             jsonb_build_object('version',r.version,'algorithmVersion',r.algorithm_version,
               'winPoints',r.win_points,'lossPoints',r.loss_points,'drawPoints',r.draw_points,
@@ -72,6 +76,8 @@ export async function readEarlyPublic(c: PoolClient, id: string): Promise<Early 
   )
     throw notFound();
   return {
+    orgId: s.org_id,
+    eventId: s.event_id,
     notice,
     rules,
     // Keep the organizer confirmation fingerprint out of public responses.

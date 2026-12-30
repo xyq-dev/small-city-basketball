@@ -1,3 +1,5 @@
+import { SoloLiveController } from './solo-live-controller.js';
+import { SoloLiveService } from './solo-live-service.js';
 import { OrganizerController } from './organizer-controller.js';
 import { OrganizerService } from './organizer-service.js';
 import { MatchReportService } from './match-report-service.js';
@@ -818,6 +820,7 @@ export async function createApi(
         InvitationAcceptanceController,
         SchedulingController,
         OrganizerController,
+        SoloLiveController,
         KnockoutController,
         ScoringController,
         StandingsController,
@@ -905,6 +908,7 @@ export async function createApi(
         { provide: 'SCB_MEDIA_OBJECT_STORAGE', useValue: mediaStorage },
         { provide: SCB_COMMERCE_SERVICE, useValue: commerce },
         { provide: 'SCB_ORGANIZER', useValue: organizer },
+        { provide: 'SCB_SOLO', useValue: new SoloLiveService(pool, options) },
         { provide: 'SCB_REPORTS', useValue: new MatchReportService(pool, options) },
         { provide: SCHEDULING_SERVICE, useValue: scheduling },
         { provide: SCB_KNOCKOUT_SERVICE, useValue: knockout },
@@ -964,6 +968,8 @@ export async function createApi(
     });
     app.useGlobalFilters(new ApiExceptionFilter());
     await app.init();
+    if (!restored && options.backgroundWorkersEnabled !== false)
+      app.get<SoloLiveService>('SCB_SOLO').startWorker();
     mediaStorage.startWorker(!restored && options.backgroundWorkersEnabled !== false);
     fanMedia.startTrashWorker(!restored && options.backgroundWorkersEnabled !== false);
     accountRecovery.startWorker();

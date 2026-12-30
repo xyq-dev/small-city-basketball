@@ -92,7 +92,7 @@ const scenarios: Scenario[] = [
       ) as Scenario;
       if (
         !/^[a-z0-9-]+$/.test(fixture.name) ||
-        !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|organizer\/(?:teams|import|check|day|report)|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+        !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|organizer\/(?:teams|import|check|day|report|solo)|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
           fixture.route,
         ) ||
         !fixture.data ||

@@ -40,6 +40,9 @@
             <button wx:elif="{{plan.task === 'teams'}}" bindtap="openReview" disabled="{{!desk.reviewer}}">报名审核</button>
             <button wx:else bindtap="openSchedule">赛程管理</button>
           </view>
+          <button wx:if="{{plan.announced || plan.published}}" class="org-steward" data-page="solo" bindtap="organizer">
+            <text>AI 直播助手</text><text>单人跟拍 · 解说与集锦</text><scb-icon name="chevron-right" tone="orange" size="15"/>
+          </button>
           <button wx:if="{{plan.steward}}" class="org-steward" data-page="steward" bindtap="organizer">
             <text>✦ AI 赛事管家</text>
             <text>{{plan.announced ? '查看公开赛程' : '从赛程表导入并发布'}}</text><scb-icon name="chevron-right" tone="orange" size="15"/>

@@ -335,6 +335,7 @@ Page({
     if (key === 'staff' && t.staff)
       return ui.open('staff-configuration', { ...this.scope, scope: 'event' });
     if ((key === 'staff' && game.canStaff) || key === 'check') return ui.open('org-match', params);
+    if (key === 'solo' && t.manager) return ui.open('organizer-solo', params);
     if (key === 'live' && t.stream) return ui.open('live-studio', params);
     if (key === 'move' && game.canMove) return ui.open('reschedule', params);
     if (key === 'primary') {

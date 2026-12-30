@@ -1,5 +1,11 @@
 # 数据模型与状态
 
+## SOLOLIVE01 · 单人直播助手
+
+078_solo_live.sql 新建 solo_live_sessions。主键 (org_id, event_id, match_key)，复合外键指向 events，match_key 区分正式比赛 UUID 及公告的 43 字符公开标识。匹配有效场次后方可读写。运行角色可查询、插入和按列更新，不可删除。版本用于编辑冲突检测。补录分数仅随 report 保存，通过 reviewed_by 和 published_at 表示审核发布状态。不会写正式成绩、资格审核、积分榜或晋级数据。
+
+video 保存上传批次标识、字节进度与 UPLOADING / PROCESSING / READY / FAILED，真实视频在私有目录。过期回收使用 video_updated_at 索引。处理结束后清除源文件，成片限时保存。重新上传需要指定要替换的成片。详见[设计约束](design/SOLOLIVE01/README.md)。
+
 ## AISTEWARD01 · 本届赛程表
 
 本次无新迁移。复用 077，未新增 AI 数据表。解析、预览不落原表，不保留服务器会话草稿。预览摘要覆盖操作人、组织、赛事、版本、待新增名单、排赛与场地。发布在同一数据库事务重验并写入 teams、entries（DRAFT）、organizer_entries、event_playin_slots、organizer_settings.schedule_notice、赛事版本和审计。预览临时键不写入报名或公开快照。已有本届球队只匹配明确同名、组别相容的有效报名。跨届同名机构队需要管理员在原有报名流程明确选择，不自动建立关联。球员资格、冻结及正式发布条件沿用 NOTICE01。

@@ -1,3 +1,4 @@
+import { soloPage } from './solo-page-support.js';
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -75,8 +76,12 @@ describe('AISTEWARD01 | event-scoped announcement from a single workbook', () =>
   it('reconciles 32 entries, keeps the original minutes, isolates permissions, rolls back failure and publishes 48 + 8 exactly once', async () => {
     const { api, owner, otherOwner } = h;
     const original = process.env.SCB_STEWARD_FIXTURE;
+    const normalized = original?.endsWith('.csv');
     const input = original
-      ? { filename: 'schedule.xlsx', base64: readFileSync(original).toString('base64') }
+      ? {
+          filename: normalized ? 'schedule.csv' : 'schedule.xlsx',
+          base64: readFileSync(original).toString('base64'),
+        }
       : { filename: 'schedule.csv', base64: Buffer.from(stewardCsv()).toString('base64') };
     const venueName = original ? '石鼓文化体育中心' : '合成场馆';
     data(
@@ -110,7 +115,7 @@ describe('AISTEWARD01 | event-scoped announcement from a single workbook', () =>
     error(await post('parse', input, otherOwner.cookie, other.path), 404);
     const parsed = data<any>(await post('parse', input, otherOwner.cookie));
     expect(parsed).toMatchObject({ method: 'RULES', teamCount: 32, groupCount: 8 });
-    expect(parsed.corrections).toHaveLength(35);
+    expect(parsed.corrections).toHaveLength(normalized ? 0 : 35);
     const { rows, slots } = parsed;
     const city = '合成赛区' + randomUUID().slice(0, 6);
     const options = { rows, slots, city, durationMinutes: 90, expectedEventVersion: e.version };
@@ -201,6 +206,52 @@ describe('AISTEWARD01 | event-scoped announcement from a single workbook', () =>
     expect(fixtures).toHaveLength(48);
     expect(groups.groups).toHaveLength(8);
     expect(groups.playinSlots).toHaveLength(8);
+    // Announcement-stage matches are useful for the one-person crew before roster freeze.
+    const soloBase = e.path + '/organizer/solo';
+    const getSolo = (path: string, cookie = owner.cookie) => call(api, 'get', path, { cookie });
+    const soloGames = data<any[]>(await getSolo(soloBase));
+    expect(soloGames).toHaveLength(48);
+    expect(soloGames.map((g) => g.matchId).sort()).toEqual(
+      fixtures.map((m) => m.publicMatchId).sort(),
+    );
+    const chosen = fixtures[8];
+    const url = soloBase + '/' + chosen.publicMatchId;
+    expect(data(await getSolo(url, otherOwner.cookie))).toMatchObject({
+      matchId: chosen.publicMatchId,
+      notice: true,
+    });
+    error(
+      await getSolo(other.path + '/organizer/solo/' + chosen.publicMatchId, otherOwner.cookie),
+      404,
+    );
+    const write = (body: object) => call(api, 'post', url, { cookie: owner.cookie, body });
+    error(await write({ action: 'SAVE', mode: 'SYNC', expectedVersion: 0 }), 409);
+    const app = await soloPage(api, owner, e.id);
+    try {
+      expect(app.page.data.choices).toHaveLength(48);
+      await app.page.choose({ currentTarget: { dataset: { id: chosen.publicMatchId } } });
+      expect(app.page.data.game).toMatchObject({ matchId: chosen.publicMatchId, version: 1 });
+      app.page.setup();
+      await app.page.save();
+      expect(app.page.data.game.mode).toBe('MANUAL');
+    } finally {
+      app.unload();
+    }
+    const ready = data<any>(await getSolo(url));
+    expect(ready.opening).toContain(chosen.home.teamName);
+    expect(ready.opening).toContain(chosen.away.teamName);
+    if (original)
+      expect(ready).toMatchObject({
+        home: '九罡村委',
+        away: '黄坡村委',
+        startsAt: '2027-01-06T11:30:00.000Z',
+      });
+
+    const viewer = base + '/matches/' + chosen.publicMatchId + '?solo=1';
+    const spectator = data<any>(await call(api, 'get', viewer));
+    expect(spectator.solo).toEqual({ mode: 'MANUAL', report: null });
+    expect(spectator.score).toBeNull();
+    expect(JSON.stringify(spectator)).not.toContain(ready.opening);
     const lines: string[] = [];
     for (const [i, m] of [...fixtures, ...groups.playinSlots].entries()) {
       const row = i < 48 ? rows[i] : slots[i - 48];
@@ -250,6 +301,8 @@ describe('AISTEWARD01 | event-scoped announcement from a single workbook', () =>
       }),
     );
     error(await call(api, 'get', base), 404);
+    error(await getSolo(url), 404);
+    error(await call(api, 'get', viewer), 404);
     const updated = { ...options, expectedEventVersion: withdrawal.eventVersion };
     const manager = data<any>(await post('preview', updated, otherOwner.cookie));
     expect(manager).toMatchObject({ newTeamCount: 0, reusedTeamCount: 32 });

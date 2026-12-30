@@ -1,7 +1,7 @@
 const api = require('../../utils/api');
 const day = require('../../utils/spectator-day');
 const publicResults = require('../../utils/public-results');
-const { hostScore } = require('../watch/host-profile');
+const { hostScore, publicProfile } = require('../watch/host-profile');
 const { playableVideo, publicMarkers } = require('../../utils/public-highlights');
 // Render only the same verified scoring revision as the total, including overtime.
 function periods(snapshot) {
@@ -19,9 +19,63 @@ function periods(snapshot) {
     { clock: { period: snapshot.clock?.period || snapshot.periods.length } },
   ).columns;
 }
+function recentScores(row) {
+  if (!row.live || !row.score || row.solo?.mode !== 'SYNC' || !Array.isArray(row.solo.plays))
+    return [];
+  const plays = [];
+  let { home, away } = row.score;
+  for (const play of row.solo.plays.slice(0, 2)) {
+    if (
+      !play ||
+      play.home !== home ||
+      play.away !== away ||
+      ![1, 2, 3].includes(play.value) ||
+      !Number.isInteger(play.period) ||
+      play.period < 1 ||
+      !['HOME', 'AWAY'].includes(play.side)
+    )
+      break;
+    const scoredHome = play.side === 'HOME';
+    if (scoredHome) home -= play.value;
+    else away -= play.value;
+    if (home < 0 || away < 0) break;
+    plays.push({
+      period: play.period,
+      team: scoredHome ? row.home.teamName : row.away.teamName,
+      value: play.value,
+      home: play.home,
+      away: play.away,
+    });
+  }
+  return plays;
+}
+// Keep the reviewed, non-official recap separate from the scorekeeper's snapshot.
+function broadcast(row) {
+  if (!['SYNC', 'MANUAL'].includes(row.solo?.mode) || row.adjudication) return null;
+  const manual =
+    row.solo.mode === 'MANUAL' &&
+    !row.live &&
+    !row.score &&
+    !row.clock &&
+    !['FINAL', 'FINISHED'].includes(row.status);
+  const report = manual && row.solo.report;
+  const valid =
+    report &&
+    typeof report.title === 'string' &&
+    typeof report.body === 'string' &&
+    [report.homeScore, report.awayScore].every((n) => Number.isSafeInteger(n) && n >= 0);
+  return {
+    profile: publicProfile(row.channelProfile),
+    plays: recentScores(row),
+    manual,
+    recap: valid ? report : null,
+    points: row.score || (valid ? { home: report.homeScore, away: report.awayScore } : null),
+  };
+}
 Page({
   data: {
     snapshot: null,
+    broadcast: null,
     poster: '',
     posterNotice: '',
     columns: [],
@@ -81,6 +135,7 @@ Page({
   onHide() {
     this.hidden = true;
     this.posterRead = null;
+    this.setData({ broadcast: null });
     if (this.data.snapshot?.report)
       this.setData({
         poster: '',
@@ -98,6 +153,35 @@ Page({
   onUnload() {
     this.closed = true;
     this.onHide();
+  },
+  openOrganizer(e) {
+    const age = Date.now() - this.receivedAt;
+    if (!Number.isFinite(age) || age < 0 || age >= 15000) {
+      wx.showToast({ title: '请刷新后再试', icon: 'none' });
+      return this.load(true);
+    }
+    const current = () =>
+      !this.closed &&
+      !this.hidden &&
+      !this.data.stale &&
+      Date.now() - this.receivedAt < 15000 &&
+      this.data.broadcast?.profile?.finderUserName === e.currentTarget.dataset.profile;
+    const profile = this.data.broadcast?.profile;
+    if (!profile || !current()) return;
+    const fail = () => {
+      if (current())
+        wx.showModal({
+          title: '请在视频号搜索',
+          content: profile.name + '，开播时间以主办方为准。',
+          showCancel: false,
+        });
+    };
+    if (typeof wx.openChannelsUserProfile !== 'function') return fail();
+    try {
+      wx.openChannelsUserProfile({ finderUserName: profile.finderUserName, fail });
+    } catch {
+      fail();
+    }
   },
   async togglePoster() {
     const { snapshot, stale, poster } = this.data;
@@ -143,6 +227,7 @@ Page({
     this.setData({
       loading: false,
       snapshot: null,
+      broadcast: null,
       poster: '',
       posterNotice: '',
       columns: [],
@@ -168,9 +253,16 @@ Page({
     const client = api.getClient();
     const base = '/v1/public/events/' + this.event + '/matches/' + this.matchId;
     try {
-      const raw = day.scoped((await client.requestPublic(base)).data, this.event, this.matchId);
+      const raw = day.scoped(
+        (await client.requestPublic(base + '?solo=1')).data,
+        this.event,
+        this.matchId,
+      );
       if (this.busy !== request) return;
-      const snapshot = { ...day.row(raw, this.event), ...publicResults.marks(raw) };
+      const { solo, channelProfile, ...snapshot } = {
+        ...day.row(raw, this.event),
+        ...publicResults.marks(raw),
+      };
       if (
         !snapshot.report ||
         snapshot.version !== this.data.snapshot?.version ||
@@ -183,6 +275,7 @@ Page({
       this.receivedAt = Date.now();
       this.setData({
         snapshot,
+        broadcast: broadcast({ ...snapshot, solo, channelProfile }),
         columns: periods(snapshot),
         clock: publicResults.clock(snapshot, this.receivedAt),
         error: '',
@@ -197,6 +290,7 @@ Page({
         this.mediaRead = null;
         this.setData({
           media: [],
+          broadcast: null,
           error: error.message || '无法读取比赛',
           stale: !!this.data.snapshot,
         });

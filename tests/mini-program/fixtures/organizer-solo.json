@@ -1,0 +1,25 @@
+{
+  "name": "organizer-solo",
+  "route": "pages/organizer/solo",
+  "state": "synthetic-populated",
+  "designSource": "Figma 750:74535",
+  "static": true,
+  "expectText": ["AI 直播助手", "黄坡", "九罡", "AI 开场白", "记分台已连接", "保存准备清单", "请在微信视频号手动开播"],
+  "data": {
+    "game": {
+      "eventName": "石鼓镇第三届渔网杯",
+      "home": "黄坡",
+      "away": "九罡",
+      "time": "1月6日 19:30 · 小组赛",
+      "opening": "石鼓的乡亲们，晚上好！今晚渔网杯，黄坡对阵九罡。你为哪支球队加油？",
+      "openingMethod": "AI",
+      "mode": "SYNC",
+      "canManual": false,
+      "syncAvailable": true,
+      "canReport": false,
+      "report": null,
+      "video": null
+    },
+    "mode": "SYNC"
+  }
+}

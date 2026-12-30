@@ -788,6 +788,11 @@ test('the team-only organizer desk links to schedule management, keeps scoring c
   );
   h.page.organizer(tap({}));
   assert.match(h.wx.calls.find((c) => c.type === 'navigateTo').url, /organizer\/import\?/);
+  h.page.organizer(tap({ page: 'solo', orgId: id(9), eventId: id(9) }));
+  assert.equal(
+    h.wx.calls.at(-1).url,
+    '/pages/organizer/solo?orgId=' + orgId + '&eventId=' + eventId,
+  );
   for (const canCreateCourt of [true, false]) {
     const preview = buildPreview({
       root,

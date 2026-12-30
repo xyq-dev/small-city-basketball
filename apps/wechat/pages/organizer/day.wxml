@@ -48,6 +48,7 @@
         </view>
         <view wx:if="{{game && (tournament.stream || game.canMove || tournament.manager || game.canStaff)}}" class="day-card">
           <view class="day-heading">场边工具</view>
+          <button wx:if="{{tournament.manager}}" class="day-solo" data-key="solo" bindtap="open">AI 直播助手 <text>单人跟拍 · 解说与集锦</text><scb-icon name="chevron-right" tone="orange" size="15"/></button>
           <view class="day-row day-tools">
             <button wx:if="{{tournament.stream}}" data-key="live" bindtap="open"><image src="/assets/uir01/icons/live.svg"/>直播管理</button>
             <button wx:if="{{game.canMove}}" class="day-edit" data-key="move" bindtap="open"><image src="/assets/uir01/icons/calendar-change.svg"/>调整赛程</button>

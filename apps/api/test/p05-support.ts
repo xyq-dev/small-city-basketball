@@ -76,9 +76,14 @@ export async function published(
   h: Harness,
   teams: TeamData[] = h.teams.slice(0, 4),
   overrides: Partial<ScoringRules> = {},
-  options: { separateCourts?: boolean } = {},
+  options: { separateCourts?: boolean; startDate?: string } = {},
 ): Promise<PublishedFixture> {
-  const registration = await frozen(h, h.owner, teams);
+  const registration = await frozen(
+    h,
+    h.owner,
+    teams,
+    options.startDate ? { startDate: options.startDate } : {},
+  );
   const courtCount = options.separateCourts ? (teams.length * (teams.length - 1)) / 2 : 1;
   const resources: CourtData[] = [];
   for (let index = 0; index < courtCount; index++)

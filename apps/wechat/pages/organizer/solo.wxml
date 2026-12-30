@@ -1,0 +1,150 @@
+<scb-header mode="uir01" plain="{{true}}" local-back="{{true}}" bind:back="goBack" disabled="{{!!busy}}" title="{{screen==='setup' ? '开播前确认' : screen==='fill' ? '补录赛果' : screen==='review' ? '审核战报' : screen==='read' ? '大字读稿' : 'AI 直播助手'}}"/>
+<view class="figma-page solo-page">
+  <view wx:if="{{game && !screen}}" class="sl-tabs">
+    <button wx:for="{{tabs}}" wx:key="*this" class="{{index===tab ? 'sl-active' : ''}}" data-tab="{{index}}" bindtap="tab" disabled="{{!!busy}}">{{item}}</button>
+  </view>
+  <view class="figma-page__content">
+    <figma-skeleton wx:if="{{loading}}" rows="{{5}}"/>
+    <figma-feedback wx:elif="{{error}}" type="error" title="暂时无法使用助手" body="{{error}}" action-label="重新读取" bind:action="load"/>
+    <block wx:elif="{{!game}}">
+      <view class="sl-title">选择比赛</view>
+      <view class="sl-help" wx:if="{{!choices.length}}">本届暂无可用比赛，请先发布赛程。</view>
+      <button wx:for="{{choices}}" wx:key="matchId" class="sl-card sl-line sl-choose" bindtap="choose" data-id="{{item.matchId}}">
+        <view>{{item.home}} VS {{item.away}}<view class="sl-help">{{item.time}} · {{item.courtName || '场地待定'}}</view></view>
+        <scb-icon name="chevron-right" tone="gray" size="18"/>
+      </button>
+    </block>
+    <block wx:else>
+      <view wx:if="{{note}}" class="sl-note">{{note}}<button wx:if="{{stale}}" bindtap="load">重新核对</button></view>
+      <view wx:if="{{screen==='read'}}" class="sl-card sl-reader">{{game.opening}}</view>
+      <block wx:elif="{{screen==='fill'}}">
+        <view class="sl-fill">
+          <view class="sl-night"><view class="sl-title">{{game.eventName}}</view>{{game.time}}</view>
+          <view class="sl-card sl-scorebox">
+            <view class="sl-line sl-inputs">
+              <view><image src="/assets/livewx/home.svg" mode="aspectFit"/><view class="sl-title">{{game.home}}</view>
+                <input type="number" value="{{home}}" placeholder="–" maxlength="3" disabled="{{!!busy}}" data-side="home" bindinput="points" aria-label="{{game.home}}最终比分"/></view>
+              <text>:</text>
+              <view><image src="/pages/organizer/solo-away.svg" mode="aspectFit"/><view class="sl-title">{{game.away}}</view>
+                <input type="number" value="{{away}}" placeholder="–" maxlength="3" disabled="{{!!busy}}" data-side="away" bindinput="points" aria-label="{{game.away}}最终比分"/></view>
+            </view>
+            <view class="sl-help">请按现场记录填写最终比分</view>
+          </view>
+        </view>
+        <view class="sl-card">
+          <view class="sl-line sl-heading"><text class="sl-magic">战报预览</text><text class="sl-badge">草稿</text></view>
+          <view class="sl-copy">{{summary || '输入双方比分后预览赛果。'}}</view>
+          <view class="sl-help">仅根据最终比分生成，不计入官方积分。</view>
+        </view>
+        <button class="sl-confirm" bindtap="check" disabled="{{!!busy || !summary}}"><view class="sl-box {{checked?'sl-on':''}}"></view>已与现场记录核对</button>
+      </block>
+      <block wx:else>
+        <view wx:if="{{screen==='setup' || (!screen && tab===0)}}" class="sl-poster">
+          <image src="/pages/organizer/solo-ball.svg" mode="aspectFill" aria-hidden="true"/>
+          <view class="sl-series">{{game.eventName}}</view>
+          <view class="sl-match {{game.home.length+game.away.length>8 ? 'sl-long':''}}">{{game.home}}  VS  {{game.away}}</view>
+          <view class="sl-date">{{game.time}}</view>
+        </view>
+        <view wx:else class="sl-final">
+          <view class="sl-series">{{game.canReport ? '正式赛果' : game.report ? '全场结束 · 补录' : game.score ? (game.period ? '第'+game.period+'节 · 记分台同步' : '记分台同步') : game.time}}</view>
+          <view class="sl-scoreline"><text>{{game.home}}</text><text>{{game.score ? game.score.home+' : '+game.score.away : game.report ? game.report.homeScore+' : '+game.report.awayScore : 'VS'}}</text><text>{{game.away}}</text></view>
+          {{game.eventName}}
+        </view>
+        <block wx:if="{{screen==='setup'}}">
+          <view class="sl-title">比分怎么记？</view>
+          <button wx:for="{{['SYNC','MANUAL']}}" wx:key="*this" class="sl-line sl-card sl-option {{mode===item?'sl-selected':''}}" data-mode="{{item}}" bindtap="selectMode" disabled="{{!!busy || game.report.published || (index===0 ? game.notice : !game.canManual)}}">
+            <image src="{{index===0 ? '/pages/organizer/solo-sync.svg' : '/pages/organizer/solo-manual.svg'}}" mode="aspectFit"/>
+            <view>{{index===0 ? '同步记分台' : '赛后补比分'}}
+              <view class="sl-help">{{index===0 ? (game.notice?'赛程公告暂不支持同步':game.syncAvailable?'记分台已连接':'暂未连接，记分后自动同步') : game.canManual?'直播时只拍球，结束后再填写':'已有记分记录，以记分台为准'}}</view>
+            </view>
+            <view class="sl-radio {{mode===item?'sl-on':''}}"></view>
+          </button>
+          <view class="sl-title">观众看到的页面</view>
+          <view class="sl-card sl-example">
+            <image src="/assets/live03/drive.jpg" mode="aspectFill" aria-hidden="true"/>
+            <view>{{game.home}} VS {{game.away}}<view class="sl-help">{{mode==='SYNC'?'记分台同步':'赛后更新比分'}}</view></view>
+          </view>
+        </block>
+        <block wx:elif="{{screen==='review' || tab===2}}">
+          <view class="sl-card">
+            <view class="sl-line sl-heading">
+              <text class="sl-magic">{{game.report && game.report.method!=='AI' ? '赛后战报' : 'AI 赛后战报'}}</text>
+              <text wx:if="{{game.report}}" class="sl-badge">{{game.report.published ? '已发布' : '待审核'}}</text>
+            </view>
+            <block wx:if="{{game.report}}">
+              <view class="sl-headline">{{game.report.title}}</view>
+              <view class="{{screen==='review'?'sl-full':'sl-excerpt'}}">{{game.report.body}}</view>
+              <view class="sl-help">补录比分 · {{game.report.method==='AI'?'AI 生成':'按比分生成'}} · 不计入积分</view>
+            </block>
+            <view class="sl-help" wx:else>{{game.canReport ? '正式赛果已确认，进入审核页查看战报和比分海报。' : game.mode==='MANUAL' ? '下播后填写最终比分，核对后生成战报。' : game.mode ? '正式赛果确认后可审核战报。' : '请先设置比分记录方式。'}}</view>
+          </view>
+          <block wx:if="{{screen==='review'}}">
+            <button wx:if="{{!game.report.published}}" class="sl-confirm" bindtap="check" disabled="{{!!busy}}"><view class="sl-box {{reviewed?'sl-on':''}}"></view>已核对比分与战报内容</button>
+            <button wx:if="{{!game.report.published}}" class="sl-minor" bindtap="fill" disabled="{{!!busy}}">修改补录比分</button>
+          </block>
+          <view wx:else class="sl-card">
+            <view class="sl-heading"><image src="/assets/simple/video.svg" mode="aspectFit"/>精彩集锦</view>
+            <block wx:if="{{game.video.status==='READY'}}">
+              <view class="sl-help">{{game.video.method==='AI'?'AI 选片':'按画面与声音选片'}} · {{game.video.clipCount}} 个片段 · 仅主办方可见</view>
+              <view class="sl-help">成片保留 7 天，请及时保存到相册。</view>
+              <video wx:if="{{film}}" src="{{film}}" class="sl-film" controls="{{true}}" autoplay="{{false}}" show-center-play-btn="{{true}}" />
+              <view class="sl-duo"><button wx:if="{{film}}" bindtap="saveClip" disabled="{{!!busy || stale}}">保存到相册</button>
+                <button wx:else bindtap="previewClip" disabled="{{!!busy || stale}}" loading="{{busy==='PREVIEW'}}">预览集锦</button>
+                <button bindtap="importClip" disabled="{{!!busy || stale}}">重新导入</button></view>
+            </block>
+            <block wx:elif="{{game.video.status==='UPLOADING' || busy==='UPLOAD'}}">
+              <view class="sl-help">{{busy==='UPLOAD'?'上传中，请保持本页打开':'上传已暂停，请取消后重新导入'}} · {{progress}}%</view>
+              <progress percent="{{progress}}" activeColor="#ff6318"/>
+              <button wx:if="{{!busy}}" class="sl-minor" bindtap="cancelClip">取消未完成的上传</button>
+            </block>
+            <view wx:elif="{{game.video.status==='PROCESSING'}}" class="sl-help">正在生成集锦，可稍后回来查看。</view>
+            <block wx:else>
+              <view wx:if="{{game.video.status==='FAILED'}}" class="sl-note">集锦生成失败，请核对录像后重新导入。</view>
+              <button class="sl-import" bindtap="importClip" disabled="{{!!busy || stale || !game.mode}}" loading="{{busy==='PICK'}}">
+                <image src="/pages/organizer/solo-upload.svg" mode="aspectFit" aria-hidden="true"/>
+                导入比赛录像<view class="sl-help">导入后自动挑选精彩片段</view>
+              </button>
+            </block>
+          </view>
+        </block>
+        <block wx:elif="{{tab===0}}">
+          <view class="sl-card sl-opening">
+            <view class="sl-line sl-heading"><text class="sl-magic">{{game.openingMethod==='RULES'?'开场白 · 模板':'AI 开场白'}}</text>
+              <button class="sl-refresh" disabled="{{!!busy || stale}}" loading="{{busy==='OPENING'}}" bindtap="opening"><image src="/pages/organizer/solo-refresh.svg" aria-hidden="true"/>{{game.opening?'换一版':'生成'}}</button>
+            </view>
+            <view class="sl-script">{{game.opening || (busy==='OPENING' ? '正在准备开场白…' : '暂时没有开场白')}}</view>
+            <view class="sl-duo">
+              <button bindtap="read" disabled="{{!game.opening || !!busy}}"><text class="sl-aa">Aa</text>大字读稿</button>
+              <button bindtap="copy" disabled="{{!game.opening || !!busy}}"><view class="sl-copyicon"/>复制</button>
+            </view>
+          </view>
+          <button bindtap="setup" class="sl-line sl-connection {{game.syncAvailable ? 'sl-linked' : ''}}" disabled="{{!!busy || stale}}">
+            <view class="sl-radio {{mode==='MANUAL'||game.syncAvailable?'sl-online':''}}"></view>
+            <view>{{mode==='MANUAL'?'赛后补比分':game.syncAvailable?'记分台已连接':'等待记分台连接'}}<view class="sl-help">{{mode==='MANUAL'||game.syncAvailable?'开播后，专心跟拍就好':'也可选择赛后补比分'}}</view></view>
+            <scb-icon name="chevron-right" size="18" tone="gray"/>
+          </button>
+        </block>
+        <view wx:else class="sl-card">
+          <view class="sl-heading">比赛记录</view>
+          <view class="sl-copy">{{game.canReport ? '正式赛果已确认' : game.mode==='SYNC' ? (game.syncAvailable?'记分台已连接':'等待记分台连接') : game.mode==='MANUAL' ? '赛后补比分' : '请先保存开播设置'}}</view>
+          <view class="sl-help">{{game.mode==='MANUAL'?'补录仅用于战报展示，审核发布后观众可见。':'记分员操作记分台后，本场比分自动更新。'}}</view>
+          <view class="sl-help">请在微信视频号手动开播，跟拍时无需操作助手。</view>
+          <button class="sl-minor" bindtap="setup" disabled="{{!!busy || stale || game.report.published}}">开播前确认</button>
+        </view>
+      </block>
+    </block>
+  </view>
+  <view class="sl-actions" wx:if="{{game}}">
+    <button wx:if="{{stale}}" bindtap="load">重新读取比赛</button>
+    <button wx:elif="{{screen==='read'}}" bindtap="copy">复制解说词</button>
+    <button wx:elif="{{screen==='fill'}}" bindtap="report" loading="{{!!busy}}" disabled="{{!!busy || !checked || !summary}}">确认赛果，去审核战报</button>
+    <button wx:elif="{{screen==='review'}}" bindtap="publish" loading="{{!!busy}}" disabled="{{!!busy || (!reviewed && !game.report.published)}}">{{game.report.published?'撤下战报':'确认发布战报'}}</button>
+    <button wx:elif="{{screen==='setup' || tab===0}}" bindtap="save" loading="{{busy==='SAVE'}}" disabled="{{!!busy}}">{{screen ? '保存设置' : '保存准备清单'}}</button>
+    <button wx:elif="{{game.report || game.canReport}}" bindtap="review" disabled="{{!!busy}}">{{game.report.published?'查看已发布战报':'审核战报'}}</button>
+    <button wx:elif="{{!game.mode}}" bindtap="setup">开播前确认</button>
+    <button wx:elif="{{game.mode==='MANUAL' && game.canManual}}" bindtap="fill" disabled="{{!!busy || !started}}">{{started?'补录赛果':'开赛后可补录赛果'}}</button>
+    <button wx:else bindtap="load" disabled="{{!!busy}}">刷新记分台</button>
+    <view wx:if="{{screen==='fill'}}">审核后再发布</view>
+    <view wx:elif="{{screen==='setup' || (!screen && tab===0)}}">请在微信视频号手动开播</view>
+  </view>
+</view>

@@ -62,3 +62,5 @@
 .day-tools .day-edit,.day-tools .day-crew {background:#fff;}
 .day-edit image {background:#fff0dc;}
 .day-crew image {background:#dcf8e9;}
+.day-card .day-solo {margin:12px 0 0;padding:10px 14px;background:#fff4eb;display:flex;align-items:center;text-align:left;font-size:15px;}
+.day-solo text {flex:1;min-width:0;text-align:right;font-size:12px;font-weight:400;margin:0 4px;color:#805433;}

@@ -3287,5 +3287,11 @@
     "figmaNode": "726:72390",
     "name": "organizer-report",
     "fixture": "organizer-report.json"
+  },
+  {
+    "route": "pages/organizer/solo",
+    "figmaNode": "750:74535",
+    "name": "organizer-solo",
+    "fixture": "organizer-solo.json"
   }
 ]

@@ -14,6 +14,8 @@ const { eventServicePathAllowed } = require('./event-service-paths');
 const { sessionStore } = require('./session-store');
 const opaque = /^[A-Za-z0-9_-]{43}$/;
 const uuidPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const soloRoot = '/v1/orgs/' + uuidPattern + '/events/' + uuidPattern + '/organizer/solo';
+const soloMatch = soloRoot + '/(?:' + uuidPattern + '|[A-Za-z0-9_-]{43})';
 const uuidRegex = new RegExp('^' + uuidPattern + '$', 'i');
 function uuid(value) {
   if (typeof value !== 'string' || !uuidRegex.test(value)) throw new Error('资料编号无效');
@@ -74,6 +76,11 @@ function pathAllowed(path, method = 'GET') {
     )
   )
     return method === 'GET';
+  if (/^\/v1\/public\/events\/[A-Za-z0-9_-]{43}\/matches\/[A-Za-z0-9_-]{43}\?solo=1$/.test(path))
+    return method === 'GET';
+  if (matches(soloRoot)) return noQuery && method === 'GET';
+  if (matches(soloMatch)) return noQuery && (method === 'GET' || method === 'POST');
+  if (matches(soloMatch + '/video')) return noQuery && method === 'POST';
   const organizerRoot = '/v1/orgs/' + uuidPattern + '/events/' + uuidPattern + '/organizer';
   if (matches(organizerRoot + '(?:/freeze-readiness)?')) return noQuery && method === 'GET';
   if (matches(organizerRoot + '/steward/(?:parse|preview|publish)'))
@@ -1075,7 +1082,11 @@ function createClient(wxApi) {
           '/content$',
         'i',
       );
-      if (!allowed.test(path) || typeof wxApi.downloadFile !== 'function')
+      const highlight = new RegExp('^' + soloMatch + '/video/' + uuidPattern + '$', 'i');
+      if (
+        (!allowed.test(path) && !highlight.test(path)) ||
+        typeof wxApi.downloadFile !== 'function'
+      )
         return Promise.reject({ code: 'INVALID_PATH', message: '录像下载入口不可用' });
       const started = revision;
       let mime = '',

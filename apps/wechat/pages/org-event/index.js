@@ -466,6 +466,7 @@ Page({
     if (!this.canManage() || !this.data.plan) return;
     const page = e.currentTarget.dataset.page || this.data.plan.task;
     if (page === 'day' && this.data.plan.early) return;
+    if (page === 'solo' && !this.data.plan.published && !this.data.plan.announced) return;
     if (page === 'steward' && this.data.plan.steward)
       return ui.open('organizer-import', {
         orgId: this.orgId,
@@ -474,7 +475,7 @@ Page({
       });
     if (page === 'setup') return this.openSetup();
     if (page === 'audience' && this.data.publicEventId) return this.openPublic();
-    if (['teams', 'import', 'check', 'day', 'audience'].includes(page)) {
+    if (['teams', 'import', 'check', 'day', 'audience', 'solo'].includes(page)) {
       const context = { orgId: this.orgId, eventId: this.eventId };
       if (page === 'audience') ui.open('organizer-check', { ...context, preview: '1' });
       else ui.open('organizer-' + page, context);

@@ -958,6 +958,18 @@ export interface PublicScheduleMatchData {
   resultStatus: PublicResultStatus;
 }
 export interface PublicMatchSnapshotData extends PublicScheduleMatchData {
+  /** Opt-in organizer supplement. Official score and standings stay separate. */
+  solo?: {
+    mode: 'SYNC' | 'MANUAL';
+    plays?: Array<{
+      period: number;
+      side: 'HOME' | 'AWAY';
+      value: number;
+      home: number;
+      away: number;
+    }>;
+    report: { title: string; body: string; homeScore: number; awayScore: number } | null;
+  };
   report?: { title: string; body: string; version: number; posterBase64?: string };
   publicEventId: string;
   eventName: string;

@@ -1,0 +1,78 @@
+{
+  "name": "organizer-solo-viewer",
+  "route": "pages/match/index",
+  "state": "synthetic-populated",
+  "designSource": "Figma 750:74572",
+  "static": true,
+  "expectText": [
+    "记分台同步",
+    "小城市石鼓",
+    "去视频号",
+    "52 : 48",
+    "50 : 48"
+  ],
+  "data": {
+    "snapshot": {
+      "eventName": "石鼓镇第三届渔网杯",
+      "status": "LIVE",
+      "live": true,
+      "home": {
+        "teamName": "黄坡"
+      },
+      "away": {
+        "teamName": "九罡"
+      },
+      "clock": {
+        "period": 3
+      },
+      "score": {
+        "home": 52,
+        "away": 48
+      },
+      "courtName": "石鼓文化体育中心"
+    },
+    "clock": "07:46",
+    "broadcast": {
+      "profile": {
+        "name": "小城市石鼓"
+      },
+      "plays": [
+        {
+          "period": 3,
+          "team": "黄坡",
+          "value": 2,
+          "home": 52,
+          "away": 48
+        },
+        {
+          "period": 3,
+          "team": "九罡",
+          "value": 3,
+          "home": 50,
+          "away": 48
+        }
+      ],
+      "points": {
+        "home": 52,
+        "away": 48
+      }
+    },
+    "columns": [
+      {
+        "title": "一节",
+        "home": 24,
+        "away": 23
+      },
+      {
+        "title": "二节",
+        "home": 20,
+        "away": 18
+      },
+      {
+        "title": "三节",
+        "home": 8,
+        "away": 7
+      }
+    ]
+  }
+}

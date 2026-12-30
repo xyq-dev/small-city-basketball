@@ -82,7 +82,7 @@
     },
     {
       "root": "pages/organizer",
-      "pages": ["teams", "import", "check", "day", "report"]
+      "pages": ["teams", "import", "check", "day", "report", "solo"]
     },
     {
       "root": "pages/my-events",
