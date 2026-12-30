@@ -816,6 +816,33 @@ async function verifyEventChannel(state, quarantine = false) {
   assert.equal(other.enabled, false);
 }
 
+// Use an actual scored match and the owner's session. The isolated API has no
+// model credentials. No upload, live signal, score command or public draft.
+async function captureSolo(orgId, eventId, matchId, cookie) {
+  const path = `/v1/orgs/${orgId}/events/${eventId}/organizer/solo/${matchId}`;
+  const write = async (body) => (await call(path, { method: 'POST', cookie, body })).data;
+  const draft = await write({ action: 'OPENING', expectedVersion: 0 });
+  assert.ok(draft.opening.includes(draft.home) && draft.opening.includes(draft.away));
+  const saved = await write({ action: 'SAVE', mode: 'SYNC', expectedVersion: draft.version });
+  assert.equal(saved.opening, draft.opening);
+  assert.equal(saved.mode, 'SYNC');
+  assert.equal(saved.version, 2);
+  return { eventId, matchId, opening: saved.opening, mode: saved.mode, version: saved.version };
+}
+
+async function verifySolo({ orgId, cookie, solo }, quarantine = false) {
+  const { eventId, matchId, ...expected } = solo;
+  const { rows } = await readPool.query(
+    'SELECT opening, mode, version, report, video FROM solo_live_sessions WHERE org_id=$1 AND event_id=$2 AND match_key=$3',
+    [orgId, eventId, matchId],
+  );
+  assert.deepEqual(rows, [{ ...expected, report: null, video: null }]);
+  if (quarantine) return;
+  const path = `/v1/orgs/${orgId}/events/${eventId}/organizer/solo/${matchId}`;
+  const { data } = await call(path, { cookie });
+  for (const key of Object.keys(solo)) assert.equal(data[key], solo[key]);
+}
+
 async function completionTableCounts({ quarantined = false } = {}) {
   const directory = new URL('../apps/api/migrations/', import.meta.url),
     manifest = await loadManifest(),
@@ -2753,6 +2780,7 @@ try {
       orgId,
       event: created.data,
       channelProfile: await captureEventChannel(orgId, created.data.id, cookie),
+      solo: await captureSolo(orgId, scheduling.workspace.event.id, scoring.saved[0].id, cookie),
       cloudRehearsal: await captureCloudRehearsal(orgId, scoring.saved[0].id, cookie),
       registration: frozenRegistration,
       scheduling,
@@ -2819,6 +2847,7 @@ try {
     });
     await verifyParticipantQuarantine({ readPool, saved: state.participantMaterials });
     await verifyEventChannel(state, true);
+    await verifySolo(state, true);
     await verifyCloudRehearsal(state.orgId, state.cloudRehearsal);
     await verifyClubRecovery(state.club, true);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
@@ -3043,6 +3072,7 @@ try {
     await verifyCompletedReview(state.x18Review);
     assert.deepEqual(await completionTableCounts(), state.completionTableCounts);
     await verifyEventChannel(state);
+    await verifySolo(state);
     await verifyCloudRehearsal(state.orgId, state.cloudRehearsal);
     await verifyClubRecovery(state.club);
     await verifyRosterRecovery(readPool, state.orgId, state.event.id);
