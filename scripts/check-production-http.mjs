@@ -232,6 +232,39 @@ try {
       ).response.status === 413,
     );
 
+    phase = 'bounded-solo-video-edge';
+    // Round-trip a full base64 chunk over the actual TLS edge. The source is
+    // synthetic, never finalized, and cancelled before the backup is captured.
+    const soloBase = `/v1/orgs/${state.orgId}/events/${state.solo.eventId}/organizer/solo`;
+    const videoPath = `${soloBase}/${state.solo.matchId}/video`;
+    const soloPost = (body) => post(body, { Cookie: sid });
+    const chunkBytes = 4 * 1024 * 1024;
+    const upload = data(await json(videoPath, soloPost({ action: 'START', size: chunkBytes })));
+    check(upload.status === 'UPLOADING' && upload.received === 0);
+    const part = {
+      action: 'CHUNK',
+      id: upload.id,
+      offset: 0,
+      base64: Buffer.alloc(chunkBytes, 1).toString('base64'),
+    };
+    const received = data(await json(videoPath, soloPost(part)));
+    check(received.id === upload.id && received.received === chunkBytes);
+    check(data(await json(videoPath, soloPost({ action: 'CANCEL', id: upload.id }))) === null);
+    // A valid-length but absent announcement ID must reach the API, not a proxy 413.
+    error(await json(`${soloBase}/${'A'.repeat(43)}/video`, soloPost(part)), 404, forbidden);
+    for (const path of [
+      `${soloBase}/${state.solo.matchId}`,
+      `${soloBase}/${'A'.repeat(42)}/video`,
+      videoPath + '/extra',
+    ]) {
+      check((await request(path, soloPost(medium))).response.status === 413);
+    }
+    check((await request(videoPath, { ...soloPost({}), method: 'PUT' })).response.status === 405);
+    check(
+      (await request(videoPath, soloPost({ padding: 'x'.repeat(6 * 1024 * 1024) }))).response
+        .status === 413,
+    );
+
     phase = 'bounded-roster-photo-edge';
     // Reaching the application lookup proves the proxy passed the encoded portrait.
     // There is no such application, so no profile or registration can be created.
