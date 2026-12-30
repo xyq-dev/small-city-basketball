@@ -172,6 +172,7 @@ export class KnockoutService extends SchedulingService {
     id: string,
     raw: unknown,
     qualification = false,
+    automatic = false,
   ): Promise<EventKnockoutData> {
     const input = objectInput(raw, [
       'type',
@@ -204,7 +205,7 @@ export class KnockoutService extends SchedulingService {
         const ctx = await this.context(c, cookie, org);
         await this.mutex(c, ctx.orgId);
         const event = await this.event(c, ctx, id, true);
-        if (!event.canManage) throw forbidden();
+        if (!event.canManage && !automatic) throw forbidden();
         if (event.row.version !== version)
           throw new ApiError(409, 'VERSION_CONFLICT', '赛事已更新，请重新读取后再操作', {
             currentVersion: event.row.version,

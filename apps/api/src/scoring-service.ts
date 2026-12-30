@@ -958,7 +958,7 @@ export class ScoringService extends ApplicationService {
       if (!['SCHEDULED', 'RUNNING'].includes(a.event.status))
         conflict('INVALID_EVENT_STATE', '赛事当前不能开赛');
       // Prevent true parallel live matches on the same court or involving the same team.
-      await c.query('SELECT id FROM courts WHERE org_id=$1 AND id=$2 FOR SHARE', [
+      await c.query('SELECT id FROM courts WHERE org_id=$1 AND id=$2 FOR UPDATE', [
         ctx.orgId,
         a.match.court_id,
       ]);

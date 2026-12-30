@@ -9,6 +9,7 @@ import type {
   ScoringCommandPayload,
   ScoringCommandResponse,
   ScoringControl,
+  CourtData,
   ScoringRules,
   ScoringWorkbenchData,
   ScorekeeperLeaseData,
@@ -79,7 +80,7 @@ export async function published(
 ): Promise<PublishedFixture> {
   const registration = await frozen(h, h.owner, teams);
   const courtCount = options.separateCourts ? (teams.length * (teams.length - 1)) / 2 : 1;
-  const resources = [];
+  const resources: CourtData[] = [];
   for (let index = 0; index < courtCount; index++)
     resources.push(await court(h.api, h.owner, '记分场地'));
   let schedule = await revision(h.api, h.owner, registration, resources);

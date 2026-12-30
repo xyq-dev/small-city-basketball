@@ -717,6 +717,32 @@ export class OrganizerService extends GroupKnockoutService {
       }
 
       await this.ensureFreshSession(c, ctx);
+      const existingRevision = (
+        await c.query<{ group_config: { playinPairs?: PlayinPairRule[] } | null }>(
+          'SELECT group_config FROM schedule_revisions WHERE org_id=$1 AND event_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1',
+          [ctx.orgId, e.id],
+        )
+      ).rows[0];
+      if (existingRevision) {
+        const configured =
+          existingRevision.group_config?.playinPairs ?? defaultPlayinPairs(groupCount);
+        const mismatch = parsed.some((slot) => {
+          const pair = configured.find((item) => item.slotCode === slot.slotCode);
+          return (
+            !pair ||
+            pair.homeGroupKey !== slot.homeGroupKey ||
+            pair.homeGroupRank !== slot.homeGroupRank ||
+            pair.awayGroupKey !== slot.awayGroupKey ||
+            pair.awayGroupRank !== slot.awayGroupRank
+          );
+        });
+        if (mismatch)
+          throw new ApiError(
+            409,
+            'PLAYIN_PAIRING_LOCKED',
+            '赛程已生成，附加赛对阵来源不能再改；如需调整请先处理现有赛程草稿',
+          );
+      }
       for (const p of parsed) {
         await c.query(
           `INSERT INTO event_playin_slots(id,org_id,event_id,slot_code,position_no,official_order,home_group_key,home_group_rank,away_group_key,away_group_rank,court_id,starts_at,ends_at,created_by)
@@ -809,10 +835,10 @@ export class OrganizerService extends GroupKnockoutService {
     if (row.total === 0 || row.unresolved === 0) return;
     const current = await this.getGroups(cookie, org, eventId);
     if (current.competition?.qualification.status !== 'READY') return;
-    await this.resolvePlayinSlots({ cookie, org, event: eventId }, {});
+    await this.resolvePlayinSlots({ cookie, org, event: eventId }, {}, true);
   }
 
-  async resolvePlayinSlots({ cookie, org, event }: Scope, raw: unknown) {
+  async resolvePlayinSlots({ cookie, org, event }: Scope, raw: unknown, automatic = false) {
     const input = objectInput(raw ?? {}, ['reason']);
     const reason =
       input.reason === undefined
@@ -846,13 +872,19 @@ export class OrganizerService extends GroupKnockoutService {
         throw new ApiError(422, 'PLAYIN_SLOTS_INCOMPLETE', '附加赛占位配置缺失');
       return { fixtureKey: f.fixtureKey, courtId: slot.courtId, startsAt: slot.startsAt };
     });
-    const updated = await this.publishQualification(cookie, org, event, {
-      type: 'PUBLISH_QUALIFICATION',
-      expectedEventVersion: current.event.version,
-      expectedSourceHash: comp.qualification.sourceHash,
-      reason,
-      allocations,
-    });
+    const updated = await this.publishQualification(
+      cookie,
+      org,
+      event,
+      {
+        type: 'PUBLISH_QUALIFICATION',
+        expectedEventVersion: current.event.version,
+        expectedSourceHash: comp.qualification.sourceHash,
+        reason,
+        allocations,
+      },
+      automatic,
+    );
     return { alreadyPublished: false, groupKnockout: updated };
   }
 
@@ -1108,13 +1140,21 @@ export class OrganizerService extends GroupKnockoutService {
         }
         const transitionSubmit =
           shouldSubmit && ['DRAFT', 'CHANGES_REQUESTED'].includes(entryRow.status);
+        const replacementSubmitted = entryRow.status === 'SUBMITTED';
         await c.query(
           `UPDATE entries SET roster_revision_id=$3,
            status=CASE WHEN $4::boolean THEN 'SUBMITTED' ELSE status END,
-           last_submitted_by=CASE WHEN $4::boolean THEN $5::uuid ELSE last_submitted_by END,
+           last_submitted_by=CASE WHEN $4::boolean OR $6::boolean THEN $5::uuid ELSE last_submitted_by END,
            version=version+1,updated_at=clock_timestamp()
            WHERE org_id=$1 AND id=$2`,
-          [ctx.orgId, team.entryId, revisionId, transitionSubmit, ctx.user.id],
+          [
+            ctx.orgId,
+            team.entryId,
+            revisionId,
+            transitionSubmit,
+            ctx.user.id,
+            replacementSubmitted,
+          ],
         );
         if (transitionSubmit) {
           submittedCount++;
@@ -1252,13 +1292,14 @@ export class OrganizerService extends GroupKnockoutService {
       }
       const doSubmit =
         input.submit === true && ['DRAFT', 'CHANGES_REQUESTED'].includes(entryRow.status);
+      const replacementSubmitted = entryRow.status === 'SUBMITTED';
       await c.query(
         `UPDATE entries SET roster_revision_id=$3,
          status=CASE WHEN $4::boolean THEN 'SUBMITTED' ELSE status END,
-         last_submitted_by=CASE WHEN $4::boolean THEN $5::uuid ELSE last_submitted_by END,
+         last_submitted_by=CASE WHEN $4::boolean OR $6::boolean THEN $5::uuid ELSE last_submitted_by END,
          version=version+1,updated_at=clock_timestamp()
          WHERE org_id=$1 AND id=$2`,
-        [ctx.orgId, entryRow.id, revisionId, doSubmit, ctx.user.id],
+        [ctx.orgId, entryRow.id, revisionId, doSubmit, ctx.user.id, replacementSubmitted],
       );
       if (doSubmit) {
         await c.query(

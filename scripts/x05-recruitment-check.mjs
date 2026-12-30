@@ -237,10 +237,14 @@ export async function captureX05Recruitment({
   const playinCourt =
     (await call(root + '/courts', { cookie: owner })).data[0] ??
     (await post(root + '/courts', { name: '合成附加赛馆-' + randomUUID().slice(0, 6) }));
+  const playinVersion = (await call(root + '/events/' + playinEvent.id, { cookie: owner })).data
+    .version;
   await call(root + '/events/' + playinEvent.id + '/organizer/playin-slots', {
     method: 'PUT',
     cookie: owner,
     body: {
+      expectedEventVersion: playinVersion,
+      durationMinutes: 85,
       slots: [
         {
           slotCode: 'P01',
@@ -250,7 +254,7 @@ export async function captureX05Recruitment({
           awayGroupRank: 3,
           courtId: playinCourt.id,
           startsAt: '2028-07-05T19:00:00+08:00',
-          endsAt: '2028-07-05T20:25:00+08:00',
+          durationMinutes: 85,
           officialOrder: 25,
         },
         {
@@ -261,7 +265,7 @@ export async function captureX05Recruitment({
           awayGroupRank: 3,
           courtId: playinCourt.id,
           startsAt: '2028-07-05T20:25:00+08:00',
-          endsAt: '2028-07-05T21:55:00+08:00',
+          durationMinutes: 90,
           officialOrder: 26,
         },
         {
@@ -272,7 +276,7 @@ export async function captureX05Recruitment({
           awayGroupRank: 3,
           courtId: playinCourt.id,
           startsAt: '2028-07-06T19:00:00+08:00',
-          endsAt: '2028-07-06T20:25:00+08:00',
+          durationMinutes: 85,
           officialOrder: 27,
         },
         {
@@ -283,7 +287,7 @@ export async function captureX05Recruitment({
           awayGroupRank: 3,
           courtId: playinCourt.id,
           startsAt: '2028-07-06T20:25:00+08:00',
-          endsAt: '2028-07-06T21:55:00+08:00',
+          durationMinutes: 90,
           officialOrder: 28,
         },
       ],

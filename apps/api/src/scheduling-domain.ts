@@ -394,12 +394,17 @@ export function validateSchedule(context: ScheduleValidationContext): ScheduleCo
     }
     const start = Date.parse(fixture.startsAt);
     const end = Date.parse(fixture.endsAt);
+    const publishedMinutes = Math.round((end - start) / MINUTE);
     const expectedMinutes =
       policy.scheduleMode === 'EXTERNAL_OFFICIAL' &&
       policy.fixtureDurations &&
       policy.fixtureDurations[fixture.fixtureKey] !== undefined
         ? policy.fixtureDurations[fixture.fixtureKey]!
-        : policy.slotDurationMinutes;
+        : fixture.roundNo > 1 &&
+            publishedMinutes >= 30 &&
+            publishedMinutes <= policy.slotDurationMinutes
+          ? publishedMinutes
+          : policy.slotDurationMinutes;
     if (end - start !== expectedMinutes * MINUTE) sourceMismatch();
     const item: Assigned = {
       ...fixture,

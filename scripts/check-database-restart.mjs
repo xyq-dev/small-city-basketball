@@ -1317,7 +1317,9 @@ async function captureScoring(orgId, ownerCookie, scheduling, suffix, existingWr
       );
       await command(finalId, writerCookie, 'END_MATCH', {}, controls[1]);
       await command(finalId, ownerCookie, 'CONFIRM_RESULT');
-      await command(finalId, ownerCookie, 'REOPEN_RESULT', { reason: '隔离重启验证保留已确认历史' });
+      await command(finalId, ownerCookie, 'REOPEN_RESULT', {
+        reason: '隔离重启验证保留已确认历史',
+      });
       await command(
         finalId,
         writerCookie,

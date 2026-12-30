@@ -462,9 +462,9 @@ export function calculateGroupKnockout(input: {
       );
     if (stats)
       for (const side of ['home', 'away'] as const) {
-        const expectedPlayers = [...entrants.get(m[`${side}_entry_id`])!.players].sort((a, b) =>
-          ascii(a.memberId, b.memberId),
-        );
+        const expectedPlayers = [...entrants.get(m[`${side}_entry_id`])!.players]
+          .map(({ memberId, name, jerseyNo }) => ({ memberId, name, jerseyNo }))
+          .sort((a, b) => ascii(a.memberId, b.memberId));
         const actual = stats[side].players
           .map(({ memberId, name, jerseyNo }) => ({ memberId, name, jerseyNo }))
           .sort((a, b) => ascii(a.memberId, b.memberId));

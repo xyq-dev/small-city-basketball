@@ -97,11 +97,11 @@ describe(
                     ? "to_jsonb(t)-ARRAY['official_order','actual_started_at','actual_ended_at']"
                     : name === 'organizer_settings'
                       ? "to_jsonb(t)-ARRAY['advancement_mode','short_gap_confirmed','short_gap_reason','short_gap_confirmed_by','short_gap_confirmed_at']"
-              : name === 'users'
-                ? "to_jsonb(t)-ARRAY['email_verified_at','credential_reset_at','password_change_required']"
-                : ['scoring_states', 'result_confirmations'].includes(name)
-                  ? "to_jsonb(t)-ARRAY['technical_collection','professional_stats']"
-                  : 'to_jsonb(t)';
+                      : name === 'users'
+                        ? "to_jsonb(t)-ARRAY['email_verified_at','credential_reset_at','password_change_required']"
+                        : ['scoring_states', 'result_confirmations'].includes(name)
+                          ? "to_jsonb(t)-ARRAY['technical_collection','professional_stats']"
+                          : 'to_jsonb(t)';
         result[name] = (
           await pool.query<{ rows: unknown[] }>(
             `SELECT coalesce(jsonb_agg(${projection} ORDER BY to_jsonb(t)::text COLLATE "C"),'[]'::jsonb) AS rows FROM ${quote(name)} t`,
