@@ -1,5 +1,36 @@
 # API 契约
 
+## YUWANG02 · 正式赛程、附加赛与名单冻结
+
+以下接口均校验当前机构、赛事和管理权限。观众接口不返回机构内部编号。
+
+- 创建分组淘汰赛事时，`organizer.advancementMode` 可为 `DIRECT_TOP2` 或 `GROUP_PLAYIN_TOP16`。省略时保持原直接晋级。
+- 赛程预览和确认可传 `mode: EXTERNAL_OFFICIAL`，保留导入行的日期、时间、场序和主客队。响应含 `shortGapWarnings`。存在须确认的短间隔且未传 `shortGapConfirmed` 与原因时，确认返回 409。
+- `GET /organizer/freeze-readiness` 返回各队审核、名单、分组和球衣号问题，以及能否冻结。
+- `POST /organizer/rosters/preview` 与 `/commit` 由主办方按队名代录球员。`PUT /organizer/entries/:entryId/roster` 代录单队。`POST /organizer/entries/batch-review` 批量通过或退回；主办方代录的名单须显式允许代审。
+- `GET/PUT /organizer/playin-slots` 读写附加赛占位。`POST /organizer/playin-slots/resolve` 在小组排名确定后解析对阵。小组赛全部确认后，系统也会尝试自动解析。
+- 公开小组接口在附加赛模式下返回占位对阵或已解析球队，以及十六强名单。不生成未确认的后续淘汰赛程。
+
+## OPENLIVE01 · 赛事级开幕式
+
+继承 LIVEWX01 赛事隔离和 LIVEOPS11 单实例机位会话。沿用同源、会话、请求标识和禁止缓存的接口约束，无新增迁移或付费推流命令。
+
+- `POST /v1/orgs/:orgId/events/:eventId/ceremony-director` 接受 DirectorCommand，返回 DirectorSnapshot。与比赛使用独立的临时房间，仍用 `POST /v1/director/camera` 扫码。导播限机构负责人、管理员和本届有效赛事管理员，逐次重新核验。终止、归档或完赛后拒绝。没有比赛写入，不能用此接口启动第三方直播。
+- 同作用域 `GET /ceremony` 读入口，`POST /ceremony` 请求含 enabled 布尔值和已保存的视频号配置 expectedVersion 正整数。两者的 data 均为 enabled、expiresAt（UTC ISO 时间或 null）。仅显式开启后可见，最长 8 小时，主动撤回、配置变更、资格失效、进程重启均会下架。结束节目输出和关闭公示分别操作。
+- 常规模式仅适用于已排程或进行中、有有效 LIVE 公开观赛并在公开目录的本届。未曾公开的 DRAFT 仅机构负责人或管理员可独立公开。第一次开启返回 409 CEREMONY_DRAFT_CONFIRM。看到具体名称和账号并再次同意后另传 openingOnly=true 和 expectedEventVersion。改名或版本过期必须重新核验。匿名标识为独立随机值，不开放草稿详情或赛程。退出公示只传 enabled=false、expectedVersion。
+- `GET /v1/public/ceremonies` 匿名、无参数。data 按到期时间倒序，至多 20 条，仅含 publicEventId、eventName、name、finderUserName、expiresAt。标识仅用于入口选择。每个出口 IP 本端点每分钟 1800 次，超限 429。小程序仅在直播页可见时查询。微信端核实 status=2、feedId 和 nonceId 后才提供直达。用户主动点击后打开，其他情况可查看视频号主页或复制名称。
+
+## ORGWX01 · 赛事管理、赛程表与战报
+
+[页面和操作](design/ORGWX01/README.md) · [控制器](../apps/api/src/organizer-controller.ts) · [工作台](../apps/api/src/organizer-service.ts) · [战报](../apps/api/src/match-report-service.ts)
+
+- 直接创建赛事或模板实例化时，分别在请求体或 INSTANTIATE 的 event 内传可选 organizer（region、playersPerSide、teamCount、cover）。只在新赛事下保存，模板命令重放须携带一致的设置。机构管理员可 POST /v1/orgs/:orgId/organizer/regulations，传 text，最多 5000 字，仅取预填建议。客户端核对后才调用原有创建命令。
+- 以下以 /v1/orgs/:orgId/events/:eventId/organizer 为根。所有请求校验当前机构、赛事和可管理权限。GET 根返回当前配置、报名、能力和检查项。POST /parse、/preview、/confirm 共用 1 MiB 的 JSON 请求限制。XLSX 读取第一张可见工作表，按工作簿关系匹配文件，缺失或含外部目标时拒绝对应表。POST /parse 传 kind（teams 或 schedule）、filename、base64。球队沿用赛事下 team-import/previews 和 team-import/commit，仍须机构管理权限并在报名开放阶段提交。
+- POST /preview 接收 rows、durationMinutes，响应包含核对行、冲突和 hash。POST /confirm 重传相同数据、hash 与 expectedEventVersion。服务端按当前报名冻结版本、场地和外部占用重新求解，冲突或数据过期必须重审。成功仅新建排赛草稿，公开仍走已有发布和目录命令。
+- GET /reports/:matchId 按当前已确认赛果返回私有草稿，缺失时补建。POST 同路径传 confirmationId、expectedVersion 及 action。SAVE 提交 title 和 body，REGENERATE 重新选取叙事，PUBLISH 须 reviewed=true，UNPUBLISH 撤回。已发布稿不能覆盖编辑。版本冲突返回 409。记分权不授予审稿权。
+- GET /v1/public/events/:publicEventId/matches/:publicMatchId 仅在赛果有效、赛事公开且已发布时附 report（title、body、version）。同路径追加 /report-poster 按需返回 posterBase64、matchVersion、reportVersion 和两个公开 ID。未发布、失效或不可见时不提供海报。不向观众返回私有审核标识或模型信息。
+- 可选模型使用服务端 SCB_ORGANIZER_AI_ENDPOINT（完整 HTTPS 对话接口地址）、SCB_ORGANIZER_AI_MODEL 和 SCB_ORGANIZER_AI_KEY。未配置或失败时可用规则和人工流程。仅发送规程中的必要文本、未知表头或匿名分节数据，不传整张表和凭据给客户端。请勿在规程中粘贴个人信息。
+
 ## LIVEWX01 · 按赛事配置视频号
 
 [交互与公开条件](design/LIVEWX01/README.md) · [类型](../packages/contracts/streaming.d.ts)

@@ -1,0 +1,122 @@
+<scb-header mode="uir01" title="AI 赛程导入与确认" local-back="{{true}}" bind:back="back" disabled="{{busy}}"/>
+<view class="scb-ui-page work">
+  <figma-skeleton wx:if="{{loading}}" rows="4"/>
+  <figma-feedback wx:elif="{{!plan}}" type="error" title="无法读取赛事" body="{{error}}" action-label="返回工作台" bind:action="back"/>
+  <block wx:else>
+    <view class="hero">
+      <image src="{{plan.organizer.cover === 'live' ? '/assets/account/home-court.jpg' : '/assets/spectator/court.jpg'}}" mode="aspectFill"/>
+      <view class="shade"/>
+      <view class="hero-name">{{plan.event.name}}</view>
+      <view class="place">{{plan.organizer.region || plan.event.venueName || '场馆待定'}}</view>
+    </view>
+    <view wx:if="{{notice}}" class="success">{{notice}}</view>
+    <view wx:if="{{error}}" class="warning" role="alert">{{error}}</view>
+    <view wx:if="{{blocker}}" class="paper">
+      <view class="sub">{{blocker}}</view>
+      <button class="light" bindtap="go" data-page="{{nextPage}}">{{nextLabel}}</button>
+    </view>
+    <block wx:elif="{{!done && !locked}}">
+      <view class="paper">
+        <button class="file" bindtap="choose" disabled="{{busy}}">
+          <view class="excel">X</view>
+          <view class="flex">
+            <view class="ellipsis">{{filename || '从微信选择赛程表'}}</view>
+            <view class="green">{{busy ? '处理中…' : method ? method : '支持 Excel 或 CSV，最大 512 KB'}}</view>
+          </view>
+          <view class="link">⇄　{{filename ? '更换文件' : '选择文件'}}</view>
+        </button>
+        <view wx:if="{{rows.length}}" class="stats">
+          <view><text>{{rows.length}}</text>识别场次</view>
+          <view><text>{{teamCount}}</text>匹配球队</view>
+          <view><text class="{{conflicts.length ? 'orange' : 'green'}}">{{hash ? conflicts.length : '—'}}</text>赛程冲突</view>
+        </view>
+        <view wx:else class="sub">首行填写日期、时间、主队、客队、场地和分组。请提供完整循环赛程，场地名称与本届设置一致。</view>
+      </view>
+      <view class="paper">
+        <view class="tabs">
+          <button class="{{mode === 'STANDARD' ? 'active' : ''}}" data-mode="STANDARD" bindtap="toggleMode" disabled="{{busy}}">标准排赛校验</button>
+          <button class="{{mode === 'EXTERNAL_OFFICIAL' ? 'active' : ''}}" data-mode="EXTERNAL_OFFICIAL" bindtap="toggleMode" disabled="{{busy}}">正式定稿导入</button>
+        </view>
+        <view class="sub">{{mode === 'EXTERNAL_OFFICIAL' ? '保留正式开赛时间、主客队与场序，按相邻间隔计算预计场地占用，仍严禁同场并行开赛。' : '按统一单场预计占用严格校验全部冲突。'}}</view>
+      </view>
+      <view wx:if="{{shortGapWarnings.length}}" class="paper">
+        <view class="heading">短间隔风险提示（{{shortGapWarnings.length}} 处）</view>
+        <view wx:for="{{shortGapWarnings}}" wx:key="index" class="warning">
+          <view>{{item.date}} · {{item.court}} · 间隔 {{item.gapMinutes}} 分钟（预计占用 {{item.recommendedDurationMinutes}} 分钟）</view>
+          <view>{{item.message}}</view>
+        </view>
+        <view class="row line">
+          <input value="{{shortGapReason}}" bindinput="shortGapReasonInput" placeholder="主办方确认说明（如：已确认1月10日双赛安排）" maxlength="200"/>
+        </view>
+        <button class="{{confirmShortGaps ? 'primary' : 'light'}}" bindtap="toggleShortGapConfirm" disabled="{{busy}}">{{confirmShortGaps ? '已确认保留正式时间并记录风险' : '确认保留正式时间（需主办方确认）'}}</button>
+      </view>
+      <view wx:if="{{rows.length}}" class="paper">
+        <view class="row">
+          <view class="heading">赛程预览</view>
+          <button class="link" data-tab="all" bindtap="tab" wx:if="{{pendingOnly}}">查看全部 {{rows.length}} 场<scb-icon name="chevron-right" size="15"/></button>
+          <button class="link" wx:elif="{{rows.length > 5}}" bindtap="expand">{{expanded ? '收起' : '查看全部 ' + rows.length + ' 场'}}</button>
+        </view>
+        <view class="tabs">
+          <button class="{{!pendingOnly ? 'active' : ''}}" data-tab="all" bindtap="tab">全部场次</button>
+          <button class="{{pendingOnly ? 'active' : ''}}" data-tab="pending" bindtap="tab">待处理 {{conflicts.length}}</button>
+          <picker aria-label="每场时长" mode="selector" range="{{durations}}" value="{{durationIndex}}" disabled="{{busy}}" bindchange="duration"><view class="minutes">{{durationMinutes}} 分钟</view></picker>
+        </view>
+        <block wx:if="{{pendingOnly}}">
+          <block wx:for="{{conflicts}}" wx:key="index" wx:for-item="conflict">
+            <view class="warning row"><text class="flex ellipsis">{{conflict.target.date}} · {{conflict.target.court}}</text><text class="orange">{{conflict.message}}</text></view>
+            <button wx:for="{{conflict.clashes}}" wx:key="index" class="game" data-index="{{item.index}}" bindtap="edit">
+              <text class="time">{{item.time}}</text>
+              <text wx:if="{{item.group}}" class="tag">{{item.group}}组</text>
+              <image class="badge" src="/assets/spectator/badges/{{item.homeBadge}}.svg"/><text class="flex ellipsis">{{item.home}}</text>
+              <text class="versus">VS</text>
+              <text class="flex ellipsis">{{item.away}}</text><image class="badge" src="/assets/spectator/badges/{{item.awayBadge}}.svg"/>
+            </button>
+            <view class="advice">
+              <view class="row"><text class="bold">✦　调整建议</text><text>{{conflict.suggestion ? '该时段可用' : '请手动选择时段'}}</text></view>
+              <view class="row change">
+                <text class="flex ellipsis">{{conflict.target.home}} vs {{conflict.target.away}}</text>
+                <text>{{conflict.target.time}}</text>
+                <text class="bold green" wx:if="{{conflict.suggestion}}"> → {{conflict.suggestion.time}}</text>
+              </view>
+              <view class="row gap">
+                <button class="light" data-index="{{conflict.index}}" bindtap="edit">手动调整</button>
+                <button wx:if="{{conflict.suggestion}}" class="primary" data-index="{{conflict.index}}" bindtap="accept">采用建议</button>
+              </view>
+            </view>
+          </block>
+          <view wx:if="{{!conflicts.length}}" class="sub">{{hash ? '赛程无冲突' : '请完成赛程校验'}}</view>
+        </block>
+        <block wx:else>
+          <button wx:for="{{visible}}" wx:key="index" class="fixture" data-index="{{item.index}}" bindtap="edit" disabled="{{busy}}">
+            <view class="row"><text class="flex">{{item.index + 1}}　{{item.home}} vs {{item.away}}</text><text class="tag">调整</text></view>
+            <view class="muted">{{item.date}}　{{item.time}} · {{item.group ? item.group + '组 · ' : ''}}{{item.court}}</view>
+          </button>
+        </block>
+        <button wx:if="{{!hash && !busy}}" class="light" bindtap="recheck">重新检查赛程</button>
+      </view>
+      <view wx:if="{{!rows.length}}" class="paper">
+        <picker mode="selector" range="{{durations}}" value="{{durationIndex}}" disabled="{{busy}}" bindchange="duration"><view class="row line">每场时长<text>{{durationMinutes}} 分钟</text></view></picker>
+        <view class="sub">场地 · {{courtNames[0]}}{{courtNames.length > 1 ? '等 ' + courtNames.length + ' 个' : ''}}</view>
+      </view>
+    </block>
+    <view class="dock">
+      <button class="light" bindtap="back" disabled="{{busy}}">上一步</button>
+      <button wx:if="{{locked}}" class="primary" bindtap="load">刷新赛程</button>
+      <button wx:elif="{{done || plan.revisionId || plan.published}}" class="primary" data-page="organizer-check" bindtap="go">发布前检查<scb-icon name="arrow-right" tone="white" size="17"/></button>
+      <button wx:elif="{{blocker}}" class="primary" bindtap="go" data-page="{{nextPage}}">{{nextLabel}}</button>
+      <button wx:else class="primary" bindtap="commit" disabled="{{busy || !hash || conflicts.length || (shortGapWarnings.length && !confirmShortGaps)}}">确认导入 {{rows.length}} 场</button>
+    </view>
+    <view wx:if="{{editor}}" class="overlay">
+      <view class="paper sheet">
+        <view class="row"><view class="heading">调整第 {{editor.index + 1}} 场</view><button class="link" bindtap="dismiss">取消</button></view>
+        <picker mode="selector" range="{{teams}}" data-field="home" bindchange="select"><view class="row line">主队<text>{{editor.home || '请选择'}}</text></view></picker>
+        <picker mode="selector" range="{{teams}}" data-field="away" bindchange="select"><view class="row line">客队<text>{{editor.away || '请选择'}}</text></view></picker>
+        <picker mode="date" value="{{editor.date}}" start="{{plan.event.startDate}}" end="{{plan.event.endDate}}" data-field="date" bindchange="change"><view class="row line">日期<text>{{editor.date || '请选择'}}</text></view></picker>
+        <picker mode="time" value="{{editor.time}}" data-field="time" bindchange="change"><view class="row line">时间<text>{{editor.time || '请选择'}}</text></view></picker>
+        <picker mode="selector" range="{{courtNames}}" data-field="court" bindchange="select"><view class="row line">比赛场地<text>{{editor.court || '请选择'}}</text></view></picker>
+        <view class="row line">分组<input data-field="group" value="{{editor.group}}" maxlength="2" bindinput="change" placeholder="A–H 或留空"/></view>
+        <button class="primary" bindtap="save">保存并复查</button>
+      </view>
+    </view>
+  </block>
+</view>

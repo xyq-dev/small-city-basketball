@@ -1,0 +1,50 @@
+name: Uni spectator
+
+on:
+  pull_request:
+    paths:
+      - 'clients/uni-app/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/uni-spectator.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'clients/uni-app/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/uni-spectator.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uni-spectator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spectator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: clients/uni-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: clients/uni-app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
+      - name: Check types, public data, three compiled targets and browser interactions
+        run: npm run check
+      - name: Save mobile layout evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: uni-spectator-screens
+          path: clients/uni-app/test-results/*.png
+          if-no-files-found: ignore
+          retention-days: 7

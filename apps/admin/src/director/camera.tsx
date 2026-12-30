@@ -19,6 +19,7 @@ export { default } from './camera-phone';
 type Options = Selection & {
   orgId: string;
   matchId: string;
+  scope?: 'match' | 'ceremony';
   client: ApiClient;
   main?: MediaStream;
   inputBusy?: boolean;
@@ -29,7 +30,7 @@ type Options = Selection & {
 const blank: SessionView = { ready: false, error: '', sources: [] };
 
 export function useCameras(options: Options) {
-  const { orgId, matchId, client } = options;
+  const { orgId, matchId, client, scope = 'match' } = options;
   const latest = useRef(options);
   const session = useRef<CameraSession | undefined>(undefined);
   const [view, setView] = useState(blank);
@@ -48,12 +49,12 @@ export function useCameras(options: Options) {
       setView({ ...blank, error: '请使用支持 WebRTC 的浏览器，通过 HTTPS 打开导播台' });
       return;
     }
+    const base = '/v1/orgs/' + encodeURIComponent(orgId);
+    const id = encodeURIComponent(matchId);
     const path =
-      '/v1/orgs/' +
-      encodeURIComponent(orgId) +
-      '/matches/' +
-      encodeURIComponent(matchId) +
-      '/director';
+      scope === 'ceremony'
+        ? base + '/events/' + id + '/ceremony-director'
+        : base + '/matches/' + id + '/director';
     const room = new CameraSession(
       client,
       path,
@@ -71,7 +72,7 @@ export function useCameras(options: Options) {
       room.close();
       session.current = undefined;
     };
-  }, [orgId, matchId, client]);
+  }, [orgId, matchId, client, scope]);
 
   const streams = useMemo(() => {
     const result: Partial<Record<number, MediaStream>> = {};
@@ -279,6 +280,7 @@ function PairDialog({
   const [busy, setBusy] = useState(false);
   const { sources, ready } = view;
   const { main, match, program, preview } = options;
+  const ceremony = options.scope === 'ceremony';
   const count = sources.filter((p) => p.approved && p.stream).length + Number(!!main);
   const disabled = busy || !ready;
   const candidate = sources.find((p) => !p.approved && p.peerId === reviewId);
@@ -360,9 +362,7 @@ function PairDialog({
         <div className="cam-match">
           <img src="/favicon.svg" alt="" />
           <strong>{match.eventName}</strong>
-          <b>
-            {match.homeTeamName}　VS　{match.awayTeamName}
-          </b>
+          <b>{ceremony ? '开幕式现场' : match.homeTeamName + '　VS　' + match.awayTeamName}</b>
           <small>{match.courtName}</small>
         </div>
       )}
@@ -416,7 +416,9 @@ function PairDialog({
                 <b className={'cam-led ' + (stream ? (onAir ? 'cam-red' : 'cam-green') : '')}>
                   {stream
                     ? onAir
-                      ? '直播中'
+                      ? ceremony
+                        ? '输出中'
+                        : '直播中'
                       : index === preview
                         ? '预选'
                         : '待命'
@@ -430,7 +432,7 @@ function PairDialog({
                       核对申请
                     </button>
                   ) : locked ? (
-                    <span>{onAir ? '直播保护中' : '节目保护中'}</span>
+                    <span>{onAir && !ceremony ? '直播保护中' : '节目保护中'}</span>
                   ) : card ? (
                     <span>已接电脑视频</span>
                   ) : (

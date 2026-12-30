@@ -1,0 +1,90 @@
+<scb-header mode="uir01" title="球队批量导入" local-back="{{true}}" bind:back="back" disabled="{{busy}}"/>
+<view class="scb-ui-page work">
+  <figma-skeleton wx:if="{{loading}}" rows="4"/>
+  <figma-feedback wx:elif="{{!plan}}" type="error" title="无法读取赛事" body="{{error}}" action-label="返回工作台" bind:action="back"/>
+  <block wx:else>
+    <view class="hero">
+      <image src="{{plan.organizer.cover === 'live' ? '/assets/account/home-court.jpg' : '/assets/spectator/court.jpg'}}" mode="aspectFill"/>
+      <view class="shade"/>
+      <view class="hero-name">{{plan.event.name}}</view>
+      <view class="place">{{plan.organizer.region || plan.event.venueName || '场馆待定'}}</view>
+    </view>
+    <view wx:if="{{notice}}" class="success">{{notice}}</view>
+    <view wx:if="{{error && !editor}}" class="warning" role="alert">{{error}}</view>
+    <view wx:if="{{pending}}" class="paper">
+      <view class="sub">还有一笔请求结果未核对，请在招募管理中检查原请求。</view>
+      <button class="light" bindtap="go" data-page="recruitment">核对原请求</button>
+    </view>
+    <view wx:elif="{{canImport}}" class="paper">
+      <button class="file" bindtap="choose" disabled="{{busy}}">
+        <view class="excel">X</view>
+        <view class="flex">
+          <view class="ellipsis">{{filename || (rows.length ? '手动录入' : '从微信选择球队名单')}}</view>
+          <view class="green">{{busy ? '处理中…' : method ? method : '支持 Excel 或 CSV，最大 512 KB'}}</view>
+        </view>
+        <view class="link">⇄　{{filename ? '更换文件' : '选择文件'}}</view>
+      </button>
+      <view wx:if="{{rows.length}}" class="stats">
+        <view><text>{{rows.length}}</text>识别球队</view>
+        <view><text>{{groups.length - 1}}</text>小组数</view>
+        <view><text class="{{issueCount ? 'orange' : 'green'}}">{{preview ? issueCount : '—'}}</text>异常记录</view>
+      </view>
+      <view wx:else class="sub">首行填写球队名称，可附分组（A–H）和球员人数。每批最多 32 支，请勿上传身份证号等隐私信息。</view>
+    </view>
+    <view wx:elif="{{!done}}" class="paper">
+      <view class="sub">{{plan.event.status === 'DRAFT' ? '请先设置并开放报名，再批量导入球队。' : plan.event.status === 'REGISTRATION_OPEN' ? '仅机构负责人或管理员可以导入球队。' : '本届报名已关闭，以下为本届球队信息。'}}</view>
+      <button class="light" bindtap="go" data-page="event-setup">赛事设置</button>
+    </view>
+    <view wx:if="{{canImport}}" class="paper">
+      <view class="row">
+        <view class="heading">球队名单<text class="count">共 {{rows.length}} 支</text></view>
+        <button class="link orange" bindtap="edit" data-index="-1" disabled="{{busy}}"><scb-icon name="plus" size="15" tone="orange"/>手动添加</button>
+      </view>
+      <block wx:if="{{rows.length}}">
+        <view class="row gap">
+          <input class="flex search" value="{{keyword}}" placeholder="搜索球队" bindinput="search" aria-label="搜索球队" maxlength="80"/>
+          <picker range="{{groups}}" value="{{groupIndex}}" bindchange="group"><view class="select">{{groups[groupIndex]}}{{groupIndex ? '组' : ''}}</view></picker>
+        </view>
+        <view class="columns"><view>球队名称</view><view>分组</view><view>球员人数</view><view>操作</view></view>
+        <block wx:for="{{visible}}" wx:key="index">
+          <button class="team" data-index="{{item.index}}" bindtap="edit" disabled="{{busy}}">
+            <view class="name"><image class="badge" src="/assets/spectator/badges/{{item.badge}}.svg"/><text class="ellipsis">{{item.teamName || '缺少名称'}}</text></view>
+            <view><text class="tag">{{item.group ? item.group + '组' : '—'}}</text></view>
+            <view>{{item.playerCount >= 0 ? item.playerCount + ' 人' : '—'}}</view>
+            <view class="link">编辑</view>
+          </button>
+          <view wx:if="{{item.issue}}" class="warning">第 {{item.index + 1}} 行 · {{item.issue}}</view>
+        </block>
+        <view wx:if="{{!filtered}}" class="sub">没有匹配的球队</view>
+        <button wx:if="{{filtered > 5}}" class="more" bindtap="expand">{{expanded ? '收起' : '查看全部 ' + filtered + ' 支球队'}}</button>
+        <button wx:if="{{!busy && !preview}}" bindtap="recheck" class="light">重新检查名单</button>
+      </block>
+      <view wx:else class="sub">也可手动录入球队。导入只创建报名草稿，不会自动通过审核。</view>
+    </view>
+    <view wx:if="{{existing.length}}" class="paper">
+      <view class="row"><view class="heading">本届已有球队</view><button class="link" data-page="entry-review" bindtap="go">报名审核<scb-icon name="chevron-right" size="15"/></button></view>
+      <view class="row line" wx:for="{{existing}}" wx:key="entryId"><text>{{item.teamName}}</text><text class="tag">{{item.group ? item.group + '组' : '暂未分组'}}</text></view>
+    </view>
+    <view class="dock">
+      <button class="light" bindtap="back" disabled="{{busy}}">上一步</button>
+      <button wx:if="{{canImport}}" class="primary" bindtap="commit" disabled="{{busy || !preview.canCommit}}">确认导入 {{rows.length}} 支球队<scb-icon name="arrow-right" tone="white" size="17"/></button>
+      <button wx:elif="{{plan.event.status === 'DRAFT'}}" class="primary" data-page="event-setup" bindtap="go">设置报名</button>
+      <button wx:else class="primary" data-page="entry-review" bindtap="go">报名审核<scb-icon name="arrow-right" tone="white" size="17"/></button>
+    </view>
+    <view wx:if="{{editor}}" class="overlay">
+      <view class="paper sheet">
+        <view class="row"><view class="heading">{{editor.index === -1 ? '添加球队' : '编辑球队'}}</view><button class="link" bindtap="dismiss">取消</button></view>
+        <view wx:if="{{error}}" class="warning">{{error}}</view>
+        <view class="row line">球队名称<input value="{{editor.teamName}}" data-field="teamName" maxlength="80" bindinput="change" placeholder="填写队名"/></view>
+        <view class="row line">分组<input value="{{editor.group}}" data-field="group" maxlength="2" bindinput="change" placeholder="选填 A–H"/></view>
+        <view class="row line">球员人数<input value="{{editor.playerCount}}" data-field="playerCount" maxlength="2" type="number" bindinput="change" placeholder="选填人数"/></view>
+        <view class="row line">已有队伍编号<input value="{{editor.teamId}}" data-field="teamId" maxlength="36" bindinput="change" placeholder="选填，沿用原球队"/></view>
+        <view class="row line">领队用户编号<input value="{{editor.leaderUserId}}" data-field="leaderUserId" maxlength="36" bindinput="change" placeholder="选填，确认导入时发出邀请"/></view>
+        <view class="row gap">
+          <button wx:if="{{editor.index >= 0}}" class="light" bindtap="save" data-remove="yes">移除此行</button>
+          <button class="primary" bindtap="save">保存并检查</button>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,26 @@
+.sd-desk .ceremony-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+.ceremony-panel header {
+  flex-shrink: 0;
+}
+.ceremony-panel p {
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 0;
+}
+.ceremony-panel .sd-line {
+  margin: auto 0 0.8em;
+  justify-content: space-between;
+}
+.ceremony-panel .sd-line a {
+  color: #79baff;
+}
+.ceremony-panel .ceremony-account {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ink);
+}

@@ -241,6 +241,14 @@ describe('严格时间、显式政策与全量分配', () => {
     expect(allocation.endsAt).toBe('2026-11-01T00:45:00.000Z');
     expect(
       parseAllocationInput(
+        [{ fixtureKey: 'R1-P1', courtId: id(600), startsAt: '2026-11-01T08:00:00+08:00' }],
+        ['R1-P1'],
+        90,
+        { 'R1-P1': 55 },
+      )[0]!.endsAt,
+    ).toBe('2026-11-01T00:55:00.000Z');
+    expect(
+      parseAllocationInput(
         [{ fixtureKey: 'R1-P1', courtId: null, startsAt: null }],
         ['R1-P1'],
         45,

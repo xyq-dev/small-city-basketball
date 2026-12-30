@@ -1260,7 +1260,14 @@ async function captureScoring(orgId, ownerCookie, scheduling, suffix, existingWr
   }
   const controls = [];
   let attributedMemberId;
-  for (const [index, match] of scheduling.matches.slice(0, 2).entries()) {
+  const runningId = scheduling.matches[0].id;
+  const finalId = scheduling.matches[1].id;
+  // Same court cannot host two live matches. Finish and confirm the second
+  // fixture before leaving the first one live for the restart snapshot.
+  for (const [index, match] of [
+    [1, scheduling.matches[1]],
+    [0, scheduling.matches[0]],
+  ]) {
     await call(`${root}/matches/${match.id}/staff/${writer.data.user.id}`, {
       method: 'PUT',
       cookie: ownerCookie,
@@ -1291,11 +1298,38 @@ async function captureScoring(orgId, ownerCookie, scheduling, suffix, existingWr
       fencingToken: acquired.fencingToken,
       clientInstanceId: acquired.clientInstanceId,
     };
-    controls.push(control);
+    controls[index] = control;
     await command(match.id, writerCookie, 'START_MATCH', {}, control);
+    if (index === 1) {
+      await command(
+        finalId,
+        writerCookie,
+        'RECORD_STAT',
+        { kind: 'SCORE', side: 'HOME', value: 3, memberId: attributedMemberId },
+        controls[1],
+      );
+      await command(
+        finalId,
+        writerCookie,
+        'CLOCK_SET',
+        { remainingMs: 0, reason: '隔离重启验证节末归零' },
+        controls[1],
+      );
+      await command(finalId, writerCookie, 'END_MATCH', {}, controls[1]);
+      await command(finalId, ownerCookie, 'CONFIRM_RESULT');
+      await command(finalId, ownerCookie, 'REOPEN_RESULT', {
+        reason: '隔离重启验证保留已确认历史',
+      });
+      await command(
+        finalId,
+        writerCookie,
+        'ADD_CORRECTION',
+        { kind: 'SCORE', side: 'HOME', value: 1, period: 1, reason: '隔离重启验证补录' },
+        controls[1],
+      );
+      await command(finalId, ownerCookie, 'CONFIRM_RESULT');
+    }
   }
-  const runningId = scheduling.matches[0].id;
-  const finalId = scheduling.matches[1].id;
   await command(
     runningId,
     writerCookie,
@@ -1309,31 +1343,6 @@ async function captureScoring(orgId, ownerCookie, scheduling, suffix, existingWr
     cookie: writerCookie,
     body: { control: controls[0] },
   });
-  await command(
-    finalId,
-    writerCookie,
-    'RECORD_STAT',
-    { kind: 'SCORE', side: 'HOME', value: 3, memberId: attributedMemberId },
-    controls[1],
-  );
-  await command(
-    finalId,
-    writerCookie,
-    'CLOCK_SET',
-    { remainingMs: 0, reason: '隔离重启验证节末归零' },
-    controls[1],
-  );
-  await command(finalId, writerCookie, 'END_MATCH', {}, controls[1]);
-  await command(finalId, ownerCookie, 'CONFIRM_RESULT');
-  await command(finalId, ownerCookie, 'REOPEN_RESULT', { reason: '隔离重启验证保留已确认历史' });
-  await command(
-    finalId,
-    writerCookie,
-    'ADD_CORRECTION',
-    { kind: 'SCORE', side: 'HOME', value: 1, period: 1, reason: '隔离重启验证补录' },
-    controls[1],
-  );
-  await command(finalId, ownerCookie, 'CONFIRM_RESULT');
   const saved = [];
   for (const id of [runningId, finalId]) {
     const path = `${root}/matches/${id}`;
@@ -1581,7 +1590,11 @@ async function captureLifecycle(orgId, cookie, suffix, existingRegistration, exi
   assert.equal(initialSummary.includedMatchCount, 1);
   assert.equal(initialSummary.pendingMatchCount, 2);
   assert.equal(initialSummary.coverageComplete, false);
-  for (const match of scheduling.matches) {
+  const lifecycleMatches = [
+    scheduling.matches[0],
+    ...scheduling.matches.filter((match) => match.id !== scheduling.matches[0].id),
+  ];
+  for (const match of lifecycleMatches) {
     const path = `${root}/matches/${match.id}`;
     let workbench = (await call(`${path}/scoring`, { cookie })).data;
     if (workbench.match.status === 'FINAL') continue;

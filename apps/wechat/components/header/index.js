@@ -1,4 +1,5 @@
 const ui = require('../../utils/ui');
+const { ENV_BADGE } = require('../../utils/api-origin');
 Component({
   properties: {
     plain: { type: Boolean, value: false },
@@ -23,6 +24,7 @@ Component({
     capsuleReserve: 96,
     capsuleRowHeight: 44,
     narrow: false,
+    envBadge: ENV_BADGE || '',
   },
   observers: {
     dark(value) {

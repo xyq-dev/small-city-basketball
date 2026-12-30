@@ -1,5 +1,14 @@
 // Fixed build-time origin. Shared links and QR payloads never select a server.
 const API_ORIGIN = 'https://basketball.playhubs.cn';
+const originConfig = require('./api-origin');
+const ACTIVE_ORIGIN =
+  API_ORIGIN === 'https://basketball.playhubs.cn' && originConfig && originConfig.IS_STAGING
+    ? originConfig.API_ORIGIN
+    : API_ORIGIN;
+const IS_STAGING =
+  API_ORIGIN === 'https://basketball.playhubs.cn' &&
+  Boolean(originConfig && originConfig.IS_STAGING);
+const ENV_BADGE = IS_STAGING ? String(originConfig.ENV_BADGE || '测试环境') : '';
 const { expansionPathAllowed } = require('./expansion-api');
 const { eventServicePathAllowed } = require('./event-service-paths');
 const { sessionStore } = require('./session-store');
@@ -59,6 +68,28 @@ function pathAllowed(path, method = 'GET') {
   if (expansionPathAllowed(base, method, query, uuidPattern)) return true;
   if (eventServicePathAllowed(base, method, query, uuidPattern)) return true;
   const matches = (value) => new RegExp('^' + value + '$', 'i').test(base);
+  if (
+    /^\/v1\/public\/events\/[A-Za-z0-9_-]{43}\/matches\/[A-Za-z0-9_-]{43}\/report-poster$/.test(
+      path,
+    )
+  )
+    return method === 'GET';
+  const organizerRoot = '/v1/orgs/' + uuidPattern + '/events/' + uuidPattern + '/organizer';
+  if (matches(organizerRoot + '(?:/freeze-readiness)?')) return noQuery && method === 'GET';
+  if (matches(organizerRoot + '/playin-slots'))
+    return noQuery && (method === 'GET' || method === 'PUT');
+  if (matches(organizerRoot + '/entries/' + uuidPattern + '/roster'))
+    return noQuery && method === 'PUT';
+  if (
+    matches(
+      organizerRoot +
+        '/(?:parse|preview|confirm|playin-slots/resolve|rosters/(?:preview|commit)|entries/batch-review)',
+    ) ||
+    matches('/v1/orgs/' + uuidPattern + '/organizer/regulations')
+  )
+    return noQuery && method === 'POST';
+  if (matches(organizerRoot + '/reports/' + uuidPattern))
+    return noQuery && (method === 'GET' || method === 'POST');
   if (base === '/v1/me/display-profile') return noQuery && (method === 'GET' || method === 'POST');
   if (
     base === '/v1/me/clubs' ||
@@ -118,7 +149,8 @@ function pathAllowed(path, method = 'GET') {
       'regionId' in query === 'catalogVersion' in query &&
       !(query.city && query.regionId)
     );
-  if (base === '/v1/public/regions') return method === 'GET' && parts.length === 1;
+  if (base === '/v1/public/regions' || base === '/v1/public/ceremonies')
+    return method === 'GET' && parts.length === 1;
   // Public directory: exact parameters only; sent without any session cookie.
   if (base === '/v1/public/directory')
     return (
@@ -711,7 +743,7 @@ function uploadTransportFailure(error) {
 }
 
 function createClient(wxApi) {
-  const store = sessionStore(wxApi, API_ORIGIN);
+  const store = sessionStore(wxApi, ACTIVE_ORIGIN);
   let pending = !!store?.pending;
   let restoring = null;
   let cookie = '',
@@ -834,6 +866,7 @@ function createClient(wxApi) {
             (/^\/v1\/player-bookings\/players\//.test(path) ||
               /^\/v1\/public\/directory(?:\?|$)/.test(path) ||
               /^\/v1\/public\/search\?/.test(path) ||
+              path === '/v1/public/ceremonies' ||
               path === '/v1/public/regions'))
         ))
     )
@@ -859,14 +892,14 @@ function createClient(wxApi) {
     const startedRequest = requestEpoch;
     return new Promise((resolve, reject) =>
       wxApi.request({
-        url: API_ORIGIN + path,
+        url: ACTIVE_ORIGIN + path,
         method,
         timeout: Math.min(Math.max(Number(timeout) || 8000, 8000), 120000),
         data: body,
         header: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          Origin: API_ORIGIN,
+          Origin: ACTIVE_ORIGIN,
           ...(!anonymous && credential ? { Cookie: credential } : {}),
         },
         success(response) {
@@ -1017,7 +1050,9 @@ function createClient(wxApi) {
             invalidate('INVALID_RESPONSE');
           reject({
             code: 'NETWORK_ERROR',
-            message: '网络连接中断，请恢复连接后刷新；原操作结果可能尚未核对。',
+            message: IS_STAGING
+              ? '测试环境服务暂时无法连接，请确认测试环境网络与服务状态（不会自动切换至正式环境）。'
+              : '网络连接中断，请恢复连接后刷新；原操作结果可能尚未核对。',
           });
         },
       }),
@@ -1051,10 +1086,10 @@ function createClient(wxApi) {
       };
       return new Promise((resolve, reject) => {
         task = wxApi.downloadFile({
-          url: API_ORIGIN + path,
+          url: ACTIVE_ORIGIN + path,
           timeout: 120000,
           header: {
-            Origin: API_ORIGIN,
+            Origin: ACTIVE_ORIGIN,
             Accept: 'video/mp4',
             ...(cookie ? { Cookie: cookie } : {}),
           },
@@ -1161,11 +1196,11 @@ function createClient(wxApi) {
       const started = revision;
       return new Promise((resolve, reject) =>
         wxApi.request({
-          url: API_ORIGIN + path,
+          url: ACTIVE_ORIGIN + path,
           method: 'GET',
           timeout: scope.toLowerCase() === 'matches' ? 60000 : 15000,
           responseType: 'arraybuffer',
-          header: { Origin: API_ORIGIN, ...(cookie ? { Cookie: cookie } : {}) },
+          header: { Origin: ACTIVE_ORIGIN, ...(cookie ? { Cookie: cookie } : {}) },
           success(response) {
             if (started !== revision) {
               reject({ code: 'SESSION_CHANGED', message: '登录身份已变化，已停止查看文件。' });
@@ -1215,14 +1250,14 @@ function createClient(wxApi) {
       const started = revision;
       return new Promise((resolve, reject) =>
         wxApi.request({
-          url: API_ORIGIN + path,
+          url: ACTIVE_ORIGIN + path,
           method: 'PUT',
           data: body,
           timeout: 120000,
           header: {
             Accept: 'application/json',
             'Content-Type': 'application/octet-stream',
-            Origin: API_ORIGIN,
+            Origin: ACTIVE_ORIGIN,
             Cookie: cookie,
             'X-Part-Sha256': sha,
           },
@@ -1282,9 +1317,12 @@ function getClient() {
   if (!instance) instance = createClient(wx);
   return instance;
 }
+const originWatchRegex = new RegExp(
+  '^' + ACTIVE_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/watch/([A-Za-z0-9_-]{43})/?$',
+);
 function eventFromInput(value) {
   const input = String(value || '').trim();
-  const match = /^https:\/\/basketball\.playhubs\.cn\/watch\/([A-Za-z0-9_-]{43})\/?$/.exec(input);
+  const match = originWatchRegex.exec(input);
   return publicId(match ? match[1] : input);
 }
 async function allSchedule(client, event, view) {
@@ -1328,7 +1366,7 @@ function mediaUrl(path) {
     )
   )
     throw new Error('媒体地址无效');
-  return API_ORIGIN + path;
+  return ACTIVE_ORIGIN + path;
 }
 function publicTime(value) {
   const time = Date.parse(value);
@@ -1367,7 +1405,9 @@ const matchStates = {
   POSTPONED: '已延期',
 };
 module.exports = {
-  API_ORIGIN,
+  API_ORIGIN: ACTIVE_ORIGIN,
+  IS_STAGING,
+  ENV_BADGE,
   publicId,
   uuid,
   eventFromInput,

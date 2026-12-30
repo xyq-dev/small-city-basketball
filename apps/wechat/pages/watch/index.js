@@ -7,6 +7,15 @@ const media = require('./live-media');
 const reservations = require('./reservations');
 const cities = require('../../utils/city-preference');
 const live = require('./live-board');
+const ceremonies = require('./ceremonies');
+
+async function readSchedule(eventId) {
+  const matches = await api.allSchedule(api.getClient(), eventId, 'live');
+  if (matches.some((row) => row?.publicEventId != null && row.publicEventId !== eventId)) {
+    throw Object.assign(new Error('直播与当前赛事不匹配'), { status: 404 });
+  }
+  return matches;
+}
 
 const closedChannels = { channelMatch: '', channelRows: [], checkingMatch: '', channelNote: '' };
 const emptyLiveBoard = { loaded: false, current: [], preview: [], replays: [], groups: [] };
@@ -32,6 +41,7 @@ const privateDefaults = {
 Page({
   ...media.methods,
   ...require('./host-profile').methods,
+  ...ceremonies.methods,
   ...reservations.methods,
   onPageScroll: require('../../utils/dock-scroll').dockScroll,
   data: {
@@ -56,6 +66,7 @@ Page({
     draftTeam: 0,
     mediaTab: 'replay',
     liveBoard: emptyLiveBoard,
+    ...ceremonies.initial,
     liveError: '',
     ...closedChannels,
     dirGroups: [
@@ -92,12 +103,14 @@ Page({
     });
     if (!this.data.liveOnly) this.load();
     else if (!this._liveTimer) {
+      this.refreshCeremonies();
       // Live scores update on the same cadence as match detail. Leave the
       // schedule-only view on its existing 20 s budget.
       let tick = 0;
       this._liveTimer = setInterval(() => {
-        tick = (tick + 1) % 4;
-        if ((!this.data.liveBoard.current.length || this.data.liveError) && tick) return;
+        ceremonies.tick(this);
+        tick = (tick + 1) % 10;
+        if (!this.data.liveBoard.current.length && tick) return;
         if (
           this.data.liveBoard.loaded &&
           this._liveEvent &&
@@ -105,7 +118,7 @@ Page({
           !this.data.filtersOpen
         )
           this.refreshLiveBoard(this.data.channelMatch);
-      }, 5000);
+      }, 2000);
     }
     // Re-entering always starts the directory from its first page.
     this.loadDirectory();
@@ -366,6 +379,7 @@ Page({
   },
   resetLiveBoard() {
     clearInterval(this._liveTimer);
+    ceremonies.reset(this);
     this._liveTimer = null;
     this.clearSelection();
     if (this._alive && this.data.liveOnly)
@@ -382,7 +396,7 @@ Page({
     this._liveEntry = null;
     const selected = entry && items.find((event) => event.publicEventId === entry.event);
     const choice = await live.chooseEvent(selected ? [selected] : items, current, (id) =>
-      api.allSchedule(api.getClient(), id, 'live'),
+      readSchedule(id),
     );
     if (!current()) return;
     if (!choice) {
@@ -608,7 +622,7 @@ Page({
       this.setData({ ...closedChannels, checkingMatch: opened });
     }
     try {
-      const matches = await api.allSchedule(api.getClient(), event.publicEventId, 'live');
+      const matches = await readSchedule(event.publicEventId);
       if (version !== this._liveGen || this.data.filtersOpen) return;
       await this.publishLiveBoard(matches, group, opened, next);
     } catch (error) {

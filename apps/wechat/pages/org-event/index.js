@@ -206,6 +206,7 @@ const privateDefaults = {
   notice: '',
   managementToolsOpen: false,
   desk: null,
+  plan: null,
   matchGuide: '',
 };
 const lifecycleCommands = {
@@ -344,11 +345,12 @@ Page({
     };
     this._eventVersion = raw.version;
     const details = {};
-    const [schedule, ranking, stats, manage] = await Promise.all([
+    const [schedule, ranking, stats, manage, plan] = await Promise.all([
       this.readSchedule(client, live),
       this.readRanking(client, event.format),
       this.readStats(client),
       this.readManage(client, details),
+      raw.permissions?.canManageEvent === true ? this.readPlan(client, raw) : null,
     ]);
     if (!live()) return;
     this.setData({
@@ -356,6 +358,7 @@ Page({
       unavailable: false,
       event,
       desk: eventDesk(org, raw, manage, details.frozen),
+      plan,
       matches: schedule.matches,
       matchesTruncated: schedule.truncated,
       scheduleError: schedule.error,
@@ -369,6 +372,80 @@ Page({
   },
   // Management entries appear only where the server grants the matching read; every
   // command is re-authorized server-side, so a hidden 403 here never widens anything.
+  async readPlan(client, raw) {
+    try {
+      const { data } = await client.request(this.base() + '/organizer');
+      if (
+        !scoped(data, this.orgId, this.eventId) ||
+        data.event?.id !== raw.id ||
+        data.event.version !== raw.version ||
+        !Array.isArray(data.checks) ||
+        !Array.isArray(data.teams)
+      )
+        return null;
+      const passed = (key) => data.checks.some((c) => c.key === key && c.passed);
+      const count = data.teams.length;
+      const done = [
+        passed('info'),
+        passed('teams') || data.canImportSchedule,
+        passed('schedule'),
+        data.published,
+      ];
+      const current = done.findIndex((v) => !v);
+      const steps = ['赛事资料', '录入球队', '编排赛程', '发布赛事'].map((label, i) => ({
+        label,
+        done: done[i],
+        current: i === current,
+      }));
+      const task = data.published
+        ? 'day'
+        : data.revisionId
+          ? 'check'
+          : data.canImportSchedule
+            ? 'import'
+            : raw.status === 'REGISTRATION_OPEN' && data.canImportTeams === true
+              ? 'teams'
+              : 'setup';
+      return {
+        steps,
+        task,
+        count,
+        groupCount: data.groupCount,
+        matchCount: data.matchCount,
+        region: data.organizer?.region || raw.venueName || '场馆待定',
+        liveCover: data.organizer?.cover === 'live',
+        published: data.published,
+        label: {
+          day: '比赛日工作台',
+          check: '发布前检查',
+          import: '导入赛程表',
+          teams: '批量导入球队',
+          setup: '设置报名规则',
+        }[task],
+        description: {
+          day: '查看今日比赛、现场记分和赛后战报',
+          check: '核对赛事资料与赛程，选择公开范围',
+          import: '上传 Excel 赛程表，智能识别并检查冲突',
+          teams: '从微信选择球队名单，创建报名草稿',
+          setup: '开放报名、审核球队，冻结名单后编排赛程',
+        }[task],
+      };
+    } catch {
+      // An older API still serves the original, permission-scoped workspace.
+      return null;
+    }
+  },
+  organizer(e) {
+    if (!this.canManage() || !this.data.plan) return;
+    const page = e.currentTarget.dataset.page || this.data.plan.task;
+    if (page === 'setup') return this.openSetup();
+    if (page === 'audience' && this.data.publicEventId) return this.openPublic();
+    if (['teams', 'import', 'check', 'day', 'audience'].includes(page)) {
+      const context = { orgId: this.orgId, eventId: this.eventId };
+      if (page === 'audience') ui.open('organizer-check', { ...context, preview: '1' });
+      else ui.open('organizer-' + page, context);
+    }
+  },
   async readManage(client, details = {}) {
     const quiet = (p) =>
       p.then((r) => (scoped(r.data, this.orgId, this.eventId) ? r.data : null)).catch(() => null);

@@ -238,7 +238,11 @@ test('LIVEUI01 signed-in users poll anonymously, lose withdrawn channels and sto
     request({ url }) {
       const path = new URL(url).pathname;
       const data =
-        path === '/v1/public/directory' ? [listing] : [{ ...first, liveChannels: channels }];
+        path === '/v1/public/ceremonies'
+          ? []
+          : path === '/v1/public/directory'
+            ? [listing]
+            : [{ ...first, liveChannels: channels }];
       return {
         statusCode: 200,
         data: { data, meta: { requestId: 'synthetic-live', nextCursor: null } },
@@ -272,6 +276,7 @@ test('LIVEUI01 signed-in users poll anonymously, lose withdrawn channels and sto
   assert.deepEqual(
     calls.map((c) => new URL(c.url).pathname),
     [
+      '/v1/public/ceremonies',
       ...Array(3).fill('/v1/public/directory'),
       ...Array(3).fill('/v1/public/events/' + event.publicEventId + '/schedule'),
     ],

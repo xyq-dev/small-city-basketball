@@ -9,10 +9,50 @@ import {
   status,
   result,
   focus,
+  participants,
   publicId,
   Unavailable,
 } from '../src/lib/model';
-import { fixtures, game, eventId, matchId, event } from './fixtures.mjs';
+import { fixtures, game, eventId, matchId, event, teams } from './fixtures.mjs';
+
+test('schedule and match detail agree on overtime with different regulation fields', () => {
+  const extra = { ...game, clock: { ...game.clock, period: 5 } };
+  const schedule = { ...extra, rules: undefined, regulationPeriods: 4 };
+  assert.match(clock(schedule, 0, 0), /^加时1 /);
+  assert.equal(clock(schedule, 0, 0), clock(extra, 0, 0));
+  assert.match(clock({ ...schedule, regulationPeriods: 2 }, 0, 0), /^加时3 /);
+});
+
+test('knockout teams include byes and unpublished pairs once, even before a schedule exists', () => {
+  const rounds = [
+    {
+      roundNo: 1,
+      label: '首轮',
+      slots: [
+        { positionNo: 1, status: 'BYE', bye: teams[0], winner: teams[0] },
+        { positionNo: 2, status: 'WAITING', home: teams[1], away: teams[2] },
+      ],
+    },
+  ];
+  const table = { publicEventId: eventId, rounds };
+  assert.deepEqual(participants(table, []), teams.slice(0, 3));
+  assert.equal(participants({ publicEventId: eventId, bracket: table }, [game]).length, 3);
+});
+
+test('invalid teams in knockout and play-in slots cannot be followed', async () => {
+  const invalid = { ...teams[0], teamKey: 'bad' };
+  for (const fields of [
+    { rounds: [{ slots: [{ bye: invalid }] }] },
+    { playinSlots: [{ home: invalid }] },
+    { roundOf16: { qualifiedTeams: [{ team: invalid }] } },
+  ]) {
+    const api = createApi((async () => ({
+      data: { publicEventId: eventId, ...fields },
+      meta: {},
+    })) as RequestPublic);
+    await assert.rejects(api.table(event), /球队资料无效/);
+  }
+});
 
 test('Beijing calendar rollover and live priority', () => {
   const rows = fixtures().rows;
@@ -85,8 +125,28 @@ test('media can only be embedded from the current public match', async () => {
     contentPath: 'https://invalid.example/test',
     externalUrl: 'javascript:invalid',
   };
-  const api = createApi((async () => ({ data: { media: [bad] }, meta: {} })) as RequestPublic);
+  const api = createApi((async () => ({
+    data: { publicEventId: eventId, publicMatchId: matchId, media: [bad] },
+    meta: {},
+  })) as RequestPublic);
   assert.deepEqual(await api.media(eventId, matchId), []);
+});
+test('media requires both identifiers even for empty responses', async () => {
+  for (const scope of [{}, { publicMatchId: matchId }, { publicEventId: eventId }]) {
+    const api = createApi((async () => ({
+      data: { ...scope, media: [] },
+      meta: {},
+    })) as RequestPublic);
+    await assert.rejects(api.media(eventId, matchId), Unavailable);
+  }
+});
+test('published match statuses use the API status vocabulary', () => {
+  for (const [code, label] of Object.entries({
+    PENDING_CONFIRMATION: '待确认',
+    POSTPONED: '已延期',
+    CANCELLED: '已取消',
+  }))
+    assert.equal(status({ ...game, status: code }), label);
 });
 
 test('only content URLs from the selected event and match may be embedded', async () => {

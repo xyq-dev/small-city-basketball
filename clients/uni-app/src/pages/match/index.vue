@@ -50,7 +50,10 @@ const channels = computed(() =>
     ? (here.value.liveChannels || []).filter(
         (c) =>
           ['WECHAT_CHANNELS', 'DOUYIN'].includes(c.platform) &&
-          /^[一-龥A-Za-z0-9 _·-]{1,40}$/.test(c.publicAccountName) &&
+          typeof c.publicAccountName === 'string' &&
+          c.publicAccountName === c.publicAccountName.trim() &&
+          /^[\p{Script=Han}A-Za-z0-9 _·-]{1,40}$/u.test(c.publicAccountName) &&
+          /[\p{Script=Han}A-Za-z0-9]/u.test(c.publicAccountName) &&
           Number.isFinite(Date.parse(c.verifiedAt)),
       )
     : [],

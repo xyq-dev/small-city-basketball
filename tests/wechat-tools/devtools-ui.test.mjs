@@ -172,9 +172,9 @@ test('overridden file list includes rewritten subpackage pages and leaves the so
   const manifest = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'app.json'), 'utf8'));
   const routes = registeredRoutes(manifest);
   assert.equal(manifest.pages.length, 6);
-  assert.equal(manifest.subpackages.length, 87);
-  assert.equal(routes.length, 101);
-  assert.equal(new Set(routes).size, 101);
+  assert.equal(manifest.subpackages.length, 88);
+  assert.equal(routes.length, 106);
+  assert.equal(new Set(routes).size, 106);
   const before = new Map(
     routes.map((route) => [route, fs.readFileSync(path.join(sourceRoot, route + '.js'))]),
   );

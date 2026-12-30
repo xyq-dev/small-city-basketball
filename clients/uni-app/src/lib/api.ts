@@ -131,6 +131,19 @@ export function createApi(get: RequestPublic = request) {
       if (data.bracket) scoped(data.bracket, id);
       for (const row of data.rows || []) validateTeam(row);
       for (const group of data.groups || []) group.rows.forEach(validateTeam);
+      for (const round of data.rounds ?? data.bracket?.rounds ?? []) {
+        for (const slot of round.slots) {
+          for (const team of [slot.bye, slot.home, slot.away, slot.winner])
+            if (team != null) validateTeam(team);
+          if (slot.publicMatchId != null) publicId(slot.publicMatchId);
+        }
+      }
+      for (const slot of data.playinSlots ?? []) {
+        for (const team of [slot.home, slot.away, slot.winner])
+          if (team != null) validateTeam(team);
+        if (slot.publicMatchId != null) publicId(slot.publicMatchId);
+      }
+      for (const q of data.roundOf16?.qualifiedTeams ?? []) validateTeam(q.team);
       return data;
     },
     async match(id: string, mid: string) {
@@ -140,15 +153,11 @@ export function createApi(get: RequestPublic = request) {
     async media(id: string, mid: string) {
       const path = matchPath(id, mid) + '/media';
       const { data } = await get<{
-        publicEventId?: string;
-        publicMatchId?: string;
+        publicEventId: string;
+        publicMatchId: string;
         media: Media[];
       }>(path);
-      if (
-        (data.publicEventId && data.publicEventId !== id) ||
-        (data.publicMatchId && data.publicMatchId !== mid)
-      )
-        throw new Unavailable();
+      scoped(data, id, mid);
       return data.media
         .map((item) => {
           const file = '/v1/public/' + path + '/' + publicId(item.publicMediaId) + '/content';

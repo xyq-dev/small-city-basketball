@@ -80,21 +80,63 @@ export function fixtures() {
   }
   rows[5].home = teams[6];
   rows[5].away = teams[7];
+  // The list and detail DTOs intentionally expose regulation periods differently.
+  const schedule = rows.map(({ rules, periods, ...row }) =>
+    row.status === 'LIVE'
+      ? {
+          ...row,
+          regulationPeriods: rules.regulationPeriods,
+          periodScores: periods.map((p) => ({
+            period: p.period,
+            home: p.home.score,
+            away: p.away.score,
+          })),
+        }
+      : row,
+  );
+  const bye = { teamName: '轮空测试队', teamKey: 'z'.repeat(22) };
+  const knockout = {
+    publicEventId: eventId,
+    rounds: [
+      {
+        roundNo: 1,
+        label: '首轮',
+        slots: [
+          {
+            positionNo: 1,
+            status: 'BYE',
+            home: null,
+            away: null,
+            bye,
+            winner: bye,
+            publicMatchId: null,
+          },
+          {
+            positionNo: 2,
+            status: 'WAITING',
+            home: teams[0],
+            away: teams[1],
+            bye: null,
+            winner: null,
+            publicMatchId: null,
+          },
+        ],
+      },
+    ],
+  };
   const groups = {
     publicEventId: eventId,
     groups: ['A', 'B', 'C', 'D'].map((k, i) => ({
       groupKey: k,
       label: k + '组',
-      rows: teams
-        .slice(i * 2, i * 2 + 2)
-        .map((t, n) => ({
-          ...t,
-          rank: n + 1,
-          wins: 1 - n,
-          draws: 0,
-          losses: n,
-          leaguePoints: 2 - n,
-        })),
+      rows: teams.slice(i * 2, i * 2 + 2).map((t, n) => ({
+        ...t,
+        rank: n + 1,
+        wins: 1 - n,
+        draws: 0,
+        losses: n,
+        leaguePoints: 2 - n,
+      })),
     })),
     bracket: {
       publicEventId: eventId,
@@ -106,6 +148,39 @@ export function fixtures() {
         },
       ],
     },
+  };
+  const entrants = [
+    ...teams,
+    ...Array.from({ length: 24 }, (_, i) => ({
+      teamName: '测试队' + (i + 9),
+      teamKey: String(i + 9).padStart(22, '0'),
+    })),
+  ];
+  const playins = {
+    publicEventId: eventId,
+    groups: Array.from('ABCDEFGH', (groupKey, i) => ({
+      groupKey,
+      label: groupKey + '组',
+      rows: entrants.slice(4 * i, 4 * i + 4),
+    })),
+    bracket: null,
+    playinSlots: Array.from('ABCDEFGH', (g, i) => ({
+      slotCode: 'P' + (i + 1),
+      homeSourceLabel: g + '组第二',
+      awaySourceLabel: 'BCDEFGHA'[i] + '组第三',
+      courtName: '主场',
+      startsAt: rows[3].startsAt,
+      ...(i === 0
+        ? {
+            status: 'FINAL',
+            publicMatchId: rows[3].publicMatchId,
+            home: rows[3].home,
+            away: rows[3].away,
+            winner: rows[3].home,
+          }
+        : { status: 'WAITING_GROUPS', publicMatchId: null, home: null, away: null, winner: null }),
+    })),
+    roundOf16: { ready: false, qualifiedTeams: [{ team: rows[3].home, sourceLabel: 'P1 胜方' }] },
   };
   const base = '/v1/public/events/' + eventId;
   const state = {
@@ -149,9 +224,11 @@ export function fixtures() {
             },
           ],
         };
-      else if (path === base) data = event;
-      else if (path === base + '/groups') data = groups;
-      else if (path === base + '/schedule') data = rows;
+      else if (path === base)
+        data = state.mode === 'bye' ? { ...event, format: 'SINGLE_ELIMINATION' } : event;
+      else if (path === base + '/groups') data = state.mode === 'playins' ? playins : groups;
+      else if (path === base + '/knockout') data = knockout;
+      else if (path === base + '/schedule') data = state.mode === 'bye' ? [] : schedule;
       else if (path.startsWith(base + '/matches/')) {
         const m = rows.find((m) => path.split('/')[6] === m.publicMatchId);
         if (m)

@@ -135,25 +135,30 @@ export function requestBodyMiddleware(): RequestHandler {
     const request = incoming as ApiRequest;
     if (isPaymentNotificationRequest(request)) return notification(request, response, next);
     const lane =
-      request.method === 'POST' && request.path === '/v1/me/display-profile'
-        ? displayProfile
-        : request.method === 'POST' && request.path === '/v1/platform/wechat-credentials/draft'
-          ? policyDraft
-          : request.method === 'POST' && request.path === posterStudioPath
-            ? posterStudio
-            : isRosterAvatarRequest(request)
-              ? rosterAvatar
-              : isGuardianProofRequest(request)
-                ? guardian
-                : isGovernanceAttachmentRequest(request)
-                  ? governance
-                  : isMediaUploadRequest(request)
-                    ? upload
-                    : isMediaChunkRequest(request)
-                      ? chunk
-                      : isFanPartRequest(request)
-                        ? fanPart
-                        : null;
+      request.method === 'POST' &&
+      /^\/v1\/orgs\/[0-9a-f-]{36}\/events\/[0-9a-f-]{36}\/organizer\/(?:parse|preview|confirm|rosters\/(?:preview|commit))$/i.test(
+        request.path,
+      )
+        ? chunk
+        : request.method === 'POST' && request.path === '/v1/me/display-profile'
+          ? displayProfile
+          : request.method === 'POST' && request.path === '/v1/platform/wechat-credentials/draft'
+            ? policyDraft
+            : request.method === 'POST' && request.path === posterStudioPath
+              ? posterStudio
+              : isRosterAvatarRequest(request)
+                ? rosterAvatar
+                : isGuardianProofRequest(request)
+                  ? guardian
+                  : isGovernanceAttachmentRequest(request)
+                    ? governance
+                    : isMediaUploadRequest(request)
+                      ? upload
+                      : isMediaChunkRequest(request)
+                        ? chunk
+                        : isFanPartRequest(request)
+                          ? fanPart
+                          : null;
     if (!lane) return ordinary(request, response, next);
     if (lane.active >= lane.max) {
       response.setHeader('Retry-After', '1');

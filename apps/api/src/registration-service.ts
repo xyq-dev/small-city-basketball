@@ -789,17 +789,46 @@ export class RegistrationService extends ApplicationService {
       requireIdentity: boolean;
       requireInsurance: boolean;
       requireParticipantMaterials: boolean;
+      jerseyPolicyEnabled: boolean;
+      foreignJerseyMin: number | null;
+      foreignJerseyMax: number | null;
+      localJerseyMin: number | null;
+      localJerseyMax: number | null;
       created_at: Date;
     }>(
-      `SELECT id,event_id AS "eventId",version,min_players AS "minPlayers",max_players AS "maxPlayers",zero_and_double_zero_distinct AS "zeroAndDoubleZeroDistinct",require_identity AS "requireIdentity",require_insurance AS "requireInsurance",require_participant_materials AS "requireParticipantMaterials",created_at FROM event_rulesets WHERE org_id=$1 AND event_id=$2 AND id=$3`,
+      `SELECT id,event_id AS "eventId",version,min_players AS "minPlayers",max_players AS "maxPlayers",zero_and_double_zero_distinct AS "zeroAndDoubleZeroDistinct",require_identity AS "requireIdentity",require_insurance AS "requireInsurance",require_participant_materials AS "requireParticipantMaterials",jersey_policy_enabled AS "jerseyPolicyEnabled",foreign_jersey_min AS "foreignJerseyMin",foreign_jersey_max AS "foreignJerseyMax",local_jersey_min AS "localJerseyMin",local_jersey_max AS "localJerseyMax",created_at FROM event_rulesets WHERE org_id=$1 AND event_id=$2 AND id=$3`,
       [orgId, eventId, id],
     );
     const row = rows.rows[0];
     if (!row) throw notFound();
-    const { created_at, requireParticipantMaterials, ...data } = row;
+    const {
+      created_at,
+      requireParticipantMaterials,
+      jerseyPolicyEnabled,
+      foreignJerseyMin,
+      foreignJerseyMax,
+      localJerseyMin,
+      localJerseyMax,
+      ...data
+    } = row;
     return {
       ...data,
       ...(requireParticipantMaterials ? { requireParticipantMaterials: true } : {}),
+      ...(jerseyPolicyEnabled &&
+      foreignJerseyMin !== null &&
+      foreignJerseyMax !== null &&
+      localJerseyMin !== null &&
+      localJerseyMax !== null
+        ? {
+            jerseyPolicy: {
+              enabled: true,
+              foreignMin: foreignJerseyMin,
+              foreignMax: foreignJerseyMax,
+              localMin: localJerseyMin,
+              localMax: localJerseyMax,
+            },
+          }
+        : {}),
       createdAt: created_at.toISOString(),
     };
   }
@@ -1001,8 +1030,11 @@ export class RegistrationService extends ApplicationService {
       );
       const requireParticipantMaterials =
         input.requireParticipantMaterials ?? previousRules?.requireParticipantMaterials ?? false;
+      const effectiveJersey =
+        input.jerseyPolicy !== undefined ? input.jerseyPolicy : previousRules?.jerseyPolicy;
+      const jpEnabled = effectiveJersey?.enabled === true;
       await client.query(
-        `INSERT INTO event_rulesets(id,org_id,event_id,version,min_players,max_players,zero_and_double_zero_distinct,require_identity,require_insurance,created_by,require_participant_materials) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        `INSERT INTO event_rulesets(id,org_id,event_id,version,min_players,max_players,zero_and_double_zero_distinct,require_identity,require_insurance,created_by,require_participant_materials,jersey_policy_enabled,foreign_jersey_min,foreign_jersey_max,local_jersey_min,local_jersey_max) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [
           ruleId,
           ctx.orgId,
@@ -1015,6 +1047,11 @@ export class RegistrationService extends ApplicationService {
           input.requireInsurance,
           ctx.user.id,
           requireParticipantMaterials,
+          jpEnabled,
+          jpEnabled ? effectiveJersey!.foreignMin : null,
+          jpEnabled ? effectiveJersey!.foreignMax : null,
+          jpEnabled ? effectiveJersey!.localMin : null,
+          jpEnabled ? effectiveJersey!.localMax : null,
         ],
       );
       await client.query(
@@ -1223,11 +1260,19 @@ export class RegistrationService extends ApplicationService {
   ): Promise<EntryRosterPlayer[]> {
     if (!revisionId) return [];
     return (
-      await client.query<EntryRosterPlayer>(
-        'SELECT member_id AS "memberId",name,jersey_no AS "jerseyNo" FROM entry_roster_players WHERE org_id=$1 AND entry_id=$2 AND revision_id=$3 ORDER BY CASE WHEN jersey_no=\'00\' THEN 0 ELSE jersey_no::int END,jersey_no,member_id',
+      await client.query<{
+        memberId: string;
+        name: string;
+        jerseyNo: string;
+        playerKind: 'LOCAL' | 'FOREIGN';
+      }>(
+        'SELECT member_id AS "memberId",name,jersey_no AS "jerseyNo",player_kind AS "playerKind" FROM entry_roster_players WHERE org_id=$1 AND entry_id=$2 AND revision_id=$3 ORDER BY CASE WHEN jersey_no=\'00\' THEN 0 ELSE jersey_no::int END,jersey_no,member_id',
         [orgId, entryId, revisionId],
       )
-    ).rows;
+    ).rows.map(({ playerKind, ...rest }) => ({
+      ...rest,
+      ...(playerKind === 'FOREIGN' ? { playerKind } : {}),
+    }));
   }
   private editable(event: EventAccess, entry: EntryRow, leader: boolean) {
     return (
@@ -1479,7 +1524,6 @@ export class RegistrationService extends ApplicationService {
         stateError('当前状态不允许编辑名单；获批报名须先由独立审核者退回');
       const rules = await this.rules(client, ctx.orgId, event.row.id, entry.ruleset_id);
       if (!rules) stateError('报名缺少锁定规则');
-      assertJerseyNumbers(input.players, rules.zeroAndDoubleZeroDistinct);
       const members = await client.query<{ id: string; name: string }>(
         "SELECT id,name FROM team_members WHERE org_id=$1 AND team_id=$2 AND status='ACTIVE'",
         [ctx.orgId, team.id],
@@ -1487,6 +1531,15 @@ export class RegistrationService extends ApplicationService {
       const names = new Map(members.rows.map((member) => [member.id, member.name]));
       if (input.players.some((player) => !names.has(player.memberId)))
         invalid('名单含其他球队或已归档成员', { players: '请选择本队当前有效成员' });
+      assertJerseyNumbers(
+        input.players.map((p) => ({
+          jerseyNo: p.jerseyNo,
+          playerKind: p.playerKind,
+          name: names.get(p.memberId),
+        })),
+        rules.zeroAndDoubleZeroDistinct,
+        rules.jerseyPolicy,
+      );
       await this.ensureFreshSession(client, ctx);
       const revisionId = randomUUID();
       const version = (
@@ -1501,7 +1554,7 @@ export class RegistrationService extends ApplicationService {
       );
       for (const player of input.players)
         await client.query(
-          'INSERT INTO entry_roster_players(org_id,revision_id,entry_id,team_id,member_id,name,jersey_no) VALUES($1,$2,$3,$4,$5,$6,$7)',
+          'INSERT INTO entry_roster_players(org_id,revision_id,entry_id,team_id,member_id,name,jersey_no,player_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
           [
             ctx.orgId,
             revisionId,
@@ -1510,6 +1563,7 @@ export class RegistrationService extends ApplicationService {
             player.memberId,
             names.get(player.memberId),
             player.jerseyNo,
+            player.playerKind ?? 'LOCAL',
           ],
         );
       // Keep CHANGES_REQUESTED even after CLOSE; only SUBMIT changes that state.
@@ -1550,7 +1604,11 @@ export class RegistrationService extends ApplicationService {
         if (!this.editable(event, entry, leader)) stateError('当前状态不允许提交报名');
         const dto = await this.entryDto(client, access);
         if (!dto.capabilities.canSubmit) stateError('名单人数或要求不符合锁定规则，请检查后提交');
-        assertJerseyNumbers(dto.players, dto.rules.zeroAndDoubleZeroDistinct);
+        assertJerseyNumbers(
+          dto.players,
+          dto.rules.zeroAndDoubleZeroDistinct,
+          dto.rules.jerseyPolicy,
+        );
         next = 'SUBMITTED';
       } else if (input.type === 'WITHDRAW') {
         if (!leader) throw forbidden();

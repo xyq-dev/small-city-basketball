@@ -36,6 +36,14 @@
 .host-go image { width:19px; height:19px; }
 .host-hint { padding:5px 4px 12px; color:#57667a; font-size:13px; line-height:19px; text-align:center; }
 .uir01-page .host-options { display:flex; width:100%; justify-content:center; align-items:center; min-height:44px; border-top:1px solid #e6ebf2; background:#fff; color:#163e65; font-size:14px; }
+.ceremony-switch { position:absolute; right:8px; top:4px; padding:5px 0; }
+.ceremony .host-cover__shade { background:linear-gradient(180deg,rgba(6,16,32,.16),transparent 34%,rgba(6,16,32,.1) 46%,rgba(6,16,32,.9)); }
+.ceremony .host-heading { font-size:18px; line-height:25px; }
+.ceremony .host-heading text { white-space:normal; overflow-wrap:anywhere; text-wrap:balance; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.ceremony .host-caption text { white-space:normal; overflow-wrap:anywhere; }
+.ceremony-actions { display:flex; }
+.uir01-page .ceremony-actions .host-options { flex:1; padding:0; }
+.ceremony-actions button + button { border-left:1px solid #e6ebf2; }
 .host-stats { padding:0 10px 12px; }
 .host-stats__bar { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:19px; font-weight:800; line-height:24px; }
 .uir01-page .host-detail { display:flex; align-items:center; justify-content:flex-end; width:auto; min-height:44px; gap:6px; padding:0; background:transparent; font-size:14px; font-weight:600; color:#d94a09; }

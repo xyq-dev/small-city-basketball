@@ -96,6 +96,38 @@ export function calendarDate(value: unknown, field: string): string {
   return value;
 }
 
+function organizerSettings(value: unknown): NonNullable<CreateEventInput['organizer']> {
+  const { region, playersPerSide, teamCount, cover, advancementMode } = objectInput(value, [
+    'region',
+    'playersPerSide',
+    'teamCount',
+    'cover',
+    'advancementMode',
+  ]);
+  if (
+    (playersPerSide !== 3 && playersPerSide !== 5) ||
+    typeof teamCount !== 'number' ||
+    !Number.isInteger(teamCount) ||
+    teamCount < 2 ||
+    teamCount > 32 ||
+    (cover !== 'court' && cover !== 'live')
+  )
+    invalid('请核对赛事人数、参赛队数与封面');
+  if (
+    advancementMode !== undefined &&
+    advancementMode !== 'DIRECT_TOP2' &&
+    advancementMode !== 'GROUP_PLAYIN_TOP16'
+  )
+    invalid('不支持的晋级模式');
+  return {
+    region: text(region, 'region', 0, 20),
+    playersPerSide,
+    teamCount,
+    cover,
+    ...(advancementMode ? { advancementMode } : {}),
+  };
+}
+
 export type NormalizedEvent = Omit<CreateEventInput, 'venueName'> & { venueName: string | null };
 export function eventInput(
   value: unknown,
@@ -108,7 +140,7 @@ export function eventInput(
     'timezone',
     'venueName',
     'format',
-    ...(patch ? ['expectedVersion'] : []),
+    ...(patch ? ['expectedVersion'] : ['organizer']),
   ]);
   const name = text(object.name, 'name', 1, 80);
   const startDate = calendarDate(object.startDate, 'startDate');
@@ -141,6 +173,7 @@ export function eventInput(
       timezone: 'Asia/Shanghai',
       venueName,
       format: object.format as EventFormat,
+      ...(object.organizer !== undefined ? { organizer: organizerSettings(object.organizer) } : {}),
     },
     ...(patch ? { expectedVersion: expectedVersion as number } : {}),
   };

@@ -78,6 +78,25 @@ describe('private and anonymous viewing adapters', () => {
       apiCode: 'INVALID_RESPONSE',
     });
   });
+  it('accepts official order and actual match times without treating them as private fields', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      response([
+        {
+          ...publicMatch,
+          officialOrder: 1,
+          actualStartedAt: '2026-10-22T08:05:00.000Z',
+          actualEndedAt: '2026-10-22T09:10:00.000Z',
+        },
+      ]),
+    );
+    expect(await createPublicViewingApi({ fetcher }).schedule('public-event-a')).toHaveLength(1);
+    const rejected = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(response([{ ...publicMatch, actualStartedAt: 'not-a-time' }]));
+    await expect(
+      createPublicViewingApi({ fetcher: rejected }).schedule('public-event-a'),
+    ).rejects.toMatchObject({ apiCode: 'INVALID_RESPONSE' });
+  });
   it('preserves unprepared nulls and hides server error details, including public unauthorized responses', async () => {
     const fetcher = vi
       .fn<typeof fetch>()

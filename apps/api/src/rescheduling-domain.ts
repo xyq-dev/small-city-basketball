@@ -52,13 +52,22 @@ export function reschedulePlan(
 ): MatchReschedulePlan {
   if (match.courtId === input.courtId && match.startsAt === input.startsAt)
     throw new ApiError(409, 'RESCHEDULE_UNCHANGED', '场地和开赛时间没有变化');
+  const publishedMinutes = Math.round(
+    (Date.parse(match.endsAt) - Date.parse(match.startsAt)) / 60_000,
+  );
+  const durationMinutes =
+    policy.scheduleMode === 'EXTERNAL_OFFICIAL' &&
+    policy.fixtureDurations &&
+    policy.fixtureDurations[match.fixtureKey] !== undefined
+      ? policy.fixtureDurations[match.fixtureKey]!
+      : match.roundNo > 1 && publishedMinutes >= 30
+        ? publishedMinutes
+        : policy.slotDurationMinutes;
   return {
     courtId: input.courtId,
     courtName: match.courtId === input.courtId ? match.courtName : courtName,
     startsAt: input.startsAt,
-    endsAt: new Date(
-      Date.parse(input.startsAt) + policy.slotDurationMinutes * 60_000,
-    ).toISOString(),
+    endsAt: new Date(Date.parse(input.startsAt) + durationMinutes * 60_000).toISOString(),
   };
 }
 

@@ -8,7 +8,6 @@ import type {
   DirectorPeer,
   DirectorSnapshot,
 } from '../../../packages/contracts/director.js';
-import type { StreamingWorkspace } from '../../../packages/contracts/streaming.js';
 import { ApiError } from './errors.js';
 import { hashToken, newSessionToken } from './security.js';
 import { invalid, objectInput, resourceId } from './validation.js';
@@ -25,6 +24,8 @@ interface Peer extends DirectorPeer {
   expires: number;
   pendingUntil: number;
 }
+
+export type DirectorSubject = CameraSnapshot['match'] & { id: string; eventId: string };
 
 interface Room {
   owner: string;
@@ -184,7 +185,7 @@ function choose(room: Room, value: number) {
 }
 
 /**
- * One ephemeral signaling owner per match on one API process. No publishing URLs or
+ * One ephemeral signaling owner per match or ceremony on one API process. No publishing URLs or
  * media pass through these maps. Expiry is checked synchronously before every mutation;
  * the timer only releases idle memory. A restart invalidates the entire room.
  */
@@ -213,12 +214,7 @@ export class DirectorSessions {
     if (this.rooms.get(key)?.owner === owner) this.rooms.delete(key);
   }
 
-  command(
-    key: string,
-    owner: string,
-    m: StreamingWorkspace['match'],
-    b: DirectorCommand,
-  ): DirectorSnapshot {
+  command(key: string, owner: string, m: DirectorSubject, b: DirectorCommand): DirectorSnapshot {
     const now = Date.now();
     this.sweep(now);
     let room = this.rooms.get(key);

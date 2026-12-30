@@ -489,7 +489,7 @@ function scopedCss(css, selector) {
 function buildPreview({ root, route, data = {}, width = 390, height = 844 }) {
   root = path.resolve(root);
   if (
-    !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
+    !/^pages\/(?:[a-z0-9-]+\/index|my-events\/create|organizer\/(?:teams|import|check|day|report)|club\/(?:list|form|detail|invite|join|review|members|events))$/.test(
       route,
     )
   )
@@ -608,6 +608,13 @@ function buildPreview({ root, route, data = {}, width = 390, height = 844 }) {
   };
 }
 
+const DATA_IMAGE_URI =
+  /(src\s*=\s*"data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,)[A-Za-z0-9+/=]+(")/gi;
+
+function stripEmbeddedImagePayloads(html) {
+  return String(html).replace(DATA_IMAGE_URI, '$1<base64-image>$2');
+}
+
 module.exports = {
   renderWxml,
   readWxss,
@@ -616,4 +623,5 @@ module.exports = {
   attribute,
   scopedCss,
   registeredRoutes,
+  stripEmbeddedImagePayloads,
 };

@@ -81,6 +81,7 @@ export async function captureX05Recruitment({
         endDate: '2028-06-03',
         timezone: 'Asia/Shanghai',
         format: 'ROUND_ROBIN',
+        organizer: { region: '合成赛区', playersPerSide: 5, teamCount: 2, cover: 'court' },
       },
     })
   ).data;
@@ -147,6 +148,8 @@ export async function captureX05Recruitment({
         {
           teamName: '合成导入本届队-' + randomUUID().slice(0, 8),
           teamId: null,
+          group: 'A',
+          playerCount: 12,
           leaderUserId: leaderId,
         },
       ],
@@ -211,8 +214,88 @@ export async function captureX05Recruitment({
   assert.equal(file.headers.get('cache-control'), 'private, no-store');
   const bytes = Buffer.from(await file.arrayBuffer());
   assertPosterPng(bytes);
+  const playinEvent = (
+    await call(root + '/events', {
+      method: 'POST',
+      cookie: owner,
+      body: {
+        name: '合成附加赛恢复验收-' + randomUUID().slice(0, 8),
+        startDate: '2028-07-01',
+        endDate: '2028-07-10',
+        timezone: 'Asia/Shanghai',
+        format: 'GROUP_KNOCKOUT',
+        organizer: {
+          region: '合成附加赛区',
+          playersPerSide: 5,
+          teamCount: 16,
+          cover: 'court',
+          advancementMode: 'GROUP_PLAYIN_TOP16',
+        },
+      },
+    })
+  ).data;
+  const playinCourt =
+    (await call(root + '/courts', { cookie: owner })).data[0] ??
+    (await post(root + '/courts', { name: '合成附加赛馆-' + randomUUID().slice(0, 6) }));
+  const playinVersion = (await call(root + '/events/' + playinEvent.id, { cookie: owner })).data
+    .version;
+  await call(root + '/events/' + playinEvent.id + '/organizer/playin-slots', {
+    method: 'PUT',
+    cookie: owner,
+    body: {
+      expectedEventVersion: playinVersion,
+      durationMinutes: 85,
+      slots: [
+        {
+          slotCode: 'P01',
+          homeGroupKey: 'A',
+          homeGroupRank: 2,
+          awayGroupKey: 'C',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-05T19:00:00+08:00',
+          durationMinutes: 85,
+          officialOrder: 25,
+        },
+        {
+          slotCode: 'P02',
+          homeGroupKey: 'B',
+          homeGroupRank: 2,
+          awayGroupKey: 'D',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-05T20:25:00+08:00',
+          durationMinutes: 90,
+          officialOrder: 26,
+        },
+        {
+          slotCode: 'P03',
+          homeGroupKey: 'C',
+          homeGroupRank: 2,
+          awayGroupKey: 'A',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-06T19:00:00+08:00',
+          durationMinutes: 85,
+          officialOrder: 27,
+        },
+        {
+          slotCode: 'P04',
+          homeGroupKey: 'D',
+          homeGroupRank: 2,
+          awayGroupKey: 'B',
+          awayGroupRank: 3,
+          courtId: playinCourt.id,
+          startsAt: '2028-07-06T20:25:00+08:00',
+          durationMinutes: 90,
+          officialOrder: 28,
+        },
+      ],
+    },
+  });
   const saved = {
     eventId: event.id,
+    playinEventId: playinEvent.id,
     publicationId: published.publication.id,
     publicationVersion: published.publication.version,
     publicKeyHash: sha(published.publication.publicId),
@@ -233,7 +316,34 @@ export async function captureX05Recruitment({
   await verifyX05Recruitment({ call, state, readPool, fetchFile, assertPublicMissing, saved });
   return saved;
 }
+async function verifyOrganizerImport(readPool, saved) {
+  const { rows } = await readPool.query(
+    `SELECT s.region, s.players_per_side, s.team_count, s.cover, e.group_key, e.declared_count
+     FROM organizer_entries e JOIN organizer_settings s USING(org_id,event_id)
+     WHERE e.event_id=$1 AND e.entry_id=$2`,
+    [saved.eventId, saved.importEntryId],
+  );
+  assert.deepEqual(rows, [
+    {
+      region: '合成赛区',
+      players_per_side: 5,
+      team_count: 2,
+      cover: 'court',
+      group_key: 'A',
+      declared_count: 12,
+    },
+  ]);
+  const playinRows = await readPool.query(
+    'SELECT slot_code,home_group_key,home_group_rank,away_group_key,away_group_rank,official_order FROM event_playin_slots WHERE event_id=$1 ORDER BY slot_code',
+    [saved.playinEventId],
+  );
+  assert.equal(playinRows.rows.length, 4);
+  assert.equal(playinRows.rows[0].slot_code, 'P01');
+  assert.equal(playinRows.rows[0].official_order, 25);
+}
+
 export async function verifyX05Recruitment({ call, state, readPool, fetchFile, saved }) {
+  await verifyOrganizerImport(readPool, saved);
   const root = `/v1/orgs/${state.orgId}`;
   const publication = (
     await readPool.query(
@@ -292,6 +402,7 @@ export async function verifyX05Recruitment({ call, state, readPool, fetchFile, s
   assert.equal(poster.revoked_at, null);
 }
 export async function verifyX05RecruitmentQuarantine({ readPool, saved, assertPublicMissing }) {
+  await verifyOrganizerImport(readPool, saved);
   const publication = (
     await readPool.query(
       'SELECT public_id,status,version FROM recruitment_publications WHERE id=$1',

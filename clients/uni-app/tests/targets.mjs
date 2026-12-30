@@ -115,7 +115,7 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
   assert.deepEqual([...definitions.keys()], paths);
   for (const path of paths) {
     hooks.clear();
-    state.mode = 'ok';
+    state.mode = path === 'pages/home/index' ? 'offline' : 'ok';
     const render = definitions.get(path).setup({});
     hooks.get('onLoad')({ event: eventId, match: matchId });
     hooks.get('onShow')();
@@ -124,6 +124,21 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
       JSON.stringify(render({}, []), (k, v) =>
         ['ctx', 'component', 'appContext', 'dynamicChildren'].includes(k) ? undefined : v,
       );
+    if (path === 'pages/home/index') {
+      const poll = async () => {
+        const before = state.requests.length;
+        for (const fn of timers) fn();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.ok(state.requests.length > before, target + ' must retry the directory');
+      };
+      assert.ok(snapshot().includes('公开数据暂时无法读取'));
+      await poll();
+      assert.ok(snapshot().includes('公开数据暂时无法读取'));
+      assert.ok(!snapshot().includes('暂无公开赛事'));
+      state.mode = 'ok';
+      await poll();
+      assert.ok(!snapshot().includes('公开数据暂时无法读取'));
+    }
     const loaded = snapshot();
     assert.equal(timers.size, 2);
     state.mode = 'offline';

@@ -107,4 +107,29 @@ describe('X05 safe deterministic poster renderer', () => {
     expect(posterSvg(r)).toContain('Tied team 31');
     expect(posterDimensions(r).height).toBe(2296);
   });
+  test('scales regular, long Chinese, and mixed Chinese/English names cleanly on 1080px posters', () => {
+    const r = recipe();
+    r.kind = 'RESULT';
+    r.score = '78 : 64';
+    r.eventName = '高州市石鼓镇第三届“小城市·渔网杯”篮球赛';
+    r.teams = ['黄坡队', '祥山队'];
+    const svgRegular = posterSvg(r);
+    expect(svgRegular).toContain('font-size="36"');
+    expect(svgRegular).toContain('font-size="50"');
+    expect(svgRegular).toContain('高州市石鼓镇第三届“小城市·渔网杯”篮球赛');
+
+    r.teams = ['高州市石鼓镇第三届黄坡村青年篮球队', '高州市石鼓镇祥山社区代表队一队'];
+    expect(posterSvg(r)).toContain('font-size="40"');
+
+    r.teams = ['高州市石鼓镇第三届渔网杯黄坡青年男子篮球队', 'Gaozhou Shigu 黄坡队'];
+    const svgMixed = posterSvg(r);
+    expect(svgMixed).toContain('font-size="34"');
+    expect(svgMixed).toContain('font-size="50"');
+
+    r.teams = ['Shigu Club 黄坡青年代表队', '祥山队'];
+    expect(posterSvg(r)).toContain('font-size="40"');
+
+    r.eventName = '高州市石鼓镇第三届“小城市·渔网杯”篮球赛（验收测试）';
+    expect(posterSvg(r)).toContain('font-size="31"');
+  });
 });

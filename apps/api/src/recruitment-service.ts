@@ -869,6 +869,11 @@ export class RecruitmentService extends ApplicationService {
             ? await this.team(c, a, row.teamId)
             : await this.newTeam(c, a, row.teamName);
           const entry = await this.draftEntry(c, a, team, a.user.id);
+          if (row.group || row.playerCount !== undefined)
+            await c.query(
+              'INSERT INTO organizer_entries(org_id,event_id,entry_id,group_key,declared_count) VALUES($1,$2,$3,$4,$5)',
+              [a.orgId, a.event.id, entry.id, row.group ?? null, row.playerCount ?? null],
+            );
           let invitation: Row | null = null;
           if (row.leaderUserId) {
             const result = await this.issue(

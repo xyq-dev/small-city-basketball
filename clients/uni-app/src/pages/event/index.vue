@@ -14,6 +14,8 @@ import {
   stage,
   days,
   dayOf,
+  timeOf,
+  participants,
   focus,
   isLive,
   mask,
@@ -48,12 +50,32 @@ const groups = computed(
       : []),
 );
 const rounds = computed(() => table.value?.rounds || table.value?.bracket?.rounds || []);
-const teams = computed(() => {
-  const map = new Map<string, Team>();
-  for (const g of groups.value) for (const t of g.rows) map.set(t.teamKey, t);
-  for (const m of rows.value) for (const t of [m.home, m.away]) map.set(t.teamKey, t);
-  return [...map.values()];
-});
+const teams = computed(() => participants(table.value, rows.value));
+const playins = computed(() =>
+  (table.value?.playinSlots ?? []).map((slot) => {
+    const match = rows.value.find((m) => m.publicMatchId === slot.publicMatchId);
+    return {
+      ...slot,
+      matchId: match?.publicMatchId,
+      when: short(dayOf(slot)) + ' ' + timeOf(slot),
+      pairing:
+        (slot.home?.teamName || slot.homeSourceLabel) +
+        ' ' +
+        (match && !match.adjudication ? mask(match) : 'VS') +
+        ' ' +
+        (slot.away?.teamName || slot.awaySourceLabel),
+      note:
+        slot.status === 'TIE_BREAK_REQUIRED'
+          ? '待抽签'
+          : slot.status === 'FINAL' && slot.winner
+            ? slot.winner.teamName + ' 晋级'
+            : match
+              ? '查看比赛 〉'
+              : '待公布',
+    };
+  }),
+);
+const qualifiers = computed(() => table.value?.roundOf16?.qualifiedTeams ?? []);
 const games = computed(() =>
   rows.value.filter((m) => !selected.value || dayOf(m) === selected.value),
 );
@@ -123,7 +145,7 @@ const { loading, error, removed, refresh, now } = usePublicPage(
 function open(m: Game, media = false) {
   visit(id.value, m.publicMatchId, media ? 'media' : '');
 }
-function bracketMatch(mid?: string) {
+function bracketMatch(mid?: string | null) {
   if (mid && rows.value.some((m) => m.publicMatchId === mid)) visit(id.value, mid);
 }
 function following(t: Team) {
@@ -248,7 +270,38 @@ function changeTeam(t: Team) {
         </view></view
       >
       <view v-else-if="tab === 'bracket'">
-        <view v-if="!rounds.length" class="card section">暂无公开晋级对阵</view>
+        <view v-if="!rounds.length && !playins.length && !qualifiers.length" class="card section"
+          >暂无公开晋级对阵</view
+        >
+        <view v-if="playins.length" class="card panel">
+          <view class="title"
+            >十六强附加赛<text class="small">{{ playins.length }} 场</text></view
+          >
+          <button
+            v-for="slot in playins"
+            :key="slot.slotCode"
+            class="line playin"
+            :disabled="!slot.matchId"
+            @tap="bracketMatch(slot.matchId)"
+          >
+            <view class="grow">
+              <view class="small"
+                >{{ slot.slotCode }} · {{ slot.when }} · {{ slot.courtName }}</view
+              >
+              <view>{{ slot.pairing }}</view>
+            </view>
+            <text class="small">{{ slot.note }}</text>
+          </button>
+        </view>
+        <view v-if="qualifiers.length" class="card panel">
+          <view class="title"
+            >十六强名单<text class="small">已确定 {{ qualifiers.length }} 支</text></view
+          >
+          <view v-for="q in qualifiers" :key="q.team.teamKey" class="line">
+            <text class="grow">{{ q.team.teamName }}</text
+            ><text class="small">{{ q.sourceLabel }}</text>
+          </view>
+        </view>
         <view v-for="r in rounds" :key="r.roundNo" class="card panel"
           ><view class="title">{{ r.label || '第' + r.roundNo + '轮' }}</view>
           <button
@@ -295,6 +348,19 @@ function changeTeam(t: Team) {
   >
 </template>
 <style scoped>
+.playin {
+  text-align: left;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.playin[disabled] {
+  opacity: 1;
+  color: inherit;
+}
+.playin > .small {
+  max-width: 32%;
+  text-align: right;
+}
 .venue-cover {
   min-height: 330rpx;
   padding: 16px 14px;

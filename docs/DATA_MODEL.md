@@ -1,5 +1,23 @@
 # 数据模型与状态
 
+## YUWANG02 · 正式赛程与附加赛晋级
+
+[076_yuwang02_official_tournament.sql](../apps/api/migrations/076_yuwang02_official_tournament.sql) 为增量迁移，不改历史迁移。生产未执行。
+
+- `organizer_settings.advancement_mode` 默认 `DIRECT_TOP2`。仅显式选择 `GROUP_PLAYIN_TOP16` 时启用小组第一直接晋级、第二和第三名交叉附加赛。短间隔确认写入 `short_gap_confirmed`、原因、操作者和时间。
+- `event_playin_slots` 保存附加赛占位：小组名次来源、场地、计划时间和场序。解析前不创建虚假球队。解析后写入 `resolved_match_id`。
+- `schedule_fixtures` 与 `published_matches` 增加可空 `official_order`。`published_matches` 另记 `actual_started_at`、`actual_ended_at`，不覆盖计划 `starts_at`。
+- `event_rulesets` 的球衣号策略默认关闭。开启后外援和本土号码区间不得重叠。`entry_roster_players.player_kind` 默认 `LOCAL`。
+- 运行角色对新表和新列只有所需的读、插入和更新权限，无删除权限。
+
+## ORGWX01 · 主办方与赛后内容
+
+[075_organizer_workbench.sql](../apps/api/migrations/075_organizer_workbench.sql) 新增三张表，[权限清单](../packages/contracts/runtime-privileges.json) 随迁移同步。运行角色无新增删除权限。既有赛事没有设置行时按原有逻辑读取。
+
+- organizer_settings 按机构、赛事保存地区、每方人数、预期队数和封面标记。organizer_entries 增加赛事报名外键，分组和申报人数只用于筹备，正式名单以冻结快照为准。赛程导入在原排赛策略保存配对主客顺序和分组顺序，确认与发布都校验有效性。
+- match_reports 的键为机构、赛事、比赛和赛果确认 ID。赛果确认提交后再生成文稿与 PNG，生成失败不回滚分数，下一次有权限的读取可幂等补建。审核者和发布时间同步写入或清空，操作保留审计。撤回、重开及重新确认不会让旧版进入当前公开投影。人工编辑仅改文字。比分海报来源是确定的赛果。
+- 本轮迁移只在隔离测试库执行。上线时先按既有迁移流程同步 075 和运行权限，再启用依赖新表的 API 和小程序。未在生产环境运行。
+
 ## LIVEWX01 · 视频号与单场推流
 
 [073_event_channel_profiles.sql](../apps/api/migrations/073_event_channel_profiles.sql) 新建 event_channel_profiles，复合主键和赛事外键均使用 (org_id,event_id)。写入时锁定对应赛事并校验版本，事务内完成账号更新、逐场凭据轮换和审计。运行角色仅需读、插入和更新指定列，无删除权限。

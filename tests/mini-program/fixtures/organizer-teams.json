@@ -1,0 +1,300 @@
+{
+  "name": "organizer-teams",
+  "figmaNode": "726:72385",
+  "route": "pages/organizer/teams",
+  "syntheticData": true,
+  "data": {
+    "loading": false,
+    "plan": {
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "第三届小城市 · 渔网杯篮球赛",
+        "version": 3,
+        "venueName": "石鼓文化体育中心",
+        "format": "GROUP_KNOCKOUT",
+        "status": "REGISTRATION_OPEN",
+        "startDate": "2026-12-31",
+        "endDate": "2027-01-12"
+      },
+      "organizer": {
+        "region": "高州市 · 石鼓镇（合成）",
+        "playersPerSide": 5,
+        "cover": "court",
+        "teamCount": 32
+      },
+      "canImportTeams": true
+    },
+    "filename": "渔网杯球队名单.xlsx",
+    "method": "解析成功",
+    "rows": [
+      {
+        "teamName": "黄坡队",
+        "index": 0,
+        "group": "A",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "祥山队",
+        "index": 1,
+        "group": "A",
+        "playerCount": 12,
+        "badge": 1
+      },
+      {
+        "teamName": "石鼓队",
+        "index": 2,
+        "group": "A",
+        "playerCount": 11,
+        "badge": 2
+      },
+      {
+        "teamName": "沙田队",
+        "index": 3,
+        "group": "A",
+        "playerCount": 12,
+        "badge": 3
+      },
+      {
+        "teamName": "南华队",
+        "index": 4,
+        "group": "B",
+        "playerCount": 10,
+        "badge": 4
+      },
+      {
+        "teamName": "示例队6",
+        "index": 5,
+        "group": "B",
+        "playerCount": 12,
+        "badge": 5
+      },
+      {
+        "teamName": "示例队7",
+        "index": 6,
+        "group": "B",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "示例队8",
+        "index": 7,
+        "group": "B",
+        "playerCount": 12,
+        "badge": 1
+      },
+      {
+        "teamName": "示例队9",
+        "index": 8,
+        "group": "C",
+        "playerCount": 12,
+        "badge": 2
+      },
+      {
+        "teamName": "示例队10",
+        "index": 9,
+        "group": "C",
+        "playerCount": 12,
+        "badge": 3
+      },
+      {
+        "teamName": "示例队11",
+        "index": 10,
+        "group": "C",
+        "playerCount": 12,
+        "badge": 4
+      },
+      {
+        "teamName": "示例队12",
+        "index": 11,
+        "group": "C",
+        "playerCount": 12,
+        "badge": 5
+      },
+      {
+        "teamName": "示例队13",
+        "index": 12,
+        "group": "D",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "示例队14",
+        "index": 13,
+        "group": "D",
+        "playerCount": 12,
+        "badge": 1
+      },
+      {
+        "teamName": "示例队15",
+        "index": 14,
+        "group": "D",
+        "playerCount": 12,
+        "badge": 2
+      },
+      {
+        "teamName": "示例队16",
+        "index": 15,
+        "group": "D",
+        "playerCount": 12,
+        "badge": 3
+      },
+      {
+        "teamName": "示例队17",
+        "index": 16,
+        "group": "E",
+        "playerCount": 12,
+        "badge": 4
+      },
+      {
+        "teamName": "示例队18",
+        "index": 17,
+        "group": "E",
+        "playerCount": 12,
+        "badge": 5
+      },
+      {
+        "teamName": "示例队19",
+        "index": 18,
+        "group": "E",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "示例队20",
+        "index": 19,
+        "group": "E",
+        "playerCount": 12,
+        "badge": 1
+      },
+      {
+        "teamName": "示例队21",
+        "index": 20,
+        "group": "F",
+        "playerCount": 12,
+        "badge": 2
+      },
+      {
+        "teamName": "示例队22",
+        "index": 21,
+        "group": "F",
+        "playerCount": 12,
+        "badge": 3
+      },
+      {
+        "teamName": "示例队23",
+        "index": 22,
+        "group": "F",
+        "playerCount": 12,
+        "badge": 4
+      },
+      {
+        "teamName": "示例队24",
+        "index": 23,
+        "group": "F",
+        "playerCount": 12,
+        "badge": 5
+      },
+      {
+        "teamName": "示例队25",
+        "index": 24,
+        "group": "G",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "示例队26",
+        "index": 25,
+        "group": "G",
+        "playerCount": 12,
+        "badge": 1
+      },
+      {
+        "teamName": "示例队27",
+        "index": 26,
+        "group": "G",
+        "playerCount": 12,
+        "badge": 2
+      },
+      {
+        "teamName": "示例队28",
+        "index": 27,
+        "group": "G",
+        "playerCount": 12,
+        "badge": 3
+      },
+      {
+        "teamName": "示例队29",
+        "index": 28,
+        "group": "H",
+        "playerCount": 12,
+        "badge": 4
+      },
+      {
+        "teamName": "示例队30",
+        "index": 29,
+        "group": "H",
+        "playerCount": 12,
+        "badge": 5
+      },
+      {
+        "teamName": "示例队31",
+        "index": 30,
+        "group": "H",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "示例队32",
+        "index": 31,
+        "group": "H",
+        "playerCount": 12,
+        "badge": 1
+      }
+    ],
+    "canImport": true,
+    "groups": ["全部小组", "A", "B", "C", "D", "E", "F", "G", "H"],
+    "visible": [
+      {
+        "teamName": "黄坡队",
+        "index": 0,
+        "group": "A",
+        "playerCount": 12,
+        "badge": 0
+      },
+      {
+        "teamName": "祥山队",
+        "index": 1,
+        "group": "A",
+        "playerCount": 12,
+        "badge": 1
+      },
+      {
+        "teamName": "石鼓队",
+        "index": 2,
+        "group": "A",
+        "playerCount": 11,
+        "badge": 2
+      },
+      {
+        "teamName": "沙田队",
+        "index": 3,
+        "group": "A",
+        "playerCount": 12,
+        "badge": 3
+      },
+      {
+        "teamName": "南华队",
+        "index": 4,
+        "group": "B",
+        "playerCount": 10,
+        "badge": 4
+      }
+    ],
+    "filtered": 32,
+    "preview": {
+      "canCommit": true
+    }
+  },
+  "expectText": ["渔网杯球队名单.xlsx", "球队名单", "黄坡队", "手动添加", "确认导入"]
+}

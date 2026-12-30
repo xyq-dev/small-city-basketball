@@ -4,7 +4,13 @@ import { calendarDate, invalid, objectInput, resourceId, text } from './validati
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const RECRUITMENT_MAX_ROWS = 32;
 export const RECRUITMENT_MAX_APPLICATIONS = 256;
-export type ImportRow = { teamName: string; teamId: string | null; leaderUserId: string | null };
+export type ImportRow = {
+  group?: string;
+  playerCount?: number;
+  teamName: string;
+  teamId: string | null;
+  leaderUserId: string | null;
+};
 export type ImportIssue = { row: number; field: string; code: string; message: string };
 
 export function requestId(value: unknown): string {
@@ -106,7 +112,13 @@ export function importPreviewInput(raw: unknown) {
   const seen = new Set<string>();
   const rows: ImportRow[] = i.rows.map((rawRow, n) => {
     try {
-      const row = objectInput(rawRow, ['teamName', 'teamId', 'leaderUserId']);
+      const row = objectInput(rawRow, [
+        'teamName',
+        'teamId',
+        'leaderUserId',
+        'group',
+        'playerCount',
+      ]);
       const teamName = text(row.teamName, 'teamName', 1, 80);
       const teamId =
         row.teamId === undefined || row.teamId === null || row.teamId === ''
@@ -125,7 +137,23 @@ export function importPreviewInput(raw: unknown) {
           message: '本批存在重复队伍，请明确去重',
         });
       seen.add(key);
-      return { teamName, teamId, leaderUserId };
+      const group =
+        row.group == null ? '' : text(row.group, 'group', 0, 2).toUpperCase().replace(/组$/, '');
+      if (group && !/^[A-H]$/.test(group)) invalid('小组需为 A 至 H');
+      const count = row.playerCount;
+      if (
+        count != null &&
+        count !== '' &&
+        (!Number.isInteger(count) || Number(count) < 0 || Number(count) > 99)
+      )
+        invalid('请核对人数');
+      return {
+        teamName,
+        teamId,
+        leaderUserId,
+        ...(group ? { group } : {}),
+        ...(typeof count === 'number' ? { playerCount: count } : {}),
+      };
     } catch {
       issues.push({
         row: n + 1,

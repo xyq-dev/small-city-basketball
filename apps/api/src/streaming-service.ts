@@ -1,3 +1,4 @@
+import { CeremonyNotices } from './ceremony-notices.js';
 import { channelProfile } from './event-channel-profile.js';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -72,6 +73,7 @@ const iso = (v: Date | string | null) => (v ? new Date(v).toISOString() : null);
 const selfApprovedMatch = (s: Row, targets: Row[]) =>
   s.created_by === s.approved_by && targets.some((target) => target.channel_match != null);
 export class StreamingService extends ApplicationService {
+  private readonly ceremonies = new CeremonyNotices();
   private readonly key: Buffer | null;
   private readonly config: StreamingOptions;
   private draining = false;
@@ -345,6 +347,78 @@ export class StreamingService extends ApplicationService {
       return result;
     });
   }
+  private async managedEvent(
+    c: PoolClient,
+    cookie: string | undefined,
+    org: string,
+    event: string,
+    write = false,
+  ) {
+    const ctx = await this.lockOrganization(c, await this.lockActor(c, cookie), org);
+    const eventId = resourceId(event);
+    const found = (
+      await c.query<{ status: string; name: string; venue_name: string | null }>(
+        `SELECT status,name,venue_name FROM events WHERE org_id=$1 AND id=$2 FOR ${write ? 'UPDATE' : 'SHARE'}`,
+        [ctx.orgId, eventId],
+      )
+    ).rows[0];
+    if (!found) throw notFound();
+    if (
+      !isAdministrator(ctx.role) &&
+      !(
+        await c.query(
+          "SELECT 1 FROM event_staff WHERE org_id=$1 AND event_id=$2 AND user_id=$3 AND role='EVENT_MANAGER' AND status='ACTIVE' FOR SHARE",
+          [ctx.orgId, eventId, ctx.user.id],
+        )
+      ).rowCount
+    )
+      throw notFound();
+    return { ctx, eventId, found };
+  }
+  async ceremonyDirector(cookie: string, org: string, event: string) {
+    return this.transaction(async (c) => {
+      const { ctx, eventId, found } = await this.managedEvent(c, cookie, org, event);
+      if (['COMPLETED', 'ARCHIVED', 'CANCELLED'].includes(found.status))
+        liveFail('STREAM_EVENT_CLOSED', '当前赛事不可接入开幕式机位');
+      await this.ensureFreshSession(c, ctx);
+      return {
+        id: eventId,
+        eventId,
+        eventName: found.name,
+        courtName: found.venue_name ?? '',
+        homeTeamName: '开幕式',
+        awayTeamName: '现场',
+      };
+    });
+  }
+  async ceremony(
+    cookie: string | undefined,
+    org: string,
+    event: string,
+    write?: { body: unknown },
+  ) {
+    const result = await this.transaction(async (c) => {
+      const { ctx, eventId } = await this.managedEvent(c, cookie, org, event, !!write);
+      if (!write) {
+        const state = await this.ceremonies.read(c, ctx.orgId, eventId);
+        await this.ensureFreshSession(c, ctx);
+        return { state };
+      }
+      const change = await this.ceremonies.prepare(c, ctx, eventId, write.body);
+      await this.audit(c, ctx.user.id, ctx.orgId, 'EVENT_CEREMONY_UPDATED', 'event', eventId, {
+        version: change.version,
+        openingOnly: change.openingOnly,
+        ...change.state,
+      });
+      await this.ensureFreshSession(c, ctx);
+      return change;
+    });
+    if ('apply' in result) result.apply();
+    return result.state;
+  }
+  async publicCeremonies(ip: string) {
+    return this.ceremonies.list(this.pool, ip);
+  }
   async eventProfile(
     cookie: string | undefined,
     org: string,
@@ -352,25 +426,7 @@ export class StreamingService extends ApplicationService {
     write?: { body: unknown },
   ) {
     return this.transaction(async (c) => {
-      const ctx = await this.lockOrganization(c, await this.lockActor(c, cookie), org);
-      const eventId = resourceId(event);
-      const found = (
-        await c.query<{ status: string }>(
-          `SELECT status FROM events WHERE org_id=$1 AND id=$2 FOR ${write ? 'UPDATE' : 'SHARE'}`,
-          [ctx.orgId, eventId],
-        )
-      ).rows[0];
-      if (!found) throw notFound();
-      if (
-        !isAdministrator(ctx.role) &&
-        !(
-          await c.query(
-            "SELECT 1 FROM event_staff WHERE org_id=$1 AND event_id=$2 AND user_id=$3 AND role='EVENT_MANAGER' AND status='ACTIVE' FOR SHARE",
-            [ctx.orgId, eventId, ctx.user.id],
-          )
-        ).rowCount
-      )
-        throw notFound();
+      const { ctx, eventId, found } = await this.managedEvent(c, cookie, org, event, !!write);
       const result = await channelProfile(
         c,
         {
@@ -1939,6 +1995,7 @@ export class StreamingService extends ApplicationService {
   private async shutdownOwned() {
     if (this.closing) return;
     this.closing = true;
+    this.ceremonies.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     const deadline = Date.now() + 29000,

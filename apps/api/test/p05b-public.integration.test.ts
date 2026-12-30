@@ -95,7 +95,10 @@ const scheduleKeys = [
 ];
 
 function publicScheduleMatch(value: unknown, additionalKeys: string[] = []): void {
-  const match = exact(value, [...scheduleKeys, ...additionalKeys]);
+  const raw = object(value);
+  const optional = ['actualStartedAt', 'actualEndedAt'].filter((key) => key in raw);
+  const match = exact(value, [...scheduleKeys, ...additionalKeys, ...optional]);
+  for (const key of optional) expect(match[key]).toEqual(expect.any(String));
   expect(match.publicMatchId).toMatch(/^[A-Za-z0-9_-]{43}$/);
   publicTeam(match.home);
   publicTeam(match.away);
@@ -461,6 +464,9 @@ describe(
       const first = fixture.matches[0]!;
       await assign(h, first.id, h.otherOwner);
       await prepare(h, first.id);
+      // Same court and shared teams cannot host a second live match, so the
+      // finished fixture is confirmed before the live fixture starts.
+      const third = await confirmMatch(h, fixture, 2, 2, 1);
       const second = await liveMatch(h, fixture, 1);
       await act(
         h,
@@ -472,7 +478,6 @@ describe(
         },
         second.lease,
       );
-      const third = await confirmMatch(h, fixture, 2, 2, 1);
       markers.push(...(await privateMarkers(h, fixture)));
       const rows = await schedule(h, key);
       expect(rows.map((row) => row.status).sort()).toEqual(['FINAL', 'LIVE', 'READY']);

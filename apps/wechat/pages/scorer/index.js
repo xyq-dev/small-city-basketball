@@ -11,6 +11,11 @@ const privateDefaults = {
   match: null,
   board: null,
   history: [],
+  moreHistory: false,
+  latest: null,
+  statistics: [],
+  statsOpen: false,
+  shot: null,
   roster: { home: [NO_PLAYER], away: [NO_PLAYER] },
   pick: { home: 0, away: 0 },
   proGroups: [],
@@ -92,15 +97,39 @@ Page({
     if (typeof wx.pageScrollTo === 'function')
       wx.pageScrollTo({ selector: selectors[section], duration: 180 });
   },
+  goBack() {
+    wx.navigateBack({ delta: 1, fail: () => this.openBoard() });
+  },
+  scoresheet() {
+    if (this.data.board?.proMode)
+      return this.openConsoleSection({ currentTarget: { dataset: { section: 'lineup' } } });
+    this.setData({ statsOpen: !this.data.statsOpen });
+    if (this.data.statsOpen) this.reveal('#score-players');
+  },
+  adjustClock() {
+    if (this.data.busy || this.data.pending) return;
+    this.setData({ moreControlsOpen: true });
+    if (!this.data.clockOpen) this.toggleClock();
+  },
+  reveal(selector) {
+    if (typeof wx.pageScrollTo !== 'function') return;
+    const move = () => {
+      if (this._visible !== false) wx.pageScrollTo({ selector, duration: 160 });
+    };
+    if (typeof wx.nextTick === 'function') wx.nextTick(move);
+    else move();
+  },
   onLoad(query) {
     this._alive = true;
     this._visible = true;
     try {
       this._reportOnly = query.readOnly === '1';
       this.setData({ reportOnly: this._reportOnly });
+      this.eventId = query.eventId === undefined ? null : api.uuid(query.eventId);
       this.orgId = api.uuid(query.orgId);
       this.matchId = api.uuid(query.matchId);
     } catch {
+      this.orgId = null;
       this.setData({ unavailable: true, error: '记分入口无效，请从比赛详情重新进入。' });
       return;
     }
@@ -145,6 +174,9 @@ Page({
     this._acquireOp = (this._acquireOp || 0) + 1;
     this._instance = null;
     this._inflightCommand = null;
+    this._snapshot = null;
+    this._records = [];
+    this._names = {};
     this._offlineSync = null;
     this.dropControl();
     this.setData({
@@ -163,6 +195,7 @@ Page({
     this._renew = null;
     this._tick = null;
     this._control = null;
+    this.dismissShot();
   },
   release() {
     const control = this._control;
@@ -180,6 +213,15 @@ Page({
     this._matchVersion = snapshot ? snapshot.version : this._matchVersion;
     const board = scoring.board(snapshot, receivedAt);
     if (board) {
+      board.gameClock = board.clockLabel.padStart(5, '0');
+      // The ruleset is authoritative (including non-standard score values).
+      const keys = board.allowedScores;
+      board.mainPoints = keys.includes(2) ? 2 : keys[0];
+      board.otherPoints = keys.filter((v) => v !== board.mainPoints);
+      board.teams = [
+        { ...board.home, side: 'HOME' },
+        { ...board.away, side: 'AWAY' },
+      ];
       const currentPeriod = board.periods.length ? board.periods[board.periods.length - 1] : null;
       board.home.periodScore = currentPeriod ? currentPeriod.home : 0;
       board.away.periodScore = currentPeriod ? currentPeriod.away : 0;
@@ -214,15 +256,24 @@ Page({
       : [];
     this.setData({
       board,
+      latest: null,
+      statistics: snapshot?.playerStatistics
+        ? ['home', 'away'].map((side) => ({
+            key: side,
+            name: board[side].name,
+            players: snapshot.playerStatistics[side].players,
+            unassigned: snapshot.playerStatistics[side].unassigned,
+          }))
+        : [],
       proGroups,
       ...(pro ? { lineupDraft: { home: pro.home.lineup, away: pro.away.lineup } } : {}),
     });
     if (board && board.running && !this._tick && this._visible !== false)
       this._tick = setInterval(() => {
-        if (this._snapshot)
-          this.setData({
-            'board.clockLabel': scoring.board(this._snapshot, this._receivedAt).clockLabel,
-          });
+        if (this._snapshot) {
+          const value = api.clockText(this._snapshot, this._receivedAt);
+          this.setData({ 'board.clockLabel': value, 'board.gameClock': value.padStart(5, '0') });
+        }
       }, TICK_MS);
     if ((!board || !board.running) && this._tick) {
       clearInterval(this._tick);
@@ -263,6 +314,23 @@ Page({
       const receivedAt = Date.now();
       if (!ui.live(this, token) || !current()) return;
       if (!wb || !wb.match || !wb.capabilities) throw { message: '比赛资料格式无效' };
+      if (
+        (this.eventId &&
+          (wb.event?.id !== this.eventId ||
+            wb.match.eventId !== this.eventId ||
+            wb.match.id !== this.matchId)) ||
+        (wb.match.id && wb.match.id !== this.matchId) ||
+        (wb.match.eventId && wb.match.eventId !== wb.event?.id) ||
+        (wb.snapshot?.matchId && wb.snapshot.matchId !== this.matchId) ||
+        (wb.snapshot?.eventId && wb.snapshot.eventId !== wb.event?.id) ||
+        [wb, wb.event, wb.match, wb.snapshot].some(
+          (row) =>
+            row &&
+            ((row.orgId && row.orgId !== this.orgId) ||
+              (row.organizationId && row.organizationId !== this.orgId)),
+        )
+      )
+        throw { status: 403 };
       this._eventVersion = wb.event.version;
       this._matchVersion = wb.snapshot ? wb.snapshot.version : wb.match.version;
       this._names = {};
@@ -312,6 +380,12 @@ Page({
     } catch (error) {
       if (!ui.live(this, token) || !current()) return;
       const hidden = error.status === 401 || error.status === 403 || error.status === 404;
+      if (hidden) {
+        this.dropControl();
+        this._snapshot = null;
+        this._records = [];
+        this._history = (this._history || 0) + 1;
+      }
       this.setData({
         ...(hidden ? privateDefaults : {}),
         loading: false,
@@ -327,11 +401,38 @@ Page({
     const n = (this._history = (this._history || 0) + 1);
     try {
       const list = await scoring.allPages(api.getClient(), this.base() + '/scoring-events');
-      if (ui.held(this, token) && n === this._history)
-        this.setData({ history: scoring.history(list, this._snapshot, this._names).slice(0, 20) });
+      if (ui.held(this, token) && n === this._history) {
+        this._records = scoring.history(list, this._snapshot, this._names);
+        this.readMoreHistory(0);
+        const first = this._records[0];
+        // A history read can lag the acknowledged command. Never attribute a
+        // new score to the old event or invent an unrecorded game clock.
+        if (!first || first.seq !== this._snapshot?.lastEventSeq) return;
+        const row = list.find((r) => r.id === first.id);
+        const p = row.payload || {};
+        const latest = { ...first, stamp: ui.timePart(row.serverTime) };
+        if (
+          row.type === 'STAT_RECORDED' &&
+          p.kind === 'SCORE' &&
+          ['HOME', 'AWAY'].includes(p.side) &&
+          Number.isSafeInteger(p.value)
+        ) {
+          const { home, away } = this._snapshot.totals;
+          const h = home.score - (p.side === 'HOME' ? p.value : 0),
+            a = away.score - (p.side === 'AWAY' ? p.value : 0);
+          if (h >= 0 && a >= 0)
+            latest.change = h + ' : ' + a + '  →  ' + home.score + ' : ' + away.score;
+        }
+        this.setData({ latest });
+      }
     } catch {
       /* History is supplementary; the board stays authoritative. */
     }
+  },
+  readMoreHistory(offset) {
+    const size = (offset === 0 ? 0 : this.data.history.length) + 20;
+    const rows = this._records || [];
+    this.setData({ history: rows.slice(0, size), moreHistory: rows.length > size });
   },
   async acquire() {
     if (this._visible === false || this._reportOnly || this.data.busy || this._control) return;
@@ -748,7 +849,70 @@ Page({
       },
     });
   },
-  stat(e) {
+  quickScore(e) {
+    const b = this.data.board;
+    const { side } = e.currentTarget.dataset;
+    const value = Number(e.currentTarget.dataset.value);
+    if (
+      !b?.allowedScores.includes(value) ||
+      !['HOME', 'AWAY'].includes(side) ||
+      !this._control ||
+      this.data.busy ||
+      this.data.loading ||
+      this.data.pending ||
+      this.data.shot
+    )
+      return;
+    const dataset = { side, kind: 'SCORE', value };
+    if (!b.playerMode && !b.proMode) return this.stat({ currentTarget: { dataset } });
+    const key = side === 'HOME' ? 'home' : 'away';
+    const players = this.data.roster[key]
+      .map((p, index) => ({
+        label: p.memberId ? p.label : '略过 · 只记球队得分',
+        index,
+        memberId: p.memberId,
+      }))
+      .filter(
+        (p) =>
+          !b.proMode ||
+          (p.memberId && this._snapshot.professionalStatistics[key].lineup.includes(p.memberId)),
+      );
+    this._shot = {
+      key,
+      dataset,
+      version: this._matchVersion,
+      control: this._control,
+      token: ui.guard(this),
+    };
+    this.setData({ shot: { team: b[key].name, value, players } });
+  },
+  dismissShot() {
+    this._shot = null;
+    if (this.data.shot) this.setData({ shot: null });
+  },
+  assignShot(e) {
+    const choice = this.data.shot?.players.find(
+      (p) => p.index === Number(e.currentTarget.dataset.index),
+    );
+    const shot = this._shot;
+    if (!choice || !shot) return;
+    this.dismissShot();
+    if (
+      !ui.held(this, shot.token) ||
+      this._control !== shot.control ||
+      this._matchVersion !== shot.version ||
+      this.data.roster[shot.key]?.[choice.index]?.memberId !== choice.memberId ||
+      this.data.busy ||
+      this.data.pending ||
+      this.data.loading ||
+      this.data.offlineDraft
+    )
+      return;
+    // The choice applies only to this shot. Do not accidentally attribute
+    // the next team foul to whoever last scored.
+    this.stat({ currentTarget: { dataset: shot.dataset } }, choice.index);
+  },
+  stat(e, assignment) {
     const { side, kind } = e.currentTarget.dataset;
     const value = Number(e.currentTarget.dataset.value || 1);
     if (!['HOME', 'AWAY'].includes(side) || !scoring.kinds[kind]) return;
@@ -757,11 +921,11 @@ Page({
       this.data.board &&
       this.data.board.proMode &&
       kind === 'SCORE' &&
-      !this.professionalPlayer(side)
+      !this.professionalPlayer(side, assignment)
     )
       return;
     const payload = { kind, side, value };
-    const option = this.data.roster[key][this.data.pick[key]];
+    const option = this.data.roster[key][assignment ?? this.data.pick[key]];
     if (this.data.board && this.data.board.playerMode && kind !== 'TIMEOUT' && option)
       payload.memberId = option.memberId || null;
     const team = this.data.match[key];
@@ -773,9 +937,9 @@ Page({
       team + ' ' + scoring.kinds[kind] + (kind === 'SCORE' ? ' +' + value : ''),
     );
   },
-  professionalPlayer(side) {
+  professionalPlayer(side, assignment) {
     const key = side === 'HOME' ? 'home' : 'away';
-    const p = this.data.roster[key][this.data.pick[key]];
+    const p = this.data.roster[key][assignment ?? this.data.pick[key]];
     if (!p || !p.memberId) {
       this.setData({ error: '专业统计请先选择当前在场球员。' });
       return null;
@@ -948,8 +1112,10 @@ Page({
   askVoid(e) {
     const id = e.currentTarget.dataset.id;
     const row = this.data.history.find((h) => h.id === id && h.canVoid);
-    if (row)
+    if (row) {
       this.setData({ voidTarget: { id, text: row.text, voidType: row.voidType }, voidReason: '' });
+      this.reveal('#score-void');
+    }
   },
   voidInput(e) {
     this.setData({ voidReason: String(e.detail.value || '').slice(0, 500) });

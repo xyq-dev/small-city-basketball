@@ -309,3 +309,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The lease holder's live console. Offline draft, unknown command and
+   read-only views retain independent recovery controls. */
+.court {background:#eff5fc; color:#102a45;}
+.court .figma-page__content {padding:4px 12px calc(86px + env(safe-area-inset-bottom));gap:10px;}
+.court-board,.court-pads,.court-recent {border-radius:14px; width:100%; background:#fff; overflow:hidden;}
+.court-board {background:linear-gradient(148deg,#102f51,#061f3b 66%,#0f2b4a); color:white;}
+.court-row,.court-head,.court-team,.court-grid,.court-sync,.court-label,.court-pads,.court-title {display:flex; align-items:center; min-width:0;}
+.court-head {gap:8px; padding:8px 13px 6px; font-size:16px; font-weight:700; line-height:23px; justify-content:space-between;}
+.court-head text,.court-team text,.court-label text {min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.court-sync {font-size:13px; gap:6px; flex:none;}
+.court-sync::before,.court-label::before,.court-title::before,.court-stamp::before {content:""; display:inline-block; flex:none; width:10px; height:10px; background:#24dfc0; border-radius:50%;}
+.court-sync.is-late::before {background:#ffc340;}
+.court-grid {position:relative; text-align:center; justify-content:space-between; padding:13px 0 11px;}
+.court-lines {position:absolute; inset:0; width:100%; height:100%; opacity:.73;}
+.court-side {flex:1; position:relative; min-width:0;}
+.court-team {gap:5px; justify-content:center; font-size:17px; font-weight:700; padding:0 6px;}
+.court-team image {width:35px; height:38px; flex:none;}
+.court-num {font:900 italic 72px/77px Inter,Arial,sans-serif; letter-spacing:-3px;}
+.court-num.is-wide {font-size:54px;}
+.court-clock {position:relative; width:30%; border-left:1px solid #67839e; border-right:1px solid #67839e; font-size:16px; line-height:22px; font-weight:700; margin-top:30px;}
+.court-clock text {color:#ffbd00; font:700 italic 30px/35px Inter,Arial,sans-serif; font-variant-numeric:tabular-nums;}
+.court-row {gap:7px; justify-content:space-between;}
+.court-row button,.court-pad button {min-width:0; min-height:44px; width:auto; border-radius:10px; background:white; color:#102a45; padding:0; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; line-height:20px; margin:0;}
+.court-tools {padding:9px 10px 11px;}
+.court-tools button {border:1px solid #88a5c2; background:transparent; flex:1; color:white; border-radius:9px;}
+.court-tools .court-play {background:white; color:#102a45; border:none; flex:1.45; font-size:16px;}
+.court-pads {padding:12px 0; align-items:stretch;}
+.court-pad {flex:1; min-width:0; display:flex; flex-direction:column; gap:10px; padding:0 9px;}
+.court-pad.is-away {border-left:1px solid #dbe3ec;}
+.court-label,.court-title {font-weight:800; font-size:18px; line-height:25px; gap:7px; padding-left:4px;}
+.court-label::before {width:13px; height:13px; background:#0566f9;}
+.is-away .court-label::before,.court-title::before {background:#ff6814;}
+.court-pad .court-hit {width:100%; height:80px; background:#0665ef; color:white; font:900 italic 58px/70px Inter,Arial,sans-serif;}
+.court-pad.is-away .court-hit {background:#ff6814;}
+.court-pad .court-other {flex:1; height:56px; color:#035adc; background:#d9ebff; font:900 italic 32px/44px Inter,Arial,sans-serif;}
+.court-pad.is-away .court-other {background:#ffead9; color:#e74b00;}
+.court-pad .court-minor {flex:1; border:1px solid #98afcc;}
+.court-recent {padding:0 11px 8px; margin-bottom:26px;}
+.court-log-head {border-bottom:1px solid #e5ecf5;}
+.court-title {padding-left:0;}
+.court-title::before {width:6px; height:21px; border-radius:4px;}
+.court-log-head button {color:#50657d;}
+.court-log {gap:10px; min-height:58px; padding-top:4px; font-size:14px; font-weight:700;}
+.court-stamp {color:#435c79; font-size:13px;}
+.court-stamp::before {background:#0566f9; margin-right:6px; width:8px;height:8px;}
+.court-entry {flex:1; line-height:19px; overflow-wrap:anywhere;}
+.court-entry text {font-size:13px; color:#4c6587;}
+.court-log button {color:#ed4f00; width:65px; border:1px solid #ff6814; border-radius:8px;}
+.court-footer {grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px 12px max(26px,env(safe-area-inset-bottom));}
+.figma-page .court-footer .figma-action {height:48px; font-size:16px; font-weight:700; border-radius:11px;}
+.court-footer .figma-action--orange {background:#ff6814;color:white;}
+.court-footer .figma-action--ghost {border:1px solid #6f89a6; color:#102a45;}
+
+.court-modal {position:fixed; inset:0; z-index:200; background:rgba(6,28,49,.62); display:flex; align-items:flex-end;}
+.court-modal .figma-section {padding-bottom:calc(16px + env(safe-area-inset-bottom));}
+.court-players {height:44vh;}
+@media (max-width:359px){
+  .court-num {font-size:60px;}
+  .court-num.is-wide {font-size:44px;}
+  .court-clock text {font-size:24px;}
+  .court-team {font-size:15px; gap:3px;}
+  .court-team image {width:28px;}
+  .court-row {gap:5px;}
+  .court-row button {font-size:13px;}
+  .court-pad .court-other {font-size:30px;}
+}

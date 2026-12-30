@@ -124,4 +124,38 @@ describe('group competition HTTP contracts', () => {
     copy.bracket.rounds[1]!.roundNo = 32;
     expect(publicGroups(copy)).toBe(false);
   });
+  it('accepts play-in placeholders and three group qualifiers without private team ids', () => {
+    const copy = structuredClone(publicGroupEvent);
+    copy.advancementMode = 'GROUP_PLAYIN_TOP16';
+    copy.groups[0]!.qualified = [
+      ...copy.groups[0]!.qualified,
+      { teamKey: '3'.repeat(22), teamName: '合成丙队' },
+    ];
+    copy.playinSlots = [
+      {
+        slotCode: 'P01',
+        positionNo: 1,
+        officialOrder: null,
+        homeSourceLabel: 'A组第2名',
+        awaySourceLabel: 'B组第3名',
+        courtName: '合成一号场',
+        startsAt: '2027-02-03T11:00:00.000Z',
+        endsAt: '2027-02-03T12:25:00.000Z',
+        status: 'WAITING_GROUPS',
+        publicMatchId: null,
+        home: null,
+        away: null,
+        winner: null,
+        score: null,
+      },
+    ];
+    copy.roundOf16 = {
+      ready: false,
+      directQualifiers: [],
+      playinQualifiers: [],
+      qualifiedTeams: [],
+    };
+    expect(publicGroups(copy)).toBe(true);
+    expect(publicGroups({ ...copy, seed: 'private' })).toBe(false);
+  });
 });

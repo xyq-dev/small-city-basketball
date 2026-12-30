@@ -31,13 +31,25 @@ export interface Round {
   label: string;
   slots: Array<{
     positionNo: number;
-    home?: Team;
-    away?: Team;
-    bye?: Team;
-    winner?: Team;
-    publicMatchId?: string;
+    home: Team | null;
+    away: Team | null;
+    bye: Team | null;
+    winner: Team | null;
+    publicMatchId: string | null;
     status: string;
   }>;
+}
+export interface Playin {
+  slotCode: string;
+  homeSourceLabel: string;
+  awaySourceLabel: string;
+  startsAt: string;
+  courtName: string;
+  publicMatchId: string | null;
+  home: Team | null;
+  away: Team | null;
+  winner: Team | null;
+  status: 'WAITING_GROUPS' | 'TIE_BREAK_REQUIRED' | 'READY' | 'PUBLISHED' | 'FINAL';
 }
 export interface Table {
   publicEventId: string;
@@ -45,6 +57,34 @@ export interface Table {
   rows?: Standing[];
   rounds?: Round[];
   bracket?: { publicEventId: string; rounds: Round[] } | null;
+  playinSlots?: Playin[];
+  roundOf16?: { ready: boolean; qualifiedTeams: { team: Team; sourceLabel: string }[] };
+}
+// A bye or an unpublished pairing can be the only public reference to a team.
+export function participants(table: Table | undefined, games: Game[]): Team[] {
+  const teams = new Map<string, Team>();
+  function add(team?: Team | null) {
+    if (team) teams.set(team.teamKey, team);
+  }
+  table?.rows?.forEach(add);
+  for (const group of table?.groups ?? []) group.rows.forEach(add);
+  for (const game of games) {
+    add(game.home);
+    add(game.away);
+  }
+  for (const round of table?.rounds ?? table?.bracket?.rounds ?? []) {
+    for (const slot of round.slots) {
+      add(slot.bye);
+      add(slot.home);
+      add(slot.away);
+    }
+  }
+  for (const slot of table?.playinSlots ?? []) {
+    add(slot.home);
+    add(slot.away);
+  }
+  for (const q of table?.roundOf16?.qualifiedTeams ?? []) add(q.team);
+  return [...teams.values()];
 }
 type Pair<T> = { home: T; away: T };
 type Stat = { fouls: number; timeouts: number };
@@ -68,6 +108,7 @@ export interface Game extends Pair<Team> {
     anchorServerTime?: string;
   } | null;
   serverTime?: string;
+  regulationPeriods?: number;
   rules?: { regulationPeriods: number } | null;
   periods?: Array<{ period: number } & Pair<{ score: number }>> | null;
   totals?: Pair<Stat> | null;
@@ -155,6 +196,9 @@ export function status(m: Game) {
   if (isLive(m)) return '进行中';
   if (isNext(m)) return '待开赛';
   if (m.status === 'PAUSED') return '暂停';
+  if (m.status === 'PENDING_CONFIRMATION') return '待确认';
+  if (m.status === 'POSTPONED') return '已延期';
+  if (m.status === 'CANCELLED') return '已取消';
   return m.status === 'FINAL' ? '已结束' : m.status === 'FINISHED' ? '待确认' : '待公布';
 }
 export function result(m: Game) {
@@ -176,8 +220,9 @@ export function badge(t: Team) {
 export function china(ms: number) {
   return Number.isFinite(ms) ? new Date(ms + 28800000).toISOString() : '';
 }
-export const dayOf = (m: Game) => china(Date.parse(m.startsAt)).slice(0, 10);
-export const timeOf = (m: Game) => china(Date.parse(m.startsAt)).slice(11, 16) || '待定';
+export const dayOf = (m: Pick<Game, 'startsAt'>) => china(Date.parse(m.startsAt)).slice(0, 10);
+export const timeOf = (m: Pick<Game, 'startsAt'>) =>
+  china(Date.parse(m.startsAt)).slice(11, 16) || '待定';
 export const short = (s: string) => (s ? s.slice(5, 10).replace('-', '/') : '待定');
 export function days(rows: Game[], now = Date.now()) {
   const today = china(now).slice(0, 10);
@@ -222,7 +267,7 @@ export function clock(m: Game, receivedAt: number, now: number) {
     : 0;
   if (!Number.isFinite(delta)) return '';
   const s = Math.ceil(Math.max(0, c.remainingMs - delta) / 1000);
-  const regulation = m.rules?.regulationPeriods;
+  const regulation = m.rules?.regulationPeriods ?? m.regulationPeriods;
   const title =
     regulation && c.period > regulation ? '加时' + (c.period - regulation) : '第' + c.period + '节';
   return (

@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import { strict as assert } from 'node:assert';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { fixtures, matchId, eventId } from './fixtures.mjs';
+import { fixtures, matchId, eventId, game } from './fixtures.mjs';
 
 const root = resolve('dist/build/h5');
 const host = 'https://scb-test.invalid';
@@ -22,7 +22,9 @@ try {
       timezoneId: 'Asia/Shanghai',
       locale: 'zh-CN',
     });
-    page.setDefaultTimeout(4500);
+    // Pin the synthetic game day for "today" and "next" without pausing polling.
+    await page.clock.setFixedTime(new Date(game.serverTime));
+    page.setDefaultTimeout(8000);
     const state = fixtures(),
       errors = [];
     page.on('pageerror', (e) => {
@@ -117,7 +119,16 @@ try {
       await has('赛事主页');
       await click('.back');
       await has('小城市篮球');
+      if (width === 390) state.mode = 'offline';
       await tab('关注');
+      if (width === 390) {
+        await at('.error').waitFor();
+        const before = state.requests.length;
+        state.mode = 'ok';
+        await page.getByText('看球队', { exact: true }).last().waitFor({ timeout: 16000 });
+        assert.ok(state.requests.slice(before).some((path) => path.endsWith('/events/' + eventId)));
+        assert.equal(await page.locator('.error:visible').count(), 0);
+      }
       await has('看球队');
       await click('.item');
       await has('取消关注');
@@ -139,6 +150,29 @@ try {
       assert.ok(
         state.requests.some((p) => p.includes('regionId=') && p.includes('catalogVersion=')),
       );
+      const eventLink = host + '/?case=bracket#/pages/event/index?event=' + eventId;
+      state.mode = 'playins';
+      await page.goto(eventLink + '&tab=bracket');
+      await has('32 支球队');
+      await has('P1 胜方');
+      await has('B组第二 VS C组第三');
+      assert.equal(await page.locator('.playin:visible').count(), 8);
+      assert.equal(await page.getByText('暂无公开晋级对阵').count(), 0);
+      await screen('playins');
+      await page.locator('.playin:visible').first().tap();
+      await has('78 : 72');
+      state.mode = 'bye';
+      await page.goto(eventLink.replace('case=bracket', 'case=bye') + '&tab=teams');
+      await has('3 支球队');
+      const bye = page.locator('.line:visible').filter({ hasText: '轮空测试队' });
+      await bye.locator('.link').tap();
+      await has('取消关注');
+      await bye.locator('.team').tap();
+      await has('暂无公开场次');
+      await bye.locator('.link').tap();
+      state.mode = 'ok';
+      await page.goto(host + '/?case=reset');
+      await has('52 : 48');
       if (width === 390) {
         state.mode = 'empty';
         await tab('全国');

@@ -1,7 +1,11 @@
 // A public organizer profile is a link to a homepage, not proof of an active stream.
 function profileFor(match) {
   if (!match || match.status !== 'LIVE' || match.adjudication) return null;
-  const { name, finderUserName } = match.channelProfile || {};
+  return publicProfile(match.channelProfile);
+}
+
+function publicProfile(profile) {
+  const { name, finderUserName } = profile || {};
   if (
     typeof name !== 'string' ||
     name !== name.trim() ||
@@ -135,4 +139,4 @@ const methods = {
   },
 };
 
-module.exports = { profileFor, hostScore, methods };
+module.exports = { publicProfile, profileFor, hostScore, methods };

@@ -159,16 +159,28 @@ Page({
     }
     if (!this.eventId) {
       const day = ui.today();
+      const options = this._prefill?.settings;
+      const formatIndex = options?.formatIndex ?? 0;
+      if (options) {
+        const { region, cover, playersPerSide, teamCount, advancementMode } = options;
+        this._organizer = {
+          region: region.trim(),
+          cover,
+          playersPerSide,
+          teamCount,
+          ...(advancementMode === 'GROUP_PLAYIN_TOP16' ? { advancementMode } : {}),
+        };
+      }
       this.setData({
         creating: true,
         prefillBlocked: !!this._prefill,
         draft: {
           name: this._prefill?.name || '',
-          startDate: day,
-          endDate: day,
+          startDate: options?.startDate || day,
+          endDate: options?.endDate || day,
           venueName: this._prefill?.venueName || '',
-          format: 'ROUND_ROBIN',
-          formatIndex: 0,
+          format: FORMATS[formatIndex].value,
+          formatIndex,
         },
       });
       this.loadTemplates();
@@ -192,6 +204,7 @@ Page({
     this._creationScope = null;
     this._checkingOriginal = false;
     this._prefill = null;
+    this._organizer = null;
     this._load = (this._load || 0) + 1;
     this._directory = null;
     this._templateLoad = (this._templateLoad || 0) + 1;
@@ -675,6 +688,7 @@ Page({
         startDate: input.startDate,
         endDate: input.endDate,
         ...(input.venueName ? { venueName: input.venueName } : {}),
+        ...(this._organizer ? { organizer: this._organizer } : {}),
       },
     };
     const op = await ui.confirmOp(
@@ -900,6 +914,7 @@ Page({
       return;
     }
     if (this._selectedTemplate) return this.createFromTemplate(input);
+    if (this._organizer) input.organizer = this._organizer;
     const op = await ui.confirmOp(
       this,
       '创建赛事草稿',

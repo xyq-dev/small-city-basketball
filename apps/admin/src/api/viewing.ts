@@ -233,8 +233,30 @@ function matchFields(v: unknown) {
     (v.score === null || (exact(v.score, ['home', 'away']) && numbers(v.score, ['home', 'away'])))
   );
 }
+const optionalMatchKeys = ['adjudication', 'officialOrder', 'actualStartedAt', 'actualEndedAt'];
+function optionalMatchFields(v: Obj) {
+  if (
+    v.officialOrder !== undefined &&
+    v.officialOrder !== null &&
+    !(
+      Number.isInteger(v.officialOrder) &&
+      Number(v.officialOrder) >= 1 &&
+      Number(v.officialOrder) <= 999
+    )
+  )
+    return false;
+  for (const key of ['actualStartedAt', 'actualEndedAt'] as const) {
+    if (v[key] !== undefined && v[key] !== null && !time(v[key])) return false;
+  }
+  return true;
+}
 function scheduleMatch(v: unknown) {
-  return exactFields(v, matchKeys, ['adjudication']) && matchFields(v);
+  return (
+    exactFields(v, matchKeys, optionalMatchKeys) &&
+    matchFields(v) &&
+    obj(v) &&
+    optionalMatchFields(v)
+  );
 }
 const totals = (v: unknown) =>
   exact(v, ['score', 'fouls', 'timeouts']) && numbers(v, ['score', 'fouls', 'timeouts']);
@@ -284,9 +306,10 @@ function publicSnapshot(v: unknown) {
         'collected',
         'serverTime',
       ],
-      ['adjudication'],
+      optionalMatchKeys,
     ) ||
     !matchFields(v) ||
+    !optionalMatchFields(v) ||
     !obj(v) ||
     !strings(v, ['publicEventId', 'eventName', 'serverTime']) ||
     !time(v.serverTime) ||

@@ -108,7 +108,8 @@ onHide(invalidatePages);
 onUnload(invalidatePages);
 async function read(current: () => boolean, manual: boolean) {
   const s = selected.value;
-  if (manual) {
+  // A score-only poll cannot clear a failed directory or favorites request.
+  if (manual || error.value) {
     invalidatePages();
     if (s === 3) {
       const ids = Array.from(new Set(favorites().map((k) => k.split('.')[0])));

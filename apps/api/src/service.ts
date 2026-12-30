@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type {
   AuthCapabilitiesData,
+  OrganizerSettings,
   CommerceMode,
   EventData,
   OrgRole,
@@ -557,6 +558,27 @@ export class ApplicationService {
     });
   }
 
+  protected async saveOrganizerSettings(
+    client: PoolClient,
+    orgId: string,
+    eventId: string,
+    settings?: OrganizerSettings,
+  ) {
+    if (!settings) return;
+    await client.query(
+      'INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover,advancement_mode) VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [
+        orgId,
+        eventId,
+        settings.region,
+        settings.playersPerSide,
+        settings.teamCount,
+        settings.cover,
+        settings.advancementMode ?? 'DIRECT_TOP2',
+      ],
+    );
+  }
+
   async createEvent(
     cookie: string | undefined,
     organizationId: string,
@@ -587,6 +609,7 @@ export class ApplicationService {
           actor.user.id,
         ],
       );
+      await this.saveOrganizerSettings(client, actor.orgId, id, input.organizer);
       await this.audit(client, actor.user.id, actor.orgId, 'EVENT_CREATED', 'event', id, {
         version: 1,
         format: input.format,

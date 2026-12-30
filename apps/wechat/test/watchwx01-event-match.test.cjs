@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadPage, createWx } = require('./helpers/native-page.cjs');
-const { buildPreview } = require('./helpers/native-preview.cjs');
+const { buildPreview, stripEmbeddedImagePayloads } = require('./helpers/native-preview.cjs');
 
 const root = path.resolve(__dirname, '..');
 const event = 'e'.repeat(43),
@@ -119,9 +119,10 @@ for (const name of ['event', 'match']) {
       );
       for (const width of [320, 390, 430]) {
         const html = h.render(width);
+        const visibleHtml = stripEmbeddedImagePayloads(html);
         for (const text of ['合成杯', 'C组', '18 : 17', '提醒', '去看台'])
-          assert.ok(html.includes(text), text);
-        assert.doesNotMatch(html, /undefined|NaN|直播中/);
+          assert.ok(visibleHtml.includes(text), text);
+        assert.doesNotMatch(visibleHtml, /undefined|NaN|直播中/);
       }
       page.openLive();
       page.fixtures();
@@ -240,4 +241,23 @@ test('WATCHWX01 a schedule row from a different public event cannot populate the
   assert.equal(h.page.data.current, null);
   assert.deepEqual(h.page.data.matches, []);
   h.unload();
+});
+
+test('WATCHWX01 stripEmbeddedImagePayloads ignores base64 image bytes while still catching real NaN, undefined, or live badges', () => {
+  const safeWithBase64NaN =
+    '<img src="data:image/jpeg;base64,/9j/4AAQSkZJRgNaNundefinedAAA=" alt="球场封面"><div class="score">78 : 64</div>';
+  assert.doesNotMatch(stripEmbeddedImagePayloads(safeWithBase64NaN), /undefined|NaN|直播中/);
+
+  const realNaNScore =
+    '<img src="data:image/png;base64,iVBORw0KGgoAAA="><div class="score">NaN : 64</div>';
+  assert.match(stripEmbeddedImagePayloads(realNaNScore), /undefined|NaN|直播中/);
+
+  const realUndefinedAttr = '<div data-team="undefined"><span>78 : 64</span></div>';
+  assert.match(stripEmbeddedImagePayloads(realUndefinedAttr), /undefined|NaN|直播中/);
+
+  const realBrokenImgSrc = '<img src="undefined"><div>78 : 64</div>';
+  assert.match(stripEmbeddedImagePayloads(realBrokenImgSrc), /undefined|NaN|直播中/);
+
+  const realLiveText = '<div>直播中</div>';
+  assert.match(stripEmbeddedImagePayloads(realLiveText), /undefined|NaN|直播中/);
 });

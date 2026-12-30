@@ -1,0 +1,64 @@
+@import "../../styles/figma-pages.wxss";
+.day-page {background: #eff5fc; color: #102a45;}
+.day-page .figma-page__content {padding: 4px 12px calc(22px + env(safe-area-inset-bottom)); gap: 11px;}
+.day-cover, .day-card {width:100%; border-radius:14px; overflow:hidden;}
+.day-cover {position:relative; background:#102a45; color:white;}
+.day-photo,.day-mask {width:100%; height:76px;}
+.day-photo {position:absolute; inset:0;}
+.day-mask {position:relative; background:linear-gradient(95deg,rgba(5,26,49,.96),rgba(10,34,57,.38) 68%,rgba(0,0,0,.05)); padding:10px 14px;}
+.day-name,.day-meta,.day-team view,.day-opponent text {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.day-name {font-weight:900; font-size:19px; line-height:28px; font-style:italic;}
+.day-name::before {display:block; content:""; width:20px; height:4px; border-radius:3px; background:#ff8110;}
+.day-meta {font-size:12px; line-height:20px;}
+.day-card {background:white; padding:12px 10px;}
+.day-row, .day-pick, .day-heading, .day-location, .day-opponent, .day-page button {display:flex; align-items:center; gap:6px;}
+.day-row {justify-content:space-between;}
+.day-page button {margin:0; padding:0; width:auto; min-height:44px; min-width:0; background:transparent; justify-content:center; color:inherit; font-size:14px; line-height:20px; font-weight:700; border-radius:10px;}
+.day-calendar {height:55px; margin:0 5px; color:#51657d; font-weight:700; font-size:14px;}
+.day-pick {min-height:44px; color:#102a45; font-weight:700; font-size:18px;}
+.day-pick image, .day-check image {width:22px; height:22px;}
+.day-heading {font-size:18px; line-height:24px; font-weight:800;}
+.day-heading::before {content:""; width:6px; height:21px; border-radius:4px; background:#ff6814;}
+.day-status {font-size:14px; font-weight:700; padding:5px 8px; line-height:18px; color:#b84300; background:#fff0df; border-radius:8px;}
+.day-score {text-align:center; gap:0; margin:21px 0 16px;}
+.day-team {min-width:0; flex:1; line-height:26px; font-size:19px; font-weight:800;}
+.day-team image {display:block; width:55px; height:58px; margin:auto;}
+.day-center {width:41%; border-left:1px solid #d5e1ef; border-right:1px solid #d5e1ef; font-size:14px; font-weight:700; color:#51657d;}
+.day-time {font-family:Inter,Arial,sans-serif; font-weight:900; font-style:italic; color:#061d37; font-size:40px; letter-spacing:-1px; line-height:45px; white-space:nowrap;}
+.day-time.day-long {font-size:27px;}
+.day-location {border-top:1px solid #e1e9f2; justify-content:center; font-size:15px; font-weight:600; color:#51657d; padding:12px 0 16px;}
+.day-location image {width:16px; height:18px; flex:none;}
+.day-actions button {height:48px;}
+.day-actions .day-check {flex:4; background:#dbf8ea; color:#00674d; font-size:17px;}
+.day-actions .day-primary {flex:6; background:linear-gradient(105deg,#ff7414,#ff5e05); color:white; font-size:19px;}
+.day-more {padding:3px 11px 7px; margin:5px 0;}
+.day-more .day-row button,.day-vs,.day-empty {font-size:14px; color:#52647c;}
+.day-empty {text-align:center; line-height:32px;}
+.day-page .day-other {width:100%; font-size:16px;}
+.day-time-small {font:700 24px/28px Inter,Arial,sans-serif; color:#061d37; border-right:1px solid #dbe5f1; padding-right:10px;}
+.day-opponent {flex:1; min-width:0; justify-content:center; gap:4px;}
+.day-opponent image {width:28px; height:30px; flex:none;}
+.day-tools {margin-top:14px;}
+.day-tools button {flex:1; background:#e6f1ff; height:83px; flex-direction:column; white-space:nowrap;}
+.day-tools .day-edit {background:#fff2e8;}
+.day-tools .day-crew {background:#e0f8f1;}
+.day-tools image {width:38px; height:38px;}
+.day-sheet {position:fixed; inset:0; z-index:10; background:rgba(6,28,49,.6); display:flex; align-items:flex-end;}
+.day-sheet .day-card {padding:20px 18px calc(24px + env(safe-area-inset-bottom));}
+.day-sheet textarea {box-sizing:border-box; width:100%; height:114px; padding:10px; border-radius:10px; background:#eff5fc; margin-bottom:14px;}
+.day-help {font-size:14px; margin:10px 0; color:#51657d;}
+@media (max-width:359px) {
+ .day-time {font-size:33px;}
+ .day-time.day-long {font-size:21px;}
+ .day-page .day-other {font-size:14px;}
+ .day-opponent image {width:18px; height:22px;}
+ .day-time-small {font-size:19px; padding-right:5px;}
+ .day-tools button {font-size:12px;}
+}
+
+.day-chevron {width:8px;height:8px;border-right:2px solid #47617d;border-bottom:2px solid #47617d;transform:rotate(45deg);margin:0 2px 4px;}
+.day-tools button {background:#fff;}
+.day-tools image {border-radius:10px;padding:7px;background:#e5f1ff;width:42px;height:42px;}
+.day-tools .day-edit,.day-tools .day-crew {background:#fff;}
+.day-edit image {background:#fff0dc;}
+.day-crew image {background:#dcf8e9;}

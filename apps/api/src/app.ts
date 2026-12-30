@@ -1,3 +1,6 @@
+import { OrganizerController } from './organizer-controller.js';
+import { OrganizerService } from './organizer-service.js';
+import { MatchReportService } from './match-report-service.js';
 import 'reflect-metadata';
 import {
   Controller,
@@ -79,6 +82,7 @@ import { NotificationController, SCB_NOTIFICATIONS } from './notification-contro
 import {
   StreamingController,
   PublicLiveMediaController,
+  PublicCeremonyController,
   SCB_STREAMING_SERVICE,
 } from './streaming-controller.js';
 import {
@@ -729,6 +733,15 @@ export async function createApi(
     const seasons = new SeasonService(pool, options);
     const commerce = new CommerceService(pool, options, input.commercePayments);
     const scoring = new ScoringService(pool, options);
+    const organizer = new OrganizerService(
+      pool,
+      options,
+      expansion.trade,
+      expansion.materialGuards,
+    );
+    scoring.setConfirmHook((cookie, org, eventId) =>
+      organizer.tryAutoResolvePlayin(cookie, org, eventId),
+    );
     const standings = new StandingsService(pool, options, expansion.streaming);
     const directory = new DirectoryService(pool, options);
     const regionCatalog = new RegionCatalogService(pool, options);
@@ -752,6 +765,7 @@ export async function createApi(
         NotificationController,
         StreamingController,
         PublicLiveMediaController,
+        PublicCeremonyController,
         TradeController,
         TradeNotificationController,
         InsuranceController,
@@ -803,6 +817,7 @@ export async function createApi(
         ParticipantEntriesController,
         InvitationAcceptanceController,
         SchedulingController,
+        OrganizerController,
         KnockoutController,
         ScoringController,
         StandingsController,
@@ -889,6 +904,8 @@ export async function createApi(
         { provide: SCB_MEDIA_SERVICE, useValue: media },
         { provide: 'SCB_MEDIA_OBJECT_STORAGE', useValue: mediaStorage },
         { provide: SCB_COMMERCE_SERVICE, useValue: commerce },
+        { provide: 'SCB_ORGANIZER', useValue: organizer },
+        { provide: 'SCB_REPORTS', useValue: new MatchReportService(pool, options) },
         { provide: SCHEDULING_SERVICE, useValue: scheduling },
         { provide: SCB_KNOCKOUT_SERVICE, useValue: knockout },
         { provide: SCB_SCORING_SERVICE, useValue: scoring },
