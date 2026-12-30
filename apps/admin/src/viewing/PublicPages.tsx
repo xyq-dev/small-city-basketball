@@ -407,6 +407,8 @@ function PublicMatchCard({
       </div>
       <div className="view-muted">
         {match.courtName} · {moment(match.startsAt)}
+        {match.actualStartedAt ? ` · 实际开赛 ${moment(match.actualStartedAt)}` : ''}
+        {match.actualEndedAt ? ` · 实际结束 ${moment(match.actualEndedAt)}` : ''}
       </div>
       <div className="watch-match-bottom">
         <span>

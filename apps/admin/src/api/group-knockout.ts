@@ -25,6 +25,72 @@ const team = (v: unknown) =>
   typeof v.teamKey === 'string' &&
   /^[A-Za-z0-9_-]{22}$/.test(v.teamKey) &&
   text(v.teamName);
+const playinStatuses = ['WAITING_GROUPS', 'TIE_BREAK_REQUIRED', 'READY', 'PUBLISHED', 'FINAL'];
+function publicPlayinSlot(v: unknown) {
+  return (
+    exact(v, [
+      'slotCode',
+      'positionNo',
+      'officialOrder',
+      'homeSourceLabel',
+      'awaySourceLabel',
+      'courtName',
+      'startsAt',
+      'endsAt',
+      'status',
+      'publicMatchId',
+      'home',
+      'away',
+      'winner',
+      'score',
+    ]) &&
+    text(v.slotCode) &&
+    count(v.positionNo) &&
+    Number(v.positionNo) > 0 &&
+    (v.officialOrder === null || (count(v.officialOrder) && Number(v.officialOrder) > 0)) &&
+    text(v.homeSourceLabel) &&
+    text(v.awaySourceLabel) &&
+    typeof v.courtName === 'string' &&
+    typeof v.startsAt === 'string' &&
+    typeof v.endsAt === 'string' &&
+    playinStatuses.includes(String(v.status)) &&
+    (v.publicMatchId === null ||
+      (typeof v.publicMatchId === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v.publicMatchId))) &&
+    (v.home === null || team(v.home)) &&
+    (v.away === null || team(v.away)) &&
+    (v.winner === null || team(v.winner)) &&
+    (v.score === null ||
+      (exact(v.score, ['home', 'away']) && count(v.score.home) && count(v.score.away)))
+  );
+}
+function publicQualifier(v: unknown) {
+  return (
+    exactFields(
+      v,
+      ['team', 'sourceType', 'sourceLabel', 'groupKey'],
+      ['slotCode', 'publicMatchId'],
+    ) &&
+    team(v.team) &&
+    (v.sourceType === 'GROUP_WINNER' || v.sourceType === 'PLAYIN_WINNER') &&
+    text(v.sourceLabel) &&
+    text(v.groupKey) &&
+    (v.slotCode === undefined || text(v.slotCode)) &&
+    (v.publicMatchId === undefined ||
+      (typeof v.publicMatchId === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v.publicMatchId)))
+  );
+}
+function publicRoundOf16(v: unknown) {
+  return (
+    exact(v, ['ready', 'directQualifiers', 'playinQualifiers', 'qualifiedTeams']) &&
+    typeof v.ready === 'boolean' &&
+    Array.isArray(v.directQualifiers) &&
+    v.directQualifiers.every(publicQualifier) &&
+    Array.isArray(v.playinQualifiers) &&
+    v.playinQualifiers.every(publicQualifier) &&
+    Array.isArray(v.qualifiedTeams) &&
+    v.qualifiedTeams.every(publicQualifier)
+  );
+}
 const rank = (v: unknown) => v === null || (Number.isSafeInteger(v) && Number(v) > 0);
 const totals = [
   'played',
@@ -118,10 +184,13 @@ export function publicGroups(v: unknown): v is PublicGroupKnockoutData {
         'bracket',
         'placements',
       ],
-      resolutionKeys,
+      [...resolutionKeys, 'advancementMode', 'playinSlots', 'roundOf16'],
     ) &&
     text(v.publicEventId) &&
     v.algorithmVersion === 'GK_BALANCED_V1' &&
+    (v.advancementMode === undefined ||
+      v.advancementMode === 'DIRECT_TOP2' ||
+      v.advancementMode === 'GROUP_PLAYIN_TOP16') &&
     metrics(v) &&
     rules(v.rules) &&
     statuses.includes(String(v.qualificationStatus)) &&
@@ -156,9 +225,12 @@ export function publicGroups(v: unknown): v is PublicGroupKnockoutData {
         Array.isArray(g.rows) &&
         g.rows.every((r) => row(r, true)) &&
         Array.isArray(g.qualified) &&
-        g.qualified.length <= 2 &&
+        g.qualified.length <= (v.advancementMode === 'GROUP_PLAYIN_TOP16' ? 3 : 2) &&
         g.qualified.every(team),
     ) &&
+    (v.playinSlots === undefined ||
+      (Array.isArray(v.playinSlots) && v.playinSlots.every(publicPlayinSlot))) &&
+    (v.roundOf16 === undefined || publicRoundOf16(v.roundOf16)) &&
     (v.bracket === null ||
       (publicKnockout(v.bracket) &&
         v.bracket.publicEventId === v.publicEventId &&
@@ -223,6 +295,9 @@ export function checkedGroups(v: unknown, eventId: string): EventGroupKnockoutDa
     (v.competition === null ||
       (obj(v.competition) &&
         v.competition.algorithmVersion === 'GK_BALANCED_V1' &&
+        (v.competition.advancementMode === undefined ||
+          v.competition.advancementMode === 'DIRECT_TOP2' ||
+          v.competition.advancementMode === 'GROUP_PLAYIN_TOP16') &&
         metrics(v.competition) &&
         Array.isArray(v.competition.groups) &&
         v.competition.groups.length === v.competition.groupCount &&
@@ -246,7 +321,8 @@ export function checkedGroups(v: unknown, eventId: string): EventGroupKnockoutDa
             g.unresolvedTieEntryIds.every(text) &&
             (g.qualifiedEntryIds === null ||
               (Array.isArray(g.qualifiedEntryIds) &&
-                g.qualifiedEntryIds.length === 2 &&
+                g.qualifiedEntryIds.length ===
+                  ((v.competition as Obj).advancementMode === 'GROUP_PLAYIN_TOP16' ? 3 : 2) &&
                 g.qualifiedEntryIds.every(text))) &&
             (g.draw === null ||
               (obj(g.draw) &&
