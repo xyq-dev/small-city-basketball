@@ -403,7 +403,9 @@ export function calculateKnockout(input: {
         if (playerStatistics) {
           for (const side of ['home', 'away'] as const) {
             const frozen = side === 'home' ? home : away;
-            const expected = [...frozen.players].sort((a, b) => ascii(a.memberId, b.memberId));
+            const expected = [...frozen.players]
+              .map(({ memberId, name, jerseyNo }) => ({ memberId, name, jerseyNo }))
+              .sort((a, b) => ascii(a.memberId, b.memberId));
             const actual = playerStatistics[side].players
               .map(({ memberId, name, jerseyNo }) => ({ memberId, name, jerseyNo }))
               .sort((a, b) => ascii(a.memberId, b.memberId));

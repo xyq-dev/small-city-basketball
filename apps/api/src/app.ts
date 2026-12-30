@@ -733,7 +733,12 @@ export async function createApi(
     const seasons = new SeasonService(pool, options);
     const commerce = new CommerceService(pool, options, input.commercePayments);
     const scoring = new ScoringService(pool, options);
-    const organizer = new OrganizerService(pool, options);
+    const organizer = new OrganizerService(
+      pool,
+      options,
+      expansion.trade,
+      expansion.materialGuards,
+    );
     scoring.setConfirmHook((cookie, org, eventId) =>
       organizer.tryAutoResolvePlayin(cookie, org, eventId),
     );

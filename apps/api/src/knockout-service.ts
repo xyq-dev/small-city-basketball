@@ -241,6 +241,7 @@ export class KnockoutService extends SchedulingService {
           input.allocations,
           next!.fixtures.map((f) => f.fixtureKey),
           revision!.policy.slotDurationMinutes,
+          revision!.policy.fixtureDurations,
         );
         if (allocations.some((a) => !a.courtId || !a.startsAt))
           invalid('本轮每场比赛均须分配场地和时间');

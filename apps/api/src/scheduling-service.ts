@@ -928,6 +928,7 @@ export class SchedulingService extends ApplicationService {
         input.allocations,
         fixtures.map((f) => f.fixtureKey),
         revision.policy.slotDurationMinutes,
+        revision.policy.fixtureDurations,
       );
       await this.courts(
         client,

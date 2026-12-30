@@ -162,6 +162,7 @@ export function parseAllocationInput(
   value: unknown,
   fixtureKeys: string[],
   slotMinutes: number,
+  fixtureDurations?: Record<string, number>,
 ): ScheduleAllocation[] {
   integer(slotMinutes, 'slotDurationMinutes', 1, 1440);
   if (!Array.isArray(value) || value.length !== fixtureKeys.length || value.length > 992)
@@ -182,7 +183,11 @@ export function parseAllocationInput(
     if (allocation.courtId === null || allocation.startsAt === null)
       invalid('场地和开始时间须同时填写或同时清除');
     const startsAt = parseScheduleTimestamp(allocation.startsAt);
-    const endsAt = new Date(Date.parse(startsAt) + slotMinutes * MINUTE).toISOString();
+    const minutes =
+      fixtureDurations && fixtureDurations[allocation.fixtureKey] !== undefined
+        ? integer(fixtureDurations[allocation.fixtureKey], 'fixtureDurations', 30, 1440)
+        : slotMinutes;
+    const endsAt = new Date(Date.parse(startsAt) + minutes * MINUTE).toISOString();
     if (!/^\d{4}-/.test(endsAt)) invalid('预计结束时间超出支持年份');
     return {
       fixtureKey: allocation.fixtureKey,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type {
   EventRulesetData,
   GroupAdvancementMode,
@@ -19,7 +19,10 @@ import { defaultPlayinPairs } from './group-knockout-domain.js';
 import { parseScheduleTimestamp } from './scheduling-domain.js';
 import { requestFingerprint } from './recruitment-domain.js';
 import { readEntryParticipantEligibility } from './participant-materials-eligibility.js';
+import type { ParticipantMaterialGuards } from './participant-materials-guards.js';
 import { participantKey, participantKeyId } from './participant-materials-domain.js';
+import type { SourceTradeHooks } from './trade-source-hooks.js';
+import type { ApiOptions } from './service.js';
 
 type Scope = { cookie: string | undefined; org: string; event: string };
 
@@ -31,6 +34,15 @@ interface ProxyPlayerInput {
 }
 
 export class OrganizerService extends GroupKnockoutService {
+  constructor(
+    pool: Pool,
+    options: ApiOptions,
+    private readonly trade?: SourceTradeHooks,
+    private readonly materialGuards: ParticipantMaterialGuards = {},
+  ) {
+    super(pool, options);
+  }
+
   private async loadRuleset(
     c: PoolClient,
     orgId: string,
@@ -1088,7 +1100,12 @@ export class OrganizerService extends GroupKnockoutService {
             [ctx.orgId, team.teamId],
           )
         ).rows;
-        const memberByName = new Map(existingMembers.map((m) => [m.name, m.id]));
+        const membersByName = new Map<string, string[]>();
+        for (const member of existingMembers) {
+          const ids = membersByName.get(member.name) ?? [];
+          ids.push(member.id);
+          membersByName.set(member.name, ids);
+        }
         const resolvedPlayers: {
           memberId: string;
           name: string;
@@ -1096,14 +1113,21 @@ export class OrganizerService extends GroupKnockoutService {
           playerKind: PlayerJerseyKind;
         }[] = [];
         for (const p of team.players) {
-          let memberId = memberByName.get(p.name);
+          const matches = membersByName.get(p.name) ?? [];
+          if (matches.length > 1)
+            throw new ApiError(
+              422,
+              'AMBIGUOUS_TEAM_MEMBER',
+              `球队「${team.teamName}」存在多名同名队员「${p.name}」，请先在球队资料中区分后再导入`,
+            );
+          let memberId = matches[0];
           if (!memberId) {
             memberId = randomUUID();
             await c.query(
               "INSERT INTO team_members(id,org_id,team_id,name,status) VALUES($1,$2,$3,$4,'ACTIVE')",
               [memberId, ctx.orgId, team.teamId, p.name],
             );
-            memberByName.set(p.name, memberId);
+            membersByName.set(p.name, [memberId]);
           }
           resolvedPlayers.push({
             memberId,
@@ -1254,7 +1278,12 @@ export class OrganizerService extends GroupKnockoutService {
           [ctx.orgId, entryRow.team_id],
         )
       ).rows;
-      const byName = new Map(existingMembers.map((m) => [m.name, m.id]));
+      const membersByName = new Map<string, string[]>();
+      for (const member of existingMembers) {
+        const ids = membersByName.get(member.name) ?? [];
+        ids.push(member.id);
+        membersByName.set(member.name, ids);
+      }
       const revisionId = randomUUID();
       const nextRev = (
         await c.query<{ v: number }>(
@@ -1267,14 +1296,21 @@ export class OrganizerService extends GroupKnockoutService {
         [revisionId, ctx.orgId, e.id, entryRow.team_id, entryRow.id, nextRev, ctx.user.id],
       );
       for (const p of parsedPlayers) {
-        let memberId = byName.get(p.name);
+        const matches = membersByName.get(p.name) ?? [];
+        if (matches.length > 1)
+          throw new ApiError(
+            422,
+            'AMBIGUOUS_TEAM_MEMBER',
+            `球队「${entryRow.team_name}」存在多名同名队员「${p.name}」，请先在球队资料中区分后再保存`,
+          );
+        let memberId = matches[0];
         if (!memberId) {
           memberId = randomUUID();
           await c.query(
             "INSERT INTO team_members(id,org_id,team_id,name,status) VALUES($1,$2,$3,$4,'ACTIVE')",
             [memberId, ctx.orgId, entryRow.team_id, p.name],
           );
-          byName.set(p.name, memberId);
+          membersByName.set(p.name, [memberId]);
         }
         await c.query(
           'INSERT INTO entry_roster_players(org_id,revision_id,entry_id,team_id,member_id,name,jersey_no,player_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
@@ -1434,19 +1470,23 @@ export class OrganizerService extends GroupKnockoutService {
               reasons.push(err instanceof Error ? err.message : '球衣号码不符合本届规则');
             }
             if (rules.requireParticipantMaterials) {
-              const eligibility = await readEntryParticipantEligibility(c, {
-                orgId: ctx.orgId,
-                eventId: e.id,
-                entryId: entry.id,
-                rosterRevisionId: entry.roster_revision_id,
-                rulesetId: rules.id,
-                startDate: e.start_date,
-                endDate: e.end_date,
-                requireParticipantMaterials: true,
-                requireInsurance: rules.requireInsurance,
-                keyId,
-                participantDataKey: this.options.participantDataKey,
-              });
+              const eligibility = await readEntryParticipantEligibility(
+                c,
+                {
+                  orgId: ctx.orgId,
+                  eventId: e.id,
+                  entryId: entry.id,
+                  rosterRevisionId: entry.roster_revision_id,
+                  rulesetId: rules.id,
+                  startDate: e.start_date,
+                  endDate: e.end_date,
+                  requireParticipantMaterials: true,
+                  requireInsurance: rules.requireInsurance,
+                  keyId,
+                  participantDataKey: this.options.participantDataKey,
+                },
+                this.materialGuards,
+              );
               if (!eligibility.ready) {
                 reasons.push('本人资料、照片或保险审核未全部通过');
               }
@@ -1456,6 +1496,16 @@ export class OrganizerService extends GroupKnockoutService {
           reasons.push(`当前状态为 ${entry.status}，不能退回补齐`);
         }
 
+        if (action === 'APPROVE') {
+          try {
+            await this.trade?.assertSourceFinancialGate(c, 'ENTRY_FEE', entry.id);
+            await this.trade?.assertSourceFinancialGate(c, 'ENTRY_DEPOSIT', entry.id);
+          } catch (err) {
+            reasons.push(
+              err instanceof Error ? err.message : '报名费或保证金尚未确认，不能审核通过',
+            );
+          }
+        }
         if (reasons.length) {
           skipped.push({ entryId: entry.id, teamName: entry.team_name, reasons });
           continue;
