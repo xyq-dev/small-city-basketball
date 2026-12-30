@@ -84,9 +84,10 @@ const parseRow = (raw: unknown): ImportedGame => {
   };
 };
 
-export function planImport(
+// Team-only input keeps roster approval completely outside the public announcement path.
+export function prepareImport(
   raw: unknown,
-  freeze: RegistrationFreezeData,
+  source: { entries: Array<{ entryId: string; teamName: string; teamId: string }> },
   event: { id: string; version: number; format: string; start_date: string; end_date: string },
   courts: Court[],
   declared: Map<string, string>,
@@ -106,7 +107,7 @@ export function planImport(
   ]);
   if (!Array.isArray(input.rows) || input.rows.length < 1 || input.rows.length > 496)
     invalid('请导入完整赛程，最多 496 场');
-  const importMode =
+  const importMode: 'STANDARD' | 'EXTERNAL_OFFICIAL' =
     input.mode === undefined || input.mode === 'STANDARD'
       ? 'STANDARD'
       : input.mode === 'EXTERNAL_OFFICIAL'
@@ -123,8 +124,8 @@ export function planImport(
   const defaultDurationMs = defaultDurationMinutes * 60000;
   const grouped = event.format === 'GROUP_KNOCKOUT';
   if (!grouped && event.format !== 'ROUND_ROBIN') invalid('当前支持单循环与分组淘汰的小组赛导入');
-  const entries = new Map(freeze.entries.map((e) => [e.teamName, e]));
-  if (entries.size !== freeze.entries.length) invalid('存在同名球队，请先核对冻结名单');
+  const entries = new Map(source.entries.map((e) => [e.teamName, e]));
+  if (entries.size !== source.entries.length) invalid('存在同名球队，请先核对参赛球队');
 
   const membership = new Map<string, string>();
   const games = new Map<
@@ -149,7 +150,7 @@ export function planImport(
       away = entries.get(row.away);
     const court = courts.find((c) => c.name === row.court);
     if (!court || !home || !away || home === away)
-      invalid('第 ' + (index + 1) + ' 场请核对本届冻结队名和启用场地');
+      invalid('第 ' + (index + 1) + ' 场请核对本届参赛队名和启用场地');
     if (row.officialOrder !== undefined) {
       if (seenOrders.has(row.officialOrder)) invalid('正式场序 ' + row.officialOrder + ' 重复');
       seenOrders.add(row.officialOrder);
@@ -201,7 +202,10 @@ export function planImport(
         const cur = list[i]!;
         const nxt = list[i + 1]!;
         const gapMinutes = Math.round((nxt.start - cur.start) / 60000);
-        if (gapMinutes >= MIN_OFFICIAL_GAP_MINUTES && gapMinutes < defaultDurationMinutes) {
+        if (
+          gapMinutes >= MIN_OFFICIAL_GAP_MINUTES &&
+          gapMinutes < Math.max(defaultDurationMinutes, HIGH_RISK_GAP_MINUTES)
+        ) {
           const suggested = Math.min(defaultDurationMinutes, gapMinutes);
           if (cur.row.durationMinutes === undefined) {
             rowDurations[cur.index] = suggested;
@@ -252,7 +256,7 @@ export function planImport(
   if (grouped) {
     const count = new Set(membership.values()).size;
     if (![2, 4, 8].includes(count) || membership.size !== entries.size)
-      invalid('分组须完整覆盖冻结球队，支持 2、4 或 8 组');
+      invalid('分组须完整覆盖参赛球队，支持 2、4 或 8 组');
     // Use the same snake order that the publication constraint and final bracket replay use.
     const bins = Array.from({ length: count }, (_, i) =>
       [...membership]
@@ -279,7 +283,6 @@ export function planImport(
     };
   }
 
-  // First generate pairings with base policy to know fixtureKeys, then attach per-fixture durations if EXTERNAL_OFFICIAL.
   const basePolicyInput = {
     slotDurationMinutes: defaultDurationMinutes,
     minRestMinutes: 0,
@@ -293,6 +296,79 @@ export function planImport(
     })),
   };
   const basePolicy = parseSchedulePolicy(basePolicyInput);
+  const conflicts: Conflict[] = [];
+  const busy = [...slots, ...bookings];
+  for (const [index, slot] of slots.entries()) {
+    const slotDurationMs = slot.end - slot.start;
+    const overlap = (start: number, all: boolean) =>
+      busy.find(
+        (b, j) =>
+          j !== index &&
+          (all || j < index || j >= slots.length) &&
+          start < b.end &&
+          b.start < start + slotDurationMs &&
+          slot.resources.some((k) => b.resources.includes(k)),
+      );
+    const hit = overlap(slot.start, false);
+    if (!hit) continue;
+    const conflict: Conflict = {
+      index,
+      message: hit.resources.includes(slot.resources[0]!) ? '场地时间冲突' : '球队时间冲突',
+    };
+    if (importMode === 'STANDARD') {
+      let t = hit.end;
+      for (let i = 0; i < 96 && t + slotDurationMs <= until; i++) {
+        const next = overlap(t, true);
+        if (next) {
+          t = next.end;
+          continue;
+        }
+        if (local(t).slice(0, 10) === rows[index]!.date) {
+          conflict.suggestion = {
+            date: local(t).slice(0, 10),
+            time: local(t).slice(11, 16),
+            court: rows[index]!.court,
+          };
+        }
+        break;
+      }
+    }
+    conflicts.push(conflict);
+  }
+
+  return {
+    rows,
+    games,
+    conflicts,
+    groupConfig,
+    basePolicyInput,
+    basePolicy,
+    importMode,
+    shortGapWarnings,
+    defaultDurationMinutes,
+  };
+}
+
+export function planImport(
+  raw: unknown,
+  freeze: RegistrationFreezeData,
+  event: { id: string; version: number; format: string; start_date: string; end_date: string },
+  courts: Court[],
+  declared: Map<string, string>,
+  bookings: Booking[] = [],
+  options: { advancementMode?: GroupAdvancementMode; playinPairs?: PlayinPairRule[] } = {},
+) {
+  const {
+    rows,
+    games,
+    conflicts,
+    groupConfig,
+    basePolicyInput,
+    basePolicy,
+    importMode,
+    shortGapWarnings,
+    defaultDurationMinutes,
+  } = prepareImport(raw, freeze, event, courts, declared, bookings, options);
   const seedHash = requestFingerprint({
     rows,
     policy: basePolicy,
@@ -342,46 +418,6 @@ export function planImport(
     f.startsAt = new Date(game.start).toISOString();
     f.endsAt = new Date(game.end).toISOString();
     if (game.officialOrder !== null) f.officialOrder = game.officialOrder;
-  }
-
-  const conflicts: Conflict[] = [];
-  const busy = [...slots, ...bookings];
-  for (const [index, slot] of slots.entries()) {
-    const slotDurationMs = slot.end - slot.start;
-    const overlap = (start: number, all: boolean) =>
-      busy.find(
-        (b, j) =>
-          j !== index &&
-          (all || j < index || j >= slots.length) &&
-          start < b.end &&
-          b.start < start + slotDurationMs &&
-          slot.resources.some((k) => b.resources.includes(k)),
-      );
-    const hit = overlap(slot.start, false);
-    if (!hit) continue;
-    const conflict: Conflict = {
-      index,
-      message: hit.resources.includes(slot.resources[0]!) ? '场地时间冲突' : '球队时间冲突',
-    };
-    if (importMode === 'STANDARD') {
-      let t = hit.end;
-      for (let i = 0; i < 96 && t + slotDurationMs <= until; i++) {
-        const next = overlap(t, true);
-        if (next) {
-          t = next.end;
-          continue;
-        }
-        if (local(t).slice(0, 10) === rows[index]!.date) {
-          conflict.suggestion = {
-            date: local(t).slice(0, 10),
-            time: local(t).slice(11, 16),
-            court: rows[index]!.court,
-          };
-        }
-        break;
-      }
-    }
-    conflicts.push(conflict);
   }
 
   const requiresShortGapConfirmation = shortGapWarnings.some((w) => w.requiresConfirmation);

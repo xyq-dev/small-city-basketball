@@ -7,7 +7,10 @@ import type {
   PlayerJerseyKind,
 } from '@small-city-basketball/contracts';
 import { GroupKnockoutService } from './group-knockout-service.js';
-import type { RevisionRow } from './scheduling-service.js';
+import { normalizeCity } from './directory-domain.js';
+import { canAnnounce, planNotice, type ScheduleNotice } from './schedule-notice.js';
+import type { OrgActor } from './service.js';
+import type { EventAccess, RevisionRow } from './scheduling-service.js';
 import { ApiError, forbidden, notFound } from './errors.js';
 import { isAdministrator } from './service.js';
 import { invalid, objectInput, resourceId, text } from './validation.js';
@@ -157,11 +160,12 @@ export class OrganizerService extends GroupKnockoutService {
         await c.query(
           `SELECT region,players_per_side AS "playersPerSide",team_count AS "teamCount",cover,
            advancement_mode AS "advancementMode",short_gap_confirmed AS "shortGapConfirmed",
-           short_gap_reason AS "shortGapReason"
+           short_gap_reason AS "shortGapReason",schedule_notice AS notice
            FROM organizer_settings WHERE org_id=$1 AND event_id=$2`,
           args,
         )
       ).rows[0];
+      const notice: ScheduleNotice | null = organizerRow?.notice ?? null;
       const organizer = organizerRow
         ? {
             region: organizerRow.region,
@@ -236,9 +240,7 @@ export class OrganizerService extends GroupKnockoutService {
       const ready = !!freeze && count >= 2;
       const valid =
         published || !!(revision && (await this.validation(c, ctx, access, revision)).valid);
-      const rules =
-        !groups ||
-        !!(e as unknown as { locked_standings_ruleset_id: string }).locked_standings_ruleset_id;
+      const rules = !groups || !!e.locked_standings_ruleset_id;
       const checks = [
         { key: 'info', label: '赛事资料', passed: !!e.name, detail: e.start_date + ' 开赛' },
         {
@@ -298,11 +300,233 @@ export class OrganizerService extends GroupKnockoutService {
           checks.every((x) => x.passed),
         published,
         courts,
+        scheduleNotice: notice
+          ? {
+              publicEventId: notice.publicEventId,
+              createdAt: notice.createdAt,
+              durationMinutes: notice.durationMinutes,
+              city: notice.city,
+              slots: notice.slots,
+              rows: notice.rows.map(
+                ({ home, away, date, time, court, group, officialOrder, durationMinutes }) => ({
+                  home,
+                  away,
+                  date,
+                  time,
+                  court,
+                  group,
+                  officialOrder,
+                  durationMinutes,
+                }),
+              ),
+            }
+          : null,
+        canPublishNotice: !notice && canAnnounce(e.format, e.status, rules, !!freeze, teams.length),
         canImportTeams: isAdministrator(ctx.role) && e.status === 'REGISTRATION_OPEN',
         canImportSchedule:
           scheduling.capabilities.canGenerate &&
           ['GROUP_KNOCKOUT', 'ROUND_ROBIN'].includes(e.format),
       };
+    });
+  }
+
+  private async importResources(
+    c: PoolClient,
+    ctx: OrgActor,
+    e: EventAccess['row'],
+    entries: { teamId: string }[],
+  ) {
+    const courts = (
+      await c.query<{ name: string; id: string }>(
+        "SELECT id,name FROM courts WHERE org_id=$1 AND status='ACTIVE' ORDER BY id FOR SHARE",
+        [ctx.orgId],
+      )
+    ).rows;
+    const from = e.start_date + 'T00:00:00+08:00',
+      to = e.end_date + 'T23:59:59.999+08:00';
+    const occupied = (
+      await c.query(
+        `SELECT 'court:'||court_id AS key,starts_at,ends_at FROM court_reservations WHERE org_id=$1 AND starts_at<$3 AND ends_at>$2 UNION ALL
+           SELECT 'team:'||team_id AS key,starts_at,ends_at FROM team_reservations WHERE org_id=$1 AND starts_at<$3 AND ends_at>$2 AND team_id=ANY($4::uuid[]) LIMIT 10001`,
+        [ctx.orgId, from, to, entries.map((x) => x.teamId)],
+      )
+    ).rows;
+    if (occupied.length > 10000) invalid('资源占用过多，请缩短比赛时段');
+    const local = await this.localReservations(
+      c,
+      [...courts.map((k) => 'court:' + k.id), ...entries.map((t) => 'team:' + t.teamId)],
+      from,
+      to,
+      0,
+    );
+    return {
+      courts,
+      bookings: [
+        ...occupied.map((r) => ({
+          start: r.starts_at.getTime(),
+          end: r.ends_at.getTime(),
+          resources: [r.key],
+        })),
+        ...local.map((r) => ({
+          start: Date.parse(r.startsAt),
+          end: Date.parse(r.endsAt),
+          resources: [r.kind.toLowerCase() + ':' + r.resourceId],
+        })),
+      ],
+    };
+  }
+
+  private checkGaps(
+    plan: Pick<ReturnType<typeof planImport>, 'requiresShortGapConfirmation' | 'shortGapWarnings'>,
+    rawBody: Record<string, unknown>,
+  ) {
+    const { shortGapConfirmed, shortGapReason } = rawBody;
+    let confirmedReason: string | null = null;
+    if (plan.requiresShortGapConfirmation) {
+      if (shortGapConfirmed !== true)
+        throw new ApiError(
+          409,
+          'SHORT_GAP_CONFIRMATION_REQUIRED',
+          '赛程存在小于60分钟的短间隔风险场次，需主办方勾选确认并填写说明后方可保存',
+          { shortGapWarnings: plan.shortGapWarnings },
+        );
+      confirmedReason = text(shortGapReason, 'shortGapReason', 4, 500);
+    }
+    return confirmedReason;
+  }
+
+  async scheduleNotice({ cookie, org, event }: Scope, raw: unknown, commit: boolean) {
+    const body = objectInput(raw, [
+      'rows',
+      'durationMinutes',
+      'mode',
+      'expectedEventVersion',
+      'hash',
+      'slots',
+      'city',
+      'confirmPublic',
+      'shortGapConfirmed',
+      'shortGapReason',
+    ]);
+    return this.transaction(async (c) => {
+      const ctx = await this.context(c, cookie, org);
+      if (commit) await this.mutex(c, ctx.orgId);
+      const access = await this.event(c, ctx, event, commit);
+      if (!access.canManage) throw forbidden();
+      const e = access.row;
+      if (expectedVersion(body.expectedEventVersion) !== e.version)
+        throw new ApiError(409, 'STALE_PREVIEW', '赛事已更新，请重新预览');
+      const args = [ctx.orgId, e.id];
+      const existing = await c.query(
+        'SELECT 1 FROM organizer_settings WHERE org_id=$1 AND event_id=$2 AND schedule_notice IS NOT NULL',
+        args,
+      );
+      if (existing.rowCount) throw new ApiError(409, 'NOTICE_ALREADY_PUBLIC', '请先撤下原赛程公告');
+      const teams = (
+        await c.query<{ teamName: string; entryId: string; teamId: string; group: string }>(
+          `SELECT r.id AS "entryId",r.team_id AS "teamId",r.team_name AS "teamName", COALESCE(o.group_key,'') AS "group"
+         FROM entries r LEFT JOIN organizer_entries o ON (o.org_id,o.event_id,o.entry_id)=(r.org_id,r.event_id,r.id)
+         WHERE r.org_id=$1 AND r.event_id=$2 AND r.status NOT IN ('REJECTED','WITHDRAWN')
+         ORDER BY r.id FOR SHARE OF r`,
+          args,
+        )
+      ).rows;
+      if (
+        !canAnnounce(
+          e.format,
+          e.status,
+          !!e.locked_standings_ruleset_id,
+          !!(await this.freeze(c, ctx.orgId, e.id)),
+          teams.length,
+        )
+      )
+        throw new ApiError(
+          409,
+          'NOTICE_NOT_OPEN',
+          '请先确认32队、分组赛制和已发布的积分规则，在冻结报名前公告赛程',
+        );
+      if (
+        !Array.isArray(body.slots) ||
+        body.slots.length !== 8 ||
+        body.slots.some(
+          (s) =>
+            !s ||
+            typeof s !== 'object' ||
+            !['slotCode', 'homeGroupKey', 'awayGroupKey'].every(
+              (key) => typeof s[key] === 'string' && s[key].trim(),
+            ) ||
+            ![2, 3].includes(s.homeGroupRank) ||
+            ![2, 3].includes(s.awayGroupRank),
+        )
+      )
+        invalid('请完整填写8场附加赛编号和名次来源');
+      const { courts, bookings } = await this.importResources(c, ctx, e, teams);
+      const prepared = await this.preparePlayin(c, ctx, access, {
+        expectedEventVersion: e.version,
+        durationMinutes: body.durationMinutes,
+        slots: body.slots,
+      });
+      const plan = planNotice({
+        body,
+        event: e,
+        teams,
+        courts,
+        bookings,
+        slots: prepared.slots,
+        city: normalizeCity(body.city, invalid),
+      });
+      if (!commit) return plan.view;
+      if (body.confirmPublic !== true) invalid('请明确确认公开赛程并列入公开目录');
+      if (body.hash !== plan.view.hash)
+        throw new ApiError(409, 'STALE_PREVIEW', '预览已变化，请重新确认');
+      if (plan.view.conflicts.length) invalid('请先解决赛程冲突');
+      const reason = this.checkGaps(plan.view, body);
+      const notice = plan.materialize();
+      await this.ensureFreshSession(c, ctx);
+      // Slot upsert and event version bump are atomic with the snapshot and audit.
+      await prepared.save();
+      await c.query(
+        'UPDATE organizer_settings SET schedule_notice=$3::jsonb WHERE org_id=$1 AND event_id=$2',
+        [...args, JSON.stringify(notice)],
+      );
+      await this.audit(c, ctx.user.id, ctx.orgId, 'schedule_notice.published', 'event', e.id, {
+        hash: notice.hash,
+        reason,
+        listed: true,
+        matchCount: 48,
+        slotCount: 8,
+      });
+      return {
+        publicEventId: notice.publicEventId,
+        matchCount: 48,
+        slotCount: 8,
+        eventVersion: e.version + 1,
+      };
+    });
+  }
+
+  async withdrawNotice({ cookie, org, event }: Scope, raw: unknown) {
+    const body = objectInput(raw, ['expectedEventVersion', 'publicEventId']);
+    return this.transaction(async (c) => {
+      const ctx = await this.context(c, cookie, org);
+      const access = await this.event(c, ctx, event, true);
+      if (!access.canManage) throw forbidden();
+      const e = access.row;
+      if (e.version !== expectedVersion(body.expectedEventVersion))
+        throw new ApiError(409, 'VERSION_CONFLICT', '赛事已更新');
+      const id = text(body.publicEventId, 'publicEventId', 43, 43);
+      await this.ensureFreshSession(c, ctx);
+      const removed = await c.query(
+        "UPDATE organizer_settings SET schedule_notice=NULL WHERE org_id=$1 AND event_id=$2 AND schedule_notice->>'publicEventId'=$3",
+        [ctx.orgId, e.id, id],
+      );
+      if (!removed.rowCount) throw notFound();
+      await c.query(
+        'UPDATE events SET version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
+        [ctx.orgId, e.id],
+      );
+      await this.audit(c, ctx.user.id, ctx.orgId, 'schedule_notice.withdrawn', 'event', e.id);
+      return { withdrawn: true, eventVersion: e.version + 1 };
     });
   }
 
@@ -344,53 +568,20 @@ export class OrganizerService extends GroupKnockoutService {
             awayGroupRank: r.away_group_rank,
           }))
         : undefined;
-      const courts = (
-        await c.query<{ name: string; id: string }>(
-          "SELECT id,name FROM courts WHERE org_id=$1 AND status='ACTIVE' ORDER BY id FOR SHARE",
-          [ctx.orgId],
-        )
-      ).rows;
+      const { courts, bookings } = await this.importResources(c, ctx, e, freeze.entries);
       const names = (
         await c.query(
           'SELECT entry_id,group_key FROM organizer_entries WHERE org_id=$1 AND event_id=$2 AND group_key IS NOT NULL',
           [ctx.orgId, e.id],
         )
       ).rows;
-      const from = e.start_date + 'T00:00:00+08:00',
-        to = e.end_date + 'T23:59:59.999+08:00';
-      const occupied = (
-        await c.query(
-          `SELECT 'court:'||court_id AS key,starts_at,ends_at FROM court_reservations WHERE org_id=$1 AND starts_at<$3 AND ends_at>$2 UNION ALL
-           SELECT 'team:'||team_id AS key,starts_at,ends_at FROM team_reservations WHERE org_id=$1 AND starts_at<$3 AND ends_at>$2 AND team_id=ANY($4::uuid[]) LIMIT 10001`,
-          [ctx.orgId, from, to, freeze.entries.map((x) => x.teamId)],
-        )
-      ).rows;
-      if (occupied.length > 10000) invalid('资源占用过多，请缩短比赛时段');
-      const local = await this.localReservations(
-        c,
-        [...courts.map((k) => 'court:' + k.id), ...freeze.entries.map((t) => 'team:' + t.teamId)],
-        from,
-        to,
-        0,
-      );
       const plan = planImport(
         body,
         freeze,
         e,
         courts,
         new Map(names.map((t) => [t.entry_id, t.group_key])),
-        [
-          ...occupied.map((r) => ({
-            start: r.starts_at.getTime(),
-            end: r.ends_at.getTime(),
-            resources: [r.key],
-          })),
-          ...local.map((r) => ({
-            start: Date.parse(r.startsAt),
-            end: Date.parse(r.endsAt),
-            resources: [r.kind.toLowerCase() + ':' + r.resourceId],
-          })),
-        ],
+        bookings,
         {
           advancementMode: settingsRow?.advancement_mode,
           playinPairs,
@@ -398,21 +589,11 @@ export class OrganizerService extends GroupKnockoutService {
       );
       if (!commit) return plan.view;
       const rawBody = body as Record<string, unknown>;
-      const { hash, expectedEventVersion, shortGapConfirmed, shortGapReason } = rawBody;
+      const { hash, expectedEventVersion } = rawBody;
       if (hash !== plan.view.hash || expectedEventVersion !== e.version)
         throw new ApiError(409, 'STALE_PREVIEW', '赛事或导入表已变更，请重新预览');
       if (plan.view.conflicts.length) invalid('仍有场地或球队冲突，未写入草稿');
-      let confirmedReason: string | null = null;
-      if (plan.requiresShortGapConfirmation) {
-        if (shortGapConfirmed !== true)
-          throw new ApiError(
-            409,
-            'SHORT_GAP_CONFIRMATION_REQUIRED',
-            '赛程存在小于60分钟的短间隔风险场次，需主办方勾选确认并填写说明后方可保存',
-            { shortGapWarnings: plan.shortGapWarnings },
-          );
-        confirmedReason = text(shortGapReason, 'shortGapReason', 4, 500);
-      }
+      const confirmedReason = this.checkGaps(plan, rawBody);
       const revision = await this.storeSchedule(
         c,
         ctx,
@@ -547,6 +728,24 @@ export class OrganizerService extends GroupKnockoutService {
   }
 
   async putPlayinSlots({ cookie, org, event }: Scope, raw: unknown) {
+    return this.transaction(async (c) => {
+      const ctx = await this.context(c, cookie, org);
+      const access = await this.event(c, ctx, event, true);
+      if (!access.canManage) throw forbidden();
+      if (
+        (
+          await c.query(
+            'SELECT 1 FROM organizer_settings WHERE org_id=$1 AND event_id=$2 AND schedule_notice IS NOT NULL',
+            [ctx.orgId, access.row.id],
+          )
+        ).rowCount
+      )
+        throw new ApiError(409, 'NOTICE_ALREADY_PUBLIC', '修改附加赛前请先撤下赛程公告');
+      return (await this.preparePlayin(c, ctx, access, raw)).save();
+    });
+  }
+
+  private async preparePlayin(c: PoolClient, ctx: OrgActor, access: EventAccess, raw: unknown) {
     const input = objectInput(raw, ['expectedEventVersion', 'durationMinutes', 'slots']);
     const version = expectedVersion(input.expectedEventVersion);
     const defaultDuration =
@@ -556,208 +755,214 @@ export class OrganizerService extends GroupKnockoutService {
     if (!Array.isArray(input.slots) || ![4, 8].includes(input.slots.length))
       invalid('附加赛占位配置须为 4 场或 8 场');
     const rawSlots = input.slots as unknown[];
-    return this.transaction(async (c) => {
-      const ctx = await this.context(c, cookie, org);
-      const access = await this.event(c, ctx, event, true);
-      if (!access.canManage) throw forbidden();
-      const e = access.row;
-      if (e.format !== 'GROUP_KNOCKOUT')
-        throw new ApiError(422, 'UNSUPPORTED_EVENT_FORMAT', '仅分组接淘汰赛事支持附加赛占位配置');
-      if (e.version !== version)
-        throw new ApiError(409, 'VERSION_CONFLICT', '赛事已更新，请刷新后再保存');
-      const existingPub = await c.query(
-        'SELECT 1 FROM group_qualification_publications WHERE org_id=$1 AND event_id=$2',
+    const e = access.row;
+    if (e.format !== 'GROUP_KNOCKOUT')
+      throw new ApiError(422, 'UNSUPPORTED_EVENT_FORMAT', '仅分组接淘汰赛事支持附加赛占位配置');
+    if (e.version !== version)
+      throw new ApiError(409, 'VERSION_CONFLICT', '赛事已更新，请刷新后再保存');
+    const existingPub = await c.query(
+      'SELECT 1 FROM group_qualification_publications WHERE org_id=$1 AND event_id=$2',
+      [ctx.orgId, e.id],
+    );
+    if (existingPub.rowCount)
+      throw new ApiError(409, 'PLAYIN_ALREADY_PUBLISHED', '附加赛已正式解析发布，不能修改占位配置');
+    const courts = (
+      await c.query<{ id: string; name: string }>(
+        "SELECT id,name FROM courts WHERE org_id=$1 AND status='ACTIVE' ORDER BY id FOR SHARE",
+        [ctx.orgId],
+      )
+    ).rows;
+    const courtById = new Map(courts.map((ct) => [ct.id, ct]));
+    const courtByName = new Map(courts.map((ct) => [ct.name, ct]));
+    const groupCount = rawSlots.length as 4 | 8;
+    const validGroups = new Set(
+      Array.from({ length: groupCount }, (_, i) => String.fromCharCode(65 + i)),
+    );
+    const from = Date.parse(e.start_date + 'T00:00:00+08:00');
+    const until = Date.parse(e.end_date + 'T00:00:00+08:00') + 86400000;
+    const seenCodes = new Set<string>();
+    const seenSeeds = new Set<string>();
+    const defaults = defaultPlayinPairs(groupCount);
+
+    const parsed = rawSlots.map((rawSlot, idx) => {
+      const s = objectInput(rawSlot, [
+        'slotCode',
+        'officialOrder',
+        'homeGroupKey',
+        'homeGroupRank',
+        'awayGroupKey',
+        'awayGroupRank',
+        'courtId',
+        'court',
+        'date',
+        'time',
+        'startsAt',
+        'durationMinutes',
+      ]);
+      const fallback = defaults[idx]!;
+      const slotCode =
+        typeof s.slotCode === 'string' && s.slotCode.trim()
+          ? s.slotCode.trim().toUpperCase()
+          : fallback.slotCode;
+      if (!/^P0[1-8]$/.test(slotCode) || seenCodes.has(slotCode)) invalid('附加赛编号无效或重复');
+      seenCodes.add(slotCode);
+      const homeGroupKey =
+        typeof s.homeGroupKey === 'string'
+          ? s.homeGroupKey.trim().toUpperCase()
+          : fallback.homeGroupKey;
+      const awayGroupKey =
+        typeof s.awayGroupKey === 'string'
+          ? s.awayGroupKey.trim().toUpperCase()
+          : fallback.awayGroupKey;
+      const homeGroupRank =
+        s.homeGroupRank === undefined ? fallback.homeGroupRank : Number(s.homeGroupRank);
+      const awayGroupRank =
+        s.awayGroupRank === undefined ? fallback.awayGroupRank : Number(s.awayGroupRank);
+      if (
+        !validGroups.has(homeGroupKey) ||
+        !validGroups.has(awayGroupKey) ||
+        homeGroupKey === awayGroupKey ||
+        !Number.isInteger(homeGroupRank) ||
+        !Number.isInteger(awayGroupRank) ||
+        homeGroupRank < 2 ||
+        homeGroupRank > 3 ||
+        awayGroupRank < 2 ||
+        awayGroupRank > 3
+      )
+        invalid('附加赛必须配置不同小组第2名与第3名交叉对阵');
+      const hs = `${homeGroupKey}${homeGroupRank}`;
+      const as = `${awayGroupKey}${awayGroupRank}`;
+      if (seenSeeds.has(hs) || seenSeeds.has(as)) invalid('同一小组名次只能参加一场附加赛');
+      seenSeeds.add(hs);
+      seenSeeds.add(as);
+      const ct =
+        typeof s.courtId === 'string'
+          ? courtById.get(resourceId(s.courtId))
+          : typeof s.court === 'string'
+            ? courtByName.get(s.court.trim())
+            : undefined;
+      if (!ct) invalid(`附加赛 ${slotCode} 请选择有效启用场地`);
+      const startsAtIso =
+        typeof s.startsAt === 'string'
+          ? parseScheduleTimestamp(s.startsAt)
+          : parseScheduleTimestamp(
+              text(s.date, 'date', 10, 10) + 'T' + text(s.time, 'time', 5, 5) + ':00+08:00',
+            );
+      const startMs = Date.parse(startsAtIso);
+      if (startMs < from || startMs >= until) invalid(`附加赛 ${slotCode} 超出赛事日期范围`);
+      let officialOrder: number | null = null;
+      if (s.officialOrder !== undefined && s.officialOrder !== null && s.officialOrder !== '') {
+        const n = Number(s.officialOrder);
+        if (!Number.isInteger(n) || n < 1 || n > 999) invalid('附加赛场序须为 1–999 的整数');
+        officialOrder = n;
+      }
+      const explicitDur =
+        s.durationMinutes !== undefined && s.durationMinutes !== null
+          ? Number(s.durationMinutes)
+          : undefined;
+      if (
+        explicitDur !== undefined &&
+        (!Number.isInteger(explicitDur) || explicitDur < 30 || explicitDur > 1440)
+      )
+        invalid('附加赛单场占用时长须为 30–1440 分钟');
+      return {
+        slotCode,
+        positionNo: idx + 1,
+        officialOrder,
+        homeGroupKey,
+        homeGroupRank,
+        awayGroupKey,
+        awayGroupRank,
+        courtId: ct.id,
+        courtName: ct.name,
+        startMs,
+        startsAtIso,
+        explicitDur,
+        durationMinutes: explicitDur ?? defaultDuration,
+        endsAtIso: '',
+      };
+    });
+
+    // Compute adjacent same-court occupancy cleanly (e.g. 19:00 & 20:25 => 85m) while blocking true overlap (< 30m).
+    const byCourt = new Map<string, typeof parsed>();
+    for (const p of parsed) {
+      const list = byCourt.get(p.courtId) ?? [];
+      list.push(p);
+      byCourt.set(p.courtId, list);
+    }
+    for (const list of byCourt.values()) {
+      list.sort((a, b) => a.startMs - b.startMs);
+      for (let i = 0; i < list.length; i++) {
+        const cur = list[i]!;
+        const nxt = list[i + 1];
+        if (nxt) {
+          const gapMin = Math.round((nxt.startMs - cur.startMs) / 60000);
+          if (gapMin < 30)
+            throw new ApiError(
+              409,
+              'SCHEDULE_CONFLICT',
+              `附加赛 ${cur.slotCode} 与 ${nxt.slotCode} 存在真实场地时间重叠`,
+            );
+          if (cur.explicitDur === undefined && gapMin < cur.durationMinutes) {
+            cur.durationMinutes = gapMin;
+          } else if (cur.durationMinutes > gapMin) {
+            throw new ApiError(
+              409,
+              'SCHEDULE_CONFLICT',
+              `附加赛 ${cur.slotCode} 占用时长与 ${nxt.slotCode} 冲突`,
+            );
+          }
+        }
+        const endMs = cur.startMs + cur.durationMinutes * 60000;
+        if (endMs > until) invalid(`附加赛 ${cur.slotCode} 结束时间超出赛事日期`);
+        cur.endsAtIso = new Date(endMs).toISOString();
+      }
+    }
+
+    await this.ensureFreshSession(c, ctx);
+    const existingRevision = (
+      await c.query<{ group_config: { playinPairs?: PlayinPairRule[] } | null }>(
+        'SELECT group_config FROM schedule_revisions WHERE org_id=$1 AND event_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1',
         [ctx.orgId, e.id],
-      );
-      if (existingPub.rowCount)
+      )
+    ).rows[0];
+    if (existingRevision) {
+      const configured =
+        existingRevision.group_config?.playinPairs ?? defaultPlayinPairs(groupCount);
+      const mismatch = parsed.some((slot) => {
+        const pair = configured.find((item) => item.slotCode === slot.slotCode);
+        return (
+          !pair ||
+          pair.homeGroupKey !== slot.homeGroupKey ||
+          pair.homeGroupRank !== slot.homeGroupRank ||
+          pair.awayGroupKey !== slot.awayGroupKey ||
+          pair.awayGroupRank !== slot.awayGroupRank
+        );
+      });
+      if (mismatch)
         throw new ApiError(
           409,
-          'PLAYIN_ALREADY_PUBLISHED',
-          '附加赛已正式解析发布，不能修改占位配置',
+          'PLAYIN_PAIRING_LOCKED',
+          '赛程已生成，附加赛对阵来源不能再改；如需调整请先处理现有赛程草稿',
         );
-      const courts = (
-        await c.query<{ id: string; name: string }>(
-          "SELECT id,name FROM courts WHERE org_id=$1 AND status='ACTIVE' ORDER BY id FOR SHARE",
-          [ctx.orgId],
-        )
-      ).rows;
-      const courtById = new Map(courts.map((ct) => [ct.id, ct]));
-      const courtByName = new Map(courts.map((ct) => [ct.name, ct]));
-      const groupCount = rawSlots.length as 4 | 8;
-      const validGroups = new Set(
-        Array.from({ length: groupCount }, (_, i) => String.fromCharCode(65 + i)),
-      );
-      const from = Date.parse(e.start_date + 'T00:00:00+08:00');
-      const until = Date.parse(e.end_date + 'T00:00:00+08:00') + 86400000;
-      const seenCodes = new Set<string>();
-      const seenSeeds = new Set<string>();
-      const defaults = defaultPlayinPairs(groupCount);
-
-      const parsed = rawSlots.map((rawSlot, idx) => {
-        const s = objectInput(rawSlot, [
-          'slotCode',
-          'officialOrder',
-          'homeGroupKey',
-          'homeGroupRank',
-          'awayGroupKey',
-          'awayGroupRank',
-          'courtId',
-          'court',
-          'date',
-          'time',
-          'startsAt',
-          'durationMinutes',
-        ]);
-        const fallback = defaults[idx]!;
-        const slotCode =
-          typeof s.slotCode === 'string' && s.slotCode.trim()
-            ? s.slotCode.trim().toUpperCase()
-            : fallback.slotCode;
-        if (!/^P0[1-8]$/.test(slotCode) || seenCodes.has(slotCode)) invalid('附加赛编号无效或重复');
-        seenCodes.add(slotCode);
-        const homeGroupKey =
-          typeof s.homeGroupKey === 'string'
-            ? s.homeGroupKey.trim().toUpperCase()
-            : fallback.homeGroupKey;
-        const awayGroupKey =
-          typeof s.awayGroupKey === 'string'
-            ? s.awayGroupKey.trim().toUpperCase()
-            : fallback.awayGroupKey;
-        const homeGroupRank =
-          s.homeGroupRank === undefined ? fallback.homeGroupRank : Number(s.homeGroupRank);
-        const awayGroupRank =
-          s.awayGroupRank === undefined ? fallback.awayGroupRank : Number(s.awayGroupRank);
-        if (
-          !validGroups.has(homeGroupKey) ||
-          !validGroups.has(awayGroupKey) ||
-          homeGroupKey === awayGroupKey ||
-          !Number.isInteger(homeGroupRank) ||
-          !Number.isInteger(awayGroupRank) ||
-          homeGroupRank < 2 ||
-          homeGroupRank > 3 ||
-          awayGroupRank < 2 ||
-          awayGroupRank > 3
-        )
-          invalid('附加赛必须配置不同小组第2名与第3名交叉对阵');
-        const hs = `${homeGroupKey}${homeGroupRank}`;
-        const as = `${awayGroupKey}${awayGroupRank}`;
-        if (seenSeeds.has(hs) || seenSeeds.has(as)) invalid('同一小组名次只能参加一场附加赛');
-        seenSeeds.add(hs);
-        seenSeeds.add(as);
-        const ct =
-          typeof s.courtId === 'string'
-            ? courtById.get(resourceId(s.courtId))
-            : typeof s.court === 'string'
-              ? courtByName.get(s.court.trim())
-              : undefined;
-        if (!ct) invalid(`附加赛 ${slotCode} 请选择有效启用场地`);
-        const startsAtIso =
-          typeof s.startsAt === 'string'
-            ? parseScheduleTimestamp(s.startsAt)
-            : parseScheduleTimestamp(
-                text(s.date, 'date', 10, 10) + 'T' + text(s.time, 'time', 5, 5) + ':00+08:00',
-              );
-        const startMs = Date.parse(startsAtIso);
-        if (startMs < from || startMs >= until) invalid(`附加赛 ${slotCode} 超出赛事日期范围`);
-        let officialOrder: number | null = null;
-        if (s.officialOrder !== undefined && s.officialOrder !== null && s.officialOrder !== '') {
-          const n = Number(s.officialOrder);
-          if (!Number.isInteger(n) || n < 1 || n > 999) invalid('附加赛场序须为 1–999 的整数');
-          officialOrder = n;
-        }
-        const explicitDur =
-          s.durationMinutes !== undefined && s.durationMinutes !== null
-            ? Number(s.durationMinutes)
-            : undefined;
-        if (
-          explicitDur !== undefined &&
-          (!Number.isInteger(explicitDur) || explicitDur < 30 || explicitDur > 1440)
-        )
-          invalid('附加赛单场占用时长须为 30–1440 分钟');
-        return {
-          slotCode,
-          positionNo: idx + 1,
-          officialOrder,
-          homeGroupKey,
-          homeGroupRank,
-          awayGroupKey,
-          awayGroupRank,
-          courtId: ct.id,
-          courtName: ct.name,
-          startMs,
-          startsAtIso,
-          explicitDur,
-          durationMinutes: explicitDur ?? defaultDuration,
-          endsAtIso: '',
-        };
-      });
-
-      // Compute adjacent same-court occupancy cleanly (e.g. 19:00 & 20:25 => 85m) while blocking true overlap (< 30m).
-      const byCourt = new Map<string, typeof parsed>();
-      for (const p of parsed) {
-        const list = byCourt.get(p.courtId) ?? [];
-        list.push(p);
-        byCourt.set(p.courtId, list);
-      }
-      for (const list of byCourt.values()) {
-        list.sort((a, b) => a.startMs - b.startMs);
-        for (let i = 0; i < list.length; i++) {
-          const cur = list[i]!;
-          const nxt = list[i + 1];
-          if (nxt) {
-            const gapMin = Math.round((nxt.startMs - cur.startMs) / 60000);
-            if (gapMin < 30)
-              throw new ApiError(
-                409,
-                'SCHEDULE_CONFLICT',
-                `附加赛 ${cur.slotCode} 与 ${nxt.slotCode} 存在真实场地时间重叠`,
-              );
-            if (cur.explicitDur === undefined && gapMin < cur.durationMinutes) {
-              cur.durationMinutes = gapMin;
-            } else if (cur.durationMinutes > gapMin) {
-              throw new ApiError(
-                409,
-                'SCHEDULE_CONFLICT',
-                `附加赛 ${cur.slotCode} 占用时长与 ${nxt.slotCode} 冲突`,
-              );
-            }
-          }
-          const endMs = cur.startMs + cur.durationMinutes * 60000;
-          if (endMs > until) invalid(`附加赛 ${cur.slotCode} 结束时间超出赛事日期`);
-          cur.endsAtIso = new Date(endMs).toISOString();
-        }
-      }
-
-      await this.ensureFreshSession(c, ctx);
-      const existingRevision = (
-        await c.query<{ group_config: { playinPairs?: PlayinPairRule[] } | null }>(
-          'SELECT group_config FROM schedule_revisions WHERE org_id=$1 AND event_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1',
-          [ctx.orgId, e.id],
-        )
-      ).rows[0];
-      if (existingRevision) {
-        const configured =
-          existingRevision.group_config?.playinPairs ?? defaultPlayinPairs(groupCount);
-        const mismatch = parsed.some((slot) => {
-          const pair = configured.find((item) => item.slotCode === slot.slotCode);
-          return (
-            !pair ||
-            pair.homeGroupKey !== slot.homeGroupKey ||
-            pair.homeGroupRank !== slot.homeGroupRank ||
-            pair.awayGroupKey !== slot.awayGroupKey ||
-            pair.awayGroupRank !== slot.awayGroupRank
-          );
-        });
-        if (mismatch)
-          throw new ApiError(
-            409,
-            'PLAYIN_PAIRING_LOCKED',
-            '赛程已生成，附加赛对阵来源不能再改；如需调整请先处理现有赛程草稿',
-          );
-      }
-      for (const p of parsed) {
-        await c.query(
-          `INSERT INTO event_playin_slots(id,org_id,event_id,slot_code,position_no,official_order,home_group_key,home_group_rank,away_group_key,away_group_rank,court_id,starts_at,ends_at,created_by)
+    }
+    return {
+      slots: parsed.map((p) => ({
+        slotCode: p.slotCode,
+        officialOrder: p.officialOrder,
+        homeGroupKey: p.homeGroupKey,
+        homeGroupRank: p.homeGroupRank,
+        awayGroupKey: p.awayGroupKey,
+        awayGroupRank: p.awayGroupRank,
+        courtId: p.courtId,
+        courtName: p.courtName,
+        startsAt: p.startsAtIso,
+        endsAt: p.endsAtIso,
+      })),
+      save: async () => {
+        for (const p of parsed) {
+          await c.query(
+            `INSERT INTO event_playin_slots(id,org_id,event_id,slot_code,position_no,official_order,home_group_key,home_group_rank,away_group_key,away_group_rank,court_id,starts_at,ends_at,created_by)
            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::timestamptz,$13::timestamptz,$14)
            ON CONFLICT (org_id,event_id,slot_code) DO UPDATE SET
              official_order=EXCLUDED.official_order,
@@ -770,61 +975,62 @@ export class OrganizerService extends GroupKnockoutService {
              ends_at=EXCLUDED.ends_at,
              version=event_playin_slots.version+1,
              updated_at=clock_timestamp()`,
-          [
-            randomUUID(),
-            ctx.orgId,
-            e.id,
-            p.slotCode,
-            p.positionNo,
-            p.officialOrder,
-            p.homeGroupKey,
-            p.homeGroupRank,
-            p.awayGroupKey,
-            p.awayGroupRank,
-            p.courtId,
-            p.startsAtIso,
-            p.endsAtIso,
-            ctx.user.id,
-          ],
-        );
-      }
-      await c.query(
-        `INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover,advancement_mode)
+            [
+              randomUUID(),
+              ctx.orgId,
+              e.id,
+              p.slotCode,
+              p.positionNo,
+              p.officialOrder,
+              p.homeGroupKey,
+              p.homeGroupRank,
+              p.awayGroupKey,
+              p.awayGroupRank,
+              p.courtId,
+              p.startsAtIso,
+              p.endsAtIso,
+              ctx.user.id,
+            ],
+          );
+        }
+        await c.query(
+          `INSERT INTO organizer_settings(org_id,event_id,region,players_per_side,team_count,cover,advancement_mode)
          VALUES($1,$2,'',5,$3,'court','GROUP_PLAYIN_TOP16')
          ON CONFLICT (org_id,event_id) DO UPDATE SET advancement_mode='GROUP_PLAYIN_TOP16'`,
-        [ctx.orgId, e.id, groupCount * 4],
-      );
-      await c.query(
-        'UPDATE events SET version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
-        [ctx.orgId, e.id],
-      );
-      await this.audit(c, ctx.user.id, ctx.orgId, 'PLAYIN_SLOTS_CONFIGURED', 'event', e.id, {
-        count: parsed.length,
-        slots: parsed.map((p) => ({
-          slotCode: p.slotCode,
-          home: `${p.homeGroupKey}${p.homeGroupRank}`,
-          away: `${p.awayGroupKey}${p.awayGroupRank}`,
-          startsAt: p.startsAtIso,
-          endsAt: p.endsAtIso,
-        })),
-      });
-      return {
-        eventVersion: e.version + 1,
-        count: parsed.length,
-        slots: parsed.map((p) => ({
-          slotCode: p.slotCode,
-          positionNo: p.positionNo,
-          officialOrder: p.officialOrder,
-          homeSourceLabel: `${p.homeGroupKey}组第${p.homeGroupRank}名`,
-          awaySourceLabel: `${p.awayGroupKey}组第${p.awayGroupRank}名`,
-          courtId: p.courtId,
-          courtName: p.courtName,
-          startsAt: p.startsAtIso,
-          endsAt: p.endsAtIso,
-          plannedDurationMinutes: p.durationMinutes,
-        })),
-      };
-    });
+          [ctx.orgId, e.id, groupCount * 4],
+        );
+        await c.query(
+          'UPDATE events SET version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
+          [ctx.orgId, e.id],
+        );
+        await this.audit(c, ctx.user.id, ctx.orgId, 'PLAYIN_SLOTS_CONFIGURED', 'event', e.id, {
+          count: parsed.length,
+          slots: parsed.map((p) => ({
+            slotCode: p.slotCode,
+            home: `${p.homeGroupKey}${p.homeGroupRank}`,
+            away: `${p.awayGroupKey}${p.awayGroupRank}`,
+            startsAt: p.startsAtIso,
+            endsAt: p.endsAtIso,
+          })),
+        });
+        return {
+          eventVersion: e.version + 1,
+          count: parsed.length,
+          slots: parsed.map((p) => ({
+            slotCode: p.slotCode,
+            positionNo: p.positionNo,
+            officialOrder: p.officialOrder,
+            homeSourceLabel: `${p.homeGroupKey}组第${p.homeGroupRank}名`,
+            awaySourceLabel: `${p.awayGroupKey}组第${p.awayGroupRank}名`,
+            courtId: p.courtId,
+            courtName: p.courtName,
+            startsAt: p.startsAtIso,
+            endsAt: p.endsAtIso,
+            plannedDurationMinutes: p.durationMinutes,
+          })),
+        };
+      },
+    };
   }
 
   async tryAutoResolvePlayin(cookie: string | undefined, org: string, eventId: string) {

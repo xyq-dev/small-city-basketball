@@ -13,7 +13,7 @@ import { ApiError } from './errors.js';
 import { calendarDate, invalid, objectInput } from './validation.js';
 
 const require = createRequire(import.meta.url);
-const { circlePairings } = require(
+export const { circlePairings } = require(
   path.join(path.dirname(fileURLToPath(import.meta.url)), '../../wechat/utils/circle-pairing.js'),
 ) as {
   circlePairings: (orderedEntryIds: string[]) => {

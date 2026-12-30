@@ -545,3 +545,267 @@ test('approved organization form sends chosen organizer metadata with the native
   );
   assert.equal(form.page.eventId, eventId);
 });
+
+const earlyTeams = Array.from('ABCDEFGH', (group, i) =>
+  [1, 2, 3, 4].map((j) => ({
+    group,
+    teamName: group + j + '号队',
+    entryId: id(100 + i * 4 + j),
+    status: 'DRAFT',
+    playerCount: 0,
+  })),
+);
+const earlyPlan = {
+  ...opened,
+  event: { ...opened.event, format: 'GROUP_KNOCKOUT', endDate: '2027-01-31' },
+  teams: earlyTeams.flat(),
+  canImportSchedule: false,
+  canPublishNotice: true,
+  scheduleNotice: null,
+};
+const earlyRows = earlyTeams
+  .flatMap((group) =>
+    group.flatMap((home, i) =>
+      group.slice(i + 1).map((away) => ({
+        home: home.teamName,
+        away: away.teamName,
+        group: home.group,
+        court: '东馆',
+      })),
+    ),
+  )
+  .map((row, i) => ({
+    ...row,
+    officialOrder: i + 1,
+    date: '2027-01-' + String(1 + Math.floor(i / 2)).padStart(2, '0'),
+    time: i % 2 ? '20:25' : '19:30',
+  }));
+const slotInput = Array.from('ABCDEFGH', (group, i) =>
+  [
+    'P0' + (i + 1),
+    '2027-01-' + (25 + Math.floor(i / 2)),
+    i % 2 ? '21:00' : '19:30',
+    group + '2',
+    earlyTeams[(i + 1) % 8][0].group + '3',
+  ].join(' '),
+).join('\n');
+const publicEventId = 's'.repeat(43);
+const noticePath = base + '/organizer/schedule-notice/';
+function earlySheet(url, body) {
+  if (url.endsWith('/parse')) return { rows: earlyRows, method: 'RULES' };
+  if (url === noticePath + 'preview')
+    return {
+      rows: body.rows,
+      hash: 'digest',
+      conflicts: [],
+      shortGapWarnings: [{ index: 0, requiresConfirmation: true, suggestedDurationMinutes: 55 }],
+    };
+  if (url === noticePath + 'publish') return { publicEventId, matchCount: 48, slotCount: 8 };
+}
+
+test('notice channels require event scope, POST, no query, and explicit enabled plan', async () => {
+  for (const op of ['preview', 'publish', 'withdraw']) {
+    assert.ok(api.pathAllowed(noticePath + op, 'POST'));
+    for (const method of ['GET', 'PUT', 'DELETE'])
+      assert.ok(!api.pathAllowed(noticePath + op, method));
+    assert.ok(!api.pathAllowed(noticePath + op + '?a=1', 'POST'));
+  }
+  const h = await fixture('import', { ...earlyPlan, canPublishNotice: false });
+  await h.page.choose();
+  await h.page.commit();
+  assert.equal(h.posts().length, 0);
+  assert.equal(h.page.data.canImport, false);
+  const other = await fixture('import', {
+    ...earlyPlan,
+    event: { ...earlyPlan.event, id: id(99) },
+  });
+  await other.page.choose();
+  assert.equal(other.posts().length, 0);
+});
+
+test('32 empty rosters permit schedule preview, but edits, mismatched slots and stale confirmation never publish', async () => {
+  const h = await fixture('import', earlyPlan, earlySheet);
+  const p = h.page;
+  await p.choose();
+  assert.equal(p.data.rows.length, 48);
+  assert.equal(p.data.hash, '');
+  const slots = (input) => p.noticeInput(tap({ field: 'slotInput' }, input));
+  for (const bad of [
+    slotInput.replace('B3', 'A3'),
+    slotInput.replace('B3', 'C3'),
+    slotInput.replace('19:30', '29:30'),
+    slotInput.replace('P01', 'P09'),
+    slotInput.replace('B3', 'B3 未启用场地'),
+  ]) {
+    slots(bad);
+    await p.recheck();
+    assert.ok(p.data.error);
+    assert.equal(h.posts().length, 1);
+  }
+  slots(slotInput);
+  await p.recheck();
+  assert.equal(p.data.hash, 'digest', p.data.error);
+  await p.commit();
+  assert.equal(h.posts().length, 2);
+  p.toggleShortGapConfirm();
+  p.noticeInput(tap({ field: 'noticeCity' }, '新地区'));
+  await p.commit();
+  assert.equal(p.data.hash, '');
+  assert.equal(h.posts().length, 2);
+  await p.recheck();
+  p.toggleShortGapConfirm();
+  p.shortGapReasonInput(tap({}, '确认主办方定稿'));
+  h.wx.showModal = (opts) => {
+    h.switchUser();
+    opts.success({ confirm: true });
+  };
+  await p.commit();
+  assert.equal(h.posts().length, 3);
+  assert.equal(p.data.plan, null);
+});
+
+test('only acknowledged public listing sends the reviewed 48 + 8 at fixed times once', async () => {
+  const h = await fixture('import', earlyPlan, earlySheet, { answers: [false, true] });
+  const p = h.page;
+  p.noticeInput(tap({ field: 'slotInput' }, slotInput));
+  await p.choose();
+  p.toggleShortGapConfirm();
+  await p.commit();
+  assert.match(p.data.error, /确认说明/);
+  p.shortGapReasonInput(tap({}, '按主办方已签字的定稿执行'));
+  for (const width of [320, 390, 430]) {
+    const view = buildPreview({
+      root,
+      route: 'pages/organizer/import',
+      data: p.data,
+      width,
+      height: 844,
+    });
+    for (const text of ['先发布赛程，后补球员名单', '公开赛程并列入目录', '第 56 场', 'H2 vs A3'])
+      assert.ok(view.phone.includes(text), text);
+  }
+  await p.commit();
+  assert.equal(h.posts().length, 2);
+  await Promise.all([p.commit(), p.commit()]);
+  assert.equal(p.data.done, true, p.data.error);
+  const [, preview, publish] = h.posts();
+  assert.equal(h.posts().length, 3);
+  assert.equal(preview.url, noticePath + 'preview');
+  assert.equal(publish.url, noticePath + 'publish');
+  assert.equal(preview.body.confirmPublic, undefined);
+  assert.equal(preview.body.mode, 'EXTERNAL_OFFICIAL');
+  assert.equal(publish.body.confirmPublic, true);
+  assert.equal(publish.body.shortGapConfirmed, true);
+  assert.equal(publish.body.hash, 'digest');
+  assert.equal(publish.body.expectedEventVersion, 7);
+  assert.equal(JSON.stringify(publish.body.slots), JSON.stringify(preview.body.slots));
+  assert.equal(publish.body.slots.length, 8);
+  assert.equal(publish.body.slots[7].officialOrder, 56);
+  assert.equal(publish.body.slots[7].court, '东馆');
+  assert.deepEqual(JSON.parse(JSON.stringify(publish.body.rows)), earlyRows);
+});
+
+test('an active notice can be viewed or withdrawn, and reused as a draft only after freezing', async () => {
+  const fields = require('../pages/organizer/schedule-notice').previewFields(
+    {
+      plan: earlyPlan,
+      slotInput,
+      courtNames: ['东馆'],
+      slotCourtIndex: 0,
+    },
+    earlyRows,
+  );
+  const plan = {
+    ...earlyPlan,
+    canPublishNotice: false,
+    scheduleNotice: {
+      publicEventId,
+      rows: earlyRows,
+      slots: fields.slots.map((s) => ({
+        ...s,
+        courtName: s.court,
+        startsAt: s.date + 'T' + s.time + ':00+08:00',
+      })),
+    },
+  };
+  const check = await fixture('check', plan);
+  await check.page.audience();
+  assert.equal(check.page.data.fixtures.length, 56);
+  assert.equal(check.page.data.fixtures[48].home, 'A组第2名');
+  assert.match(check.page.data.fixtures[48].time, /19:30/);
+  await check.page.publish();
+  assert.equal(check.posts().length, 0);
+  const h = await fixture('import', plan, (url) =>
+    url === noticePath + 'withdraw' ? { withdrawn: true } : undefined,
+  );
+  await h.page.reuseNotice();
+  assert.equal(h.posts().length, 0);
+  await Promise.all([h.page.withdrawNotice(), h.page.withdrawNotice()]);
+  assert.equal(h.posts().length, 1);
+  assert.equal(h.posts()[0].body.expectedEventVersion, 7);
+  assert.equal(h.posts()[0].body.publicEventId, publicEventId);
+  assert.equal(h.page.data.locked, true);
+
+  const frozen = await fixture(
+    'import',
+    { ...plan, canImportSchedule: true, event: { ...plan.event, status: 'REGISTRATION_CLOSED' } },
+    (url, body) => {
+      if (url === base + '/organizer/preview')
+        return { rows: body.rows, hash: 'formal', conflicts: [] };
+      if (url === base + '/organizer/confirm') return { revisionId };
+    },
+  );
+  await frozen.page.reuseNotice();
+  assert.equal(frozen.page.data.hash, 'formal', frozen.page.data.error);
+  await frozen.page.commit();
+  assert.equal(frozen.page.data.done, true, frozen.page.data.error);
+  assert.deepEqual(
+    frozen.posts().map((c) => c.url),
+    [base + '/organizer/preview', base + '/organizer/confirm'],
+  );
+  assert.equal(frozen.posts()[1].body.confirmPublic, undefined);
+  assert.equal(frozen.posts()[1].body.mode, 'EXTERNAL_OFFICIAL');
+});
+
+test('the team-only organizer desk links to schedule management, keeps scoring closed and exposes pre-freeze court setup', async () => {
+  const announced = {
+    ...earlyPlan,
+    canPublishNotice: false,
+    scheduleNotice: { publicEventId, rows: earlyRows, slots: Array(8).fill({}) },
+  };
+  const h = await fixture('org-event/index', announced, (url) => {
+    if (url === base) return earlyPlan.event;
+    if (url === base + '/registration')
+      return { event: earlyPlan.event, counts: { APPROVED: 0, SUBMITTED: 0 }, freeze: null };
+    if (url === base + '/matches?limit=100') return [];
+  });
+  assert.equal(h.page.data.plan.announced, true);
+  assert.equal(h.page.data.plan.matchCount, 56);
+  h.page.organizer(tap({ page: 'day' }));
+  assert.equal(
+    h.wx.calls.some((c) => c.type === 'navigateTo'),
+    false,
+  );
+  h.page.organizer(tap({}));
+  assert.match(h.wx.calls.find((c) => c.type === 'navigateTo').url, /organizer\/import\?/);
+  for (const canCreateCourt of [true, false]) {
+    const preview = buildPreview({
+      root,
+      route: 'pages/schedule/index',
+      width: 390,
+      height: 844,
+      data: {
+        event: { name: '合成赛事', teams: 0 },
+        format: 'GROUP_KNOCKOUT',
+        state: 'no-freeze',
+        canCreateCourt,
+        courts: [],
+        courtAdmin: [],
+        fixtures: [],
+        conflicts: [],
+      },
+    });
+    assert.equal(preview.phone.includes('添加场地'), canCreateCourt);
+    assert.ok(!preview.phone.includes('生成对阵草稿'));
+  }
+});

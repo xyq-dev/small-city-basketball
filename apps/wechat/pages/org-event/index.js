@@ -385,14 +385,21 @@ Page({
         return null;
       const passed = (key) => data.checks.some((c) => c.key === key && c.passed);
       const count = data.teams.length;
+      const announced = !!data.scheduleNotice && !data.published;
+      const early = !data.revisionId && !data.published && !!(announced || data.canPublishNotice);
       const done = [
         passed('info'),
-        passed('teams') || data.canImportSchedule,
-        passed('schedule'),
+        passed('teams') || data.canImportSchedule || early,
+        passed('schedule') || (early && announced),
         data.published,
       ];
       const current = done.findIndex((v) => !v);
-      const steps = ['赛事资料', '录入球队', '编排赛程', '发布赛事'].map((label, i) => ({
+      const steps = [
+        '赛事资料',
+        '录入球队',
+        early ? '公开赛程' : '编排赛程',
+        early ? '补齐名单' : '发布赛事',
+      ].map((label, i) => ({
         label,
         done: done[i],
         current: i === current,
@@ -401,7 +408,7 @@ Page({
         ? 'day'
         : data.revisionId
           ? 'check'
-          : data.canImportSchedule
+          : data.canImportSchedule || early
             ? 'import'
             : raw.status === 'REGISTRATION_OPEN' && data.canImportTeams === true
               ? 'teams'
@@ -411,21 +418,36 @@ Page({
         task,
         count,
         groupCount: data.groupCount,
-        matchCount: data.matchCount,
+        matchCount:
+          early && announced
+            ? data.scheduleNotice.rows.length + data.scheduleNotice.slots.length
+            : data.matchCount,
+        announced,
+        early,
         region: data.organizer?.region || raw.venueName || '场馆待定',
         liveCover: data.organizer?.cover === 'live',
         published: data.published,
         label: {
           day: '比赛日工作台',
           check: '发布前检查',
-          import: '导入赛程表',
+          import: announced
+            ? data.canImportSchedule
+              ? '沿用公开赛程'
+              : '管理公开赛程'
+            : '导入赛程表',
           teams: '批量导入球队',
           setup: '设置报名规则',
         }[task],
         description: {
           day: '查看今日比赛、现场记分和赛后战报',
           check: '核对赛事资料与赛程，选择公开范围',
-          import: '上传 Excel 赛程表，智能识别并检查冲突',
+          import: early
+            ? announced
+              ? data.canImportSchedule
+                ? '名单已冻结，复查后发布正式赛程'
+                : '已公开赛程，资格审核完成前不能记分'
+              : '可先公开赛程，稍后补齐球员名单'
+            : '上传 Excel 赛程表，智能识别并检查冲突',
           teams: '从微信选择球队名单，创建报名草稿',
           setup: '开放报名、审核球队，冻结名单后编排赛程',
         }[task],
@@ -438,6 +460,7 @@ Page({
   organizer(e) {
     if (!this.canManage() || !this.data.plan) return;
     const page = e.currentTarget.dataset.page || this.data.plan.task;
+    if (page === 'day' && this.data.plan.early) return;
     if (page === 'setup') return this.openSetup();
     if (page === 'audience' && this.data.publicEventId) return this.openPublic();
     if (['teams', 'import', 'check', 'day', 'audience'].includes(page)) {

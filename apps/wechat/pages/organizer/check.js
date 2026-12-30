@@ -2,6 +2,7 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const directory = require('../../utils/directory');
 const { setupPage, scopeError } = require('./setup-page');
+const notices = require('./schedule-notice');
 
 const valid = (plan) =>
   plan.checks.length === 4 &&
@@ -12,7 +13,7 @@ const revisionPath = (page, plan) =>
   '/v1/orgs/' + page.orgId + '/schedule-revisions/' + api.uuid(plan.revisionId);
 
 async function audience(page, plan) {
-  if (!plan.revisionId) return [];
+  if (!plan.revisionId) return plan.scheduleNotice ? notices.audience(plan.scheduleNotice) : [];
   const { data: r } = await api.getClient().request(revisionPath(page, plan));
   if (
     r.id !== plan.revisionId ||
@@ -62,6 +63,8 @@ Page(
       this.previewOnLoad = false;
       return {
         preview,
+        early:
+          !plan.revisionId && !plan.published && !!(plan.canPublishNotice || plan.scheduleNotice),
         fixtures: preview ? await audience(this, plan) : [],
         passed: plan.checks.filter((c) => c.passed).length,
         readyToPublish:
@@ -122,6 +125,7 @@ Page(
             '」共 ' +
             plan.matchCount +
             ' 场，发布后不能重抽。' +
+            (plan.scheduleNotice ? '原公开赛程链接将失效。' : '') +
             (allowView
               ? list
                 ? '将允许游客观赛并列入公开目录。'

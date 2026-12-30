@@ -1,3 +1,4 @@
+import { earlyGroups, earlyMatch, earlySchedule, readEarlyPublic } from './early-public.js';
 import {
   administrativeResult,
   resolutionCounts,
@@ -804,6 +805,8 @@ export class StandingsService extends ApplicationService {
   }
   async getPublicEvent(id: string): Promise<PublicEventData> {
     return this.transaction(async (c) => {
+      const early = await readEarlyPublic(c, id);
+      if (early) return early.event;
       const b = await this.publicBundle(c, id);
       return {
         publicEventId: id,
@@ -917,6 +920,8 @@ export class StandingsService extends ApplicationService {
   }
   async getPublicGroups(id: string): Promise<PublicGroupKnockoutData> {
     return this.transaction(async (c) => {
+      const early = await readEarlyPublic(c, id);
+      if (early) return earlyGroups(early);
       const b = await this.publicBundle(c, id),
         competition = b.groupCompetition;
       if (!competition || !b.rules)
@@ -1112,6 +1117,8 @@ export class StandingsService extends ApplicationService {
     const baseScope = `${liveView ? 'public-schedule-live' : 'public-schedule'}:${publicId(id)}:${status ?? ''}`;
     const cursor = this.cursor(q.cursor, baseScope);
     return this.transaction(async (c) => {
+      const early = await readEarlyPublic(c, id);
+      if (early) return earlySchedule(early, q.limit, status, liveView, baseScope, cursor);
       const b = await this.publicBundle(c, id);
       // The event SHARE lock in publicBundle keeps this revision and all match times stable.
       // Only a count is exposed in the cursor; no internal event or match identifiers leak.
@@ -1241,6 +1248,8 @@ export class StandingsService extends ApplicationService {
   ): Promise<PublicMatchSnapshotData> {
     publicId(match);
     return this.transaction(async (c) => {
+      const early = await readEarlyPublic(c, id);
+      if (early) return earlyMatch(early, match);
       const b = await this.publicBundle(c, id, match);
       const m = b.rows.find((r) => r.public_match_id === match);
       if (!m) throw notFound();

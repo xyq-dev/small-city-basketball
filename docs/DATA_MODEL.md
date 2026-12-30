@@ -1,5 +1,11 @@
 # 数据模型与状态
 
+## NOTICE01 · 报名与公开赛程分离
+
+[077_schedule_notice.sql](../apps/api/migrations/077_schedule_notice.sql) 在 organizer_settings 增加可空 schedule_notice JSONB，存团队标识、公开随机键、赛程和附加赛名次快照，不保存球员、证件、手机号。机构与赛事复合主键限制每届最多一份，公开标识有部分唯一索引。运行权限只增加该列 UPDATE，机构禁用触发器不对运行角色开放调用。原赛程、原冻结记录无需重写。
+
+公开确认与 8 条 event_playin_slots、版本和审计一起提交。公告不会生成 registration_freezes、schedule_publications、published_matches、资源预订或记分流水。冻结时比对全部公告报名与获批球队，随后执行已有资格、人数、材料和交易校验。发布正式赛程时同事务清除公告，正式观赛另行确认。撤回或停用机构会使旧链接失效。
+
 ## YUWANG02 · 正式赛程与附加赛晋级
 
 [076_yuwang02_official_tournament.sql](../apps/api/migrations/076_yuwang02_official_tournament.sql) 为增量迁移，不改历史迁移。生产未执行。

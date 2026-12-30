@@ -211,3 +211,73 @@ test('WATCHWX01 poster divides a full tournament into legible bounded pages; onl
     global.wx = old;
   }
 });
+
+test('guests can browse 48 early group fixtures and 8 timed play-ins without fake match links', async () => {
+  const { page, wx, responses } = make();
+  const groups = Array.from('ABCDEFGH', (groupKey, i) => ({
+    groupKey,
+    label: groupKey + '组',
+    rows: Array.from({ length: 4 }, (_, j) =>
+      team('abcdefghijklmnopqrstuvwxyzABCDEF'[i * 4 + j], groupKey + (j + 1) + '队'),
+    ),
+  }));
+  let n = 0;
+  responses.groups.groups = groups;
+  responses.schedule = groups.flatMap(({ groupKey, rows }) =>
+    rows.flatMap((home, i) =>
+      rows.slice(i + 1).map((away) => ({
+        home,
+        away,
+        groupKey,
+        status: 'SCHEDULED',
+        publicMatchId: String(++n).padStart(43, 'a'),
+        startsAt: new Date(Date.UTC(2099, 0, 1, n)).toISOString(),
+      })),
+    ),
+  );
+  const slots = (responses.groups.playinSlots = groups.map(({ groupKey }, i) => ({
+    slotCode: 'P0' + (i + 1),
+    homeSourceLabel: groupKey + '组第2名',
+    awaySourceLabel: groups[(i + 1) % 8].groupKey + '组第3名',
+    publicMatchId: null,
+    startsAt: new Date(Date.UTC(2099, 0, 4, i)).toISOString(),
+    courtName: '主场',
+    status: 'WAITING_GROUPS',
+  })));
+  await page.onLoad({ event });
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.teamCount, 32);
+  assert.equal(page.data.gamesCount, 56);
+  page.choose(gesture({ key: 'stage' }, 2));
+  assert.equal(page.data.gamesCount, 8);
+  const first = page.data.sections[0].items[0];
+  assert.equal(first.home.name, 'A组第2名');
+  assert.equal(first.time, '08:00');
+  assert.equal(first.reminder, '');
+  page.openMatch(gesture({ match: first.key }));
+  assert.equal(wx.calls.filter((c) => c.type === 'navigateTo').length, 0);
+  page.reset();
+  page.changeView(gesture({ view: 'overview' }));
+  assert.equal(page.data.table.count, 48);
+  assert.equal(page.data.table.rounds[0].items.length, 8);
+  page.choose(gesture({ key: 'team' }, 1));
+  assert.equal(page.data.gamesCount, 3);
+  page.reset();
+  // A published matchup replaces its placeholder in both lists.
+  slots[0].publicMatchId = 'p'.repeat(43);
+  responses.schedule.push({
+    publicMatchId: slots[0].publicMatchId,
+    startsAt: slots[0].startsAt,
+    home: groups[0].rows[1],
+    away: groups[1].rows[2],
+    status: 'SCHEDULED',
+  });
+  await page.load();
+  assert.equal(page.data.gamesCount, 56);
+  assert.equal(page.data.table.rounds[0].items[0].key, slots[0].publicMatchId);
+  for (const c of wx.calls.filter((c) => c.type === 'request')) {
+    assert.ok(c.url.includes('/v1/public/events/' + event));
+    assert.equal(c.method, 'GET');
+    assert.ok(!c.header?.Cookie && !c.header?.Authorization);
+  }
+});

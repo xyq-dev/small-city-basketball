@@ -1119,6 +1119,22 @@ export class RegistrationService extends ApplicationService {
           "SELECT * FROM entries WHERE org_id=$1 AND event_id=$2 AND status='APPROVED' ORDER BY created_at,id",
           [ctx.orgId, event.row.id],
         );
+        // Generic freezing excludes DRAFT entries. Never silently drop an
+        // announced team from the immutable freeze just because its roster is late.
+        const notice = (
+          await client.query<{ teams: { entryId: string; teamId: string }[] }>(
+            "SELECT schedule_notice->'teams' AS teams FROM organizer_settings WHERE org_id=$1 AND event_id=$2 AND schedule_notice IS NOT NULL",
+            [ctx.orgId, event.row.id],
+          )
+        ).rows[0];
+        if (
+          notice &&
+          (approved.rows.length !== notice.teams.length ||
+            notice.teams.some(
+              (t) => !approved.rows.some((a) => a.id === t.entryId && a.team_id === t.teamId),
+            ))
+        )
+          stateError('已公告的32支球队须全部完成球员资格审核，如需更换球队请先撤下赛程公告');
         // Bindings and long-term member removals are guarded by the team lock (C19),
         // not the event lock. Hold every approved team in stable UUID order until COMMIT.
         for (const teamId of [...new Set(approved.rows.map((entry) => entry.team_id))].sort())

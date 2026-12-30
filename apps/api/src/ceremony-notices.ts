@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
 import type { Pool, PoolClient } from 'pg';
 import { ApiError, forbidden } from './errors.js';
+import { EARLY_PUBLIC_SQL } from './early-public.js';
 import { expectedVersion } from './registration-validation.js';
 import { isAdministrator, type OrgActor } from './service.js';
 import { liveFail, streamHash } from './streaming-domain.js';
@@ -21,6 +22,7 @@ type Source = {
   staff_updated: string | null;
   publication_id: string | null;
   listing_id: string | null;
+  notice_id: string | null;
   public_event_id: string | null;
 };
 type Notice = Authority & {
@@ -31,6 +33,7 @@ type Notice = Authority & {
   staffUpdated: string | null;
   binding:
     | { draft: true; eventVersion: number; eventName: string; orgUpdated: string }
+    | { draft: false; scheduleNotice: true }
     | { draft: false; publicationId: string; listingId: string };
 };
 
@@ -42,7 +45,8 @@ async function sources(db: Pool | PoolClient, scopes: Authority[]) {
       `SELECT v.event_id, v.version, v.name, v.finder_user_name, e.name AS event_name,
               e.version AS event_version, o.updated_at::text AS org_updated,
               m.updated_at::text AS member_updated, f.updated_at::text AS staff_updated,
-              p.id AS publication_id, l.id AS listing_id, p.public_event_id
+              p.id AS publication_id, l.id AS listing_id, p.public_event_id,
+              os.schedule_notice->>'publicEventId' AS notice_id
          FROM unnest($1::uuid[], $2::uuid[], $3::uuid[]) a(org_id,event_id,actor_id)
          JOIN organizations o ON o.id=a.org_id AND o.status='ACTIVE'
          JOIN users u ON u.id=a.actor_id AND u.status='ACTIVE' AND NOT u.password_change_required
@@ -51,12 +55,16 @@ async function sources(db: Pool | PoolClient, scopes: Authority[]) {
          JOIN event_channel_profiles v ON v.org_id=e.org_id AND v.event_id=e.id AND v.enabled
          LEFT JOIN event_staff f ON f.org_id=e.org_id AND f.event_id=e.id AND f.user_id=u.id
            AND f.role='EVENT_MANAGER' AND f.status='ACTIVE' AND m.role NOT IN ('ORG_OWNER','ORG_ADMIN')
+         LEFT JOIN organizer_settings os ON os.org_id=e.org_id AND os.event_id=e.id
+           AND ${EARLY_PUBLIC_SQL}
          LEFT JOIN public_event_publications p ON p.org_id=e.org_id AND p.event_id=e.id
            AND p.revoked_at IS NULL AND p.purpose='LIVE'
          LEFT JOIN event_directory_listings l ON l.org_id=e.org_id AND l.event_id=e.id
            AND l.publication_id=p.id AND l.status='ACTIVE'
         WHERE (e.status='DRAFT' AND m.role IN ('ORG_OWNER','ORG_ADMIN')
            AND NOT EXISTS (SELECT 1 FROM public_event_publications h WHERE h.org_id=e.org_id AND h.event_id=e.id))
+           OR (os.schedule_notice IS NOT NULL
+             AND (m.role IN ('ORG_OWNER','ORG_ADMIN') OR f.user_id IS NOT NULL))
            OR (e.status IN ('SCHEDULED','RUNNING') AND l.id IS NOT NULL
              AND e.format IN ('ROUND_ROBIN','DOUBLE_ROUND_ROBIN','SINGLE_ELIMINATION','GROUP_KNOCKOUT')
              AND (m.role IN ('ORG_OWNER','ORG_ADMIN') OR f.user_id IS NOT NULL))`,
@@ -76,8 +84,10 @@ function matches(n: Notice, s: Source | undefined) {
   )
     return false;
   const b = n.binding;
+  if ('scheduleNotice' in b) return n.publicEventId === s.notice_id;
   return b.draft
     ? !s.publication_id &&
+        !s.notice_id &&
         b.eventVersion === s.event_version &&
         b.eventName === s.event_name &&
         b.orgUpdated === s.org_updated
@@ -158,7 +168,16 @@ export class CeremonyNotices {
         memberUpdated: s.member_updated,
         staffUpdated: s.staff_updated,
       };
-      if (!s.publication_id) {
+      if (s.notice_id) {
+        // A published early timetable is an explicit listing. Replacing it,
+        // withdrawing it or promoting it invalidates this ceremony binding.
+        if (input.openingOnly) liveFail('CEREMONY_NOT_PUBLIC', '公开设置已变更，请刷新后重新确认');
+        notice = {
+          ...common,
+          publicEventId: s.notice_id,
+          binding: { draft: false, scheduleNotice: true },
+        };
+      } else if (!s.publication_id) {
         if (input.openingOnly !== true)
           liveFail(
             'CEREMONY_DRAFT_CONFIRM',

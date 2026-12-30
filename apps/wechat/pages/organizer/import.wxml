@@ -11,12 +11,26 @@
     </view>
     <view wx:if="{{notice}}" class="success">{{notice}}</view>
     <view wx:if="{{error}}" class="warning" role="alert">{{error}}</view>
-    <view wx:if="{{blocker}}" class="paper">
+    <view wx:if="{{plan.scheduleNotice && !locked && !done && !reuse}}" class="paper">
+      <view class="heading">赛程已公开 · 暂不可记分</view>
+      <view class="sub">{{plan.scheduleNotice.rows.length}} 场小组赛 · {{plan.scheduleNotice.slots.length}} 场附加赛。游客无需登录即可查看。</view>
+      <view class="row">
+        <button class="link" data-page="organizer-check" bindtap="go">查看赛程</button>
+        <button class="link orange" bindtap="withdrawNotice" disabled="{{busy}}">撤下公开赛程</button>
+      </view>
+      <view wx:if="{{!blocker}}" class="sub">名单已冻结。核对已公开赛程，生成正式草稿后完成发布前检查。</view>
+    </view>
+    <view wx:if="{{blocker && !locked}}" class="paper">
       <view class="sub">{{blocker}}</view>
       <button class="light" bindtap="go" data-page="{{nextPage}}">{{nextLabel}}</button>
     </view>
-    <block wx:elif="{{!done && !locked}}">
-      <view class="paper">
+    <block wx:elif="{{!done && !locked && (!plan.scheduleNotice || reuse)}}">
+      <view wx:if="{{early}}" class="paper">
+        <view class="heading">先发布赛程，后补球员名单</view>
+        <view class="sub">导入第 1–48 场小组赛，保留定稿时间。表头填写场序、日期、时间、主队、客队、场地、分组。发布后游客可查，审核资格、冻结名单并发布正式赛程后才能记分。</view>
+        <view class="row line">目录地区<input value="{{noticeCity}}" data-field="noticeCity" bindinput="noticeInput" maxlength="20" disabled="{{busy}}" placeholder="选填"/></view>
+      </view>
+      <view wx:if="{{!reuse}}" class="paper">
         <button class="file" bindtap="choose" disabled="{{busy}}">
           <view class="excel">X</view>
           <view class="flex">
@@ -30,9 +44,26 @@
           <view><text>{{teamCount}}</text>匹配球队</view>
           <view><text class="{{conflicts.length ? 'orange' : 'green'}}">{{hash ? conflicts.length : '—'}}</text>赛程冲突</view>
         </view>
-        <view wx:else class="sub">首行填写日期、时间、主队、客队、场地和分组。请提供完整循环赛程，场地名称与本届设置一致。</view>
+        <view wx:elif="{{!early}}" class="sub">首行填写日期、时间、主队、客队、场地和分组。请提供完整循环赛程，场地名称与本届设置一致。</view>
       </view>
-      <view class="paper">
+      <view wx:if="{{early}}" class="paper">
+        <view class="heading">附加赛 · 第 49–56 场</view>
+        <picker mode="selector" range="{{courtNames}}" value="{{slotCourtIndex}}" data-field="slotCourtIndex" bindchange="noticeInput" disabled="{{busy}}">
+          <view class="row line">默认场地<text>{{courtNames[slotCourtIndex]}}　›</text></view>
+        </picker>
+        <view class="sub">按 P01 到 P08 顺序粘贴 8 行。每行填编号、日期、北京时间、主队和客队名次。A2 代表 A 组第 2 名。不同场地可在行末补写场地名。</view>
+        <textarea class="slot-input" value="{{slotInput}}" data-field="slotInput" bindinput="noticeInput" placeholder="P01 2027-02-01 19:30 A2 C3" aria-label="附加赛安排" maxlength="2048" disabled="{{busy}}" />
+        <view wx:if="{{noticePreview}}" class="fixture" wx:for="{{noticePreview.slots}}" wx:key="slotCode">
+          <view>第 {{item.officialOrder}} 场　{{item.homeGroupKey}}{{item.homeGroupRank}} vs {{item.awayGroupKey}}{{item.awayGroupRank}}</view>
+          <view class="muted">{{item.date}}　{{item.time}} · {{item.court}}</view>
+        </view>
+        <button wx:if="{{rows.length && !hash}}" class="light" bindtap="recheck" disabled="{{busy}}">检查全部赛程</button>
+      </view>
+      <view wx:elif="{{reuse}}" class="paper">
+        <view class="heading">沿用已公开赛程</view>
+        <view class="sub">按已冻结名单复查小组赛。8 场附加赛沿用本届已保存的占位安排。</view>
+      </view>
+      <view wx:else class="paper">
         <view class="tabs">
           <button class="{{mode === 'STANDARD' ? 'active' : ''}}" data-mode="STANDARD" bindtap="toggleMode" disabled="{{busy}}">标准排赛校验</button>
           <button class="{{mode === 'EXTERNAL_OFFICIAL' ? 'active' : ''}}" data-mode="EXTERNAL_OFFICIAL" bindtap="toggleMode" disabled="{{busy}}">正式定稿导入</button>
@@ -42,7 +73,7 @@
       <view wx:if="{{shortGapWarnings.length}}" class="paper">
         <view class="heading">短间隔风险提示（{{shortGapWarnings.length}} 处）</view>
         <view wx:for="{{shortGapWarnings}}" wx:key="index" class="warning">
-          <view>{{item.date}} · {{item.court}} · 间隔 {{item.gapMinutes}} 分钟（预计占用 {{item.recommendedDurationMinutes}} 分钟）</view>
+          <view>{{item.date}} · {{item.court}} · 间隔 {{item.gapMinutes}} 分钟（预计占用 {{item.suggestedDurationMinutes}} 分钟）</view>
           <view>{{item.message}}</view>
         </view>
         <view class="row line">
@@ -59,7 +90,7 @@
         <view class="tabs">
           <button class="{{!pendingOnly ? 'active' : ''}}" data-tab="all" bindtap="tab">全部场次</button>
           <button class="{{pendingOnly ? 'active' : ''}}" data-tab="pending" bindtap="tab">待处理 {{conflicts.length}}</button>
-          <picker aria-label="每场时长" mode="selector" range="{{durations}}" value="{{durationIndex}}" disabled="{{busy}}" bindchange="duration"><view class="minutes">{{durationMinutes}} 分钟</view></picker>
+          <picker wx:if="{{!reuse}}" aria-label="每场时长" mode="selector" range="{{durations}}" value="{{durationIndex}}" disabled="{{busy}}" bindchange="duration"><view class="minutes">{{durationMinutes}} 分钟</view></picker>
         </view>
         <block wx:if="{{pendingOnly}}">
           <block wx:for="{{conflicts}}" wx:key="index" wx:for-item="conflict">
@@ -71,7 +102,7 @@
               <text class="versus">VS</text>
               <text class="flex ellipsis">{{item.away}}</text><image class="badge" src="/assets/spectator/badges/{{item.awayBadge}}.svg"/>
             </button>
-            <view class="advice">
+            <view wx:if="{{!reuse}}" class="advice">
               <view class="row"><text class="bold">✦　调整建议</text><text>{{conflict.suggestion ? '该时段可用' : '请手动选择时段'}}</text></view>
               <view class="row change">
                 <text class="flex ellipsis">{{conflict.target.home}} vs {{conflict.target.away}}</text>
@@ -87,8 +118,8 @@
           <view wx:if="{{!conflicts.length}}" class="sub">{{hash ? '赛程无冲突' : '请完成赛程校验'}}</view>
         </block>
         <block wx:else>
-          <button wx:for="{{visible}}" wx:key="index" class="fixture" data-index="{{item.index}}" bindtap="edit" disabled="{{busy}}">
-            <view class="row"><text class="flex">{{item.index + 1}}　{{item.home}} vs {{item.away}}</text><text class="tag">调整</text></view>
+          <button wx:for="{{visible}}" wx:key="index" class="fixture" data-index="{{item.index}}" bindtap="edit" disabled="{{busy || reuse}}">
+            <view class="row"><text class="flex">{{item.officialOrder || item.index + 1}}　{{item.home}} vs {{item.away}}</text><text wx:if="{{!reuse}}" class="tag">调整</text></view>
             <view class="muted">{{item.date}}　{{item.time}} · {{item.group ? item.group + '组 · ' : ''}}{{item.court}}</view>
           </button>
         </block>
@@ -102,13 +133,15 @@
     <view class="dock">
       <button class="light" bindtap="back" disabled="{{busy}}">上一步</button>
       <button wx:if="{{locked}}" class="primary" bindtap="load">刷新赛程</button>
+      <button wx:elif="{{noticePublished}}" class="primary" data-page="entry-review" bindtap="go">继续报名审核</button>
       <button wx:elif="{{done || plan.revisionId || plan.published}}" class="primary" data-page="organizer-check" bindtap="go">发布前检查<scb-icon name="arrow-right" tone="white" size="17"/></button>
       <button wx:elif="{{blocker}}" class="primary" bindtap="go" data-page="{{nextPage}}">{{nextLabel}}</button>
-      <button wx:else class="primary" bindtap="commit" disabled="{{busy || !hash || conflicts.length || (shortGapWarnings.length && !confirmShortGaps)}}">确认导入 {{rows.length}} 场</button>
+      <button wx:elif="{{plan.scheduleNotice && !reuse}}" class="primary" bindtap="reuseNotice" disabled="{{busy}}">沿用赛程并复查</button>
+      <button wx:else class="primary" bindtap="commit" disabled="{{busy || !hash || conflicts.length || (requiresAck && !confirmShortGaps)}}">{{early ? '公开赛程并列入目录' : '确认导入 ' + rows.length + ' 场'}}</button>
     </view>
     <view wx:if="{{editor}}" class="overlay">
       <view class="paper sheet">
-        <view class="row"><view class="heading">调整第 {{editor.index + 1}} 场</view><button class="link" bindtap="dismiss">取消</button></view>
+        <view class="row"><view class="heading">调整第 {{editor.officialOrder || editor.index + 1}} 场</view><button class="link" bindtap="dismiss">取消</button></view>
         <picker mode="selector" range="{{teams}}" data-field="home" bindchange="select"><view class="row line">主队<text>{{editor.home || '请选择'}}</text></view></picker>
         <picker mode="selector" range="{{teams}}" data-field="away" bindchange="select"><view class="row line">客队<text>{{editor.away || '请选择'}}</text></view></picker>
         <picker mode="date" value="{{editor.date}}" start="{{plan.event.startDate}}" end="{{plan.event.endDate}}" data-field="date" bindchange="change"><view class="row line">日期<text>{{editor.date || '请选择'}}</text></view></picker>

@@ -55,7 +55,10 @@ import {
 type MatchRow = Record<string, any>;
 
 export interface EventAccess {
-  row: EventRow & { current_schedule_revision_id: string | null };
+  row: EventRow & {
+    current_schedule_revision_id: string | null;
+    locked_standings_ruleset_id?: string | null;
+  };
   canManage: boolean;
 }
 export interface RevisionRow {
@@ -1219,6 +1222,22 @@ export class SchedulingService extends ApplicationService {
           "UPDATE events SET status='SCHEDULED',version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND id=$2",
           [ctx.orgId, event.row.id],
         );
+        // An announcement only authorizes the preliminary timetable. The
+        // formal results and public directory still require explicit activation.
+        const retired = await client.query(
+          'UPDATE organizer_settings SET schedule_notice=NULL WHERE org_id=$1 AND event_id=$2 AND schedule_notice IS NOT NULL',
+          [ctx.orgId, event.row.id],
+        );
+        if (retired.rowCount)
+          await this.audit(
+            client,
+            ctx.user.id,
+            ctx.orgId,
+            'schedule_notice.retired',
+            'event',
+            event.row.id,
+            { publicationId },
+          );
         await this.audit(
           client,
           ctx.user.id,
