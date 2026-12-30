@@ -15,7 +15,7 @@
 
     <block wx:if="{{event}}">
       <figma-feedback wx:if="{{state === 'published'}}" type="success" title="正式赛程已发布" body="共 {{publication.count}} 场 · {{publication.time}}。原发布快照保留；单场调整须从比赛详情正式改期。"/>
-      <figma-feedback wx:elif="{{state === 'no-freeze'}}" type="empty" title="名单尚未冻结" body="报名截止并冻结名单后才能生成对阵。" action-label="去报名审核" bind:action="openReview"/>
+      <figma-feedback wx:elif="{{state === 'no-freeze'}}" type="empty" title="名单尚未冻结" body="{{format === 'GROUP_KNOCKOUT' ? '32 队分组赛可先在赛事工作台导入并公开赛程。正式排赛须完成审核和冻结。' : '报名截止并冻结名单后才能生成对阵。'}}" action-label="去报名审核" bind:action="openReview"/>
       <figma-feedback wx:elif="{{state === 'unsupported'}}" type="error" title="当前赛事暂不支持排赛" body="{{supportReason || '请核对赛制与名单'}}"/>
       <figma-feedback wx:elif="{{state === 'readonly'}}" type="pending" title="当前为只读" body="当前身份可查看排赛资料，但不能生成、校验或发布。"/>
 
@@ -28,6 +28,10 @@
 
       <view wx:if="{{!hideSlotsSummary}}" id="schedule-slots" class="figma-section">
         <view class="figma-section__title">场地与时段</view>
+        <block wx:if="{{state === 'no-freeze' && format === 'GROUP_KNOCKOUT' && canCreateCourt}}">
+          <label class="figma-field-group"><view class="figma-field-label">新增场地</view><input class="figma-field-control" value="{{newCourt}}" bindinput="courtInput" maxlength="80" placeholder="例如 一号场"/></label>
+          <button class="figma-action figma-action--ghost" bindtap="addCourt" disabled="{{busy || !newCourt}}">添加场地</button>
+        </block>
         <block wx:if="{{state === 'generate'}}"><view class="figma-field-label">选择场地</view><view wx:if="{{!courts.length}}" class="figma-section__hint">机构还没有可用场地。</view><button wx:for="{{courts}}" wx:key="id" class="schedule-choice" data-index="{{index}}" bindtap="toggleCourt"><view class="figma-row__title">{{item.name}}</view><view class="figma-status {{item.on ? 'figma-status--green' : ''}}">{{item.on ? '使用' : '不用'}}</view></button><label wx:if="{{canCreateCourt}}" class="figma-field-group"><view class="figma-field-label">新增场地</view><input class="figma-field-control" value="{{newCourt}}" bindinput="courtInput" maxlength="80" placeholder="例如 一号场"/></label><button wx:if="{{canCreateCourt}}" class="figma-action figma-action--ghost" bindtap="addCourt" disabled="{{busy || !newCourt}}">添加场地</button><view class="schedule-pair"><label class="figma-field-group"><view class="figma-field-label">每日开始</view><picker mode="time" class="figma-field-control schedule-picker" value="{{form.dayStart}}" data-field="dayStart" bindchange="formInput">{{form.dayStart}}</picker></label><label class="figma-field-group"><view class="figma-field-label">每日结束</view><picker mode="time" class="figma-field-control schedule-picker" value="{{form.dayEnd}}" data-field="dayEnd" bindchange="formInput">{{form.dayEnd}}</picker></label></view><view class="schedule-trio"><label class="figma-field-group"><view class="figma-field-label">每场分钟</view><input class="figma-field-control" type="number" value="{{form.slot}}" data-field="slot" bindinput="formInput"/></label><label class="figma-field-group"><view class="figma-field-label">最短休息</view><input class="figma-field-control" type="number" value="{{form.rest}}" data-field="rest" bindinput="formInput"/></label><label class="figma-field-group"><view class="figma-field-label">日期间隔</view><input class="figma-field-control" type="number" value="{{form.gap}}" data-field="gap" bindinput="formInput"/></label></view><button class="figma-action figma-action--navy" bindtap="generate" disabled="{{busy}}">生成对阵草稿</button></block>
         <view wx:else class="schedule-readonly"><view><view class="figma-field-label">当前排程阶段</view><view class="schedule-readonly__value">{{state === 'draft' ? '对阵草稿已生成，可继续分配与校验' : state === 'published' ? '正式时段已发布' : '等待生成条件'}}</view></view><view class="figma-status">{{event.statusLabel}}</view></view>
       </view>

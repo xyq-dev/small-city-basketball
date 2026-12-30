@@ -167,7 +167,7 @@ Page(
             this.data.plan.event.name +
             '」导入 ' +
             this.data.rows.length +
-            ' 支球队并创建报名草稿。需补齐名册、审核并冻结后才可编排赛程。',
+            ' 支球队并创建报名草稿。正式记分前须补齐并审核球员名单。',
         );
         if (!op?.valid() || !current()) return;
         const original = {
@@ -189,7 +189,11 @@ Page(
           if (current())
             this.setData({
               done: true,
-              notice: '球队已导入为报名草稿，请在报名管理中补齐资料。',
+              notice:
+                this.data.plan.event.format === 'GROUP_KNOCKOUT' &&
+                this.data.existing.length + this.data.rows.length === 32
+                  ? '球队已导入为报名草稿。32 队分组赛可先发布赛程，球员名单稍后补齐。'
+                  : '球队已导入为报名草稿，请在报名管理中补齐资料。',
               canImport: false,
               preview: null,
             });

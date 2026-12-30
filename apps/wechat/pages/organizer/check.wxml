@@ -23,7 +23,19 @@
       </view>
       <view class="dock"><button class="primary" bindtap="audience">返回发布检查</button></view>
     </block>
+    <block wx:elif="{{early}}">
+      <view class="paper">
+        <view class="heading">{{plan.scheduleNotice ? '赛程已公开 · 暂不可记分' : '先发布赛程，后补球员名单'}}</view>
+        <view class="sub">{{plan.scheduleNotice ? '游客可在公开目录查看 48 场小组赛和 8 场附加赛。' : '可先公开小组赛和附加赛时间，无需等球员名单。'}}正式记分前请补齐名单、通过球员资格审核，冻结后发布正式赛程。</view>
+        <button wx:if="{{plan.scheduleNotice}}" class="light" bindtap="audience" disabled="{{busy}}">观众预览</button>
+      </view>
+      <view class="dock">
+        <button class="light" data-page="entry-review" bindtap="go">报名审核</button>
+        <button class="primary" data-page="organizer-import" bindtap="go">{{plan.scheduleNotice ? (plan.canImportSchedule ? '沿用赛程并复查' : '管理公开赛程') : '导入赛程表'}}</button>
+      </view>
+    </block>
     <block wx:else>
+      <view wx:if="{{plan.scheduleNotice}}" class="warning">正式发布将使原链接失效。请保留“允许游客查看”和“展示在赛事列表”，重新开启公开观赛并上架。</view>
       <view class="summary {{passed === 4 ? '' : 'incomplete'}}">
         <view class="shield"><scb-icon wx:if="{{passed === 4}}" name="check" size="29" tone="white"/><text wx:else>!</text></view>
         <view class="flex">

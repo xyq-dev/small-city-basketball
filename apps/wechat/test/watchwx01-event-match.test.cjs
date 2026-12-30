@@ -79,7 +79,11 @@ async function visit(name, options = {}) {
       const endpoint = new URL(url).pathname;
       if (endpoint === base) return ok(state.cup);
       if (endpoint === base + '/groups')
-        return ok({ publicEventId: event, groups: [{ groupKey: 'C', rows: [] }] });
+        return ok({
+          publicEventId: event,
+          groups: [{ groupKey: 'C', rows: [] }],
+          playinSlots: state.playinSlots,
+        });
       if (endpoint === base + '/schedule') return state.incoming || ok(state.rows);
       if (endpoint === base + '/matches/' + match) return ok(state.snapshot);
       if (endpoint === base + '/matches/' + match + '/media')
@@ -260,4 +264,33 @@ test('WATCHWX01 stripEmbeddedImagePayloads ignores base64 image bytes while stil
 
   const realLiveText = '<div>直播中</div>';
   assert.match(stripEmbeddedImagePayloads(realLiveText), /undefined|NaN|直播中/);
+});
+
+test('public calendar includes play-in days with seed labels but no fabricated match ID', async () => {
+  const h = await visit('event');
+  const { page, state } = h;
+  state.playinSlots = [
+    {
+      slotCode: 'P01',
+      homeSourceLabel: 'A组第2名',
+      awaySourceLabel: 'C组第3名',
+      startsAt: '2099-01-02T11:30:00Z',
+      status: 'WAITING_GROUPS',
+      publicMatchId: null,
+      courtName: '主场',
+    },
+  ];
+  await page.load();
+  assert.equal(page.data.matchDates.length, 3);
+  page.selectDay(tap({ day: '2099-01-02' }));
+  assert.equal(page.data.dayRows.length, 0);
+  assert.equal(page.data.reminders.length, 0);
+  for (const width of [320, 390, 430]) {
+    const view = h.render(width);
+    assert.match(view, /A组第2名 VS C组第3名/);
+    assert.match(view, /19:30/);
+  }
+  state.playinSlots[0].publicMatchId = match;
+  await page.load();
+  assert.equal(page.data.matchDates.length, 2);
 });

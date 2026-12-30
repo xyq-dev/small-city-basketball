@@ -343,7 +343,7 @@ Page({
   },
   openMatch(e) {
     const key = ds(e).match;
-    if (this.model && this.visible.some((m) => m.key === key))
+    if (this.model && this.visible.some((m) => !m.slot && m.key === key))
       ui.open('match', { event: this.id, match: key });
   },
   async reserve(e) {

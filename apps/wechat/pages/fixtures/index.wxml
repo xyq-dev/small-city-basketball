@@ -1,18 +1,18 @@
 <template name="game">
   <view class="fx-game {{m.live?'fx-hot':''}}">
-    <button class="fx-play" data-match="{{m.key}}" bindtap="openMatch">
+    <button class="fx-play" disabled="{{!!m.slot}}" data-match="{{m.key}}" bindtap="openMatch">
       <view class="fx-when"><text>{{past?m.shortDate:m.time}}</text><view>{{past?m.time:(m.group||m.stage)}}</view></view>
-      <view class="fx-side"><image src="{{m.home.badge}}" mode="aspectFit"/><view>{{m.home.name}}</view></view>
+      <view class="fx-side"><image wx:if="{{m.home.badge}}" src="{{m.home.badge}}" mode="aspectFit"/><view>{{m.home.name}}</view></view>
       <view class="fx-vs {{m.score?'fx-num':''}}">{{m.scoreText}}</view>
-      <view class="fx-side"><image src="{{m.away.badge}}" mode="aspectFit"/><view>{{m.away.name}}</view></view>
+      <view class="fx-side"><image wx:if="{{m.away.badge}}" src="{{m.away.badge}}" mode="aspectFit"/><view>{{m.away.name}}</view></view>
     </button>
     <button wx:if="{{m.reminder}}" class="fx-hold" data-event="{{eventId}}" data-match="{{m.key}}" bindtap="reserve"><image wx:if="{{m.reminder==='提醒'}}" src="/assets/simple/bell-orange.svg"/>{{m.reminder}}</button>
-    <button wx:else class="fx-state" data-match="{{m.key}}" bindtap="openMatch"><text>{{m.status}}</text></button>
+    <button wx:else class="fx-state" disabled="{{!!m.slot}}" data-match="{{m.key}}" bindtap="openMatch"><text>{{m.status}}</text></button>
   </view>
   <view wx:if="{{multi||past}}" class="fx-sub">{{m.court}} · {{m.group||m.stage}}</view>
 </template>
 <template name="line">
-  <button class="fx-compact {{m.live?'fx-hot':''}}" bindtap="openMatch" data-match="{{m.key}}">
+  <button disabled="{{!!m.slot}}" class="fx-compact {{m.live?'fx-hot':''}}" bindtap="openMatch" data-match="{{m.key}}">
     <view class="fx-line"><text>{{m.shortDate}} {{m.time}}</text><view>{{m.home.name}}　{{m.scoreText}}　{{m.away.name}}</view></view>
     <view class="fx-sub">{{m.group||m.stage}} · {{m.court}} · {{m.status}}</view>
   </button>

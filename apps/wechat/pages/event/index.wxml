@@ -100,6 +100,14 @@
           </button>
           <button wx:if="{{item.reminder && tab==='schedule'}}" class="game-reminder" bindtap="reserve" data-event="{{sponsorEventPublicId}}" data-match="{{item.publicMatchId}}" disabled="{{stale || !!reserving}}"><view><image src="/assets/simple/bell-orange.svg" aria-hidden="true"/>{{item.reminder}}</view></button>
         </view>
+        <block wx:if="{{tab==='schedule' && groups && groups.playinSlots}}">
+          <view wx:for="{{groups.playinSlots}}" wx:key="slotCode" wx:if="{{!item.publicMatchId && item.dayKey && item.dayKey===selectedDay}}" class="spectator-card event-other">
+            <view class="event-other-link">
+              <view class="event-game-top">{{item.timeLabel}} · {{item.stateLabel}}<text class="event-court">附加赛 {{item.courtName}}</text></view>
+              <view class="event-match-card__teams">{{item.homeLabel}} VS {{item.awayLabel}}</view>
+            </view>
+          </view>
+        </block>
         <view class="uir01-caption">赛果确认后进入正式积分榜</view>
       </block>
       <view class="event-tools">

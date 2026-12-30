@@ -82,6 +82,24 @@ export class OrganizerController {
     return response(r, await this.desk.parse(scope(r, p), b));
   }
 
+  @Post(root + '/schedule-notice/preview')
+  @HttpCode(200)
+  async previewNotice(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {
+    return response(r, await this.desk.scheduleNotice(scope(r, p), b, false));
+  }
+
+  @Post(root + '/schedule-notice/publish')
+  @HttpCode(200)
+  async publishNotice(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {
+    return response(r, await this.desk.scheduleNotice(scope(r, p), b, true));
+  }
+
+  @Post(root + '/schedule-notice/withdraw')
+  @HttpCode(200)
+  async withdrawNotice(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {
+    return response(r, await this.desk.withdrawNotice(scope(r, p), b));
+  }
+
   @Post(root + '/preview')
   @HttpCode(200)
   async preview(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {

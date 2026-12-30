@@ -1,5 +1,15 @@
 # API 契约
 
+## NOTICE01 · 报名阶段公开赛程
+
+在 `/v1/orgs/:orgId/events/:eventId/organizer` 下新增三个 POST。仅本机构所有者、管理员或本届有效赛事管理员可用。GET 工作台返回 `canPublishNotice` 与 `scheduleNotice`（公开标识、发布时间、地区、默认占用时长、48 条导入行与 8 个名次占位；未公告为 null）。匿名读取继续使用既有公开协议。
+
+- `/schedule-notice/preview` 只读。要求报名开放或已关闭、未冻结、分组接淘汰、积分规则已发布、32 支有效参赛队、有效场地。传 `expectedEventVersion`、`mode=EXTERNAL_OFFICIAL`、`durationMinutes`（30–1440）、可选 `city`、`rows` 及 `slots`。每行含 officialOrder（1–48）、date、time、court、group、home、away。每个占位含 slotCode（依序 P01–P08）、officialOrder（49–56）、date、time、court、homeGroupKey、homeGroupRank、awayGroupKey、awayGroupRank。北京时间，场地名精确匹配，不生成假队。每组 4 队、完整单循环，附加赛为异组第 2 与第 3 名交叉且同一名次只用一次。预览返回原字段及 hash、冲突、短间隔和规范占位。
+- `/schedule-notice/publish` 原样重送输入，另附 `hash` 与 `confirmPublic=true`。高风险间隔要求 `shortGapConfirmed=true` 和 4–500 字 `shortGapReason`。事务内重验版本、权限和源数据，阻断过期预览、并发重复、占用冲突。成功返回 publicEventId、matchCount=48、slotCount=8、eventVersion，公告同时列入 UPCOMING 目录。不会默认启用开幕式或直播。
+- `/schedule-notice/withdraw` 核验 expectedEventVersion 和 publicEventId。撤下公告、目录和关联的临时开幕式入口，旧链接返回 404。球员及报名资料不变，原占位仍可编辑。重发轮换公开标识。
+- 访客用 `GET /v1/public/directory?status=UPCOMING` 和 `/v1/public/events/:publicEventId`。该事件的 `/schedule?view=live&limit=50` 是 48 场小组赛，`/groups` 的 playinSlots 是 8 场 WAITING_GROUPS，未决名次没有比赛详情链接。仅输出公开标识，计分、计时、统计无数据。目录和页面状态 SCHEDULED 仅用于公开展示。
+- 正式记分仍需该届全部公告球队通过资格审核、冻结报名、正式导入预览确认及发布。正式发布会撤下公告，按正常授权步骤重新启用公开观赛和目录。交接见 [NOTICE01](handoffs/NOTICE01.md)。
+
 ## YUWANG02 · 正式赛程、附加赛与名单冻结
 
 以下接口均校验当前机构、赛事和管理权限。观众接口不返回机构内部编号。

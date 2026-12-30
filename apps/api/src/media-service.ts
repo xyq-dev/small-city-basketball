@@ -1,3 +1,4 @@
+import { earlyMatch, readEarlyPublic } from './early-public.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type {
@@ -665,6 +666,12 @@ export class MediaService extends StandingsService {
   }
   async getPublicMedia(eventKey: string, matchKey: string): Promise<PublicMatchMediaData> {
     return this.transaction(async (c) => {
+      // Native match details recheck this endpoint and treat a 404 as a revoked match.
+      const early = await readEarlyPublic(c, eventKey);
+      if (early) {
+        earlyMatch(early, matchKey);
+        return { publicEventId: eventKey, publicMatchId: matchKey, media: [] };
+      }
       const a = await this.publicMatchAccess(c, eventKey, matchKey),
         org = a.event.org_id;
       const cf = await this.confirmation(c, org, a.event.id, a.match.id);

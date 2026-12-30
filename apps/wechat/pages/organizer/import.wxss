@@ -5,3 +5,4 @@
   .work .tabs button { min-width:73px; }
   .work .tabs { gap:6px; }
 }
+.work .slot-input { box-sizing:border-box; width:100%; height:174px; padding:8px; background:#eef4fb; border-radius:8px; font-size:14px; line-height:1.6; }

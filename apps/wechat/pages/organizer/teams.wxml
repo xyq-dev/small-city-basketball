@@ -69,6 +69,7 @@
       <button class="light" bindtap="back" disabled="{{busy}}">上一步</button>
       <button wx:if="{{canImport}}" class="primary" bindtap="commit" disabled="{{busy || !preview.canCommit}}">确认导入 {{rows.length}} 支球队<scb-icon name="arrow-right" tone="white" size="17"/></button>
       <button wx:elif="{{plan.event.status === 'DRAFT'}}" class="primary" data-page="event-setup" bindtap="go">设置报名</button>
+      <button wx:elif="{{done && plan.event.format === 'GROUP_KNOCKOUT' && existing.length + rows.length === 32}}" class="primary" data-page="organizer-import" bindtap="go">导入赛程表</button>
       <button wx:else class="primary" data-page="entry-review" bindtap="go">报名审核<scb-icon name="arrow-right" tone="white" size="17"/></button>
     </view>
     <view wx:if="{{editor}}" class="overlay">

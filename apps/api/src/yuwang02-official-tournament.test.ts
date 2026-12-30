@@ -217,6 +217,21 @@ describe('YUWANG02 external official fixed-schedule import & short-gap risk', ()
     expect(durByStart.get('2027-01-10T20:25:00+08:00')).toBe(90);
   });
 
+  it('still requires acknowledgment of the 55-minute gap with a shorter default occupancy', () => {
+    const participants = make32Participants();
+    const plan = planImport(
+      { rows: make48OfficialRows(participants), durationMinutes: 45, mode: 'EXTERNAL_OFFICIAL' },
+      makeFreeze(participants),
+      event,
+      courts,
+      new Map(),
+    );
+    expect(plan.requiresShortGapConfirmation).toBe(true);
+    expect(plan.shortGapWarnings).toMatchObject([
+      { gapMinutes: 55, requiresConfirmation: true, suggestedDurationMinutes: 45 },
+    ]);
+  });
+
   it('keeps STANDARD mode strict conflict detection unchanged for 85m/55m overlaps', () => {
     const participants = make32Participants();
     const freeze = makeFreeze(participants);

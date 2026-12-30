@@ -7,6 +7,7 @@ import type {
   RegionSelection,
 } from '@small-city-basketball/contracts';
 import { ApiError, forbidden } from './errors.js';
+import { EARLY_PUBLIC_SQL } from './early-public.js';
 import { hashToken } from './security.js';
 import { StandingsService } from './standings-service.js';
 import type { StandingsAccess } from './standings-service.js';
@@ -253,8 +254,8 @@ export class DirectoryService extends StandingsService {
           : "e.status IN ('COMPLETED','ARCHIVED') AND p.purpose='HISTORY'";
     const after = q.cursor
       ? history
-        ? `AND (${sort} < $3::date OR (${sort} = $3::date AND p.public_event_id COLLATE "C" > $4))`
-        : `AND (${sort} > $3::date OR (${sort} = $3::date AND p.public_event_id COLLATE "C" > $4))`
+        ? `WHERE (sort_date < $3::text OR (sort_date = $3::text AND public_event_id COLLATE "C" > $4))`
+        : `WHERE (sort_date > $3::text OR (sort_date = $3::text AND public_event_id COLLATE "C" > $4))`
       : '';
     const params: unknown[] = [q.city, q.limit + 1];
     if (q.cursor) params.push(q.cursor.sortDate, q.cursor.publicEventId);
@@ -277,9 +278,26 @@ export class DirectoryService extends StandingsService {
       regionFilter =
         'AND COALESCE(l.region_id,legacy.region_id) IN (SELECT region_id FROM selected_regions)';
     }
+    // One keyset page across notices and regular publications. Apply the same
+    // legacy-city alias and regional subtree predicates to both sources.
+    const listingFilter = `AND ($1::text IS NULL OR l.display_city=$1::text) ${regionFilter}`;
+    const notices =
+      q.group === 'UPCOMING'
+        ? `
+          UNION ALL
+          SELECT os.schedule_notice->>'publicEventId',e.name,e.start_date::text,e.end_date::text,
+            e.venue_name,'SCHEDULED','LIVE',l.display_city,e.start_date::text
+          FROM organizer_settings os
+          JOIN organizations o ON o.id=os.org_id AND o.status='ACTIVE'
+          JOIN events e ON e.org_id=os.org_id AND e.id=os.event_id
+          CROSS JOIN LATERAL (SELECT NULL::uuid AS region_id,os.schedule_notice->>'city' AS display_city) l
+          ${aliasJoin}
+          WHERE os.schedule_notice IS NOT NULL AND ${EARLY_PUBLIC_SQL} ${listingFilter}`
+        : '';
     const rows = (
       await this.pool.query<Row>(
-        `${regionTree} SELECT p.public_event_id,e.name,e.start_date::text AS start_date,e.end_date::text AS end_date,
+        `${regionTree} SELECT * FROM (
+         SELECT p.public_event_id,e.name,e.start_date::text AS start_date,e.end_date::text AS end_date,
            e.venue_name,e.status,p.purpose,l.display_city,${sort}::text AS sort_date
          FROM event_directory_listings l
          JOIN organizations o ON o.id=l.org_id AND o.status='ACTIVE'
@@ -289,8 +307,10 @@ export class DirectoryService extends StandingsService {
          ${aliasJoin}
          WHERE l.status='ACTIVE' AND ${condition}
            AND e.format IN ('ROUND_ROBIN','DOUBLE_ROUND_ROBIN','SINGLE_ELIMINATION','GROUP_KNOCKOUT')
-           AND ($1::text IS NULL OR l.display_city=$1::text) ${regionFilter} ${after}
-         ORDER BY ${sort} ${history ? 'DESC' : 'ASC'}, p.public_event_id COLLATE "C" ASC
+           ${listingFilter}
+         ${notices}
+         ) visible ${after}
+         ORDER BY sort_date ${history ? 'DESC' : 'ASC'},public_event_id COLLATE "C" ASC
          LIMIT $2`,
         params,
       )

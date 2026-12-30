@@ -1130,7 +1130,8 @@
         "short_gap_confirmed",
         "short_gap_reason",
         "short_gap_confirmed_by",
-        "short_gap_confirmed_at"
+        "short_gap_confirmed_at",
+        "schedule_notice"
       ]
     },
     "organizer_entries": { "privileges": ["SELECT", "INSERT"], "updateColumns": [] },
@@ -1893,6 +1894,7 @@
     "x18_publication_guard()": [],
     "x18_versioned()": [],
     "x22_account_receipt_immutable()": [],
+    "notice01_disable_organization()": [],
     "yuwang02_public_links_cover_new_matches()": []
   }
 }

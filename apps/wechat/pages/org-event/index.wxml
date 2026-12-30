@@ -21,7 +21,7 @@
           <button class="desk-switch" bindtap="switchEvents"><view><view class="desk-swap"/>切换赛事</view></button>
         </view>
         <view class="desk-card org-plan">
-          <view class="desk-row"><view class="desk-heading">筹备进度</view><view class="desk-flag">{{plan.published ? '已发布' : '未发布'}}</view></view>
+          <view class="desk-row"><view class="desk-heading">筹备进度</view><view class="desk-flag">{{plan.published ? '已发布' : plan.announced ? '赛程已公开' : '未发布'}}</view></view>
           <view class="org-progress">
             <view wx:for="{{plan.steps}}" wx:key="label" class="org-part {{item.done ? 'is-done' : item.current ? 'is-next' : ''}}">
               <view class="org-num"><scb-icon wx:if="{{item.done}}" name="check" tone="white" size="16"/><text wx:else>{{index + 1}}</text></view>{{item.label}}
@@ -29,13 +29,14 @@
           </view>
           <view class="org-tip">
             <view class="org-sheet"><figma-icon name="registration" size="44"/></view>
-            <view><view class="org-title">{{plan.task === 'import' ? plan.count + ' 支球队已就绪' : plan.count + ' 支球队 · ' + plan.matchCount + ' 场比赛'}}</view>
+            <view><view class="org-title">{{plan.task === 'import' && !plan.announced ? plan.count + ' 支球队已就绪' : plan.count + ' 支球队 · ' + plan.matchCount + ' 场比赛'}}</view>
               <view class="org-help">{{plan.description}}</view>
             </view>
           </view>
           <view class="org-pair">
             <button bindtap="organizer">{{plan.label}}</button>
-            <button wx:if="{{plan.task === 'import'}}" bindtap="openSchedule">✦ 智能排赛</button>
+            <button wx:if="{{plan.early}}" bindtap="openReview" disabled="{{!desk.reviewer}}">报名审核</button>
+            <button wx:elif="{{plan.task === 'import'}}" bindtap="openSchedule">✦ 智能排赛</button>
             <button wx:elif="{{plan.task === 'teams'}}" bindtap="openReview" disabled="{{!desk.reviewer}}">报名审核</button>
             <button wx:else bindtap="openSchedule">赛程管理</button>
           </view>
@@ -50,7 +51,7 @@
             <button wx:if="{{desk.staff}}" class="desk-tool" data-page="staff-configuration" bindtap="openFeature"><figma-icon name="registration" size="39"/>工作人员</button>
             <button wx:else class="desk-tool" data-tab="ranking" bindtap="tab"><figma-icon name="ranking" size="39"/>积分排名</button>
             <button class="desk-tool" data-page="recruitment" bindtap="openFeature"><figma-icon name="recruitment" size="39"/>招募公告</button>
-            <button class="desk-tool" data-page="day" bindtap="organizer"><figma-icon name="scoreboard" size="39"/>现场记分</button>
+            <button class="desk-tool" disabled="{{plan.early}}" data-page="day" bindtap="organizer"><figma-icon name="scoreboard" size="39"/>现场记分</button>
             <button class="desk-tool" data-tab="schedule" data-guide="live" bindtap="tab"><figma-icon name="live" size="39"/>直播管理</button>
             <button class="desk-tool" data-tab="schedule" data-guide="media" bindtap="tab"><figma-icon name="camera" size="39"/>素材管理</button>
             <button class="desk-tool" data-page="poster" bindtap="openFeature"><figma-icon name="poster" size="39"/>宣传海报</button>

@@ -86,6 +86,37 @@ function project(id, event, matches, extra) {
       }
     }
   }
+  // Unresolved play-ins are public fixtures, but have no match page or followable teams.
+  const playins = [];
+  for (const slot of extra.playinSlots || []) {
+    if (slot.publicMatchId) {
+      rounds.set(api.publicId(slot.publicMatchId), '附加赛');
+      continue;
+    }
+    if (!slot.startsAt) continue;
+    const key = 'playin-' + slot.slotCode;
+    check(
+      /^P0[1-8]$/.test(slot.slotCode) &&
+        !playins.some((p) => p.key === key) &&
+        ui.datePart(slot.startsAt) &&
+        slot.homeSourceLabel &&
+        slot.awaySourceLabel,
+    );
+    playins.push({
+      key,
+      slot: true,
+      home: { name: slot.homeSourceLabel },
+      away: { name: slot.awaySourceLabel },
+      stage: '附加赛',
+      elimination: true,
+      time: ui.timePart(slot.startsAt),
+      date: ui.datePart(slot.startsAt),
+      court: slot.courtName || event.venueName || '场地待定',
+      starts: Date.parse(slot.startsAt),
+      scoreText: 'VS',
+      status: slot.status === 'TIE_BREAK_REQUIRED' ? '待抽签' : '待定',
+    });
+  }
   const ids = new Set();
   const games = matches
     .map((raw) => {
@@ -140,6 +171,7 @@ function project(id, event, matches, extra) {
         confirmed: m.resultStatus === 'CONFIRMED' && !m.adjudication,
       };
     })
+    .concat(playins)
     .sort((a, b) => a.starts - b.starts || a.key.localeCompare(b.key));
   for (const key of rounds.keys()) check(ids.has(key));
   return { event, teams: [...teams.values()], games, groups: [...groups.values()], pending };

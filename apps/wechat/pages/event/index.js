@@ -190,6 +190,7 @@ Page({
         groups = (await client.requestPublic('/v1/public/events/' + this.id + '/groups')).data;
         const playinSlots = (groups.playinSlots || []).map((slot) => ({
           ...slot,
+          dayKey: day.dayKey(Date.parse(slot.startsAt)),
           timeLabel: api.publicTime(slot.startsAt),
           homeLabel: slot.home ? slot.home.teamName : slot.homeSourceLabel,
           awayLabel: slot.away ? slot.away.teamName : slot.awaySourceLabel,
@@ -226,7 +227,8 @@ Page({
       for (const source of [groups, bracket, standings]) if (source) day.scoped(source, this.id);
       if (!this.closed) recent.remember({ ...event, publicEventId: this.id });
       const firstView = !this.data.event;
-      const matchDates = day.dates(matches);
+      const pendingSlots = (groups?.playinSlots || []).filter((s) => !s.publicMatchId && s.dayKey);
+      const matchDates = day.dates([...matches, ...pendingSlots]);
       const keys = matchDates.map((d) => d.key);
       const today = day.dayKey(Date.now());
       const initial = this.legacySchedule
