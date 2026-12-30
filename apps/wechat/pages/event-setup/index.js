@@ -162,8 +162,14 @@ Page({
       const options = this._prefill?.settings;
       const formatIndex = options?.formatIndex ?? 0;
       if (options) {
-        const { region, cover, playersPerSide, teamCount } = options;
-        this._organizer = { region: region.trim(), cover, playersPerSide, teamCount };
+        const { region, cover, playersPerSide, teamCount, advancementMode } = options;
+        this._organizer = {
+          region: region.trim(),
+          cover,
+          playersPerSide,
+          teamCount,
+          ...(advancementMode === 'GROUP_PLAYIN_TOP16' ? { advancementMode } : {}),
+        };
       }
       this.setData({
         creating: true,

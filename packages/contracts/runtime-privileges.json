@@ -998,7 +998,16 @@
     },
     "published_matches": {
       "privileges": ["SELECT", "INSERT"],
-      "updateColumns": ["status", "version", "court_id", "court_name", "starts_at", "ends_at"]
+      "updateColumns": [
+        "status",
+        "version",
+        "court_id",
+        "court_name",
+        "starts_at",
+        "ends_at",
+        "actual_started_at",
+        "actual_ended_at"
+      ]
     },
     "r6_trade_refund_bindings": {
       "privileges": ["SELECT", "INSERT"],
@@ -1046,7 +1055,7 @@
     },
     "schedule_fixtures": {
       "privileges": ["SELECT", "INSERT"],
-      "updateColumns": ["court_id", "starts_at", "ends_at"]
+      "updateColumns": ["court_id", "starts_at", "ends_at", "official_order"]
     },
     "schedule_publications": {
       "privileges": ["SELECT", "INSERT"],
@@ -1114,8 +1123,36 @@
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["key_id", "payload_ciphertext", "consent_at", "updated_at"]
     },
-    "organizer_settings": { "privileges": ["SELECT", "INSERT"], "updateColumns": [] },
+    "organizer_settings": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "advancement_mode",
+        "short_gap_confirmed",
+        "short_gap_reason",
+        "short_gap_confirmed_by",
+        "short_gap_confirmed_at"
+      ]
+    },
     "organizer_entries": { "privileges": ["SELECT", "INSERT"], "updateColumns": [] },
+    "event_playin_slots": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "official_order",
+        "home_group_key",
+        "home_group_rank",
+        "away_group_key",
+        "away_group_rank",
+        "court_id",
+        "starts_at",
+        "ends_at",
+        "resolved_match_id",
+        "resolved_at",
+        "resolved_by",
+        "source_hash",
+        "version",
+        "updated_at"
+      ]
+    },
     "match_reports": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["title", "body", "method", "version", "reviewed_by", "published_at"]
@@ -1855,6 +1892,7 @@
     "x18_ledger_entry_guard()": [],
     "x18_publication_guard()": [],
     "x18_versioned()": [],
-    "x22_account_receipt_immutable()": []
+    "x22_account_receipt_immutable()": [],
+    "yuwang02_public_links_cover_new_matches()": []
   }
 }

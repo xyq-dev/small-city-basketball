@@ -97,11 +97,12 @@ export function calendarDate(value: unknown, field: string): string {
 }
 
 function organizerSettings(value: unknown): NonNullable<CreateEventInput['organizer']> {
-  const { region, playersPerSide, teamCount, cover } = objectInput(value, [
+  const { region, playersPerSide, teamCount, cover, advancementMode } = objectInput(value, [
     'region',
     'playersPerSide',
     'teamCount',
     'cover',
+    'advancementMode',
   ]);
   if (
     (playersPerSide !== 3 && playersPerSide !== 5) ||
@@ -112,7 +113,19 @@ function organizerSettings(value: unknown): NonNullable<CreateEventInput['organi
     (cover !== 'court' && cover !== 'live')
   )
     invalid('请核对赛事人数、参赛队数与封面');
-  return { region: text(region, 'region', 0, 20), playersPerSide, teamCount, cover };
+  if (
+    advancementMode !== undefined &&
+    advancementMode !== 'DIRECT_TOP2' &&
+    advancementMode !== 'GROUP_PLAYIN_TOP16'
+  )
+    invalid('不支持的晋级模式');
+  return {
+    region: text(region, 'region', 0, 20),
+    playersPerSide,
+    teamCount,
+    cover,
+    ...(advancementMode ? { advancementMode } : {}),
+  };
 }
 
 export type NormalizedEvent = Omit<CreateEventInput, 'venueName'> & { venueName: string | null };

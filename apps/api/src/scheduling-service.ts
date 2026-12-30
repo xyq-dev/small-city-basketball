@@ -459,6 +459,7 @@ export class SchedulingService extends ApplicationService {
         fixture_key: string;
         round_no: number;
         position_no: number;
+        official_order: number | null;
         home_entry_id: string;
         away_entry_id: string;
         court_id: string | null;
@@ -472,6 +473,7 @@ export class SchedulingService extends ApplicationService {
       fixtureKey: f.fixture_key,
       roundNo: f.round_no,
       positionNo: f.position_no,
+      ...(f.official_order != null ? { officialOrder: f.official_order } : {}),
       homeEntryId: f.home_entry_id,
       awayEntryId: f.away_entry_id,
       courtId: f.court_id,
@@ -855,7 +857,7 @@ export class SchedulingService extends ApplicationService {
     const entries = new Map(freeze.entries.map((e) => [e.entryId, e]));
     for (const f of generated.fixtures)
       await client.query(
-        'INSERT INTO schedule_fixtures(org_id,event_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,court_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+        'INSERT INTO schedule_fixtures(org_id,event_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,court_id,starts_at,ends_at,official_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
         [
           ctx.orgId,
           event.row.id,
@@ -870,6 +872,7 @@ export class SchedulingService extends ApplicationService {
           f.courtId,
           f.startsAt,
           f.endsAt,
+          f.officialOrder ?? null,
         ],
       );
     await client.query(
@@ -925,6 +928,7 @@ export class SchedulingService extends ApplicationService {
         input.allocations,
         fixtures.map((f) => f.fixtureKey),
         revision.policy.slotDurationMinutes,
+        revision.policy.fixtureDurations,
       );
       await this.courts(
         client,
@@ -1129,7 +1133,9 @@ export class SchedulingService extends ApplicationService {
         const thirdPlaceCount = revision.policy.thirdPlaceMatch === true ? 1 : 0;
         const expectedMatchCount =
           event.row.format === 'GROUP_KNOCKOUT'
-            ? fixtures.length + revision.group_config!.groupCount * 2 - 1 + thirdPlaceCount
+            ? revision.group_config?.advancementMode === 'GROUP_PLAYIN_TOP16'
+              ? fixtures.length + revision.group_config.groupCount
+              : fixtures.length + revision.group_config!.groupCount * 2 - 1 + thirdPlaceCount
             : event.row.format === 'SINGLE_ELIMINATION'
               ? participantCount - 1 + thirdPlaceCount
               : event.row.format === 'DOUBLE_ROUND_ROBIN'
@@ -1170,7 +1176,7 @@ export class SchedulingService extends ApplicationService {
           const away = entries.get(f.awayEntryId)!;
           const matchId = randomUUID();
           await client.query(
-            `INSERT INTO published_matches(id,org_id,event_id,publication_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,home_team_name,away_team_name,home_roster_revision_id,away_roster_revision_id,court_id,court_name,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::timestamptz,$20::timestamptz)`,
+            `INSERT INTO published_matches(id,org_id,event_id,publication_id,revision_id,fixture_key,round_no,position_no,home_entry_id,away_entry_id,home_team_id,away_team_id,home_team_name,away_team_name,home_roster_revision_id,away_roster_revision_id,court_id,court_name,starts_at,ends_at,official_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::timestamptz,$20::timestamptz,$21)`,
             [
               matchId,
               ctx.orgId,
@@ -1192,6 +1198,7 @@ export class SchedulingService extends ApplicationService {
               names.get(f.courtId!),
               f.startsAt,
               f.endsAt,
+              f.officialOrder ?? null,
             ],
           );
           await client.query(
@@ -1265,6 +1272,13 @@ export class SchedulingService extends ApplicationService {
           fixtureKey: r.fixture_key,
           roundNo: r.round_no,
           positionNo: r.position_no,
+          ...(r.official_order != null ? { officialOrder: r.official_order } : {}),
+          plannedDurationMinutes: Math.max(
+            1,
+            Math.round((r.ends_at.getTime() - r.starts_at.getTime()) / 60000),
+          ),
+          ...(r.actual_started_at ? { actualStartedAt: r.actual_started_at.toISOString() } : {}),
+          ...(r.actual_ended_at ? { actualEndedAt: r.actual_ended_at.toISOString() } : {}),
           home: {
             entryId: r.home_entry_id,
             teamId: r.home_team_id,
@@ -1298,6 +1312,13 @@ export class SchedulingService extends ApplicationService {
       fixtureKey: r.fixture_key,
       roundNo: r.round_no,
       positionNo: r.position_no,
+      ...(r.official_order != null ? { officialOrder: r.official_order } : {}),
+      plannedDurationMinutes: Math.max(
+        1,
+        Math.round((r.ends_at.getTime() - r.starts_at.getTime()) / 60000),
+      ),
+      ...(r.actual_started_at ? { actualStartedAt: r.actual_started_at.toISOString() } : {}),
+      ...(r.actual_ended_at ? { actualEndedAt: r.actual_ended_at.toISOString() } : {}),
       home: {
         entryId: r.home_entry_id,
         teamId: r.home_team_id,

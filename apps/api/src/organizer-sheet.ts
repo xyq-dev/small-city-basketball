@@ -23,7 +23,7 @@ function csv(source: string) {
         if (row.some(Boolean)) rows.push(row);
         row = [];
       }
-      if (row.length > 32 || rows.length > 501) invalid('表格过大');
+      if (row.length > 32 || rows.length > 1921) invalid('表格过大');
     } else field += c;
   }
   if (quote) invalid('CSV 引号不完整');
@@ -144,7 +144,7 @@ function workbook(bytes: Buffer) {
       }
       if (name === 'row' && row.some(Boolean)) {
         rows.push(Array.from(row, (x) => x || ''));
-        if (rows.length > 501) invalid('一次最多 500 行');
+        if (rows.length > 1921) invalid('一次最多 1920 行');
       }
     });
     parser.write(decoder.decode(files[key])).close();
@@ -173,15 +173,33 @@ const columns = {
   teamName: ['球队名称', '球队', '队名', '参赛单位', '参赛队', 'teamname'],
   group: ['组别', '小组', '分组', '组', 'group'],
   playerCount: ['球员人数', '人数', '队员数', 'playercount'],
-  home: ['主队', '主队名称', '队伍一', '球队一', '甲方', 'home'],
-  away: ['客队', '客队名称', '队伍二', '球队二', '乙方', 'away'],
+  playerName: ['球员姓名', '姓名', '队员姓名', '球员', 'name', 'playername'],
+  jerseyNo: ['球衣号码', '号码', '背号', '球衣号', 'jerseyno', 'jersey'],
+  playerKind: ['球员类型', '类型', '身份类型', '内外援', 'playerkind', 'kind'],
+  officialOrder: ['场序', '场次', '正式场序', '编号', '序号', 'officialorder', 'order'],
+  durationMinutes: ['预计占用', '占用时长', '预计时长', '时长', 'durationminutes', 'duration'],
+  home: ['主队', '主队名称', '队伍一', '球队一', '甲方', '深色球衣', 'home'],
+  away: ['客队', '客队名称', '队伍二', '球队二', '乙方', '浅色球衣', 'away'],
   date: ['日期', '比赛日期', '比赛日', 'date'],
   time: ['时间', '比赛时间', '开赛时间', '开始时间', 'time'],
   court: ['场地', '场馆', '比赛地点', '比赛场地', '球场', 'court'],
 };
+const optionalColumns = new Set([
+  'group',
+  'playerCount',
+  'playerKind',
+  'officialOrder',
+  'durationMinutes',
+]);
+function parsePlayerKind(raw: string): 'LOCAL' | 'FOREIGN' {
+  const s = raw.trim().toUpperCase();
+  if (!s || ['本土', '本地', '本村', '常规', 'LOCAL', 'REGULAR'].includes(s)) return 'LOCAL';
+  if (['外援', '特邀', '非本土', 'FOREIGN', 'IMPORT'].includes(s)) return 'FOREIGN';
+  invalid('球员类型请填写「本土」或「外援」');
+}
 export async function parseSheet(body: unknown) {
   const { kind, filename, base64 } = objectInput(body, ['kind', 'filename', 'base64']);
-  if (kind !== 'teams' && kind !== 'schedule') invalid('表格类型无效');
+  if (kind !== 'teams' && kind !== 'schedule' && kind !== 'players') invalid('表格类型无效');
   const name = text(filename, 'filename', 1, 160);
   if (
     !/\.(xlsx|csv)$/i.test(name) ||
@@ -200,12 +218,14 @@ export async function parseSheet(body: unknown) {
     invalid('请检查 Excel 文件或使用 UTF-8 CSV');
   }
   const headers = lines.shift()?.map((x) => x.toLowerCase().replace(/\s/g, ''));
-  if (!headers || !lines.length || lines.length > (kind === 'teams' ? 32 : 500))
-    invalid('请检查表头与数据行数');
+  const maxRows = kind === 'teams' ? 32 : kind === 'players' ? 1920 : 500;
+  if (!headers || !lines.length || lines.length > maxRows) invalid('请检查表头与数据行数');
   const keys: (keyof typeof columns)[] =
     kind === 'teams'
       ? ['teamName', 'group', 'playerCount']
-      : ['home', 'away', 'group', 'date', 'time', 'court'];
+      : kind === 'players'
+        ? ['teamName', 'playerName', 'jerseyNo', 'playerKind']
+        : ['officialOrder', 'home', 'away', 'group', 'date', 'time', 'court', 'durationMinutes'];
   const positions = new Map<string, number>();
   let assisted = false;
   for (const key of keys) {
@@ -213,7 +233,7 @@ export async function parseSheet(body: unknown) {
     if (matches.length > 1) invalid('发现重复列，请核对 ' + columns[key][0]);
     if (matches.length) positions.set(key, matches[0]!);
   }
-  const required = keys.filter((k) => k !== 'group' && k !== 'playerCount');
+  const required = keys.filter((k) => !optionalColumns.has(k));
   if (required.some((k) => !positions.has(k))) {
     const map = await organizerAI(
       '将表头映射到字段，返回各字段的从0开始的列序号。忽略无对应表头的字段。',
@@ -243,13 +263,31 @@ export async function parseSheet(body: unknown) {
       if (n && !/^\d{1,2}$/.test(n)) invalid('第 ' + (i + 2) + ' 行人数无效');
       return { teamName: get('teamName'), group, ...(n ? { playerCount: Number(n) } : {}) };
     }
+    if (kind === 'players') {
+      const jerseyNo = get('jerseyNo').replace(/号$/, '');
+      if (!/^(?:0|00|[1-9][0-9]?)$/.test(jerseyNo))
+        invalid('第 ' + (i + 2) + ' 行球衣号码无效（须为 0、00 或 1–99）');
+      return {
+        teamName: get('teamName'),
+        name: get('playerName'),
+        jerseyNo,
+        playerKind: parsePlayerKind(get('playerKind')),
+      };
+    }
+    const rawOrder = get('officialOrder').replace(/^第|场$/g, '');
+    if (rawOrder && !/^[1-9]\d{0,2}$/.test(rawOrder)) invalid('第 ' + (i + 2) + ' 行场序无效');
+    const rawDuration = get('durationMinutes').replace(/分钟|分|min$/i, '');
+    if (rawDuration && !/^[1-9]\d{1,3}$/.test(rawDuration))
+      invalid('第 ' + (i + 2) + ' 行预计占用时长无效');
     return {
+      ...(rawOrder ? { officialOrder: Number(rawOrder) } : {}),
       home: get('home'),
       away: get('away'),
       date: day(get('date')),
       time: clock(get('time')),
       group,
       court: get('court'),
+      ...(rawDuration ? { durationMinutes: Number(rawDuration) } : {}),
     };
   });
   return { rows, method: assisted ? 'AI' : 'RULES' };

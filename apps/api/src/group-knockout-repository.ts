@@ -4,6 +4,7 @@ import type {
   GroupQualificationProof,
   StandingsRulesetData,
 } from '@small-city-basketball/contracts';
+import type { PlayinSlotRow } from './group-knockout-domain.js';
 export async function groupEvidence(c: PoolClient, org: string, event: string) {
   const draws = (
     await c.query(
@@ -54,5 +55,17 @@ export async function groupEvidence(c: PoolClient, org: string, event: string) {
         createdAt: r.created_at.toISOString(),
       }
     : null;
-  return { draws, qualification, rules };
+  const playinSlotRows = (
+    await c.query<PlayinSlotRow>(
+      `SELECT s.id,s.slot_code,s.position_no,s.official_order,s.home_group_key,s.home_group_rank,
+       s.away_group_key,s.away_group_rank,s.court_id,ct.name AS court_name,s.starts_at,s.ends_at,
+       s.resolved_match_id,s.version
+       FROM event_playin_slots s
+       JOIN courts ct ON ct.org_id=s.org_id AND ct.id=s.court_id
+       WHERE s.org_id=$1 AND s.event_id=$2
+       ORDER BY s.position_no`,
+      [org, event],
+    )
+  ).rows;
+  return { draws, qualification, rules, playinSlotRows };
 }

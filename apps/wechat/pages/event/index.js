@@ -188,8 +188,29 @@ Page({
         bracket = null;
       if (event.format === 'GROUP_KNOCKOUT') {
         groups = (await client.requestPublic('/v1/public/events/' + this.id + '/groups')).data;
+        const playinSlots = (groups.playinSlots || []).map((slot) => ({
+          ...slot,
+          timeLabel: api.publicTime(slot.startsAt),
+          homeLabel: slot.home ? slot.home.teamName : slot.homeSourceLabel,
+          awayLabel: slot.away ? slot.away.teamName : slot.awaySourceLabel,
+          scoreLabel: slot.score ? slot.score.home + ' : ' + slot.score.away : 'VS',
+          stateLabel:
+            slot.status === 'FINAL'
+              ? '已确认'
+              : slot.status === 'PUBLISHED'
+                ? '已对阵'
+                : slot.status === 'TIE_BREAK_REQUIRED'
+                  ? '待抽签'
+                  : '待定',
+        }));
+        const roundOf16 = (groups.roundOf16?.qualifiedTeams || []).map((q, idx) => ({
+          ...q,
+          seedNo: idx + 1,
+        }));
         groups = {
           ...groups,
+          playinSlots,
+          roundOf16,
           groups: (groups.groups || []).map((g) => ({
             ...g,
             progressLabel: publicResults.progress(g),

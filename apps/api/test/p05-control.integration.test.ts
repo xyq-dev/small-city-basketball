@@ -23,6 +23,7 @@ import {
   envelope,
   eventScoringPath,
   leasePath,
+  disjointLiveIndexes,
   liveMatch,
   prepare,
   published,
@@ -547,8 +548,10 @@ describe(
     });
 
     test('two matches preparing and initially starting share one Event update order without lock-upgrade deadlocks', async () => {
-      const fixture = await published(h, h.teams.slice(0, 3));
-      const matchIds = fixture.matches.slice(0, 2).map((match) => match.id);
+      const fixture = await published(h, h.teams.slice(0, 4), {}, { separateCourts: true });
+      const matchIds = disjointLiveIndexes(fixture.matches).map(
+        (index) => fixture.matches[index]!.id,
+      );
       expect(matchIds).toHaveLength(2);
       for (const matchId of matchIds) await assign(h, matchId, h.otherOwner);
       const initial = await Promise.all(matchIds.map((id) => workbench(h, id)));

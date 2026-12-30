@@ -47,6 +47,28 @@ export function teamMembersInput(value: unknown): UpdateTeamMembersInput {
   });
   return { expectedVersion: expectedVersion(input.expectedVersion), members };
 }
+function jerseyPolicyInput(raw: unknown): RegistrationRulesInput['jerseyPolicy'] {
+  if (raw === undefined) return undefined;
+  const p = objectInput(raw, ['enabled', 'foreignMin', 'foreignMax', 'localMin', 'localMax']);
+  if (typeof p.enabled !== 'boolean')
+    invalid('请明确选择是否启用球衣号码区间规则', { jerseyPolicy: '请选择启用或关闭' });
+  if (!p.enabled)
+    return { enabled: false, foreignMin: 0, foreignMax: 29, localMin: 30, localMax: 99 };
+  const bounds = ['foreignMin', 'foreignMax', 'localMin', 'localMax'] as const;
+  for (const field of bounds) {
+    if (!Number.isInteger(p[field]) || Number(p[field]) < 0 || Number(p[field]) > 99)
+      invalid('球衣号码区间须为 0–99 的整数', { [field]: '请输入 0–99 的整数' });
+  }
+  const foreignMin = p.foreignMin as number;
+  const foreignMax = p.foreignMax as number;
+  const localMin = p.localMin as number;
+  const localMax = p.localMax as number;
+  if (foreignMin > foreignMax || localMin > localMax)
+    invalid('球衣号码区间下限不能大于上限', { jerseyPolicy: '请检查号码区间上下限' });
+  if (!(foreignMax < localMin || localMax < foreignMin))
+    invalid('外援与本土球衣号码区间不能重叠', { jerseyPolicy: '请设置互不重叠的号码区间' });
+  return { enabled: true, foreignMin, foreignMax, localMin, localMax };
+}
 export function rulesInput(value: unknown): RegistrationRulesInput {
   const input = objectInput(value, [
     'expectedVersion',
@@ -56,6 +78,7 @@ export function rulesInput(value: unknown): RegistrationRulesInput {
     'requireIdentity',
     'requireInsurance',
     'requireParticipantMaterials',
+    'jerseyPolicy',
   ]);
   if (
     !Number.isInteger(input.minPlayers) ||
@@ -75,10 +98,12 @@ export function rulesInput(value: unknown): RegistrationRulesInput {
     typeof input.requireParticipantMaterials !== 'boolean'
   )
     invalid('请明确选择本人资料要求', { requireParticipantMaterials: '请选择是或否' });
+  const jerseyPolicy = jerseyPolicyInput(input.jerseyPolicy);
   return {
     ...(input.requireParticipantMaterials === undefined
       ? {}
       : { requireParticipantMaterials: input.requireParticipantMaterials as boolean }),
+    ...(jerseyPolicy === undefined ? {} : { jerseyPolicy }),
     expectedVersion: expectedVersion(input.expectedVersion),
     minPlayers: input.minPlayers as number,
     maxPlayers: input.maxPlayers as number,
@@ -93,7 +118,7 @@ export function rosterInput(value: unknown): UpdateEntryRosterInput {
     invalid('名单最多60人', { players: '请填写最多60名球员' });
   const seen = new Set<string>();
   const players = input.players.map((raw) => {
-    const player = objectInput(raw, ['memberId', 'jerseyNo']);
+    const player = objectInput(raw, ['memberId', 'jerseyNo', 'playerKind']);
     let memberId: string;
     try {
       memberId = typeof player.memberId === 'string' ? resourceId(player.memberId) : '';
@@ -104,17 +129,45 @@ export function rosterInput(value: unknown): UpdateEntryRosterInput {
       invalid('球员编号无效或重复', { players: '请使用不重复的本队成员' });
     if (typeof player.jerseyNo !== 'string' || !/^(?:0|00|[1-9][0-9]?)$/.test(player.jerseyNo))
       invalid('球衣号码需为0、00或1–99', { players: '请检查球衣号码' });
+    let playerKind: 'LOCAL' | 'FOREIGN' | undefined;
+    if (player.playerKind !== undefined) {
+      if (player.playerKind !== 'LOCAL' && player.playerKind !== 'FOREIGN')
+        invalid('球员类型须为 LOCAL 或 FOREIGN', { players: '请检查球员类型' });
+      playerKind = player.playerKind;
+    }
     seen.add(memberId);
-    return { memberId, jerseyNo: player.jerseyNo };
+    return { memberId, jerseyNo: player.jerseyNo, ...(playerKind ? { playerKind } : {}) };
   });
   return { expectedVersion: expectedVersion(input.expectedVersion), players };
 }
-export function assertJerseyNumbers(players: { jerseyNo: string }[], distinct: boolean) {
+export function assertJerseyNumbers(
+  players: { jerseyNo: string; playerKind?: 'LOCAL' | 'FOREIGN'; name?: string }[],
+  distinct: boolean,
+  jerseyPolicy?: RegistrationRulesInput['jerseyPolicy'],
+) {
   const seen = new Set<string>();
   for (const player of players) {
     const key = !distinct && player.jerseyNo === '00' ? '0' : player.jerseyNo;
     if (seen.has(key)) invalid('同一名单球衣号码不能重复', { players: '请按赛事规则使用不同号码' });
     seen.add(key);
+    if (jerseyPolicy?.enabled) {
+      const numeric = player.jerseyNo === '00' ? 0 : Number(player.jerseyNo);
+      const kind = player.playerKind ?? 'LOCAL';
+      const label = player.name ? `球员「${player.name}」` : `球衣号 ${player.jerseyNo}`;
+      if (kind === 'FOREIGN') {
+        if (numeric < jerseyPolicy.foreignMin || numeric > jerseyPolicy.foreignMax) {
+          invalid(
+            `${label} 为外援，球衣号码须在 ${jerseyPolicy.foreignMin}–${jerseyPolicy.foreignMax} 号之间（当前 ${player.jerseyNo} 号）`,
+            { players: '外援球衣号码超出本届赛事规定区间' },
+          );
+        }
+      } else if (numeric < jerseyPolicy.localMin || numeric > jerseyPolicy.localMax) {
+        invalid(
+          `${label} 为本土球员，球衣号码须在 ${jerseyPolicy.localMin}–${jerseyPolicy.localMax} 号之间（当前 ${player.jerseyNo} 号）`,
+          { players: '本土球员球衣号码超出本届赛事规定区间' },
+        );
+      }
+    }
   }
 }
 export function entryCommandInput(value: unknown): EntryCommandInput {

@@ -91,6 +91,7 @@ export class GroupKnockoutService extends KnockoutService {
         draws: evidence.draws,
         qualification: evidence.qualification,
         roundPublications,
+        playinSlotRows: evidence.playinSlotRows,
       });
     }
     const can = event.canManage && ['SCHEDULED', 'RUNNING'].includes(event.row.status);
@@ -229,8 +230,9 @@ export class GroupKnockoutService extends KnockoutService {
     org: string,
     id: string,
     raw: unknown,
+    automatic = false,
   ): Promise<EventGroupKnockoutData> {
-    await this.publishRound(cookie, org, id, raw, true);
+    await this.publishRound(cookie, org, id, raw, true, automatic);
     return this.getGroups(cookie, org, id);
   }
   protected override async persistRoundProof(

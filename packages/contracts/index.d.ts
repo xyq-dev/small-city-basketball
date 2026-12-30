@@ -28,11 +28,23 @@ export const ORG_ROLES: readonly [
 export type OrgRole = (typeof ORG_ROLES)[number];
 export const STAFF_ROLES: readonly ['EVENT_MANAGER', 'REVIEWER', 'SCORER', 'STREAMER'];
 export type StaffRole = (typeof STAFF_ROLES)[number];
+export type GroupAdvancementMode = 'DIRECT_TOP2' | 'GROUP_PLAYIN_TOP16';
+export type PlayerJerseyKind = 'LOCAL' | 'FOREIGN';
+export interface JerseyRangePolicy {
+  enabled: boolean;
+  foreignMin: number;
+  foreignMax: number;
+  localMin: number;
+  localMax: number;
+}
 export interface OrganizerSettings {
   region: string;
   playersPerSide: 3 | 5;
   teamCount: number;
   cover: 'court' | 'live';
+  advancementMode?: GroupAdvancementMode;
+  shortGapConfirmed?: boolean;
+  shortGapReason?: string | null;
 }
 export interface CreateEventInput {
   organizer?: OrganizerSettings;
@@ -177,6 +189,8 @@ export interface RegistrationRulesInput {
   requireInsurance: boolean;
   /** Explicit opt-in; omitted by legacy clients. */
   requireParticipantMaterials?: boolean;
+  /** Explicit per-event opt-in (e.g. foreign 0-29 / local 30-99); omitted by legacy clients. */
+  jerseyPolicy?: JerseyRangePolicy;
 }
 export interface EventRulesetData {
   id: string;
@@ -189,12 +203,15 @@ export interface EventRulesetData {
   requireInsurance: boolean;
   /** Explicit opt-in; omitted by legacy clients. */
   requireParticipantMaterials?: boolean;
+  /** Explicit per-event opt-in; omitted when disabled. */
+  jerseyPolicy?: JerseyRangePolicy;
   createdAt: string;
 }
 export interface EntryRosterPlayer {
   memberId: string;
   name: string;
   jerseyNo: string;
+  playerKind?: PlayerJerseyKind;
 }
 export interface EntryReviewData {
   id: string;
@@ -239,7 +256,7 @@ export interface EntryData extends EntrySummary {
 }
 export interface UpdateEntryRosterInput {
   expectedVersion: number;
-  players: { memberId: string; jerseyNo: string }[];
+  players: { memberId: string; jerseyNo: string; playerKind?: PlayerJerseyKind }[];
 }
 export interface EntryCommandInput {
   type: EntryCommandType;
@@ -324,6 +341,10 @@ export interface UpdateCourtInput {
 export interface SchedulePolicy {
   /** Imported orientation, indexed by the unordered frozen entry pair. */
   importedHomePairs?: [string, string][];
+  /** External official fixed schedule mode; omitted keeps legacy uniform slot behavior unchanged. */
+  scheduleMode?: 'EXTERNAL_OFFICIAL';
+  /** Per-fixture planned court occupancy minutes (separate from real game clock rules). */
+  fixtureDurations?: Record<string, number>;
   /** Explicit opt-in; omitted/false keeps legacy scheduling hashes unchanged. */
   thirdPlaceMatch?: boolean;
   slotDurationMinutes: number;
@@ -347,6 +368,7 @@ export interface ScheduleFixtureData {
   fixtureKey: string;
   roundNo: number;
   positionNo: number;
+  officialOrder?: number | null;
   homeEntryId: string;
   awayEntryId: string;
   courtId: string | null;
@@ -452,6 +474,10 @@ export interface ScheduledMatchData {
   fixtureKey: string;
   roundNo: number;
   positionNo: number;
+  officialOrder?: number | null;
+  plannedDurationMinutes?: number;
+  actualStartedAt?: string | null;
+  actualEndedAt?: string | null;
   home: ScheduleParticipant;
   away: ScheduleParticipant;
   courtId: string;
@@ -918,6 +944,9 @@ export interface PublicScheduleMatchData {
   publicMatchId: string;
   roundNo: number;
   positionNo: number;
+  officialOrder?: number | null;
+  actualStartedAt?: string | null;
+  actualEndedAt?: string | null;
   home: PublicTeamData;
   away: PublicTeamData;
   courtName: string;
