@@ -2,6 +2,7 @@ const api = require('../../utils/api');
 const ui = require('../../utils/ui');
 const { setupPage } = require('./setup-page');
 const notices = require('./schedule-notice');
+const steward = require('./steward');
 const fields = [
   'home',
   'away',
@@ -54,8 +55,11 @@ function present(rows, plan) {
 Page(
   setupPage({
     kind: 'schedule',
+    entry: (q) => ({ steward: q.steward === '1' }),
+    ...steward.methods,
     fields,
     data: {
+      ...steward.initial,
       canImport: false,
       early: false,
       reuse: false,
@@ -87,6 +91,7 @@ Page(
       nextLabel: '打开赛程管理',
     },
     prepare(plan) {
+      if (this.data.steward) return steward.prepare(plan);
       const courtNames = plan.courts.map((c) => c.name);
       const teams = plan.teams.map((t) => t.teamName);
       if (plan.revisionId || plan.published)
@@ -152,6 +157,7 @@ Page(
       });
     },
     reuseNotice() {
+      if (this.data.steward) return;
       const { plan, blocker, reuse } = this.data;
       if (blocker || reuse || !plan?.scheduleNotice || !plan.canImportSchedule) return;
       return this.run(async (current) => {
@@ -165,6 +171,7 @@ Page(
       });
     },
     withdrawNotice() {
+      if (this.data.steward) return;
       const { plan, reuse } = this.data;
       if (!plan?.scheduleNotice || reuse || plan.published) return;
       return this.run(async (current) => {

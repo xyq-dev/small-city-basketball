@@ -60,6 +60,7 @@ import {
 } from './domain/types';
 import { AppError, eventRepository } from './domain/repository';
 import { validateEventInput } from './domain/validation';
+import type { ImportHistory } from './steward/schedule';
 import type { RegistrationWorkspace } from './registration/shared';
 import { TeamsPage, TeamDetailPage } from './registration/TeamsPages';
 import { RegistrationIndexPage, EventRegistrationPage } from './registration/StaffPages';
@@ -150,6 +151,7 @@ const EventPlayerStatisticsPage = lazy(() =>
 const BroadcastIndexPage = lazy(() =>
   import('./overlay/PrivatePages').then((m) => ({ default: m.BroadcastIndexPage })),
 );
+const EventStewardPage = lazy(() => import('./steward/EventStewardPage'));
 const DirectorPage = lazy(() => import('./director/DirectorPage'));
 const CeremonyDirector = lazy(() => import('./director/CeremonyDirector'));
 const MatchOverlayPage = lazy(() =>
@@ -1162,6 +1164,11 @@ function EventDetailPage() {
         <EventContextNav
           eventId={event.id}
           canManageChannels={event.permissions?.canManageEvent === true}
+          canManageSchedule={
+            !workspace.registration.teamContext &&
+            event.permissions?.canManageEvent === true &&
+            event.format === 'GROUP_KNOCKOUT'
+          }
         />
       )}
       <div className="detail-grid">
@@ -2223,6 +2230,35 @@ function RoutedWorkspace() {
   const workspace = useWorkspace();
   const repository = useRepository();
   const location = useLocation();
+  const staff = workspace.registration;
+  // Keep the last few imports in this signed-in workspace only, never in web storage.
+  const imports = useMemo<ImportHistory>(
+    () => new Map(),
+    [staff?.userId, staff?.organizationId, staff?.teamContext],
+  );
+  if (/^\/events\/[^/]+\/steward\/?$/.test(location.pathname)) {
+    if (!staff?.organizationId || staff.teamContext || workspace.mode !== 'api')
+      return <Navigate to="/" replace />;
+    return (
+      <Suspense fallback={<p role="status">正在打开 AI 赛事管家…</p>}>
+        <Routes>
+          <Route
+            path="/events/:eventId/steward"
+            element={
+              <EventStewardPage
+                key={JSON.stringify([staff.userId, staff.organizationId, location.pathname])}
+                client={staff.client}
+                orgId={staff.organizationId}
+                repository={repository}
+                userName={workspace.userDisplayName}
+                history={imports}
+              />
+            }
+          />
+        </Routes>
+      </Suspense>
+    );
+  }
   if (
     /^\/(matches\/[^/]+\/director|events\/[^/]+\/ceremony-director)\/?$/.test(location.pathname)
   ) {

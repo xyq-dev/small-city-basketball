@@ -82,6 +82,24 @@ export class OrganizerController {
     return response(r, await this.desk.parse(scope(r, p), b));
   }
 
+  @Post(root + '/steward/parse')
+  @HttpCode(200)
+  async parseSteward(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {
+    return response(r, await this.desk.stewardSheet(scope(r, p), b));
+  }
+
+  @Post(root + '/steward/preview')
+  @HttpCode(200)
+  async previewSteward(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {
+    return response(r, await this.desk.scheduleNotice(scope(r, p), b, false, true));
+  }
+
+  @Post(root + '/steward/publish')
+  @HttpCode(200)
+  async publishSteward(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {
+    return response(r, await this.desk.scheduleNotice(scope(r, p), b, true, true));
+  }
+
   @Post(root + '/schedule-notice/preview')
   @HttpCode(200)
   async previewNotice(@Req() r: ApiRequest, @Param() p: Params, @Body() b: unknown) {

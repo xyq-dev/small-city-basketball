@@ -1,3 +1,172 @@
+<block wx:if="{{steward}}">
+  <scb-header mode="uir01" title="AI 赛事管家" local-back="{{true}}" bind:back="sBack" disabled="{{busy}}"/>
+  <view class="scb-ui-page steward">
+    <figma-skeleton wx:if="{{loading}}" rows="4"/>
+    <figma-feedback wx:elif="{{!plan}}" type="error" title="无法读取赛事" body="{{error}}" action-label="返回工作台" bind:action="back"/>
+    <block wx:else>
+      <view class="st-cover">
+        <view class="st-court"/><view class="st-ball"><view/></view>
+        <view class="st-name">{{plan.event.name}}</view>
+        <view class="st-location"><scb-icon name="pin" tone="white" size="16"/>{{plan.event.venueName || plan.organizer.region || '场馆待定'}}</view>
+      </view>
+      <view wx:if="{{error}}" class="st-error" role="alert">{{error}}</view>
+      <button wx:if="{{suggestSetup}}" class="st-link" data-page="event-setup" bindtap="go">前往赛事设置，核对并锁定积分规则<scb-icon name="chevron-right" tone="orange" size="16"/></button>
+      <view wx:if="{{locked}}" class="st-card">
+        <view class="st-title">发布结果待核对</view>
+        <view class="st-sub">请刷新本届赛程，确认是否已经公开。</view>
+        <button class="st-action" bindtap="load" disabled="{{busy}}">刷新核对</button>
+      </view>
+      <view wx:elif="{{done}}" class="st-card">
+        <view class="st-title"><view class="st-check"><scb-icon name="check" tone="white" size="16"/></view>赛程已公开</view>
+        <view class="st-sub">{{plan.scheduleNotice ? '本届已有公告，保留现有赛程。' : '32 支球队 · 48 场小组赛 · 8 场附加赛'}}</view>
+        <view class="st-sub">群众无需登录即可查看。正式记分前仍需审核球员资格、冻结名单并发布正式赛程。</view>
+        <button class="st-action" bindtap="sOpenPublic" disabled="{{busy}}">查看公开赛程</button>
+        <button class="st-link" data-page="entry-review" bindtap="go">继续办理报名与审核<scb-icon name="chevron-right" tone="orange" size="16"/></button>
+      </view>
+      <view wx:elif="{{blocker}}" class="st-card">
+        <view class="st-title">发布前准备</view>
+        <view class="st-sub">{{blocker}}</view>
+        <button class="st-action" data-page="{{nextPage}}" bindtap="go">{{nextLabel}}</button>
+      </view>
+      <block wx:else>
+        <block wx:if="{{step === 1}}">
+          <view class="st-h1">上传赛程表</view>
+          <button class="st-choose" bindtap="sChoose" disabled="{{busy}}">
+            <view class="st-sheet"><view class="st-grid"/><view class="st-x">X</view><view class="st-up"/></view>
+            <view class="st-choose-heading">从微信聊天选择文件</view>
+            <view class="st-sub">支持 .xlsx / CSV，最大 512 KB</view>
+          </button>
+          <button class="st-template" bindtap="sTemplate" disabled="{{busy}}">
+            <view class="st-page"/><text>下载赛程模板</text><view class="st-download"/>
+          </button>
+          <view class="st-card st-benefits">
+            <view class="st-title"><text class="st-star">✦</text>AI 会帮你</view>
+            <view class="st-line"><image src="/assets/approved-ui/icon-users-navy.png" mode="aspectFit"/>提取球队和分组</view>
+            <view class="st-line"><image src="/assets/approved-ui/icon-calendar-navy.png" mode="aspectFit"/>识别时间和对阵</view>
+            <view class="st-line"><view class="st-tick"><scb-icon name="check" size="15"/></view>检查重复和时间冲突</view>
+          </view>
+        </block>
+        <block wx:elif="{{step === 2}}">
+          <button class="st-card st-file" bindtap="sChoose" disabled="{{busy}}" aria-label="更换赛程表">
+            <view class="st-excel">X</view>
+            <view class="st-file-info">
+              <view class="st-file-name">{{filename}}</view>
+              <view class="st-mut">{{method}} · 更换文件</view>
+            </view>
+            <view class="st-check"><scb-icon name="check" tone="white" size="16"/></view>
+          </button>
+          <view class="st-card st-stats">
+            <view><text>{{sheet.teamCount}}</text>球队</view><view><text>{{sheet.groupCount}}</text>小组</view>
+            <view><text>{{sheet.rows.length}}</text>小组赛</view><view><text>{{sheet.slots.length}}</text>附加赛</view>
+          </view>
+          <view wx:if="{{sheet.corrections.length}}" class="st-card">
+            <view class="st-row">
+              <view class="st-title">核对 {{sheet.corrections.length}} 场跨年日期</view>
+              <button class="st-link" bindtap="sToggleYear">{{showYears ? '收起' : '查看全部'}}<scb-icon name="chevron-right" tone="orange" size="16"/></button>
+            </view>
+            <view class="st-mut">原日期超出本届赛期，仅调整年份，开赛时间不变。</view>
+            <block wx:for="{{sheet.corrections}}" wx:key="officialOrder">
+              <view class="st-year" wx:if="{{showYears || index === 0}}">第 {{item.officialOrder}} 场　{{item.from}} → {{item.to}}</view>
+            </block>
+            <button class="st-outline {{yearAccepted ? 'st-yes' : ''}}" bindtap="sConfirmYear" disabled="{{busy}}">{{yearAccepted ? '已确认跨年日期' : '确认以上年份调整'}}</button>
+          </view>
+          <view class="st-card st-review">
+            <view class="st-row">
+              <view class="st-title">冲突检查</view>
+              <view wx:if="{{proof}}" class="st-badge {{proof.conflicts.length ? 'st-bad' : ''}}"><scb-icon wx:if="{{!proof.conflicts.length}}" name="check" tone="green" size="16"/>{{proof.conflicts.length}} 项冲突</view>
+              <view wx:else class="st-mut">{{busy ? '检查中…' : '待检查'}}</view>
+            </view>
+            <view wx:if="{{proof}}">
+              <view wx:for="{{proof.conflicts}}" wx:key="index" class="st-error">{{item.message}}</view>
+              <view wx:for="{{proof.gaps}}" wx:key="key" class="st-alert">
+                <view class="st-row"><view class="st-title"><scb-icon name="clock" tone="orange" size="22"/>{{proof.gaps.length === 1 ? '1 处短间隔' : '短间隔 ' + (index + 1) + '/' + proof.gaps.length}}</view>
+                  <text class="st-date">{{item.first.day}}</text>
+                </view>
+                <view class="st-timeline">
+                  <button class="st-pair" data-order="{{item.first.officialOrder}}" bindtap="sEdit" disabled="{{busy}}">
+                    <text>{{item.first.time}}</text><text>{{item.first.home}}　vs　{{item.first.away}}</text>
+                  </button>
+                  <view class="st-interval">间隔 {{item.minutes}} 分钟</view>
+                  <button class="st-pair" data-order="{{item.next.officialOrder}}" bindtap="sEdit" disabled="{{busy}}">
+                    <text>{{item.next.time}}</text><text>{{item.next.home}}　vs　{{item.next.away}}</text>
+                  </button>
+                </view>
+                <view class="st-note">前场超时，后场顺延。</view>
+                <view class="st-actions">
+                  <button class="st-outline" data-order="{{item.next.officialOrder}}" bindtap="sEdit" disabled="{{busy}}">调整时间</button>
+                  <button wx:if="{{index + 1 === proof.gaps.length}}" class="st-confirm" bindtap="sConfirmGap" disabled="{{busy}}">{{gapAccepted ? '已保留原时间' : proof.gaps.length === 1 ? '保留原时间' : '全部保留原时间'}}</button>
+                </view>
+              </view>
+              <view wx:if="{{!proof.gaps.length && !proof.conflicts.length}}" class="st-sub">未发现需要处理的冲突或短间隔。</view>
+              <button wx:if="{{proof.otherWarnings.length}}" class="st-link" bindtap="sWarnings">{{showWarnings ? '收起' : '查看'}} {{proof.otherWarnings.length}} 条场地占用提示</button>
+              <block wx:if="{{showWarnings}}">
+                <view class="st-mut" wx:for="{{proof.otherWarnings}}" wx:key="officialOrder">{{item.message}}</view>
+              </block>
+            </view>
+            <view class="st-options">
+              <button class="st-expand" bindtap="sAll" disabled="{{busy}}">
+                <text>{{city || '设置目录地区'}}</text>
+                <text>{{showAll ? '收起' : '核对地区和场次'}}</text>
+                <scb-icon name="{{showAll ? 'chevron-up' : 'chevron-down'}}" tone="gray" size="16"/>
+              </button>
+            </view>
+            <block wx:if="{{showAll}}">
+              <view class="st-mut">工作表 · {{sheet.sheetName}}</view>
+              <view class="st-row st-city">目录地区<input maxlength="20" placeholder="选填城市或地区" value="{{city}}" bindinput="sCity" disabled="{{busy}}"/></view>
+              <button wx:for="{{matches}}" wx:key="officialOrder" class="st-match" data-order="{{item.officialOrder}}" bindtap="sEdit" disabled="{{busy}}">
+                <view class="st-mut">{{item.officialOrder}} · {{item.date}} {{item.time}} · {{item.label}}</view>
+                <view>{{item.home}}　VS　{{item.away}}</view><view class="st-mut">{{item.court || '场地待选'}} · 调整</view>
+              </button>
+            </block>
+          </view>
+        </block>
+        <block wx:elif="{{step === 3}}">
+          <view class="st-row st-preview"><view class="st-h1">确认发布</view><text class="st-count">共 {{matches.length}} 场</text></view>
+          <view class="st-period"><image src="/assets/approved-ui/icon-calendar-navy.png" mode="aspectFit"/>{{dateRange}}</view>
+          <view class="st-card st-summary">
+            <view class="st-row">
+              <view class="st-title"><image src="/assets/approved-ui/icon-calendar-navy.png" mode="aspectFit"/>赛程预览</view>
+              <button class="st-link" bindtap="sAll">{{showAll ? '收起' : '查看全部'}}<scb-icon name="chevron-right" tone="orange" size="16"/></button>
+            </view>
+            <block wx:for="{{matches}}" wx:key="officialOrder">
+              <view wx:if="{{showAll || index < 3}}" class="st-match">
+                <view class="st-meta">{{item.day}}　{{item.time}}　{{item.label}}</view>
+                <view>{{item.home}}　VS　{{item.away}}</view>
+                <view class="st-mut" wx:if="{{showAll}}">第 {{item.officialOrder}} 场 · {{item.court}}</view>
+              </view>
+            </block>
+            <button wx:if="{{showAll}}" class="st-link" bindtap="sAll">收起全部场次</button>
+          </view>
+          <view class="st-card st-listing">
+            <view class="st-line"><view class="st-list-icon"/>列入公开赛事目录<view class="st-check"><scb-icon name="check" tone="white" size="16"/></view></view>
+            <view class="st-line"><image src="/assets/approved-ui/icon-users-navy.png" mode="aspectFit"/>群众免登录查看<view class="st-check"><scb-icon name="check" tone="white" size="16"/></view></view>
+            <view class="st-mut">新增 {{proof.newTeams}} 支球队 · 复用 {{proof.reusedTeams}} 支球队{{city ? ' · ' + city : ''}}</view>
+            <view class="st-lock"><view/>审核球员资格并冻结名单后才能正式记分</view>
+          </view>
+        </block>
+        <view wx:if="{{!editing}}" class="st-bar">
+          <button wx:if="{{step === 1}}" class="st-action" bindtap="sChoose" disabled="{{busy}}">{{busy ? '正在处理…' : '选择微信文件'}}</button>
+          <block wx:elif="{{step === 2}}">
+            <button wx:if="{{!proof}}" class="st-action" bindtap="sCheck" disabled="{{busy}}">{{busy ? '正在检查…' : '重新检查'}}</button>
+            <button wx:else class="st-action" bindtap="sNext" disabled="{{busy || proof.conflicts.length || (sheet.corrections.length && !yearAccepted) || (proof.gaps.length && !gapAccepted)}}">{{proof.conflicts.length ? '请先处理冲突' : sheet.corrections.length && !yearAccepted ? '请先确认跨年日期' : proof.gaps.length && !gapAccepted ? '请先核对短间隔' : '查看发布预览'}}</button>
+          </block>
+          <button wx:else class="st-action" bindtap="sPublish" disabled="{{busy}}">{{busy ? '正在确认…' : '一键确认发布 ' + matches.length + ' 场'}}</button>
+        </view>
+        <view wx:if="{{editing}}" class="st-overlay">
+          <view class="st-dialog">
+            <view class="st-title">第 {{editing.officialOrder}} 场 · 调整时间与场地</view>
+            <view class="st-sub">{{editing.home}}　VS　{{editing.away}}</view>
+            <picker mode="date" value="{{editing.date}}" start="{{plan.event.startDate}}" end="{{plan.event.endDate}}" data-field="date" bindchange="sEditField"><view class="st-row st-option">比赛日期<text>{{editing.date}}</text><scb-icon name="chevron-right" tone="gray" size="16"/></view></picker>
+            <picker mode="time" value="{{editing.time}}" data-field="time" bindchange="sEditField"><view class="st-row st-option">开赛时间<text>{{editing.time}}</text><scb-icon name="chevron-right" tone="gray" size="16"/></view></picker>
+            <picker range="{{courtNames}}" data-field="court" bindchange="sEditField"><view class="st-row st-option">比赛场地<text>{{editing.court || '请选择'}}</text><scb-icon name="chevron-right" tone="gray" size="16"/></view></picker>
+            <view class="st-actions"><button class="st-outline" bindtap="sDismiss">取消</button><button class="st-confirm" bindtap="sApply">应用并复查</button></view>
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+</block>
+<block wx:else>
 <scb-header mode="uir01" title="AI 赛程导入与确认" local-back="{{true}}" bind:back="back" disabled="{{busy}}"/>
 <view class="scb-ui-page work">
   <figma-skeleton wx:if="{{loading}}" rows="4"/>
@@ -153,3 +322,4 @@
     </view>
   </block>
 </view>
+</block>
