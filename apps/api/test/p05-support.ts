@@ -25,6 +25,7 @@ import {
   frozen,
   fullAllocations,
   matchesPath,
+  plusMinutes,
   publish,
   revision,
 } from './p04-support.js';
@@ -74,15 +75,26 @@ export async function published(
   h: Harness,
   teams: TeamData[] = h.teams.slice(0, 4),
   overrides: Partial<ScoringRules> = {},
+  options: { separateCourts?: boolean } = {},
 ): Promise<PublishedFixture> {
   const registration = await frozen(h, h.owner, teams);
-  const resource = await court(h.api, h.owner, '记分场地');
-  let schedule = await revision(h.api, h.owner, registration, [resource]);
+  const courtCount = options.separateCourts ? (teams.length * (teams.length - 1)) / 2 : 1;
+  const resources = [];
+  for (let index = 0; index < courtCount; index++)
+    resources.push(await court(h.api, h.owner, '记分场地'));
+  let schedule = await revision(h.api, h.owner, registration, resources);
+  const startsAt = `${registration.event.startDate}T09:00:00+08:00`;
   schedule = await allocate(
     h.api,
     h.owner,
     schedule,
-    fullAllocations(schedule, resource, `${registration.event.startDate}T09:00:00+08:00`),
+    options.separateCourts
+      ? schedule.fixtures.map((fixture, index) => ({
+          fixtureKey: fixture.fixtureKey,
+          courtId: resources[index]!.id,
+          startsAt: plusMinutes(startsAt, index * 60),
+        }))
+      : fullAllocations(schedule, resources[0]!, startsAt),
   );
   const publication = data<EventSchedulingData>(await publish(h.api, h.owner, schedule));
   const matches = data<ScheduledMatchData[]>(
@@ -222,6 +234,19 @@ export async function start(
       ),
     ),
   );
+}
+export function disjointLiveIndexes(matches: ScheduledMatchData[]): [number, number] {
+  for (let left = 0; left < matches.length; left++) {
+    for (let right = left + 1; right < matches.length; right++) {
+      const first = matches[left]!;
+      const second = matches[right]!;
+      if (first.courtId === second.courtId) continue;
+      const teams = new Set([first.home.teamId, first.away.teamId]);
+      if (teams.has(second.home.teamId) || teams.has(second.away.teamId)) continue;
+      return [left, right];
+    }
+  }
+  throw new Error('Need two matches on different courts with no shared team');
 }
 export async function liveMatch(
   h: Harness,

@@ -983,8 +983,8 @@ export class ScoringService extends ApplicationService {
         home_team_name: string;
         away_team_name: string;
       }>(
-        "SELECT id,home_team_name,away_team_name FROM published_matches WHERE org_id=$1 AND id<>$2 AND status='LIVE' AND (home_team_id=ANY($3::uuid[]) OR away_team_id=ANY($3::uuid[])) LIMIT 1",
-        [ctx.orgId, id, [a.match.home_team_id, a.match.away_team_id]],
+        "SELECT id,home_team_name,away_team_name FROM published_matches WHERE org_id=$1 AND event_id=$2 AND id<>$3 AND status='LIVE' AND (home_team_id=ANY($4::uuid[]) OR away_team_id=ANY($4::uuid[])) LIMIT 1",
+        [ctx.orgId, a.match.event_id, id, [a.match.home_team_id, a.match.away_team_id]],
       );
       if (teamBusy.rowCount) {
         conflict('TEAM_MATCH_IN_PROGRESS', '参赛球队正在进行另一场比赛，不能同时开赛');

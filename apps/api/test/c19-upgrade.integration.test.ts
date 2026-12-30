@@ -1341,7 +1341,21 @@ const SEEDED_CONFIGURATION: Record<string, number> = {
 // New columns on legacy rows take only neutral defaults: a legacy publication is LIVE, legacy
 // scoring stays team-only without player statistics, no group config, no login name.
 const EXPECTED_NEW_COLUMN_VALUES: Record<string, Record<string, unknown[]>> = {
-  event_rulesets: { require_participant_materials: [false] },
+  entry_roster_players: { player_kind: ['LOCAL'] },
+  event_rulesets: {
+    require_participant_materials: [false],
+    jersey_policy_enabled: [false],
+    foreign_jersey_min: [null],
+    foreign_jersey_max: [null],
+    local_jersey_min: [null],
+    local_jersey_max: [null],
+  },
+  published_matches: {
+    official_order: [null],
+    actual_started_at: [null],
+    actual_ended_at: [null],
+  },
+  schedule_fixtures: { official_order: [null] },
   public_event_publications: { purpose: ['LIVE'] },
   result_confirmations: {
     collection_mode: ['TEAM_ONLY'],

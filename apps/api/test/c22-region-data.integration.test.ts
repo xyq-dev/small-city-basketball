@@ -88,7 +88,15 @@ describe(
           name === 'event_directory_listings'
             ? "to_jsonb(t)-ARRAY['region_catalog_version','region_id']"
             : name === 'event_rulesets'
-              ? "to_jsonb(t)-'require_participant_materials'"
+              ? "to_jsonb(t)-ARRAY['require_participant_materials','jersey_policy_enabled','foreign_jersey_min','foreign_jersey_max','local_jersey_min','local_jersey_max']"
+              : name === 'entry_roster_players'
+                ? "to_jsonb(t)-'player_kind'"
+                : name === 'schedule_fixtures'
+                  ? "to_jsonb(t)-'official_order'"
+                  : name === 'published_matches'
+                    ? "to_jsonb(t)-ARRAY['official_order','actual_started_at','actual_ended_at']"
+                    : name === 'organizer_settings'
+                      ? "to_jsonb(t)-ARRAY['advancement_mode','short_gap_confirmed','short_gap_reason','short_gap_confirmed_by','short_gap_confirmed_at']"
               : name === 'users'
                 ? "to_jsonb(t)-ARRAY['email_verified_at','credential_reset_at','password_change_required']"
                 : ['scoring_states', 'result_confirmations'].includes(name)

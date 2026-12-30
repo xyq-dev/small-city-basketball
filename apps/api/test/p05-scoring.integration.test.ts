@@ -26,6 +26,7 @@ import {
   eventScoringPath,
   finish,
   leasePath,
+  disjointLiveIndexes,
   liveMatch,
   prepare,
   published,
@@ -50,7 +51,7 @@ async function planFacts(h: Harness, eventId: string) {
     publication:
       'SELECT to_jsonb(p) AS data FROM schedule_publications p WHERE org_id=$1 AND event_id=$2',
     matches:
-      "SELECT to_jsonb(m)-'status'-'version' AS data FROM published_matches m WHERE org_id=$1 AND event_id=$2",
+      "SELECT to_jsonb(m)-'status'-'version'-'actual_started_at'-'actual_ended_at' AS data FROM published_matches m WHERE org_id=$1 AND event_id=$2",
     courtReservations:
       'SELECT to_jsonb(r) AS data FROM court_reservations r JOIN published_matches m ON m.org_id=r.org_id AND m.id=r.match_id WHERE m.org_id=$1 AND m.event_id=$2',
     teamReservations:
@@ -510,9 +511,10 @@ describe(
     });
 
     test('invalid values, foreign targets and repeated voids cannot change the scoring projection', async () => {
-      const fixture = await published(h);
-      const first = await liveMatch(h, fixture);
-      const second = await liveMatch(h, fixture, 1);
+      const fixture = await published(h, undefined, {}, { separateCourts: true });
+      const [firstIndex, secondIndex] = disjointLiveIndexes(fixture.matches);
+      const first = await liveMatch(h, fixture, firstIndex);
+      const second = await liveMatch(h, fixture, secondIndex);
       const foreignScore = await act(
         h,
         second.matchId,

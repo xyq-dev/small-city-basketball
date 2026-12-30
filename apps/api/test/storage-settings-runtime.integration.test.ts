@@ -92,7 +92,7 @@ describe('storage settings under the scb_runtime role', { concurrent: false }, (
     ownerUrl.pathname = `/${database}`;
     ownerPool = new Pool({ connectionString: ownerUrl.toString() });
     const applied = await migrate(ownerPool);
-    expect(applied.slice(-12, -8)).toEqual([
+    expect(applied.slice(-13, -9)).toEqual([
       '064_fan_direct_upload.sql',
       '065_roster_personal_words.sql',
       '066_clubs.sql',
