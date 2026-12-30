@@ -231,6 +231,13 @@ function PublicEventContent({ publicEventId }: { publicEventId: string }) {
   useEffect(() => {
     document.title = data ? `${data.event.name} · 小城市篮球观赛` : '公开观赛 · 小城市篮球';
   }, [data]);
+  // Announced play-ins have rank labels only. A resolved match is listed by the schedule itself.
+  const waitingSlots =
+    filter === 'ALL' || filter === 'SCHEDULED'
+      ? data?.groups?.playinSlots?.filter(
+          (slot) => slot.status === 'WAITING_GROUPS' && !slot.publicMatchId,
+        )
+      : undefined;
   const matches = data?.schedule.filter((match) => filter === 'ALL' || match.status === filter);
   return (
     <div className="watch-shell">
@@ -331,8 +338,27 @@ function PublicEventContent({ publicEventId }: { publicEventId: string }) {
                       publicEventId={publicEventId}
                     />
                   ))}
+                  {waitingSlots?.map((slot) => (
+                    <article className="watch-match-card" key={slot.slotCode}>
+                      <div className="watch-card-meta">
+                        <span>
+                          附加赛 ·{' '}
+                          {slot.officialOrder ? '第' + slot.officialOrder + '场' : slot.slotCode}
+                        </span>
+                        <span className="status-badge neutral">等待小组排名</span>
+                      </div>
+                      <div className="watch-matchup">
+                        <h3>{slot.homeSourceLabel}</h3>
+                        <span>VS</span>
+                        <h3>{slot.awaySourceLabel}</h3>
+                      </div>
+                      <div className="view-muted">
+                        {slot.courtName} · {moment(slot.startsAt)}
+                      </div>
+                    </article>
+                  ))}
                 </div>
-                {!matches?.length && (
+                {!matches?.length && !waitingSlots?.length && (
                   <section className="panel view-empty">
                     <h3>暂无符合筛选的比赛</h3>
                     <p>切换比赛状态查看完整赛程。</p>

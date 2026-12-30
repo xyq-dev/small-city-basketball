@@ -62,6 +62,11 @@ function setupPage(options) {
     ...options,
     data: { ...defaults },
     onLoad(q = {}) {
+      this._actor = null;
+      this._choosing = false;
+      this.base = '';
+      this._entry = options.entry ? options.entry(q) : {};
+      this.setData({ ...defaults, ...this._entry });
       try {
         this.orgId = api.uuid(q.orgId);
         this.eventId = api.uuid(q.eventId);
@@ -87,7 +92,12 @@ function setupPage(options) {
     },
     onSessionReset() {
       this._actor = null;
-      this.setData({ ...defaults, loading: false, error: '登录状态已变化，请返回工作台' });
+      this.setData({
+        ...defaults,
+        ...this._entry,
+        loading: false,
+        error: '登录状态已变化，请返回工作台',
+      });
     },
     current(token) {
       return this._actor && ui.live(this, token) && api.getClient().viewerId() === this._actor;
@@ -120,7 +130,7 @@ function setupPage(options) {
     },
     async load() {
       if (!this.base || this.data.busy || !this._visible) return;
-      this.setData({ ...defaults });
+      this.setData({ ...defaults, ...this._entry });
       const token = (this._token = ui.begin(this));
       const client = api.getClient();
       if (!client.hasSession() || !client.viewerId()) return this.onSessionReset();
@@ -132,7 +142,7 @@ function setupPage(options) {
         if (this.current(token)) this.setData({ plan, ...state, loading: false });
       } catch (error) {
         if (this.current(token))
-          this.setData({ ...defaults, loading: false, error: ui.message(error) });
+          this.setData({ ...defaults, ...this._entry, loading: false, error: ui.message(error) });
       }
     },
     async run(fn) {
@@ -144,6 +154,10 @@ function setupPage(options) {
         await fn(current);
       } catch (error) {
         if (!current()) return;
+        if (error.status === 403 && this.data.steward) {
+          this.onSessionReset();
+          return this.setData({ error: '当前身份无权操作本届赛程，请联系主办方。' });
+        }
         if (error.status === 401 || error.status === 403 || error.code === 'SESSION_CHANGED')
           return this.onSessionReset();
         this.setData({ error: ui.message(error) });
@@ -224,4 +238,4 @@ function setupPage(options) {
     },
   };
 }
-module.exports = { setupPage, scopeError };
+module.exports = { setupPage, scopeError, pick, readFile };

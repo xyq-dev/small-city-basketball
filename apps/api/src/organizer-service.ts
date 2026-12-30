@@ -16,6 +16,8 @@ import { isAdministrator } from './service.js';
 import { invalid, objectInput, resourceId, text } from './validation.js';
 import { assertJerseyNumbers, expectedVersion } from './registration-validation.js';
 import { regulations } from './organizer-ai.js';
+import { parseStewardSheet, teamList } from './steward-sheet.js';
+import { RecruitmentService } from './recruitment-service.js';
 import { parseSheet } from './organizer-sheet.js';
 import { planImport } from './organizer-import.js';
 import { defaultPlayinPairs } from './group-knockout-domain.js';
@@ -147,6 +149,28 @@ export class OrganizerService extends GroupKnockoutService {
       if (!access.canManage) throw forbidden();
     });
     return parseSheet(body);
+  }
+
+  async stewardSheet({ cookie, org, event }: Scope, body: unknown) {
+    // Authenticate before decompression or model usage. No network call while holding row locks.
+    const { calendar, defaultCourt } = await this.transaction(async (c) => {
+      const ctx = await this.context(c, cookie, org);
+      const access = await this.event(c, ctx, event, false);
+      if (!access.canManage) throw forbidden();
+      const calendar = access.row;
+      const courts = (
+        await c.query<{ name: string }>(
+          "SELECT name FROM courts WHERE org_id=$1 AND status='ACTIVE'",
+          [ctx.orgId],
+        )
+      ).rows;
+      const matched = courts.find((t) => t.name === calendar.venue_name);
+      return {
+        calendar,
+        defaultCourt: matched?.name ?? (courts.length === 1 ? courts[0]!.name : ''),
+      };
+    });
+    return parseStewardSheet(body, calendar, defaultCourt);
   }
 
   async overview({ cookie, org, event }: Scope) {
@@ -395,7 +419,12 @@ export class OrganizerService extends GroupKnockoutService {
     return confirmedReason;
   }
 
-  async scheduleNotice({ cookie, org, event }: Scope, raw: unknown, commit: boolean) {
+  async scheduleNotice(
+    { cookie, org, event }: Scope,
+    raw: unknown,
+    commit: boolean,
+    steward = false,
+  ) {
     const body = objectInput(raw, [
       'rows',
       'durationMinutes',
@@ -408,6 +437,7 @@ export class OrganizerService extends GroupKnockoutService {
       'shortGapConfirmed',
       'shortGapReason',
     ]);
+    if (steward) body.mode = 'EXTERNAL_OFFICIAL';
     return this.transaction(async (c) => {
       const ctx = await this.context(c, cookie, org);
       if (commit) await this.mutex(c, ctx.orgId);
@@ -431,13 +461,31 @@ export class OrganizerService extends GroupKnockoutService {
           args,
         )
       ).rows;
+      const reusedTeamCount = teams.length;
+      const missing: { teamName: string; group: string }[] = [];
+      if (steward) {
+        if (e.current_schedule_revision_id) invalid('已有正式排赛草稿，请先在赛程管理中核对');
+        const declared = teamList(body.rows);
+        if (
+          teams.some(
+            (t) =>
+              !declared.some((d) => d.teamName === t.teamName && (!t.group || t.group === d.group)),
+          )
+        )
+          invalid('已有参赛球队名称或组别与表格不一致，请先核对本届报名');
+        for (const t of declared)
+          if (!teams.some((old) => old.teamName === t.teamName)) missing.push(t);
+        if (missing.length && !isAdministrator(ctx.role)) throw forbidden();
+        if (missing.length && e.status !== 'REGISTRATION_OPEN')
+          invalid('请先配置报名规则并开放报名，再导入新球队');
+      }
       if (
         !canAnnounce(
           e.format,
           e.status,
           !!e.locked_standings_ruleset_id,
           !!(await this.freeze(c, ctx.orgId, e.id)),
-          teams.length,
+          teams.length + missing.length,
         )
       )
         throw new ApiError(
@@ -460,7 +508,21 @@ export class OrganizerService extends GroupKnockoutService {
         )
       )
         invalid('请完整填写8场附加赛编号和名次来源');
+      const createTeams = missing.length
+        ? await new RecruitmentService(this.pool, this.options).prepareNoticeTeams(
+            c,
+            cookie,
+            org,
+            event,
+            missing,
+          )
+        : null;
       const { courts, bookings } = await this.importResources(c, ctx, e, teams);
+      // Stable lookup keys for the pure schedule solver. Never use them in database queries.
+      for (const [i, t] of missing.entries()) {
+        const key = '00000000-0000-4000-8000-' + String(i + 1).padStart(12, '0');
+        teams.push({ ...t, teamId: key, entryId: key });
+      }
       const prepared = await this.preparePlayin(c, ctx, access, {
         expectedEventVersion: e.version,
         durationMinutes: body.durationMinutes,
@@ -475,13 +537,39 @@ export class OrganizerService extends GroupKnockoutService {
         slots: prepared.slots,
         city: normalizeCity(body.city, invalid),
       });
-      if (!commit) return plan.view;
+      if (steward && prepared.risks.length) {
+        plan.view.shortGapWarnings.push(...prepared.risks);
+        plan.view.requiresShortGapConfirmation = true;
+      }
+      const hash = steward
+        ? requestFingerprint({
+            source: 'steward',
+            actor: ctx.user.id,
+            org: ctx.orgId,
+            event: e.id,
+            version: e.version,
+            notice: plan.view.hash,
+            missing,
+          })
+        : plan.view.hash;
+      if (!commit)
+        return steward
+          ? { ...plan.view, hash, newTeamCount: missing.length, reusedTeamCount }
+          : plan.view;
       if (body.confirmPublic !== true) invalid('请明确确认公开赛程并列入公开目录');
-      if (body.hash !== plan.view.hash)
-        throw new ApiError(409, 'STALE_PREVIEW', '预览已变化，请重新确认');
+      if (body.hash !== hash) throw new ApiError(409, 'STALE_PREVIEW', '预览已变化，请重新确认');
       if (plan.view.conflicts.length) invalid('请先解决赛程冲突');
       const reason = this.checkGaps(plan.view, body);
       const notice = plan.materialize();
+      if (createTeams) {
+        const fresh = await createTeams();
+        for (const t of notice.teams) {
+          const created = fresh.get(t.teamName);
+          if (created) Object.assign(t, created);
+          else if (missing.some((x) => x.teamName === t.teamName))
+            invalid('未能为新球队创建本届报名');
+        }
+      }
       await this.ensureFreshSession(c, ctx);
       // Slot upsert and event version bump are atomic with the snapshot and audit.
       await prepared.save();
@@ -884,6 +972,7 @@ export class OrganizerService extends GroupKnockoutService {
     });
 
     // Compute adjacent same-court occupancy cleanly (e.g. 19:00 & 20:25 => 85m) while blocking true overlap (< 30m).
+    const risks: ReturnType<typeof planImport>['shortGapWarnings'] = [];
     const byCourt = new Map<string, typeof parsed>();
     for (const p of parsed) {
       const list = byCourt.get(p.courtId) ?? [];
@@ -903,6 +992,24 @@ export class OrganizerService extends GroupKnockoutService {
               'SCHEDULE_CONFLICT',
               `附加赛 ${cur.slotCode} 与 ${nxt.slotCode} 存在真实场地时间重叠`,
             );
+          if (gapMin < 60) {
+            const local = (ms: number) => new Date(ms + 8 * 3600000).toISOString();
+            risks.push({
+              index: 48 + cur.positionNo - 1,
+              nextIndex: 48 + nxt.positionNo - 1,
+              officialOrder: cur.officialOrder,
+              nextOfficialOrder: nxt.officialOrder,
+              date: local(cur.startMs).slice(0, 10),
+              time: local(cur.startMs).slice(11, 16),
+              nextTime: local(nxt.startMs).slice(11, 16),
+              court: cur.courtName,
+              gapMinutes: gapMin,
+              suggestedDurationMinutes: Math.min(gapMin, cur.durationMinutes),
+              severity: 'HIGH',
+              requiresConfirmation: true,
+              message: `附加赛 ${cur.slotCode} 与 ${nxt.slotCode} 同场地间隔仅 ${gapMin} 分钟，需核对开赛时间`,
+            });
+          }
           if (cur.explicitDur === undefined && gapMin < cur.durationMinutes) {
             cur.durationMinutes = gapMin;
           } else if (cur.durationMinutes > gapMin) {
@@ -947,6 +1054,7 @@ export class OrganizerService extends GroupKnockoutService {
         );
     }
     return {
+      risks,
       slots: parsed.map((p) => ({
         slotCode: p.slotCode,
         officialOrder: p.officialOrder,

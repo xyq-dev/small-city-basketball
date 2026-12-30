@@ -423,6 +423,11 @@ Page({
             ? data.scheduleNotice.rows.length + data.scheduleNotice.slots.length
             : data.matchCount,
         announced,
+        steward:
+          raw.format === 'GROUP_KNOCKOUT' &&
+          !data.revisionId &&
+          !data.published &&
+          !!(announced || data.canImportTeams || data.canPublishNotice),
         early,
         region: data.organizer?.region || raw.venueName || '场馆待定',
         liveCover: data.organizer?.cover === 'live',
@@ -461,6 +466,12 @@ Page({
     if (!this.canManage() || !this.data.plan) return;
     const page = e.currentTarget.dataset.page || this.data.plan.task;
     if (page === 'day' && this.data.plan.early) return;
+    if (page === 'steward' && this.data.plan.steward)
+      return ui.open('organizer-import', {
+        orgId: this.orgId,
+        eventId: this.eventId,
+        steward: '1',
+      });
     if (page === 'setup') return this.openSetup();
     if (page === 'audience' && this.data.publicEventId) return this.openPublic();
     if (['teams', 'import', 'check', 'day', 'audience'].includes(page)) {

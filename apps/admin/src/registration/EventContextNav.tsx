@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import './event-workspace.css';
 
 type EventSection =
+  | 'steward'
   | 'overview'
   | 'registration'
   | 'scheduling'
@@ -15,10 +16,12 @@ export function EventContextNav({
   eventId,
   active,
   canManageChannels,
+  canManageSchedule,
 }: {
   eventId: string;
   active?: EventSection;
   canManageChannels?: boolean;
+  canManageSchedule?: boolean;
 }) {
   const { pathname } = useLocation();
   const tabs: [EventSection, string, string][] = [
@@ -30,6 +33,8 @@ export function EventContextNav({
     ['broadcast', '直播包装', '/broadcast'],
     ['fan-media', '球迷素材', `/events/${eventId}/fan-media`],
   ];
+  if (canManageSchedule)
+    tabs.splice(1, 0, ['steward', 'AI 赛事管家', `/events/${eventId}/steward`]);
   if (canManageChannels)
     tabs.push(['live', '直播管理', '/live?eventId=' + encodeURIComponent(eventId)]);
   return (

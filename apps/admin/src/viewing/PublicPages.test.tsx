@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { publicGroupEvent } from '../groups/test-fixtures';
 import RuntimeApp from '../RuntimeApp';
 import { createApiClient, ApiError } from '../api/client';
 import { PublicScoreboard, PublicViewingApp } from './PublicPages';
@@ -62,6 +71,43 @@ describe('anonymous entry and read-only rendering', () => {
       'aria-label',
       '筛选比赛状态',
     );
+  });
+  it('includes announced play-ins for visitors without linking placeholders or duplicating resolved matches', async () => {
+    const playinSlots = Array.from({ length: 8 }, (_, i) => ({
+      slotCode: 'P0' + (i + 1),
+      positionNo: i + 1,
+      officialOrder: 49 + i,
+      homeSourceLabel: 'A组第2名',
+      awaySourceLabel: 'C组第3名',
+      startsAt: publicMatch.startsAt,
+      endsAt: publicMatch.endsAt,
+      courtName: '示例球馆',
+      publicMatchId: null,
+      status: 'WAITING_GROUPS',
+      score: null,
+      winner: null,
+      home: null,
+      away: null,
+    }));
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (path) =>
+        response(
+          String(path).includes('/schedule?')
+            ? [publicMatch]
+            : String(path).endsWith('/groups')
+              ? { ...publicGroupEvent, advancementMode: 'GROUP_PLAYIN_TOP16', playinSlots }
+              : { ...publicEvent, format: 'GROUP_KNOCKOUT' },
+        ),
+      );
+    render(<RuntimeApp mode="api" publicFetcher={fetcher} />);
+    const last = await screen.findByText('附加赛 · 第56场');
+    expect(last.closest('article')?.querySelector('a')).toBeNull();
+    expect(screen.getAllByText('等待小组排名')).toHaveLength(8);
+    expect(screen.getAllByText('查看比赛详情')).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('筛选比赛状态'), { target: { value: 'LIVE' } });
+    expect(screen.queryByText('等待小组排名')).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.every(([, init]) => init?.credentials === 'omit')).toBe(true);
   });
   it.each(['COMPLETED', 'ARCHIVED'] as const)(
     'labels %s as explicitly authorized read-only history without private requests',

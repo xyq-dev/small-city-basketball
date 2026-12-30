@@ -1,5 +1,9 @@
 # 数据模型与状态
 
+## AISTEWARD01 · 本届赛程表
+
+本次无新迁移。复用 077，未新增 AI 数据表。解析、预览不落原表，不保留服务器会话草稿。预览摘要覆盖操作人、组织、赛事、版本、待新增名单、排赛与场地。发布在同一数据库事务重验并写入 teams、entries（DRAFT）、organizer_entries、event_playin_slots、organizer_settings.schedule_notice、赛事版本和审计。预览临时键不写入报名或公开快照。已有本届球队只匹配明确同名、组别相容的有效报名。跨届同名机构队需要管理员在原有报名流程明确选择，不自动建立关联。球员资格、冻结及正式发布条件沿用 NOTICE01。
+
 ## NOTICE01 · 报名与公开赛程分离
 
 [077_schedule_notice.sql](../apps/api/migrations/077_schedule_notice.sql) 在 organizer_settings 增加可空 schedule_notice JSONB，存团队标识、公开随机键、赛程和附加赛名次快照，不保存球员、证件、手机号。机构与赛事复合主键限制每届最多一份，公开标识有部分唯一索引。运行权限只增加该列 UPDATE，机构禁用触发器不对运行角色开放调用。原赛程、原冻结记录无需重写。

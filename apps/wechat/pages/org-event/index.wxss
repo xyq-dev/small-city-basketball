@@ -348,6 +348,8 @@
 .org-pair { gap:8px; }
 .org-pair button { text-align:center; flex:1; background:#00896e; color:#fff; border-radius:10px; min-height:44px; font-size:15px; padding:0; }
 .org-pair button + button { color:#00745b; background:#d9f8ea; }
+.org-plan .org-steward { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; line-height:1.4; color:#973900; font-size:13px; margin:9px 0 0; width:100%; min-height:48px; border-radius:10px; padding:5px 10px; background:#fff2e6; }
+.org-plan .org-steward text:first-child { margin-right:auto; font-size:15px; font-weight:700; color:#a63b00; }
 .org-plan.desk-tools { padding-top:0; padding-bottom:0; }
 .org-plan .desk-tools__grid { gap:12px 0; }
 .org-more { border-top:1px solid #edf2f5; margin-top:10px; }

@@ -52,6 +52,7 @@ function firstWorksheet(meta: Record<string, Uint8Array>) {
     parser.write(decoder.decode(bytes)).close();
   }
   if (!book || !links) invalid('Excel 缺少工作表目录或对应关系');
+  let sheetName = '';
   let id: string | undefined;
   visit(book, (tag, attrs, parent) => {
     if (tag === 'workbookPr' && ['1', 'true'].includes(attrs.date1904 ?? ''))
@@ -65,6 +66,7 @@ function firstWorksheet(meta: Record<string, Uint8Array>) {
       return;
     const ids = Object.keys(attrs).filter((key) => key.endsWith(':id'));
     if (ids.length !== 1 || !attrs[ids[0]!]) invalid('第一张工作表缺少编号');
+    sheetName = attrs.name || '';
     id = attrs[ids[0]!];
   });
   if (!id) invalid('没有可见的工作表');
@@ -78,7 +80,7 @@ function firstWorksheet(meta: Record<string, Uint8Array>) {
     targets.push('xl/' + target);
   });
   if (targets.length !== 1) invalid('工作表对应关系缺失或重复');
-  return targets[0]!;
+  return { sheet: targets[0]!, sheetName };
 }
 function workbook(bytes: Buffer) {
   let expanded = 0;
@@ -94,13 +96,18 @@ function workbook(bytes: Buffer) {
       },
     });
   }
-  const sheet = firstWorksheet(parts(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels']));
+  const { sheet, sheetName } = firstWorksheet(
+    parts(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels']),
+  );
   const files = parts(['xl/sharedStrings.xml', sheet]);
+  const firstColumnMerges: Array<[number, number]> = [];
+  const rowNumbers: number[] = [];
   const rows: string[][] = [],
     strings: string[] = [];
   function read(key: string, shared = false) {
     const parser = new SaxesParser();
-    let row: string[] = [],
+    let rowNumber = 0,
+      row: string[] = [],
       cell = '',
       kind = '',
       column = 0,
@@ -110,7 +117,12 @@ function workbook(bytes: Buffer) {
     parser.on('opentag', (node) => {
       if (++depth > 48) invalid('表格结构过深');
       tag = node.name.split(':').pop()!;
+      if (tag === 'mergeCell') {
+        const match = /^A([1-9]\d{0,6}):A([1-9]\d{0,6})$/.exec(node.attributes.ref ?? '');
+        if (match) firstColumnMerges.push([Number(match[1]), Number(match[2])]);
+      }
       if (tag === 'row') {
+        rowNumber = Number(node.attributes.r);
         row = [];
         column = 0;
       }
@@ -144,6 +156,7 @@ function workbook(bytes: Buffer) {
       }
       if (name === 'row' && row.some(Boolean)) {
         rows.push(Array.from(row, (x) => x || ''));
+        rowNumbers.push(rowNumber);
         if (rows.length > 1921) invalid('一次最多 1920 行');
       }
     });
@@ -152,9 +165,9 @@ function workbook(bytes: Buffer) {
   if (files['xl/sharedStrings.xml']) read('xl/sharedStrings.xml', true);
   if (!files[sheet]) invalid('请将资料放在第一张工作表');
   read(sheet);
-  return rows;
+  return { lines: rows, sheetName, firstColumnMerges, rowNumbers };
 }
-function day(s: string) {
+export function day(s: string) {
   if (/^\d{5}(?:\.0+)?$/.test(s))
     return new Date((Number(s) - 25569) * 86400000).toISOString().slice(0, 10);
   return s.replace(
@@ -162,14 +175,14 @@ function day(s: string) {
     (_, y, m, d) => y + '-' + m.padStart(2, '0') + '-' + d.padStart(2, '0'),
   );
 }
-function clock(s: string) {
+export function clock(s: string) {
   if (/^0(?:\.\d+)?$/.test(s)) {
     const m = Math.round(Number(s) * 1440);
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   }
   return s.replace(/^(\d{1,2})[：:](\d\d)(?::00)?$/, (_, h, m) => h.padStart(2, '0') + ':' + m);
 }
-const columns = {
+export const columns = {
   teamName: ['球队名称', '球队', '队名', '参赛单位', '参赛队', 'teamname'],
   group: ['组别', '小组', '分组', '组', 'group'],
   playerCount: ['球员人数', '人数', '队员数', 'playercount'],
@@ -200,23 +213,7 @@ function parsePlayerKind(raw: string): 'LOCAL' | 'FOREIGN' {
 export async function parseSheet(body: unknown) {
   const { kind, filename, base64 } = objectInput(body, ['kind', 'filename', 'base64']);
   if (kind !== 'teams' && kind !== 'schedule' && kind !== 'players') invalid('表格类型无效');
-  const name = text(filename, 'filename', 1, 160);
-  if (
-    !/\.(xlsx|csv)$/i.test(name) ||
-    typeof base64 !== 'string' ||
-    base64.length > 699052 ||
-    !/^[a-zA-Z0-9+/]+={0,2}$/.test(base64)
-  )
-    invalid('仅支持 512 KB 以内的 xlsx 或 CSV');
-  const file = Buffer.from(base64, 'base64');
-  if (file.length > 524288) invalid('文件超过 512 KB');
-  let lines: string[][];
-  try {
-    lines = /\.csv$/i.test(name) ? csv(decoder.decode(file)) : workbook(file);
-  } catch (e) {
-    if (e instanceof Error && e.name === 'ApiError') throw e;
-    invalid('请检查 Excel 文件或使用 UTF-8 CSV');
-  }
+  const { lines } = readOrganizerFile(filename, base64);
   const headers = lines.shift()?.map((x) => x.toLowerCase().replace(/\s/g, ''));
   const maxRows = kind === 'teams' ? 32 : kind === 'players' ? 1920 : 500;
   if (!headers || !lines.length || lines.length > maxRows) invalid('请检查表头与数据行数');
@@ -291,4 +288,30 @@ export async function parseSheet(body: unknown) {
     };
   });
   return { rows, method: assisted ? 'AI' : 'RULES' };
+}
+
+export function readOrganizerFile(filename: unknown, base64: unknown) {
+  const name = text(filename, 'filename', 1, 160);
+  if (
+    !/\.(xlsx|csv)$/i.test(name) ||
+    typeof base64 !== 'string' ||
+    base64.length > 699052 ||
+    !/^[a-zA-Z0-9+/]+={0,2}$/.test(base64)
+  )
+    invalid('仅支持 512 KB 以内的 xlsx 或 CSV');
+  const file = Buffer.from(base64, 'base64');
+  if (file.length > 524288) invalid('文件超过 512 KB');
+  try {
+    return /\.csv$/i.test(name)
+      ? {
+          lines: csv(decoder.decode(file)),
+          sheetName: 'CSV',
+          firstColumnMerges: [],
+          rowNumbers: [],
+        }
+      : workbook(file);
+  } catch (e) {
+    if (e instanceof Error && e.name === 'ApiError') throw e;
+    invalid('请检查 Excel 文件或使用 UTF-8 CSV');
+  }
 }

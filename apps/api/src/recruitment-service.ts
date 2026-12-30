@@ -790,6 +790,50 @@ export class RecruitmentService extends ApplicationService {
     }
     return errors;
   }
+  // Internal to OrganizerService: use the caller's transaction and event lock.
+  // New entries are drafts, with no roster, grants, invitations or approvals.
+  async prepareNoticeTeams(
+    c: PoolClient,
+    cookie: string | undefined,
+    org: string,
+    event: string,
+    missing: { teamName: string; group: string }[],
+  ) {
+    const a = await this.access(c, cookie, org, event);
+    this.requireManager(a, true);
+    await this.open(c, a);
+    const { rows, issues } = importPreviewInput({
+      clientRequestId: randomUUID(),
+      expectedEventVersion: a.event.version,
+      rows: missing,
+    });
+    const problems = await this.validateRows(c, a, rows, issues);
+    if (problems.length)
+      throw new ApiError(
+        422,
+        'IMPORT_ROWS_INVALID',
+        '请先在球队管理中核对同名或重复的球队，不自动合并',
+        { issues: problems },
+      );
+    return async () => {
+      const created = new Map<string, { teamId: string; entryId: string }>();
+      for (const row of rows) {
+        const team = await this.newTeam(c, a, row.teamName);
+        const entry = await this.draftEntry(c, a, team, a.user.id);
+        await c.query(
+          'INSERT INTO organizer_entries(org_id,event_id,entry_id,group_key) VALUES ($1,$2,$3,$4)',
+          [a.orgId, a.event.id, entry.id, row.group],
+        );
+        created.set(row.teamName, { teamId: team.id, entryId: entry.id });
+      }
+      await this.audit(c, a.user.id, a.orgId, 'recruitment.teams_imported', 'event', a.event.id, {
+        source: 'steward',
+        count: created.size,
+      });
+      return created;
+    };
+  }
+
   async previewImport(cookie: string | undefined, org: string, event: string, raw: unknown) {
     const input = importPreviewInput(raw);
     return this.transaction(async (c) => {

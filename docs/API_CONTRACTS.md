@@ -1,5 +1,17 @@
 # API 契约
 
+## AISTEWARD01 · 赛程表识别与整批发布
+
+前缀 `/v1/orgs/:orgId/events/:eventId/organizer/steward`。三个操作均为 POST，成功 200，统一返回 `{data,meta}`。以会话、有效机构成员、本届赛事管理授权为准。请求不能指定额外目标机构、用户、模型或接收地址。只管理本届的人员无权借管家创建机构球队。
+
+| 操作 | 请求 | 结果与限制 |
+| --- | --- | --- |
+| `parse` | `filename,base64`，512 KiB 以内的 UTF‑8 CSV 或 XLSX | 先验权限，再读第一张可见表。返回 `sheetName,method,teamCount,groupCount,rows,slots,corrections`。校正建议含 `officialOrder,from,to`，不更改原件。识别来源为 RULES 或 AI。 |
+| `preview` | `expectedEventVersion,city?,durationMinutes,rows,slots` | 强制正式表模式。复算 NOTICE01 限制、球队重复、分组、名次来源、时间及资源占用。返回 `hash,newTeamCount,reusedTeamCount,conflicts,shortGapWarnings,requiresShortGapConfirmation` 等预览字段，不写报名或公告。 |
+| `publish` | 原预览参数及 `hash,confirmPublic:true`，高风险时另附 `shortGapConfirmed:true,shortGapReason` | 重算权限、版本和预览摘要。一次事务新增缺少的球队与报名草稿、保存名次占位、写入公开快照和审计。返回 `eventVersion,publicEventId,matchCount:48,slotCount:8`。 |
+
+每场都含 `officialOrder,date,time,court`。小组赛另含 `home,away,group`，附加赛另含 `slotCode,homeGroupKey,homeGroupRank,awayGroupKey,awayGroupRank`。时间为当地日期和北京时间 HH:mm。未知日期或场地、错组、重复场序、同名未绑定队等会阻断发布。返回冲突列表或 422/409 时保留待核对资料。缺队仅限报名开放期由机构管理员或所有者补入。32 支有效报名已齐时可由本届赛事管理员操作。撤下和匿名读沿用 NOTICE01。
+
 ## NOTICE01 · 报名阶段公开赛程
 
 在 `/v1/orgs/:orgId/events/:eventId/organizer` 下新增三个 POST。仅本机构所有者、管理员或本届有效赛事管理员可用。GET 工作台返回 `canPublishNotice` 与 `scheduleNotice`（公开标识、发布时间、地区、默认占用时长、48 条导入行与 8 个名次占位；未公告为 null）。匿名读取继续使用既有公开协议。

@@ -1,5 +1,9 @@
 # 当前状态
 
+## AISTEWARD01 · AI 赛事管家
+
+2026-12-30 · [任务记录](tasks/AISTEWARD01.md) · [设计与操作](design/AISTEWARD01/README.md) · [验收](handoffs/AISTEWARD01.md)。管理后台和微信主办方用同一套赛程表接口。支持 32 队 48 场小组赛与 8 场附加赛占位的预览、核对和公开。分支隔离验收，未部署或上传微信。
+
 ## NOTICE01 · 先发赛程后补球员
 
 2026-12-30 · [分支任务](tasks/NOTICE01.md) · [验证与交接](handoffs/NOTICE01.md)。32 队公开赛程和正式记分分离。仅记录分支实现与隔离测试，生产部署及真机验收另计。
