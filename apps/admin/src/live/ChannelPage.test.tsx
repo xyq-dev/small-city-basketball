@@ -213,12 +213,21 @@ describe('赛事视频号', () => {
     });
   });
   it.each([403, 409])('locks the editor on HTTP %s without echoing errors', async (status) => {
-    mount()
-      .mockResolvedValueOnce(ok(profile))
-      .mockResolvedValueOnce(Response.json({ error: { message: 'fixture-only' } }, { status }));
+    let respond!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+    const fetcher = mount().mockResolvedValueOnce(ok(profile)).mockReturnValueOnce(pending);
     await screen.findByText('保存配置');
     save();
-    expect(await screen.findByText(/无法访问此赛事|配置已变更/)).toBeVisible();
+    expect(screen.getByRole('button', { name: '保存中…' })).toBeDisabled();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      respond(Response.json({ error: { message: 'fixture-only' } }, { status }));
+      await pending;
+    });
+    const message = status === 403 ? /无法访问此赛事/ : /配置已变更/;
+    expect(await screen.findByText(message)).toBeVisible();
     expect(screen.queryByLabelText('视频号 ID')).toBeNull();
     expect(document.body.innerHTML).not.toContain('fixture-only');
   });
