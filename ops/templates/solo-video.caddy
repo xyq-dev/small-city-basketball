@@ -1,0 +1,9 @@
+# Optional inside the existing basketball site. Exclude only this matcher
+# from any smaller body limit. Preserve the existing authentication and proxy.
+@scbSoloVideo {
+    method POST
+    path_regexp scbSoloVideo ^/v1/orgs/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/events/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/organizer/solo/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[A-Za-z0-9_-]{43})/video$
+}
+request_body @scbSoloVideo {
+    max_size 6291456
+}
