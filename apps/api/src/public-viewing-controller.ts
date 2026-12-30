@@ -50,7 +50,8 @@ export class PublicViewingController {
     @Req() r: ApiRequest,
     @Param('publicEventId') id: string,
     @Param('publicMatchId') match: string,
+    @Query('solo') solo?: string,
   ) {
-    return envelope(r, await this.service.getPublicMatch(id, match));
+    return envelope(r, await this.service.getPublicMatch(id, match, false, solo === '1'));
   }
 }

@@ -1,5 +1,9 @@
 # 任务看板
 
+## SOLOLIVE01 · 单人直播助手
+
+2026-12-31 · [任务卡](tasks/SOLOLIVE01.md) · [交接](handoffs/SOLOLIVE01.md) · [设计与截图](design/SOLOLIVE01/README.md)。选场、开场解说、同步记分、赛后补录、战报审核、录像集锦。合并门禁以本次 PR 检查为准。
+
 ## AISTEWARD01 · 主办方赛程管家
 
 2026-12-30 · [任务卡](tasks/AISTEWARD01.md) · [交接](handoffs/AISTEWARD01.md)。同届上传表格、日期核对、短间隔确认、球队补录及匿名赛程公告。沿用正式记分前的资格审核和冻结条件。合并门禁以本次 PR 的检查结果为准。

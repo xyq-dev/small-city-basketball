@@ -8,7 +8,17 @@
 
     <block wx:if="{{snapshot}}">
       <view class="spectator-card">
-        <view class="game-hero">
+        <view wx:if="{{broadcast}}" class="solo-board">
+          <view class="solo-event">{{snapshot.eventName}}</view>
+          <view class="solo-period">{{snapshot.live && snapshot.clock ? '第' + snapshot.clock.period + '节  ' + clock : broadcast.recap ? '主办方补录' : snapshot.statusLabel}}</view>
+          <view class="match-score">
+            <view class="game-team"><image src="{{snapshot.homeMark || '/assets/livewx/home.svg'}}" mode="aspectFit" aria-hidden="true"/>{{snapshot.home.teamName}}</view>
+            <view class="solo-count">{{broadcast.points ? broadcast.points.home + ' : ' + broadcast.points.away : 'VS'}}</view>
+            <view class="game-team"><image src="{{snapshot.awayMark || '/assets/livewx/away.svg'}}" mode="aspectFit" aria-hidden="true"/>{{snapshot.away.teamName}}</view>
+          </view>
+          <view class="solo-state {{snapshot.live && snapshot.score ? 'connected' : ''}}">{{broadcast.recap ? '展示比分 · 不计入积分' : broadcast.manual ? '赛后更新比分' : snapshot.live && snapshot.score ? '记分台同步' : snapshot.score ? snapshot.resultLabel : snapshot.startLabel}}</view>
+        </view>
+        <view wx:else class="game-hero">
           <image class="spectator-cover" src="/assets/live03/drive.jpg" mode="aspectFill" aria-hidden="true"/>
           <view class="game-shade"/>
           <view class="live-tag {{snapshot.live ? '' : 'muted-tag'}}">{{snapshot.live ? '比赛中' : snapshot.statusLabel}}</view>
@@ -25,6 +35,21 @@
         <button class="spectator-venue" bindtap="copyVenue" disabled="{{!snapshot.courtName}}">
           <image src="/assets/simple/map-pin.svg" aria-hidden="true"/><text>{{snapshot.courtName || '场地待公布'}}</text><view wx:if="{{snapshot.courtName}}" class="spectator-copy">复制场馆<image class="scb-arrow" src="/assets/simple/chevron-right.svg" aria-hidden="true"/></view>
         </button>
+      </view>
+      <view wx:if="{{broadcast && broadcast.profile}}" class="spectator-card solo-profile">
+        <button bindtap="openOrganizer" data-profile="{{broadcast.profile.finderUserName}}" aria-label="进入主办方视频号主页">
+          <view class="solo-cover"><image src="/assets/live03/drive.jpg" mode="aspectFill" aria-hidden="true"/><view class="live-play"><view class="spectator-play"/></view></view>
+          <view class="solo-link"><view>{{broadcast.profile.name}} <view class="solo-help">视频号主页 · 开播后可观看</view></view><text>去视频号</text></view>
+        </button>
+      </view>
+      <view wx:if="{{broadcast && snapshot.live}}" class="spectator-card solo-plays">
+        <view class="game-section-heading">比赛动态<button class="solo-live" bindtap="openLive">进入比赛看台<scb-icon name="chevron-right" tone="navy" size="14"/></button></view>
+        <view wx:for="{{broadcast.plays}}" wx:key="index" class="solo-play"><text>第{{item.period}}节</text><text>{{item.team}}　{{item.value}} 分</text><text>{{item.home}} : {{item.away}}</text></view>
+        <view wx:if="{{!broadcast.plays.length}}" class="solo-help">暂无可展示的得分记录</view>
+      </view>
+      <view wx:if="{{broadcast && broadcast.recap}}" class="spectator-card solo-recap">
+        <view class="solo-help">主办方战报 · 补录比分不作为正式赛果</view>
+        <view class="solo-head">{{broadcast.recap.title}}</view>{{broadcast.recap.body}}
       </view>
       <view class="spectator-tabs">
         <button class="{{tab==='info' ? 'selected' : ''}}" data-tab="info" bindtap="tab" disabled="{{loading}}">概况</button>

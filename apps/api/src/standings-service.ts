@@ -1,3 +1,4 @@
+import { publicSolo } from './solo-live-public.js';
 import { earlyGroups, earlyMatch, earlySchedule, readEarlyPublic } from './early-public.js';
 import {
   administrativeResult,
@@ -244,11 +245,12 @@ export class StandingsService extends ApplicationService {
     org: string,
     event: string,
     publicPublicationId: string | null = null,
+    singleMatchId: string | null = null,
   ): Promise<ResultRow[]> {
     return (
       await c.query<ResultRow>(
-        `SELECT m.*,${exceptionResultSelect},to_jsonb(s) AS state,to_jsonb(cf) AS confirmation,to_jsonb(le) AS last_event,to_jsonb(rc) AS last_command,to_jsonb(sr) AS scoring_rules,pl.public_match_id,to_char(m.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time FROM published_matches m LEFT JOIN scoring_states s ON s.org_id=m.org_id AND s.match_id=m.id LEFT JOIN result_confirmations cf ON cf.org_id=m.org_id AND cf.match_id=m.id AND cf.id=s.latest_confirmation_id LEFT JOIN scoring_events le ON le.org_id=m.org_id AND le.match_id=m.id AND le.seq=s.last_event_seq LEFT JOIN scoring_commands rc ON rc.org_id=m.org_id AND rc.match_id=m.id AND rc.actor_id=le.actor_id AND rc.command_id=le.command_id LEFT JOIN scoring_rulesets sr ON sr.org_id=m.org_id AND sr.event_id=m.event_id AND sr.id=s.ruleset_id LEFT JOIN public_match_links pl ON pl.org_id=m.org_id AND pl.event_id=m.event_id AND pl.match_id=m.id AND pl.publication_id=$3 ${exceptionResultJoins} WHERE m.org_id=$1 AND m.event_id=$2 ORDER BY m.starts_at,m.id`,
-        [org, event, publicPublicationId],
+        `SELECT m.*,${exceptionResultSelect},to_jsonb(s) AS state,to_jsonb(cf) AS confirmation,to_jsonb(le) AS last_event,to_jsonb(rc) AS last_command,to_jsonb(sr) AS scoring_rules,pl.public_match_id,to_char(m.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time FROM published_matches m LEFT JOIN scoring_states s ON s.org_id=m.org_id AND s.match_id=m.id LEFT JOIN result_confirmations cf ON cf.org_id=m.org_id AND cf.match_id=m.id AND cf.id=s.latest_confirmation_id LEFT JOIN scoring_events le ON le.org_id=m.org_id AND le.match_id=m.id AND le.seq=s.last_event_seq LEFT JOIN scoring_commands rc ON rc.org_id=m.org_id AND rc.match_id=m.id AND rc.actor_id=le.actor_id AND rc.command_id=le.command_id LEFT JOIN scoring_rulesets sr ON sr.org_id=m.org_id AND sr.event_id=m.event_id AND sr.id=s.ruleset_id LEFT JOIN public_match_links pl ON pl.org_id=m.org_id AND pl.event_id=m.event_id AND pl.match_id=m.id AND pl.publication_id=$3 ${exceptionResultJoins} WHERE m.org_id=$1 AND m.event_id=$2 AND ($4::uuid IS NULL OR m.id=$4) ORDER BY m.starts_at,m.id`,
+        [org, event, publicPublicationId, singleMatchId],
       )
     ).rows;
   }
@@ -1245,11 +1247,17 @@ export class StandingsService extends ApplicationService {
     id: string,
     match: string,
     withPoster = false,
+    withSolo = false,
   ): Promise<PublicMatchSnapshotData> {
     publicId(match);
     return this.transaction(async (c) => {
       const early = await readEarlyPublic(c, id);
-      if (early) return earlyMatch(early, match);
+      if (early) {
+        const snapshot = earlyMatch(early, match);
+        return withSolo
+          ? { ...snapshot, ...(await publicSolo(c, early.orgId, early.eventId, match, false)) }
+          : snapshot;
+      }
       const b = await this.publicBundle(c, id, match);
       const m = b.rows.find((r) => r.public_match_id === match);
       if (!m) throw notFound();
@@ -1267,6 +1275,18 @@ export class StandingsService extends ApplicationService {
           ).rows[0]
         : null;
       return {
+        ...(withSolo && !admin && !['POSTPONED', 'CANCELLED'].includes(m.status)
+          ? await publicSolo(
+              c,
+              b.event.org_id,
+              b.event.id,
+              m.id,
+              !!s || !['SCHEDULED', 'READY'].includes(m.status),
+              m.status === 'LIVE' && s
+                ? { seq: s.last_event_seq, home: s.home_score, away: s.away_score }
+                : undefined,
+            )
+          : {}),
         ...(report
           ? {
               report: {

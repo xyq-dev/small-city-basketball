@@ -422,5 +422,9 @@
   {
     "route": "pages/organizer/report",
     "figmaNode": "726:72390"
+  },
+  {
+    "route": "pages/organizer/solo",
+    "figmaNode": "750:74535"
   }
 ]

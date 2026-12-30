@@ -1,5 +1,9 @@
 # 当前状态
 
+## SOLOLIVE01 · 单人直播助手
+
+2026-12-31 · [任务卡](tasks/SOLOLIVE01.md) · [交接](handoffs/SOLOLIVE01.md) · [设计与截图](design/SOLOLIVE01/README.md)。主办方在微信小程序中做准备和赛后制作，开播和拍摄由本人在视频号完成。补录仅作展示，正式记分优先。078 已在隔离库验证，未部署或上传微信。
+
 ## AISTEWARD01 · AI 赛事管家
 
 2026-12-30 · [任务记录](tasks/AISTEWARD01.md) · [设计与操作](design/AISTEWARD01/README.md) · [验收](handoffs/AISTEWARD01.md)。管理后台和微信主办方用同一套赛程表接口。支持 32 队 48 场小组赛与 8 场附加赛占位的预览、核对和公开。分支隔离验收，未部署或上传微信。

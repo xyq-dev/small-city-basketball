@@ -45,7 +45,7 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
     created = true;
     base.pathname = '/' + db;
     ownerPool = new Pool({ connectionString: base.toString() });
-    expect((await migrate(ownerPool)).slice(-13)).toEqual([
+    expect((await migrate(ownerPool)).slice(-14)).toEqual([
       '065_roster_personal_words.sql',
       '066_clubs.sql',
       '067_display_profiles.sql',
@@ -59,6 +59,7 @@ describe('ROSTER03 · two seasons, independent encrypted profile, restricted Wor
       '075_organizer_workbench.sql',
       '076_yuwang02_official_tournament.sql',
       '077_schedule_notice.sql',
+      '078_solo_live.sql',
     ]);
     expect(await migrate(ownerPool)).toEqual([]);
     const password = randomBytes(18).toString('base64url');

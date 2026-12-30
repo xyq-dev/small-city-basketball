@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { unzipSync, strFromU8 } = require('fflate');
+const { inflateRawSync } = require('node:zlib');
 const api = require('../utils/api');
 const { fixture, id, root, route } = require('./helpers/steward.cjs');
 const { buildPreview } = require('./helpers/native-preview.cjs');
@@ -146,6 +146,31 @@ test('empty open roster has a scoped import shortcut, without changing regular i
   }
 });
 
+// The standalone Windows WeChat suite runs without npm install. This only
+// reads our bundled, comment-free DEFLATE fixture, never an uploaded workbook.
+function readBundledSheets(bytes) {
+  const end = bytes.length - 22;
+  assert.equal(bytes.readUInt32LE(end), 0x06054b50);
+  const entries = bytes.readUInt16LE(end + 10);
+  let index = bytes.readUInt32LE(end + 16);
+  const sheets = Object.create(null);
+  for (let n = 0; n < entries; n++) {
+    assert.equal(bytes.readUInt32LE(index), 0x02014b50);
+    assert.equal(bytes.readUInt16LE(index + 10), 8);
+    const local = bytes.readUInt32LE(index + 42);
+    assert.equal(bytes.readUInt32LE(local), 0x04034b50);
+    const next = index + 46 + bytes.readUInt16LE(index + 28);
+    const name = bytes.toString('utf8', index + 46, next);
+    const data = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+    const raw = bytes.subarray(data, data + bytes.readUInt32LE(index + 20));
+    sheets[name] = inflateRawSync(raw, { maxOutputLength: 1024 * 1024 });
+    assert.equal(sheets[name].length, bytes.readUInt32LE(index + 24));
+    index = next + bytes.readUInt16LE(index + 30) + bytes.readUInt16LE(index + 32);
+  }
+  assert.equal(index, end);
+  return sheets;
+}
+
 test('native template is a local Excel workbook, no organizer data is included', async () => {
   const { wx, page, calls } = await run();
   let write, opened;
@@ -164,8 +189,8 @@ test('native template is a local Excel workbook, no organizer data is included',
   assert.equal(write.filePath, opened.filePath);
   assert.equal(opened.fileType, 'xlsx');
   assert.equal(opened.showMenu, true);
-  const xlsx = unzipSync(Buffer.from(write.data, write.encoding));
-  const content = strFromU8(xlsx['xl/worksheets/sheet1.xml']);
+  const xlsx = readBundledSheets(Buffer.from(write.data, write.encoding));
+  const content = xlsx['xl/worksheets/sheet1.xml'].toString('utf8');
   assert.equal((content.match(/<row /g) || []).length, 57);
   assert.match(content, /P08/);
   assert.ok(!Object.keys(xlsx).some((k) => k.includes('externalLinks')));

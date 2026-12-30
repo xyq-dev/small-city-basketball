@@ -1,0 +1,42 @@
+{
+  "name": "organizer-solo-review",
+  "route": "pages/organizer/solo",
+  "state": "synthetic-populated",
+  "designSource": "SOLOLIVE01",
+  "static": true,
+  "expectText": [
+    "审核战报",
+    "已核对比分与战报内容",
+    "确认发布战报"
+  ],
+  "data": {
+    "game": {
+      "eventName": "石鼓镇第三届渔网杯",
+      "home": "黄坡",
+      "away": "九罡",
+      "time": "1月6日 19:30 · 小组赛",
+      "opening": "石鼓的乡亲们，晚上好！今晚渔网杯，黄坡对阵九罡。你为哪支球队加油？",
+      "openingMethod": "AI",
+      "mode": "MANUAL",
+      "canManual": true,
+      "syncAvailable": false,
+      "canReport": false,
+      "report": {
+        "title": "黄坡 6 分险胜九罡",
+        "homeScore": 78,
+        "awayScore": 72,
+        "body": "全场结束，黄坡以 78 比 72 拿下比赛。",
+        "published": false,
+        "method": "AI"
+      },
+      "video": null,
+      "score": {
+        "home": 78,
+        "away": 72
+      }
+    },
+    "screen": "review",
+    "mode": "MANUAL",
+    "reviewed": true
+  }
+}

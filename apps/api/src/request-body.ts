@@ -7,6 +7,8 @@ const posterStudioPath = '/v1/platform/poster-studio/images';
 
 export const WECHAT_PAYMENT_NOTIFICATION_PATH = '/v1/payments/wechat/notifications';
 const tradeNotificationPath = /^\/v1\/trade-notifications\/[A-Za-z0-9_-]{1,80}$/;
+const soloVideoPath =
+  /^\/v1\/orgs\/[0-9a-f-]{36}\/events\/[0-9a-f-]{36}\/organizer\/solo\/(?:[0-9a-f-]{36}|[A-Za-z0-9_-]{43})\/video$/i;
 const uploadPath = /^\/v1\/orgs\/[0-9a-f-]{36}\/(?:entries|matches)\/[0-9a-f-]{36}\/media-files$/i;
 // C19: the idempotent whole-file upload shares the original upload lane and limit.
 const requestUploadPath =
@@ -26,7 +28,9 @@ export function isPaymentNotificationRequest(request: Pick<ApiRequest, 'method' 
 export function isMediaUploadRequest(request: Pick<ApiRequest, 'method' | 'path'>) {
   return (
     (request.method === 'POST' &&
-      (uploadPath.test(request.path) || requestUploadPath.test(request.path))) ||
+      (soloVideoPath.test(request.path) ||
+        uploadPath.test(request.path) ||
+        requestUploadPath.test(request.path))) ||
     (request.method === 'PUT' && participantDraftPath.test(request.path))
   );
 }

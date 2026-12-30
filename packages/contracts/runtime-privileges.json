@@ -1154,6 +1154,21 @@
         "updated_at"
       ]
     },
+    "solo_live_sessions": {
+      "privileges": ["SELECT", "INSERT"],
+      "updateColumns": [
+        "version",
+        "mode",
+        "opening",
+        "opening_method",
+        "report",
+        "reviewed_by",
+        "published_at",
+        "video",
+        "video_updated_at",
+        "updated_at"
+      ]
+    },
     "match_reports": {
       "privileges": ["SELECT", "INSERT"],
       "updateColumns": ["title", "body", "method", "version", "reviewed_by", "published_at"]

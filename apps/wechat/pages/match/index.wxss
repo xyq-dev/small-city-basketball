@@ -65,3 +65,35 @@
 .published-copy {white-space:pre-wrap;font-size:15px;line-height:1.7;margin:8px 0;overflow-wrap:anywhere;}
 .published-toggle {font-size:15px;font-weight:700;color:#14355b;background:#edf4ff;min-height:44px;line-height:44px;border-radius:10px;width:100%;}
 .published-poster {width:100%;border-radius:10px;margin-top:8px;}
+.solo-board {padding:16px 12px 12px;text-align:center;color:#fff;background:radial-gradient(ellipse at 55% 150%, #23669a, #102b49 65%,#0b2139);position:relative;overflow:hidden;}
+.solo-board::before {content:"";position:absolute;inset:50% -40% -65%;transform:perspective(140px) rotateX(53deg);border:2px solid rgba(235,246,255,.1);background:radial-gradient(circle at 50%,transparent 18%,rgba(233,243,255,.09) 18% 18.5%,transparent 19%),linear-gradient(90deg, transparent 49.8%,rgba(233,243,255,.08) 50%, transparent 50.2%);}
+.solo-board .match-score,.solo-state {position:relative;}
+.solo-event {font-weight:700;font-size:18px;}
+.solo-period {color:#54e6b8;font-size:14px;line-height:25px;margin:2px 0 4px;}
+.solo-board .game-team {flex-direction:column;font-size:16px;line-height:22px;}
+.solo-board .game-team image {width:92rpx;height:96rpx;}
+.solo-count {font:bold 84rpx/1 Arial,sans-serif;white-space:nowrap;}
+.solo-state {margin-top:5px;font-size:13px;color:#dcf2ff;}
+.solo-state.connected {color:#5be6b6;}
+.solo-state.connected::before {display:inline-block;content:"";width:7px;height:7px;border-radius:50%;background:#4ee8ac;margin-right:5px;}
+.solo-profile button {display:block;text-align:left;padding:0;}
+.solo-cover {height:320rpx;max-height:240px;display:flex;align-items:center;justify-content:center;position:relative;background:#102b44;}
+.solo-cover image {width:100%;height:100%;position:absolute;inset:0;}
+.solo-cover .live-play {position:relative;background:#fff;border:none;width:52px;height:52px;}
+.solo-cover .spectator-play {border-left-color:#102b44;}
+.solo-link {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;color:#102b44;}
+.solo-link text {background:#ff641c;color:#fff;font-weight:700;line-height:42px;border-radius:22px;padding:0 18px;white-space:nowrap;}
+.solo-help {font-size:13px;line-height:20px;color:#56697e;font-weight:400;}
+.solo-plays {padding:5px 14px 12px;}
+.solo-plays .game-section-heading {margin:0;}
+.solo-plays .solo-live {display:flex;justify-content:center;align-items:center;gap:4px;color:#375c80;font-size:14px;line-height:20px;font-weight:500;}
+.solo-play {display:flex;align-items:center;gap:16px;font-size:15px;line-height:24px;min-height:36px;border-top:1px solid #edf1f6;}
+.solo-play text:first-child {white-space:nowrap;font-size:14px;color:#4a637c;}
+.solo-play text:nth-child(2) {flex:1;min-width:0;overflow-wrap:anywhere;}
+.solo-play text:last-child {font:bold 16px/1.4 Arial,sans-serif;white-space:nowrap;}
+.solo-recap {white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;line-height:1.6;}
+.solo-head {font-size:18px;font-weight:bold;margin:6px 0;}
+.solo-profile button {width:100%;}
+.solo-board .game-team {line-height:22px;}
+.solo-board .game-team image {margin:0 auto;}
+@media(max-width:360px){.solo-count {font-size:9vw;}.solo-link {padding:10px;}.solo-link text {padding:0 12px;}}

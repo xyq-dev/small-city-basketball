@@ -1,5 +1,16 @@
 # API 契约
 
+## SOLOLIVE01
+
+主办方前缀 `/v1/orgs/:orgId/events/:eventId/organizer/solo`。登录后由服务端核验有效机构成员、机构所有者或管理员权限或本赛事管理权限，以及场次归属。每次视频操作也需检查。成功 JSON 为 200，按 `{data,meta}` 包装。
+
+- GET 前缀列出可选场次。GET `/:matchId` 读取详情及 version。正式比赛使用 UUID，公告场次使用已发布且双方确定的 publicMatchId。撤销公告后停止访问旧入口。
+- POST `/:matchId` 传 action、expectedVersion。OPENING 生成开场解说。SAVE 带 mode 为 SYNC 或 MANUAL，公告只允许 MANUAL。REPORT 提交整数 homeScore、awayScore 和 checked=true，须已开赛、选了补分且未正式记分。PUBLISH 需 reviewed=true，已发布先 WITHDRAW 才能重填。版本冲突须先刷新。生成内容后再次校验权限、版本、记分状态。正式赛果战报继续用原审核流程。
+- POST `/:matchId/video` 按 action 传 START + size（替换已有成片需 replaceId）、CHUNK + id/offset/base64（每片 4 MiB，末片按剩余字节）、FINISH 或 CANCEL + id。轮询详情查看处理状态。GET `/:matchId/video/:videoId` 只下载本场已完成集锦，video/mp4，private, no-store。
+- 匿名 GET `/v1/public/events/:publicEventId/matches/:publicMatchId?solo=1` 可返回 solo 模式、已审核补录战报及最近有效得分，启用时提供赛事视频号主页入口。未审核稿、私有视频和开场解说均不向观众返回。比分来自记分台时隐藏补分。助手不判断视频号是否开播。
+
+[操作与界面](design/SOLOLIVE01/README.md)
+
 ## AISTEWARD01 · 赛程表识别与整批发布
 
 前缀 `/v1/orgs/:orgId/events/:eventId/organizer/steward`。三个操作均为 POST，成功 200，统一返回 `{data,meta}`。以会话、有效机构成员、本届赛事管理授权为准。请求不能指定额外目标机构、用户、模型或接收地址。只管理本届的人员无权借管家创建机构球队。
