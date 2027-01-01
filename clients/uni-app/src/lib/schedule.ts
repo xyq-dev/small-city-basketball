@@ -1,22 +1,28 @@
 import { dayOf, isLive, isNext, stage, type Game, type Playin } from './model';
 
 export type Fixture =
-  | { key: string; startsAt: string; game: Game; slot?: undefined }
+  | { key: string; startsAt: string; game: Game; slot?: Playin }
   | { key: string; startsAt: string; slot: Playin; game?: undefined };
 
 // A placement is not a match. It cannot carry a made-up score, team key or navigation ID.
 export function calendar(games: Game[], slots: Playin[] = []): Fixture[] {
-  const ids = new Set(games.map((m) => m.publicMatchId));
-  const orders = new Set(games.map((m) => m.officialOrder).filter(Boolean));
   const rows: Fixture[] = games.map((game) => ({
     key: game.publicMatchId,
     startsAt: game.startsAt,
     game,
   }));
+  const byId = new Map(rows.map((r) => [r.key, r]));
+  const byOrder = new Map(rows.map((r) => [r.game?.officialOrder, r]));
   for (const slot of slots) {
-    if (slot.publicMatchId && ids.has(slot.publicMatchId)) continue;
-    // Schedule and group projections can straddle the publication of a round.
-    if (slot.officialOrder && orders.has(slot.officialOrder)) continue;
+    // Publication can overlap two reads. Keep the public match authoritative
+    // and retain its slot for stage, source and slot-code search.
+    const published =
+      (slot.publicMatchId && byId.get(slot.publicMatchId)) ||
+      (slot.officialOrder && byOrder.get(slot.officialOrder));
+    if (published) {
+      published.slot = slot;
+      continue;
+    }
     rows.push({ key: 'slot:' + slot.slotCode, startsAt: slot.startsAt, slot });
   }
   const when = (item: Fixture) => Date.parse(item.startsAt) || Number.MAX_SAFE_INTEGER;
@@ -59,6 +65,7 @@ export function selectFixtures(
         game && stage(game),
         slot && '附加赛',
         slot?.slotCode,
+        slot?.officialOrder && '第' + slot.officialOrder + '场',
         slot?.homeSourceLabel,
         slot?.awaySourceLabel,
       ].some((s) => typeof s === 'string' && s.toLowerCase().includes(keyword))

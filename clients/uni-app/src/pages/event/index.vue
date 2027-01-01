@@ -242,7 +242,7 @@ function changeTeam(t: Team) {
               :class="{ chosen: filter === f }"
               @tap="changeFilter(f)"
             >
-              {{ f }}
+              {{ f === '全部' ? '不限状态' : f }}
             </button>
           </view>
         </view>
@@ -303,15 +303,17 @@ function changeTeam(t: Team) {
         </view>
         <view v-if="other.length" class="card panel"
           ><view class="title"
-            >{{ selected ? (live || upcoming ? '当日其他场次' : '当日赛程') : '全部赛程'
-            }}<text class="small">{{ other.length }} 场</text></view
+            ><text>{{
+              selected ? (live || upcoming ? '当日其他场次' : '当日赛程') : '全部赛程'
+            }}</text
+            ><text class="small">{{ other.length }} 场</text></view
           >
           <view v-for="(m, i) in other" :key="m.key">
             <view v-if="!selected && (!i || dayOf(m) !== dayOf(other[i - 1]))" class="dateLabel">{{
               dayOf(m) || '待排期'
             }}</view>
-            <GameLine v-if="m.game" :game="m.game" @choose="open(m.game)" />
-            <PlayinLine v-else :slot="m.slot" /> </view
+            <PlayinLine v-if="m.slot" :slot="m.slot" :game="m.game" @choose="open($event)" />
+            <GameLine v-else-if="m.game" :game="m.game" @choose="open(m.game)" /> </view
         ></view>
       </view>
       <view v-else-if="tab === 'ranking'">

@@ -36,7 +36,13 @@ test('48 matches and 8 provisional places stay distinct until publication, inclu
   assert.equal(calendar(matches, slots).length, 56);
   slots[0].publicMatchId = game.publicMatchId;
   delete matches[48].officialOrder;
-  assert.equal(calendar(matches, slots).length, 56);
+  const updated = calendar(matches, slots);
+  assert.equal(updated.length, 56);
+  assert.equal(selectFixtures(updated, '', '全部', '附加赛', new Set()).length, 8);
+  assert.equal(
+    selectFixtures(updated, '', '全部', '第49场', new Set())[0].game?.publicMatchId,
+    game.publicMatchId,
+  );
 });
 test('date, official time, team, following, game stage and status filters', () => {
   const double = ['11:30', '12:25'].map((time, i) => ({

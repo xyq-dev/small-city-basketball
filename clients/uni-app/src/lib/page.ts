@@ -119,7 +119,6 @@ export function usePublicPage(
     failures = 0;
     now.value = Date.now();
     void refresh();
-
     tick = setInterval(() => {
       if (!error.value) now.value = Date.now();
     }, 1000);

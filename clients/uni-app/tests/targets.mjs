@@ -5,7 +5,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { strict as assert } from 'node:assert';
 import vm from 'node:vm';
-import { fixtures, eventId, matchId, event } from './fixtures.mjs';
+import { fixtures, eventId, matchId, event, game } from './fixtures.mjs';
 const paths = ['pages/home/index', 'pages/event/index', 'pages/match/index'];
 const read = (file) => readFileSync(file, 'utf8');
 const size = (dir) =>
@@ -21,6 +21,11 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
     hooks = new Map(),
     timers = new Set();
   const state = fixtures();
+  let heldMedia,
+    hold = false,
+    override;
+  const delays = new Map();
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
   const hook = (name, callback) => hooks.set(name, callback);
   const bridge = {
     getStorageSync() {
@@ -32,17 +37,27 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
       assert.equal(header.Cookie, undefined);
       assert.ok(url.startsWith('https://basketball.playhubs.cn/v1/public/'));
       const { code, body } = state.respond(url);
+      if (url.includes('/matches/' + matchId + '?')) {
+        assert.ok(url.endsWith('?solo=1'));
+        if (override && body) body.data = override;
+      }
+      if (hold && url.endsWith('/media')) {
+        heldMedia = () => success({ statusCode: 404, data: {} });
+        return;
+      }
       success({ statusCode: code, data: body || {} });
     },
   };
   const context = vm.createContext({
     uni: bridge,
     console,
-    setInterval(fn) {
+    setInterval(fn, delay) {
+      delays.set(fn, delay);
       timers.add(fn);
       return fn;
     },
     clearInterval(fn) {
+      delays.delete(fn);
       timers.delete(fn);
     },
     __uniConfig: { styles: {} },
@@ -103,6 +118,9 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
   } else {
     const config = read(join(dir, 'app-config-service.js'));
     const manifest = JSON.parse(read(join(dir, 'manifest.json')));
+    assert.equal(manifest.name, '小城市篮球');
+    assert.equal(manifest.version.name, '1.0.0');
+    assert.equal(manifest.version.code, '100');
     assert.ok(manifest['@platforms'].includes(target === 'app-ios' ? 'iPhone' : 'android'));
     for (const path of paths) {
       assert.ok(config.includes(path));
@@ -154,6 +172,46 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
     assert.ok(!snapshot().includes('公开数据暂时无法读取'));
     assert.ok(loaded.includes(event.name), path + ' did not render event');
     assert.ok(loaded.includes('52') && loaded.includes('48'), path + ' missing score');
+    if (path === 'pages/match/index') {
+      const poll = async (delay) => {
+        const f = [...timers].find((fn) => delays.get(fn) === delay);
+        assert.ok(f, target + ' expected ' + delay + 'ms refresh');
+        f();
+        await settle();
+      };
+      hold = true;
+      hooks.get('onPullDownRefresh')();
+      await settle();
+      assert.ok(heldMedia && snapshot().includes('52'));
+      const before = state.requests.length;
+      override = {
+        ...game,
+        version: 4,
+        score: { home: 57, away: 48 },
+        periods: null,
+        solo: { mode: 'SYNC', plays: [{ period: 3, side: 'HOME', value: 2, home: 57, away: 48 }] },
+      };
+      await poll(2000);
+      assert.equal(state.requests.length, before + 1, 'slow media must not hold up the next score');
+      assert.ok(snapshot().includes('57') && snapshot().includes('"第3节"'));
+      override = { ...game, version: 5, score: { home: 55, away: 48 }, periods: null };
+      await poll(2000);
+      assert.ok(snapshot().includes('55') && !snapshot().includes('"第3节"'));
+      override = { ...game, version: 4 };
+      await poll(2000);
+      assert.ok(snapshot().includes('正在等待最新比分') && snapshot().includes('55'));
+      hold = false;
+      hooks.get('onHide')();
+      assert.equal(timers.size, 0);
+      override = { ...game, version: 6, status: 'FINAL', resultStatus: 'CONFIRMED', clock: null };
+      hooks.get('onShow')();
+      await settle();
+      heldMedia();
+      await settle();
+      assert.ok(snapshot().includes('正式赛果已确认') && !snapshot().includes('撤回'));
+      await poll(30000);
+      override = undefined;
+    }
     state.mode = 'gone';
     hooks.get('onPullDownRefresh')();
     await new Promise((resolve) => setImmediate(resolve));
@@ -170,6 +228,6 @@ for (const target of ['mp-weixin', 'app-android', 'app-ios']) {
     'PASS',
     target,
     size(dir),
-    'bytes · registrations, 3 page projections, revocation, timer cleanup (simulated host)',
+    'bytes · 3 pages, score changes, corrections, slow media, foreground, final, revocation, cleanup (simulated host)',
   );
 }

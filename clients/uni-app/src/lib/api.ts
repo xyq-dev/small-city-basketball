@@ -147,7 +147,7 @@ export function createApi(get: RequestPublic = request) {
       return data;
     },
     async match(id: string, mid: string) {
-      const { data } = await get<Game>(matchPath(id, mid));
+      const { data } = await get<Game>(matchPath(id, mid) + '?solo=1');
       return game(scoped(data, id, mid), id);
     },
     async media(id: string, mid: string) {

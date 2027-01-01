@@ -41,7 +41,7 @@ export interface Round {
 }
 export interface Playin {
   slotCode: string;
-  officialOrder?: number;
+  officialOrder?: number | null;
   homeSourceLabel: string;
   awaySourceLabel: string;
   startsAt: string;
@@ -92,7 +92,7 @@ type Stat = { fouls: number; timeouts: number };
 export interface Game extends Pair<Team> {
   publicMatchId: string;
   publicEventId?: string;
-  officialOrder?: number;
+  officialOrder?: number | null;
   version?: number;
   collected?: { teamScore: boolean; teamFouls: boolean; teamTimeouts: boolean };
   report?: { title: string; body: string };
@@ -210,9 +210,10 @@ export function stage(m: Game) {
     : label;
 }
 export function eventStatus(t: Tournament) {
+  if (t.status === 'CANCELLED') return '已取消';
   if (t.status === 'RUNNING') return '进行中';
   if (t.status === 'SCHEDULED') return '即将开始';
-  return ['FINISHED', 'COMPLETED', 'ARCHIVED', 'CLOSED'].includes(t.status) ? '已结束' : '已发布';
+  return ['COMPLETED', 'ARCHIVED'].includes(t.status) ? '已结束' : '已发布';
 }
 export function status(m: Game) {
   if (m.adjudication) return m.adjudication.kind === 'CANCELLED' ? '已取消' : '弃权裁定';
