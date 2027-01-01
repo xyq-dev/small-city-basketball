@@ -13,7 +13,7 @@ export interface Team {
   teamName: string;
 }
 export interface Standing extends Team {
-  rank: number;
+  rank: number | null;
   tied: boolean;
   wins: number;
   losses: number;
@@ -41,6 +41,7 @@ export interface Round {
 }
 export interface Playin {
   slotCode: string;
+  officialOrder?: number | null;
   homeSourceLabel: string;
   awaySourceLabel: string;
   startsAt: string;
@@ -91,6 +92,15 @@ type Stat = { fouls: number; timeouts: number };
 export interface Game extends Pair<Team> {
   publicMatchId: string;
   publicEventId?: string;
+  officialOrder?: number | null;
+  version?: number;
+  collected?: { teamScore: boolean; teamFouls: boolean; teamTimeouts: boolean };
+  report?: { title: string; body: string };
+  solo?: {
+    mode: string;
+    plays?: Array<{ period: number; side: 'HOME' | 'AWAY'; value: number } & Pair<number>>;
+    report?: { title: string; body: string; homeScore: number; awayScore: number } | null;
+  };
   eventName?: string;
   courtName: string | null;
   status: string;
@@ -106,6 +116,7 @@ export interface Game extends Pair<Team> {
     remainingMs: number;
     running: boolean;
     anchorServerTime?: string;
+    clockVersion?: number;
   } | null;
   serverTime?: string;
   regulationPeriods?: number;
@@ -170,8 +181,9 @@ export function game(raw: Game, id: string): Game {
   if (raw.publicEventId != null && raw.publicEventId !== id) throw new Unavailable();
   validateTeam(raw.home);
   validateTeam(raw.away);
-  if (raw.adjudication) {
-    if (!['CANCELLED', 'FORFEIT'].includes(raw.adjudication.kind)) throw new Error('裁定资料无效');
+  if (raw.adjudication || raw.status === 'CANCELLED') {
+    if (raw.adjudication && !['CANCELLED', 'FORFEIT'].includes(raw.adjudication.kind))
+      throw new Error('裁定资料无效');
     return {
       ...raw,
       score: null,
@@ -181,6 +193,8 @@ export function game(raw: Game, id: string): Game {
       liveChannels: [],
       channelProfile: undefined,
       hasPublicVideo: false,
+      report: undefined,
+      solo: undefined,
     };
   }
   if (raw.score && (!points(raw.score.home) || !points(raw.score.away)))
@@ -189,8 +203,18 @@ export function game(raw: Game, id: string): Game {
 }
 export const isLive = (m: Game) => !m.adjudication && ['LIVE', 'IN_PROGRESS'].includes(m.status);
 export const isNext = (m: Game) => !m.adjudication && ['READY', 'SCHEDULED'].includes(m.status);
-export const stage = (m: Game) =>
-  m.groupKey ? m.groupKey + '组' : m.roundNo ? '第' + m.roundNo + '轮' : '';
+export function stage(m: Game) {
+  const label = m.groupKey ? m.groupKey + '组' : m.roundNo ? '第' + m.roundNo + '轮' : '';
+  return m.officialOrder
+    ? ['第' + m.officialOrder + '场', label].filter(Boolean).join(' · ')
+    : label;
+}
+export function eventStatus(t: Tournament) {
+  if (t.status === 'CANCELLED') return '已取消';
+  if (t.status === 'RUNNING') return '进行中';
+  if (t.status === 'SCHEDULED') return '即将开始';
+  return ['COMPLETED', 'ARCHIVED'].includes(t.status) ? '已结束' : '已发布';
+}
 export function status(m: Game) {
   if (m.adjudication) return m.adjudication.kind === 'CANCELLED' ? '已取消' : '弃权裁定';
   if (isLive(m)) return '进行中';
@@ -206,6 +230,7 @@ export function result(m: Game) {
     return m.adjudication.kind === 'CANCELLED'
       ? '本场取消，不产生胜负'
       : '裁定胜方 · ' + (m.adjudication.winner?.teamName || '以公示为准');
+  if (m.status === 'CANCELLED') return '本场取消，不产生胜负';
   if (m.resultStatus === 'REQUIRES_RECONFIRMATION') return '更正后待重新确认';
   return m.resultStatus === 'CONFIRMED' ? '正式赛果已确认' : '赛果尚未确认';
 }
@@ -224,7 +249,7 @@ export const dayOf = (m: Pick<Game, 'startsAt'>) => china(Date.parse(m.startsAt)
 export const timeOf = (m: Pick<Game, 'startsAt'>) =>
   china(Date.parse(m.startsAt)).slice(11, 16) || '待定';
 export const short = (s: string) => (s ? s.slice(5, 10).replace('-', '/') : '待定');
-export function days(rows: Game[], now = Date.now()) {
+export function days(rows: Pick<Game, 'startsAt'>[], now = Date.now()) {
   const today = china(now).slice(0, 10);
   return Array.from(new Set(rows.map(dayOf).filter(Boolean)))
     .sort()
@@ -240,9 +265,15 @@ export function days(rows: Game[], now = Date.now()) {
     });
 }
 export function focus(rows: Game[], now = Date.now()) {
-  const valid = rows.filter((m) => !m.adjudication);
+  const valid = rows.filter(
+    (m) => !m.adjudication && !['CANCELLED', 'POSTPONED'].includes(m.status),
+  );
+  // A delayed tip-off does not become a live game until the scorer starts it.
+  const waiting = valid.find(
+    (m) => isNext(m) && Date.parse(m.startsAt) <= now && now < Date.parse(m.endsAt),
+  );
   const future = valid.filter((m) => isNext(m) && Date.parse(m.startsAt) >= now);
-  const first = valid.find(isLive) || future[0] || valid[valid.length - 1] || rows[0];
+  const first = valid.find(isLive) || waiting || future[0] || valid[valid.length - 1] || rows[0];
   return { first, next: future.find((m) => m.publicMatchId !== first?.publicMatchId) };
 }
 export function clock(m: Game, receivedAt: number, now: number) {

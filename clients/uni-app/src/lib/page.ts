@@ -19,17 +19,25 @@ export function copy(data: string) {
   if (data)
     uni.setClipboardData({ data, fail: () => uni.showToast({ title: '复制失败', icon: 'none' }) });
 }
+// Secondary reads may outlive a polling cycle, but never a manual refresh or a page visit.
+export interface PageSession {
+  valid: () => boolean;
+  revoke: () => void;
+}
 // A hidden page cannot publish late results. Re-entry always revalidates public access.
 export function usePublicPage(
-  load: (current: () => boolean, manual: boolean) => Promise<void>,
+  load: (current: () => boolean, manual: boolean, session: PageSession) => Promise<void>,
   clear: () => void,
-  interval = 0,
+  interval: number | (() => number) = 0,
 ) {
   const loading = ref(true),
     error = ref(''),
     removed = ref(false),
     now = ref(Date.now());
   let generation = 0,
+    visit = 0,
+    delay = 0,
+    failures = 0,
     active = false,
     busy = false;
   let timer: ReturnType<typeof setInterval> | undefined,
@@ -37,53 +45,80 @@ export function usePublicPage(
   function pause() {
     active = false;
     generation++;
+    visit++;
+    delay = 0;
     busy = false;
     clearInterval(timer);
     clearInterval(tick);
     timer = undefined;
     tick = undefined;
   }
+  function revoke() {
+    generation++;
+    visit++;
+    clear();
+    busy = false;
+    removed.value = true;
+    error.value = new Unavailable().message;
+    loading.value = false;
+    clearInterval(timer);
+    timer = undefined;
+    delay = 0;
+    uni.stopPullDownRefresh();
+  }
+  function schedule() {
+    const base = typeof interval === 'function' ? interval() : interval;
+    if (!base || !active || removed.value) return;
+    const next = failures ? Math.min(30000, Math.max(5000, base) * 2 ** (failures - 1)) : base;
+    if (delay === next && timer !== undefined) return;
+    clearInterval(timer);
+    delay = next;
+    timer = setInterval(() => {
+      void refresh(false);
+    }, delay);
+  }
   async function refresh(manual = true) {
-    if (!active || (!manual && busy)) return;
+    if (!active || (!manual && (busy || removed.value))) return;
+    if (manual) visit++;
+    const token = visit;
     const seq = ++generation;
-    const current = () => active && seq === generation;
+    const valid = () => active && token === visit;
+    const current = () => valid() && seq === generation;
     busy = true;
     loading.value = true;
     try {
-      await load(current, manual);
+      await load(current, manual, {
+        valid,
+        revoke: () => {
+          if (valid()) revoke();
+        },
+      });
       if (current()) {
+        failures = 0;
+        now.value = Date.now();
         error.value = '';
         removed.value = false;
-        if (interval && timer === undefined) startPolling();
       }
     } catch (e) {
       if (!current()) return;
-      removed.value = e instanceof Unavailable;
-      if (removed.value) {
-        clear();
-        clearInterval(timer);
-        timer = undefined;
-      }
+      if (e instanceof Unavailable) return revoke();
+      failures = Math.min(5, failures + 1);
       error.value = e instanceof Error ? e.message : '读取失败，请重试';
     } finally {
       if (current()) {
         busy = false;
         loading.value = false;
-        uni.stopPullDownRefresh();
+        schedule();
+        if (manual) uni.stopPullDownRefresh();
       }
     }
-  }
-  function startPolling() {
-    timer = setInterval(() => {
-      void refresh(false);
-    }, interval);
   }
   onShow(() => {
     pause();
     active = true;
+    failures = 0;
     now.value = Date.now();
     void refresh();
-    if (interval) startPolling();
     tick = setInterval(() => {
       if (!error.value) now.value = Date.now();
     }, 1000);

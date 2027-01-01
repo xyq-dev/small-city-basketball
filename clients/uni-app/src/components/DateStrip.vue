@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { days, type Game } from '../lib/model';
-const props = defineProps<{ rows: Game[]; selected: string; all?: boolean }>();
+import { days } from '../lib/model';
+const props = defineProps<{
+  rows: { startsAt: string }[];
+  today?: string;
+  selected: string;
+  all?: boolean;
+}>();
 const emit = defineEmits<{ choose: [key: string] }>();
-const dates = computed(() => days(props.rows));
+const dates = computed(() =>
+  days(props.rows, props.today ? Date.parse(props.today + 'T00:00:00+08:00') : Date.now()),
+);
 const target = computed(() => {
   const i = dates.value.findIndex((d) => d.key === props.selected);
   return 'd' + (dates.value[Math.max(0, i - 2)]?.key || '');

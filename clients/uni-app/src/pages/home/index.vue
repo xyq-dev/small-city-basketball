@@ -6,6 +6,8 @@ import RegionPicker from '../../components/RegionPicker.vue';
 import { api, regionId, version } from '../../lib/api';
 import {
   isLive,
+  isNext,
+  eventStatus,
   dayOf,
   short,
   timeOf,
@@ -37,7 +39,8 @@ const areaName = computed(() =>
     : (area.value?.label || '选择地区') + (selected.value === 0 ? '·' + area.value?.town : ''),
 );
 const featured = computed(() => list.value[0]);
-const board = computed(() => focus(rows.value));
+const board = computed(() => focus(rows.value, now.value));
+const liveCount = computed(() => rows.value.filter(isLive).length);
 const game = computed(() => board.value.first);
 const next = computed(() => board.value.next);
 const filtered = computed(() => list.value.filter((t) => matches(t, search.value.trim())));
@@ -98,6 +101,8 @@ function switchTo(i: number) {
 }
 type Batch = { group: 'LIVE' | 'UPCOMING' | 'HISTORY'; after: string };
 let pending: Batch[] = [];
+let directoryAt = 0,
+  paged = false;
 let pageVersion = 0;
 const paging = ref(false);
 const invalidatePages = () => {
@@ -109,7 +114,9 @@ onUnload(invalidatePages);
 async function read(current: () => boolean, manual: boolean) {
   const s = selected.value;
   // A score-only poll cannot clear a failed directory or favorites request.
-  if (manual || error.value) {
+  const periodic = !paging.value && !paged && Date.now() - directoryAt >= 60000;
+  if (manual || error.value || periodic) {
+    paged = false;
     invalidatePages();
     if (s === 3) {
       const ids = Array.from(new Set(favorites().map((k) => k.split('.')[0])));
@@ -123,6 +130,7 @@ async function read(current: () => boolean, manual: boolean) {
         }
       }
       if (current()) {
+        directoryAt = Date.now();
         list.value = result;
         more.value = false;
         rows.value = [];
@@ -136,6 +144,7 @@ async function read(current: () => boolean, manual: boolean) {
       { group: 'HISTORY', after: '' },
     ];
     await batch(queue, [], region, s === 0 ? region?.town || '' : '', current);
+    if (current()) directoryAt = Date.now();
   }
   const t = featured.value;
   if (!current() || !t || s === 3) return;
@@ -179,7 +188,11 @@ async function batch(
     if (merged.size - existing.length >= 3) break;
   }
   if (current()) {
-    if (!existing.length) rows.value = [];
+    if (!existing.length && featured.value?.publicEventId !== merged.keys().next().value) {
+      rows.value = [];
+      gamesError.value = '';
+    }
+    if (existing.length) paged = true;
     pending = queue;
     more.value = !!pending.length;
     list.value = [...merged.values()];
@@ -187,7 +200,9 @@ async function batch(
     visited.forEach((v) => seen.add(v));
   }
 }
-const { loading, error, refresh, now } = usePublicPage(read, clear, 10000);
+const { loading, error, refresh, now } = usePublicPage(read, clear, () =>
+  liveCount.value ? 5000 : 15000,
+);
 async function loadMore() {
   if (loading.value || paging.value || !more.value) return;
   const currentQueue = pending,
@@ -215,11 +230,9 @@ async function loadMore() {
   }
 }
 function gameLabel(m: Game) {
+  if (error.value && isLive(m)) return '同步中断';
   const c = clock(m, received.value, now.value);
   return isLive(m) ? c || '进行中' : short(dayOf(m)) + ' ' + timeOf(m);
-}
-function eventStatus(t: Tournament) {
-  return t.status === 'RUNNING' ? '进行中' : t.status === 'SCHEDULED' ? '即将开始' : '已结束';
 }
 function viewGame() {
   if (game.value && featured.value) visit(featured.value.publicEventId, game.value.publicMatchId);
@@ -276,7 +289,8 @@ function viewGame() {
     <view v-if="featured && !search && selected !== 3" class="cover hero">
       <image class="photo" mode="aspectFill" src="/static/court.jpg" /><view class="shade" />
       <button class="between front banner" @tap="visit(featured.publicEventId)">
-        <text class="cut">{{ featured.name }} 〉</text
+        <text class="eventName" :class="{ long: featured.name.length > 12 }"
+          >{{ featured.name }} 〉</text
         ><text class="tag" :class="{ hot: game && isLive(game) }">{{
           game ? status(game) : eventStatus(featured)
         }}</text>
@@ -287,7 +301,7 @@ function viewGame() {
         </button>
         <view v-else>{{ short(featured.startDate) }} — {{ short(featured.endDate) }}</view>
         <button class="cta" @tap="game ? viewGame() : visit(featured.publicEventId)">
-          <view class="play" />{{ game ? '看比分' : '看赛程' }}
+          <view class="play" />{{ game ? (isNext(game) ? '比赛详情' : '看比分') : '看赛程' }}
         </button>
         <text class="ground">{{ game?.courtName || featured.venueName || '场馆待公布' }}</text>
       </view>
@@ -300,6 +314,14 @@ function viewGame() {
         ><text class="grow cut">{{ next.home.teamName }} VS {{ next.away.teamName }}</text
         >〉
       </button>
+    </view>
+    <view v-if="featured && !search && selected !== 3" class="card shortcuts flex">
+      <button @tap="visit(featured.publicEventId, '', 'all')">全部赛程</button>
+      <button v-if="liveCount" class="text-live" @tap="visit(featured.publicEventId, '', 'live')">
+        进行中 {{ liveCount }}
+      </button>
+      <button @tap="visit(featured.publicEventId, '', 'ranking')">积分榜</button>
+      <button @tap="visit(featured.publicEventId, '', 'bracket')">晋级图</button>
     </view>
     <button v-if="gamesError" class="error" @tap="refresh()">{{ gamesError }}</button>
     <view
@@ -362,7 +384,10 @@ function viewGame() {
       <button @tap="featured ? visit(featured.publicEventId) : switchTo(2)">
         <image src="/static/event.svg" />赛事
       </button>
-      <button v-if="game && isLive(game)" @tap="viewGame">
+      <button
+        v-if="featured && liveCount"
+        @tap="liveCount > 1 ? visit(featured.publicEventId, '', 'live') : viewGame()"
+      >
         <image src="/static/live.svg" />比分
       </button>
       <button :class="{ current: selected === 3 }" @tap="switchTo(3)">
@@ -375,6 +400,18 @@ function viewGame() {
 <style scoped>
 .home {
   padding: 0 16px calc(84px + env(safe-area-inset-bottom));
+}
+.shortcuts {
+  margin: 8px 0;
+}
+.shortcuts button {
+  min-height: 44px;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 650;
+}
+.shortcuts button + button {
+  border-left: 1px solid #e9eef4;
 }
 .empty-cover {
   height: 158px;
@@ -462,6 +499,20 @@ function viewGame() {
   font-size: 22px;
   font-weight: 750;
   text-align: left;
+}
+.eventName {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-shadow: 0 1px 4px #051b36;
+}
+.eventName.long {
+  font-size: 17px;
+}
+.banner .tag {
+  flex-shrink: 0;
 }
 .spotlight {
   margin-top: 69px;

@@ -7,13 +7,15 @@ import ScoreBoard from '../../components/ScoreBoard.vue';
 import VenueBar from '../../components/VenueBar.vue';
 import GameLine from '../../components/GameLine.vue';
 import { api } from '../../lib/api';
-import { copy, visit, usePublicPage } from '../../lib/page';
+import { copy, visit, usePublicPage, type PageSession } from '../../lib/page';
+import { asOf, gameReport, isOlder, lastScores, pollMs } from '../../lib/live';
 import {
   isLive,
   status,
   clock,
   timeOf,
   dayOf,
+  china,
   short,
   columns,
   result,
@@ -39,13 +41,27 @@ const tabs = [
   { key: 'media', label: '比赛动态' },
   { key: 'teams', label: '阵容' },
 ];
-const visible = computed(() => rows.value.filter((m) => dayOf(m) === selected.value));
 const here = computed(() => rows.value.find((m) => m.publicMatchId === mid.value));
+const schedule = computed(() =>
+  rows.value.map((m) =>
+    m.publicMatchId === mid.value && game.value
+      ? {
+          ...game.value,
+          groupKey: m.groupKey,
+          officialOrder: game.value.officialOrder ?? m.officialOrder,
+        }
+      : m,
+  ),
+);
+const visible = computed(() => schedule.value.filter((m) => dayOf(m) === selected.value));
+const plays = computed(() => (game.value && !error.value ? lastScores(game.value) : []));
+const report = computed(() => (game.value && !error.value ? gameReport(game.value) : undefined));
 const quarters = computed(() => (game.value ? columns(game.value) : []));
 const channels = computed(() =>
   !error.value &&
   game.value?.status === 'LIVE' &&
   here.value?.status === 'LIVE' &&
+  !scheduleError.value &&
   !game.value.adjudication
     ? (here.value.liveChannels || []).filter(
         (c) =>
@@ -71,46 +87,95 @@ onShareAppMessage(() =>
       }
     : { title: '小城市篮球', path: '/pages/home/index' },
 );
-let lastRead = 0;
+let scheduleAt = 0,
+  mediaAt = 0;
+let pendingSchedule = false,
+  pendingMedia = false;
 function clear() {
   game.value = undefined;
   rows.value = [];
   media.value = [];
-  lastRead = 0;
+  scheduleAt = mediaAt = 0;
+  mediaError.value = scheduleError.value = '';
   selected.value = '';
   channelsOpen.value = false;
 }
+async function readSchedule(session: PageSession) {
+  pendingSchedule = true;
+  try {
+    const list = await api.schedule(id.value);
+    if (!session.valid()) return;
+    if (!list.some((m) => m.publicMatchId === mid.value)) return session.revoke();
+    rows.value = list;
+    if (game.value && !schedule.value.some((m) => dayOf(m) === selected.value))
+      selected.value = dayOf(game.value);
+    scheduleError.value = '';
+  } catch (e) {
+    if (!session.valid()) return;
+    if (e instanceof Unavailable) return session.revoke();
+    scheduleError.value = '同日赛程读取失败，下拉重试';
+    rows.value = [];
+  } finally {
+    if (session.valid()) pendingSchedule = false;
+  }
+}
+async function readMedia(session: PageSession) {
+  pendingMedia = true;
+  try {
+    const items = await api.media(id.value, mid.value);
+    if (!session.valid()) return;
+    media.value = items;
+    mediaError.value = '';
+  } catch (e) {
+    if (!session.valid()) return;
+    if (e instanceof Unavailable) return session.revoke();
+    media.value = [];
+    mediaError.value = '媒体读取失败，请下拉重试';
+  } finally {
+    if (session.valid()) pendingMedia = false;
+  }
+}
 const { loading, error, removed, refresh, now } = usePublicPage(
-  async (current, manual) => {
+  async (current, manual, session) => {
+    if (manual) {
+      pendingSchedule = pendingMedia = false;
+      scheduleAt = mediaAt = 0;
+      media.value = [];
+    }
     const snapshot = await api.match(id.value, mid.value);
     if (!current()) return;
+    if (isOlder(game.value, snapshot)) throw new Error('正在等待最新比分');
     const at = Date.now();
-    const shouldLoad = manual || !lastRead || at - lastRead >= 30000 || channelsOpen.value;
-    const schedule = shouldLoad ? api.schedule(id.value) : Promise.resolve(rows.value);
-    const [games, assets] = await Promise.allSettled([schedule, api.media(id.value, mid.value)]);
-    if (!current()) return;
-    for (const item of [games, assets])
-      if (item.status === 'rejected' && item.reason instanceof Unavailable) throw item.reason;
-    const list = games.status === 'fulfilled' ? games.value : null;
-    const prev = list?.find((m) => m.publicMatchId === mid.value);
-    if (list && !prev) throw new Unavailable();
+    const previous = game.value;
+    const changed = previous?.status !== snapshot.status || previous.startsAt !== snapshot.startsAt;
+    if (!previous || (changed && dayOf(previous) === selected.value))
+      selected.value = dayOf(snapshot);
     received.value = at;
     game.value = snapshot;
-    media.value = assets.status === 'fulfilled' ? assets.value : [];
-    mediaError.value = assets.status === 'rejected' ? '媒体读取失败，请下拉重试' : '';
-    scheduleError.value = list ? '' : '赛程暂时无法读取，请下拉重试';
-    if (list && shouldLoad) lastRead = at;
-    if (!list) lastRead = 0;
-    rows.value = (list || []).map((m) =>
-      m.publicMatchId === mid.value
-        ? { ...snapshot, groupKey: m.groupKey, liveChannels: m.liveChannels }
-        : m,
-    );
-    if (!rows.value.some((m) => dayOf(m) === selected.value)) selected.value = dayOf(snapshot);
+    if (!isLive(snapshot)) channelsOpen.value = false;
+    // Do not block the next scoreboard poll on media or the full calendar.
+    if (
+      !pendingSchedule &&
+      (manual || changed || !scheduleAt || at - scheduleAt >= (channelsOpen.value ? 5000 : 30000))
+    ) {
+      scheduleAt = at;
+      void readSchedule(session);
+    }
+    if (
+      !pendingMedia &&
+      (manual || changed || !mediaAt || at - mediaAt >= (tab.value === 'media' ? 10000 : 30000))
+    ) {
+      mediaAt = at;
+      void readMedia(session);
+    }
   },
   clear,
-  5000,
+  () => pollMs(game.value),
 );
+function chooseTab(key: string) {
+  tab.value = key;
+  if (key === 'media' && !pendingMedia && Date.now() - mediaAt > 5000) void refresh();
+}
 const context = getCurrentInstance()?.proxy;
 function seek(key: string, ms: number) {
   if (Number.isFinite(ms) && ms >= 0)
@@ -137,7 +202,7 @@ function showChannels() {
         <view class="cover hero">
           <image class="photo" mode="aspectFill" src="/static/drive.jpg" /><view class="shade" />
           <text class="tag" :class="{ hot: isLive(game) }">{{
-            isLive(game) ? '比赛中' : status(game)
+            error ? '上次读取' : isLive(game) ? '比赛中' : status(game)
           }}</text>
           <button class="watch" v-if="channels.length" @tap="showChannels">
             <view class="circle center"><view class="play" /></view
@@ -147,15 +212,28 @@ function showChannels() {
             {{ game.eventName }} · {{ stage(here || game) }}
           </button>
           <view class="front"><ScoreBoard compact :game="game" /></view>
-          <view class="clock front">{{
-            game.adjudication
-              ? result(game)
-              : isLive(game)
-                ? error
-                  ? '同步中断'
-                  : clock(game, received, now) || '进行中'
-                : short(dayOf(game)) + ' ' + timeOf(game)
-          }}</view>
+          <view class="clock front"
+            >{{
+              game.adjudication
+                ? result(game)
+                : isLive(game)
+                  ? error
+                    ? '同步中断'
+                    : clock(game, received, now) || '进行中'
+                  : short(dayOf(game)) + ' ' + timeOf(game)
+            }}<text v-if="!error && isLive(game) && game.clock?.running === false">
+              · 停表</text
+            ></view
+          >
+          <button
+            v-if="isLive(game) && !error"
+            class="syncTime"
+            aria-label="立即同步比分"
+            :disabled="loading"
+            @tap="refresh()"
+          >
+            {{ asOf(game, received) }} 更新
+          </button>
         </view>
         <VenueBar :venue="game.courtName" />
       </view>
@@ -178,7 +256,7 @@ function showChannels() {
           v-for="t in tabs"
           :key="t.key"
           :class="{ active: tab === t.key }"
-          @tap="tab = t.key"
+          @tap="chooseTab(t.key)"
         >
           {{ t.label }}
         </button></view
@@ -211,11 +289,37 @@ function showChannels() {
             game.adjudication ? result(game) : '暂无可核对的分节比分'
           }}</view>
         </view>
+        <view v-if="plays.length" class="card block">
+          <view class="title">最近得分</view>
+          <view v-for="(p, i) in plays" :key="i" class="line">
+            <text class="small">{{
+              game.rules && p.period > game.rules.regulationPeriods
+                ? '加时' + (p.period - game.rules.regulationPeriods)
+                : '第' + p.period + '节'
+            }}</text>
+            <text class="grow"
+              >{{ p.team }} <text class="text-live">+{{ p.value }}</text></text
+            >
+            <text>{{ p.home }} : {{ p.away }}</text>
+          </view>
+        </view>
+        <view v-if="report" class="card block">
+          <view class="title">{{ report.title }}</view>
+          <view v-if="report.manualScore" class="notice"
+            >赛后补录 {{ report.manualScore }} · 仅供参考，不计入积分</view
+          >
+          <view class="story">{{ report.body }}</view>
+        </view>
         <view class="card block day">
           <view class="title"
             >赛事日程<button class="link" @tap="visit(id, '', 'all')">全部赛程 〉</button></view
           >
-          <DateStrip :rows="rows" :selected="selected" @choose="selected = $event" />
+          <DateStrip
+            :rows="schedule"
+            :today="china(now).slice(0, 10)"
+            :selected="selected"
+            @choose="selected = $event"
+          />
           <view v-if="scheduleError" class="small">{{ scheduleError }}</view>
           <GameLine
             v-for="m in visible"
@@ -242,12 +346,20 @@ function showChannels() {
         >
         <view v-if="game.totals">
           <view class="between line"
-            ><text>{{ game.totals.home.fouls }}</text
-            >犯规<text>{{ game.totals.away.fouls }}</text></view
+            ><text>{{
+              game.collected?.teamFouls === false ? '未统计' : game.totals.home.fouls
+            }}</text
+            >犯规<text>{{
+              game.collected?.teamFouls === false ? '未统计' : game.totals.away.fouls
+            }}</text></view
           >
           <view class="between line"
-            ><text>{{ game.totals.home.timeouts }}</text
-            >暂停<text>{{ game.totals.away.timeouts }}</text></view
+            ><text>{{
+              game.collected?.teamTimeouts === false ? '未统计' : game.totals.home.timeouts
+            }}</text
+            >暂停<text>{{
+              game.collected?.teamTimeouts === false ? '未统计' : game.totals.away.timeouts
+            }}</text></view
           >
         </view>
         <view class="section">{{
@@ -308,6 +420,27 @@ function showChannels() {
   position: absolute;
   left: 12px;
   top: 12px;
+}
+.syncTime {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  min-height: 38px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #001731;
+}
+.syncTime[disabled] {
+  color: white;
+  opacity: 1;
+}
+.notice {
+  color: #b44407;
+  margin-top: 6px;
+}
+.story {
+  margin-top: 6px;
+  white-space: pre-line;
 }
 .watch {
   position: relative;

@@ -25,6 +25,7 @@ try {
     // Pin the synthetic game day for "today" and "next" without pausing polling.
     await page.clock.setFixedTime(new Date(game.serverTime));
     page.setDefaultTimeout(8000);
+    let latest;
     const state = fixtures(),
       errors = [];
     page.on('pageerror', (e) => {
@@ -45,6 +46,8 @@ try {
       }
       if (url.pathname.startsWith('/v1/public/')) {
         const res = state.respond(url.href);
+        if (latest && res.body && url.pathname.endsWith('/matches/' + matchId))
+          res.body.data = latest;
         return route.fulfill({
           status: res.code,
           json: res.body || { error: { code: 'NOT_AVAILABLE' } },
@@ -82,6 +85,22 @@ try {
       await screen('event');
       await click('.all');
       await has('全部赛程');
+      if (width === 390) {
+        const choice = (text) =>
+          page.locator('.choices uni-button:visible').filter({ hasText: text }).tap();
+        await choice('进行中');
+        await page.locator('.line:visible').filter({ hasText: '52 : 48' }).waitFor();
+        assert.equal(await page.locator('.line:visible').count(), 1);
+        await choice('已完赛');
+        assert.equal(await page.locator('.line:visible').count(), 4);
+        await page.locator('.lookup input:visible').fill('黄坡');
+        await page.locator('.line:visible').filter({ hasText: '黄坡队' }).waitFor();
+        assert.equal(await page.locator('.line:visible').count(), 1);
+        await click('.lookup .link');
+        await choice('关注');
+        await page.locator('.section:visible').filter({ hasText: '还没有关注本届球队' }).waitFor();
+        await choice('不限状态');
+      }
       await page.locator('.date:visible').nth(2).tap();
       await tab('积分榜');
       await has('胜 / 平 / 负');
@@ -98,6 +117,26 @@ try {
       await has('52 : 48');
       await has('21');
       await screen('match');
+      if (width === 390) {
+        latest = {
+          ...game,
+          version: 2,
+          score: { home: 54, away: 48 },
+          periods: null,
+          solo: {
+            mode: 'SYNC',
+            plays: [{ side: 'HOME', period: 3, value: 2, home: 54, away: 48 }],
+          },
+        };
+        await has('最近得分');
+        await has('54 : 48');
+        await has('暂无可核对的分节比分');
+        latest = { ...game, version: 3 };
+        await at('.quarters').waitFor();
+        await has('52 : 48');
+        assert.equal(await page.getByText('最近得分').count(), 0);
+        latest = undefined;
+      }
       await click('.watch');
       await page
         .getByText(/测试观赛频道/)
@@ -159,6 +198,15 @@ try {
       assert.equal(await page.locator('.playin:visible').count(), 8);
       assert.equal(await page.getByText('暂无公开晋级对阵').count(), 0);
       await screen('playins');
+      if (width === 390) {
+        await tab('赛程');
+        await click('.all');
+        await page.locator('.lookup input:visible').fill('附加赛');
+        await at('.playin').waitFor();
+        assert.equal(await page.locator('.playin:visible').count(), 8);
+        assert.equal(await page.locator('.playin[disabled]:visible').count(), 7);
+        await tab('晋级图');
+      }
       await page.locator('.playin:visible').first().tap();
       await has('78 : 72');
       state.mode = 'bye';
