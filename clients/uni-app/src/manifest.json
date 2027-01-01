@@ -1,8 +1,8 @@
 {
-  "name": "小城市篮球观赛",
+  "name": "小城市篮球",
   "appid": "",
-  "versionName": "0.1.0",
-  "versionCode": "1",
+  "versionName": "1.0.0",
+  "versionCode": "100",
   "transformPx": false,
   "vueVersion": "3",
   "app-plus": {

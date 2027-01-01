@@ -6,6 +6,8 @@ import DateStrip from '../../components/DateStrip.vue';
 import ScoreBoard from '../../components/ScoreBoard.vue';
 import VenueBar from '../../components/VenueBar.vue';
 import GameLine from '../../components/GameLine.vue';
+import PlayinLine from '../../components/PlayinLine.vue';
+import { calendar, filters, selectFixtures, type Filter } from '../../lib/schedule';
 import { api } from '../../lib/api';
 import { visit, toggle, favorites, usePublicPage } from '../../lib/page';
 import {
@@ -14,7 +16,9 @@ import {
   stage,
   days,
   dayOf,
-  timeOf,
+  china,
+  eventStatus,
+  Unavailable,
   participants,
   focus,
   isLive,
@@ -52,40 +56,51 @@ const groups = computed(
 const rounds = computed(() => table.value?.rounds || table.value?.bracket?.rounds || []);
 const teams = computed(() => participants(table.value, rows.value));
 const playins = computed(() =>
-  (table.value?.playinSlots ?? []).map((slot) => {
-    const match = rows.value.find((m) => m.publicMatchId === slot.publicMatchId);
-    return {
-      ...slot,
-      matchId: match?.publicMatchId,
-      when: short(dayOf(slot)) + ' ' + timeOf(slot),
-      pairing:
-        (slot.home?.teamName || slot.homeSourceLabel) +
-        ' ' +
-        (match && !match.adjudication ? mask(match) : 'VS') +
-        ' ' +
-        (slot.away?.teamName || slot.awaySourceLabel),
-      note:
-        slot.status === 'TIE_BREAK_REQUIRED'
-          ? '待抽签'
-          : slot.status === 'FINAL' && slot.winner
-            ? slot.winner.teamName + ' 晋级'
-            : match
-              ? '查看比赛 〉'
-              : '待公布',
-    };
-  }),
+  (table.value?.playinSlots ?? []).map((slot) => ({
+    slot,
+    game: rows.value.find((m) => m.publicMatchId === slot.publicMatchId),
+  })),
 );
+const agenda = computed(() => calendar(rows.value, table.value?.playinSlots));
+const filter = ref<Filter>('全部'),
+  query = ref(''),
+  teamQuery = ref(''),
+  tableError = ref('');
+const matchingTeams = computed(() =>
+  teams.value.filter((t) => t.teamName.includes(teamQuery.value.trim())),
+);
+const followed = computed(() => new Set(teams.value.filter(following).map((t) => t.teamKey)));
+const today = computed(() => china(now.value).slice(0, 10));
+const filtered = computed(() => !!query.value.trim() || filter.value !== '全部');
+function changeFilter(value: Filter) {
+  filter.value = value;
+  selected.value = '';
+}
+function reset() {
+  query.value = '';
+  changeFilter('全部');
+}
+const search = computed({
+  get: () => query.value,
+  set(value: string) {
+    if (!query.value && value) selected.value = '';
+    query.value = value;
+  },
+});
 const qualifiers = computed(() => table.value?.roundOf16?.qualifiedTeams ?? []);
 const games = computed(() =>
-  rows.value.filter((m) => !selected.value || dayOf(m) === selected.value),
+  selectFixtures(agenda.value, selected.value, filter.value, query.value, followed.value),
 );
-const live = computed(() => (selected.value ? games.value.find(isLive) : undefined));
+const highlights = computed(() =>
+  selected.value && !filtered.value ? games.value.flatMap((r) => (r.game ? [r.game] : [])) : [],
+);
+const live = computed(() => highlights.value.find(isLive));
 const upcoming = computed(() =>
-  selected.value
-    ? games.value.find((m) => isNext(m) && Date.parse(m.startsAt) > Date.now())
-    : undefined,
+  highlights.value.find((m) => isNext(m) && Date.parse(m.endsAt) > now.value),
 );
-const other = computed(() => games.value.filter((m) => m !== live.value && m !== upcoming.value));
+const other = computed(() =>
+  games.value.filter((r) => !r.game || (r.game !== live.value && r.game !== upcoming.value)),
+);
 const report = computed(() =>
   [...rows.value].reverse().find((m) => m.resultStatus === 'CONFIRMED' && !m.adjudication),
 );
@@ -94,16 +109,13 @@ const teamGames = computed(() =>
   rows.value.filter((m) => m.home.teamKey === team.value || m.away.teamKey === team.value),
 );
 const label = computed(() =>
-  event.value?.status === 'RUNNING'
-    ? '比赛进行中'
-    : event.value?.status === 'SCHEDULED'
-      ? '即将开始'
-      : '赛事已结束',
+  rows.value.some(isLive) ? '比赛进行中' : event.value ? eventStatus(event.value) : '',
 );
 let allOnStart = false;
 onLoad((q) => {
   id.value = q?.event || '';
-  if (q?.tab === 'all') allOnStart = true;
+  if (q?.tab === 'all' || q?.tab === 'live') allOnStart = true;
+  if (q?.tab === 'live') filter.value = '进行中';
   if (q && tabs.some((t) => t.key === q.tab)) tab.value = q.tab;
 });
 onShareAppMessage(() =>
@@ -113,6 +125,7 @@ onShareAppMessage(() =>
 );
 function clear() {
   event.value = undefined;
+  tableError.value = '';
   rows.value = [];
   table.value = undefined;
   team.value = '';
@@ -124,13 +137,18 @@ const { loading, error, removed, refresh, now } = usePublicPage(
     if (!current()) return;
     const [matches, extra] = await Promise.all([
       api.schedule(id.value).then((items) => ({ items, at: Date.now() })),
-      api.table(info),
+      api.table(info).catch((e) => {
+        if (e instanceof Unavailable) throw e;
+        return undefined;
+      }),
     ]);
     if (!current()) return;
-    const keys = days(matches.items).map((d) => d.key);
+    tableError.value = extra ? '' : '分组和晋级信息暂时无法读取，赛程仅显示已发布场次';
+    const entries = calendar(matches.items, extra?.playinSlots);
+    const keys = days(entries).map((d) => d.key);
     if (!event.value || (selected.value && !keys.includes(selected.value))) {
       const first = focus(matches.items).first;
-      selected.value = first && !allOnStart ? dayOf(first) : '';
+      selected.value = allOnStart ? '' : (first && dayOf(first)) || keys[0] || '';
       allOnStart = false;
     }
     event.value = info;
@@ -140,7 +158,7 @@ const { loading, error, removed, refresh, now } = usePublicPage(
     if (!teams.value.some((t) => t.teamKey === team.value)) team.value = '';
   },
   clear,
-  10000,
+  () => (rows.value.some(isLive) ? 5000 : 15000),
 );
 function open(m: Game, media = false) {
   visit(id.value, m.publicMatchId, media ? 'media' : '');
@@ -164,6 +182,9 @@ function changeTeam(t: Team) {
     >
     <view v-if="loading && !event" class="section">正在读取赛事…</view>
     <view v-if="event">
+      <view v-if="tableError" class="error"
+        >{{ tableError }}<button @tap="refresh()">重试</button></view
+      >
       <view class="card">
         <view class="cover venue-cover">
           <image class="photo" mode="aspectFill" src="/static/court.jpg" /><view class="shade" />
@@ -176,6 +197,7 @@ function changeTeam(t: Team) {
             <view class="flex count"
               ><text>{{ teams.length }} 支球队</text
               ><text v-if="table?.groups?.length"> · {{ table.groups.length }} 个小组</text
+              ><text v-if="agenda.length"> · {{ agenda.length }} 场</text
               ><button @tap="tab = 'teams'">关注球队</button></view
             >
           </view>
@@ -193,10 +215,50 @@ function changeTeam(t: Team) {
         </button></view
       >
       <view v-if="tab === 'schedule'">
-        <view v-if="rows.length" class="card strip"
-          ><DateStrip :rows="rows" :selected="selected" all @choose="selected = $event"
-        /></view>
-        <view v-if="!games.length" class="section card">暂无公开赛程</view>
+        <view v-if="agenda.length" class="card strip">
+          <DateStrip
+            :rows="agenda"
+            :today="today"
+            :selected="selected"
+            all
+            @choose="selected = $event"
+          />
+          <view class="flex lookup">
+            <image src="/static/search.svg" class="ico" />
+            <input
+              class="grow"
+              v-model="search"
+              placeholder="搜球队、组别、场次或场馆"
+              maxlength="40"
+              confirm-type="search"
+            />
+            <button v-if="filtered" class="link" @tap="reset">重置</button>
+            <text v-else class="small">{{ games.length }} 场</text>
+          </view>
+          <view class="flex choices">
+            <button
+              v-for="f in filters"
+              :key="f"
+              :class="{ chosen: filter === f }"
+              @tap="changeFilter(f)"
+            >
+              {{ f }}
+            </button>
+          </view>
+        </view>
+        <view v-if="!games.length" class="section card">
+          {{
+            !agenda.length
+              ? '暂无公开赛程'
+              : filter === '关注' && !followed.size
+                ? '还没有关注本届球队'
+                : '当前条件下没有比赛'
+          }}
+          <button v-if="filter === '关注' && !followed.size" class="link" @tap="tab = 'teams'">
+            选择球队
+          </button>
+          <button v-else-if="agenda.length" class="link" @tap="reset">查看全部赛程</button>
+        </view>
         <view v-if="live" class="card panel current">
           <button class="full" @tap="open(live)">
             <view class="flex scoreboard"
@@ -214,12 +276,12 @@ function changeTeam(t: Team) {
           >
           <GameLine :game="upcoming" @choose="open(upcoming)"
         /></view>
-        <view v-if="selected && (report || videos.length)" class="title feedTitle"
+        <view v-if="selected && !filtered && (report || videos.length)" class="title feedTitle"
           >赛事动态<button v-if="videos.length" class="small" @tap="tab = 'media'">
             更多 〉
           </button></view
         >
-        <view v-if="selected" class="flex feed">
+        <view v-if="selected && !filtered" class="flex feed">
           <button v-if="report" class="grow cover" @tap="open(report)">
             <image src="/static/drive.jpg" mode="aspectFill" class="photo" /><view
               class="shade"
@@ -240,12 +302,16 @@ function changeTeam(t: Team) {
           </button>
         </view>
         <view v-if="other.length" class="card panel"
-          ><view class="title">{{ selected ? '当日其他场次' : '全部赛程' }}</view>
-          <view v-for="(m, i) in other" :key="m.publicMatchId">
+          ><view class="title"
+            >{{ selected ? (live || upcoming ? '当日其他场次' : '当日赛程') : '全部赛程'
+            }}<text class="small">{{ other.length }} 场</text></view
+          >
+          <view v-for="(m, i) in other" :key="m.key">
             <view v-if="!selected && (!i || dayOf(m) !== dayOf(other[i - 1]))" class="dateLabel">{{
               dayOf(m) || '待排期'
             }}</view>
-            <GameLine :game="m" @choose="open(m)" /> </view
+            <GameLine v-if="m.game" :game="m.game" @choose="open(m.game)" />
+            <PlayinLine v-else :slot="m.slot" /> </view
         ></view>
       </view>
       <view v-else-if="tab === 'ranking'">
@@ -262,7 +328,7 @@ function changeTeam(t: Team) {
             ><text>积分</text></view
           >
           <view v-for="r in g.rows" :key="r.teamKey" class="line"
-            ><text class="rank">{{ r.tied ? '并' : '' }}{{ r.rank }}</text
+            ><text class="rank">{{ r.tied ? '并' : '' }}{{ r.rank ?? '—' }}</text
             ><text class="grow">{{ r.teamName }}</text
             ><text>{{ r.wins }} / {{ r.draws || 0 }} / {{ r.losses }}</text
             ><text class="rank">{{ r.leaguePoints }}</text></view
@@ -277,21 +343,13 @@ function changeTeam(t: Team) {
           <view class="title"
             >十六强附加赛<text class="small">{{ playins.length }} 场</text></view
           >
-          <button
-            v-for="slot in playins"
-            :key="slot.slotCode"
-            class="line playin"
-            :disabled="!slot.matchId"
-            @tap="bracketMatch(slot.matchId)"
-          >
-            <view class="grow">
-              <view class="small"
-                >{{ slot.slotCode }} · {{ slot.when }} · {{ slot.courtName }}</view
-              >
-              <view>{{ slot.pairing }}</view>
-            </view>
-            <text class="small">{{ slot.note }}</text>
-          </button>
+          <PlayinLine
+            v-for="item in playins"
+            :key="item.slot.slotCode"
+            :slot="item.slot"
+            :game="item.game"
+            @choose="open($event)"
+          />
         </view>
         <view v-if="qualifiers.length" class="card panel">
           <view class="title"
@@ -320,7 +378,17 @@ function changeTeam(t: Team) {
       <view v-else-if="tab === 'teams'" class="card panel">
         <view class="title">参赛球队<text class="small">关注仅保存在本机</text></view>
         <view v-if="!teams.length" class="section">暂无公开球队</view>
-        <view v-for="t in teams" :key="t.teamKey">
+        <view v-if="teams.length" class="flex lookup">
+          <image src="/static/search.svg" class="ico" /><input
+            class="grow"
+            v-model="teamQuery"
+            placeholder="输入村名或球队名"
+            maxlength="40"
+          />
+          <button v-if="teamQuery" class="link" @tap="teamQuery = ''">清空</button>
+        </view>
+        <view v-if="teams.length && !matchingTeams.length" class="section">没有找到这支球队</view>
+        <view v-for="t in matchingTeams" :key="t.teamKey">
           <view class="line"
             ><button class="team grow" @tap="team = team === t.teamKey ? '' : t.teamKey">
               {{ t.teamName }} {{ team === t.teamKey ? '−' : '＋' }}
@@ -330,7 +398,13 @@ function changeTeam(t: Team) {
             </button></view
           >
           <view v-if="team === t.teamKey" class="teamGames">
-            <GameLine v-for="m in teamGames" :key="m.publicMatchId" :game="m" @choose="open(m)" />
+            <GameLine
+              v-for="m in teamGames"
+              :key="m.publicMatchId"
+              :game="m"
+              dated
+              @choose="open(m)"
+            />
             <view class="section" v-if="!teamGames.length">暂无公开场次</view></view
           ></view
         >
@@ -348,18 +422,29 @@ function changeTeam(t: Team) {
   >
 </template>
 <style scoped>
-.playin {
-  text-align: left;
-  padding: 10px 0;
-  overflow-wrap: anywhere;
+.lookup {
+  background: #f2f6fa;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  margin: 6px 2px 2px;
+  font-size: 14px;
 }
-.playin[disabled] {
-  opacity: 1;
-  color: inherit;
+.lookup input,
+.choices button {
+  min-height: 36px;
 }
-.playin > .small {
-  max-width: 32%;
-  text-align: right;
+.choices button {
+  flex: 1;
+  font-size: 13px;
+  color: #435772;
+}
+.choices .chosen {
+  color: #b44407;
+  background: #fff1e7;
+  border-radius: 10px;
+  font-weight: 700;
 }
 .venue-cover {
   min-height: 330rpx;
